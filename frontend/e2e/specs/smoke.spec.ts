@@ -13,11 +13,22 @@ test.describe('app boot', { tag: ['@smoke', '@critical'] }, () => {
 
 		await expect(page.locator('#app-splash')).toHaveCount(0);
 		await expect(page).toHaveTitle('ФАН ФАН');
-		await expect(page.getByRole('heading', { level: 1, name: 'ФАН ФАН' })).toBeVisible();
+		const header = page.getByRole('banner');
+		const heading = header.getByRole('heading', { level: 1, name: 'ФАН ФАН' });
+		await expect(heading).toBeVisible();
+		const logo = heading.locator('img');
+		await expect(logo).toBeVisible();
+		await expect
+			.poll(() =>
+				logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)
+			)
+			.toBe(true);
 
-		await expect(
-			page.getByRole('navigation', { name: 'Разделы' }).getByRole('link', { name: 'Профиль' })
-		).toBeVisible();
+		const navigation = page.getByRole('navigation', { name: 'Разделы' });
+		await expect(navigation.getByRole('link', { name: 'Профиль' })).toBeVisible();
+		await navigation.getByRole('link', { name: 'Программа' }).click();
+		await expect(header.getByRole('heading', { level: 1, name: 'Программа' })).toBeVisible();
+		await expect(header.locator('img')).toHaveCount(0);
 	});
 
 	test('offers a signed-in visitor a link to attach their ticket', async ({ page, api }) => {
