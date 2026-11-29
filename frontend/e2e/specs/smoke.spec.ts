@@ -13,7 +13,7 @@ test.describe('app boot', { tag: ['@smoke', '@critical'] }, () => {
 
 		await expect(page.locator('#app-splash')).toHaveCount(0);
 		await expect(page).toHaveTitle('ФАН ФАН');
-		await expect(page.getByRole('heading', { level: 1, name: 'Главная' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'ФАН ФАН' })).toBeVisible();
 
 		await expect(
 			page.getByRole('navigation', { name: 'Разделы' }).getByRole('link', { name: 'Профиль' })

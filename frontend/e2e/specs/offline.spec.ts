@@ -18,7 +18,7 @@ test.describe('installed app shell', () => {
 		api
 	}) => {
 		await page.goto('/');
-		await expect(page.getByRole('heading', { level: 1, name: 'Главная' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'ФАН ФАН' })).toBeVisible();
 		await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 		api.use({ 'GET /me': (route) => route.abort(), 'GET /debug/health': (route) => route.abort() });
 		await context.setOffline(true);
@@ -44,7 +44,7 @@ test.describe('offline', { tag: '@critical' }, () => {
 		api
 	}) => {
 		await page.goto('/');
-		await expect(page.getByRole('heading', { level: 1, name: 'Главная' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'ФАН ФАН' })).toBeVisible();
 
 		api.use({ 'GET /debug/health': (route) => route.abort() });
 		await page.evaluate(() => window.dispatchEvent(new Event('offline')));
