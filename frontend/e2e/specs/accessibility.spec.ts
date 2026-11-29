@@ -28,7 +28,7 @@ test.describe('accessibility (axe)', { tag: '@a11y' }, () => {
 
 			test('home has no WCAG A/AA violations for a guest', async ({ page, expectAccessible }) => {
 				await page.goto('/');
-				await expect(page.getByRole('heading', { level: 1, name: 'Главная' })).toBeVisible();
+				await expect(page.getByRole('heading', { level: 1, name: 'ФАН ФАН' })).toBeVisible();
 				await settleHomeCountdown(page);
 
 				await expectAccessible({ contrastCheckedByHand: [HERO] });

@@ -198,7 +198,7 @@ attaches the full axe results to the report, and fails on violations:
 ```ts
 test('home is accessible', async ({ page, expectAccessible }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1, name: 'Главная' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'ФАН ФАН' })).toBeVisible();
 	await expectAccessible();
 });
 ```

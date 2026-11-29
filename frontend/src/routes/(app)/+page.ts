@@ -13,5 +13,5 @@ export const load: PageLoad = async ({ parent }) => {
 	void queryClient.query(getScheduleOptions()).catch(() => {});
 	void queryClient.query(getVotingStatusOptions()).catch(() => {});
 
-	return { title: m.nav_home() };
+	return { title: m.app_name() };
 };

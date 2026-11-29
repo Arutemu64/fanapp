@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { asset } from '$app/paths';
 	import { page } from '$app/state';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 
@@ -12,6 +13,7 @@
 
 	let pageTitle = $derived(page.data.title);
 	let back = $derived(page.data.back);
+	let isHome = $derived(page.route.id === '/(app)');
 
 	interface Props {
 		user: CurrentUserDto | null;
@@ -38,7 +40,22 @@
 			</Button>
 		{/if}
 		{#if pageTitle && !back}
-			<h1 class="text-headline wrap-anywhere text-primary-600 dark:text-primary-200">
+			<h1
+				class={[
+					'text-headline wrap-anywhere text-primary-600 dark:text-primary-200',
+					isHome && 'flex items-center gap-2'
+				]}
+			>
+				{#if isHome}
+					<!-- Show the square emblem at the left edge of the festival wordmark. -->
+					<img
+						src={asset('icons/wordmark.svg')}
+						width="32"
+						height="32"
+						alt=""
+						class="size-8 shrink-0 object-cover object-left"
+					/>
+				{/if}
 				{pageTitle}
 			</h1>
 		{/if}
