@@ -1,41 +1,28 @@
 <script lang="ts">
-	import {
-		PUBLIC_TELEGRAM_BOT_USERNAME,
-		PUBLIC_VAPID_KEY,
-		PUBLIC_VK_GROUP_ID
-	} from '$app/env/public';
+	import { PUBLIC_TELEGRAM_BOT_USERNAME, PUBLIC_VK_GROUP_ID } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-	import { onMount } from 'svelte';
 
 	import type { CurrentUserDto, UpdateUserSettingsInput } from '#lib/api/generated/index.js';
 	import type { MessageTagProps } from '#lib/types/markup.js';
 
 	import {
-		createPushSubscriptionMutation,
-		deletePushSubscriptionMutation,
 		getCurrentUserQueryKey,
 		sendTestNotificationMutation,
 		updateCurrentUserSettingsMutation
 	} from '#lib/api/generated/@tanstack/svelte-query.gen.js';
-	import {
-		checkPushSubscription,
-		enableTelegramNotifications,
-		enableVkNotifications
-	} from '#lib/api/generated/index.js';
+	import { enableTelegramNotifications, enableVkNotifications } from '#lib/api/generated/index.js';
 	import MenuGroup from '#lib/components/MenuGroup.svelte';
 	import SwitchRow from '#lib/components/SwitchRow.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { trackEvent } from '#lib/services/analytics.js';
-	import { PushDevice, type PushToggleOutcome } from '#lib/services/pushDevice.svelte.js';
-	import { getPwaService } from '#lib/services/pwa.svelte.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
 	import { offlineWriteGate } from '#lib/utils/offlineAction.js';
 	import { getSocialProviderLabel } from '#lib/utils/users.js';
 
+	import DevicePushRow from './DevicePushRow.svelte';
 	import MessengerNotificationsDialog from './MessengerNotificationsDialog.svelte';
 	import SettingsSection from './SettingsSection.svelte';
 
@@ -50,20 +37,6 @@
 		return queryClient.invalidateQueries({ queryKey: getCurrentUserQueryKey() });
 	}
 
-	const pushSubscribeMutation = createMutation(() => ({
-		...createPushSubscriptionMutation(),
-		onSuccess: () => {
-			trackEvent('push-enable');
-			return refreshUser();
-		}
-	}));
-	const pushUnsubscribeMutation = createMutation(() => ({
-		...deletePushSubscriptionMutation(),
-		onSuccess: () => {
-			trackEvent('push-disable');
-			return refreshUser();
-		}
-	}));
 	const settingsMutation = createMutation(() => ({
 		...updateCurrentUserSettingsMutation(),
 		onSuccess: refreshUser
@@ -87,65 +60,11 @@
 	let vkDescription = $derived(
 		hasVkAccount ? m.vk_notifications_on_description() : m.vk_notifications_connect_first()
 	);
-	const pwa = getPwaService();
 	let showVkModal = $state(false);
 	const vkGroupUrl = PUBLIC_VK_GROUP_ID ? `https://vk.ru/write-${PUBLIC_VK_GROUP_ID}` : null;
 	const telegramBotUrl = PUBLIC_TELEGRAM_BOT_USERNAME
 		? `https://t.me/${PUBLIC_TELEGRAM_BOT_USERNAME}`
 		: null;
-
-	let blockedHint = $derived.by(() => {
-		if (!pwa.isInstalled) {
-			return m.push_blocked_browser();
-		}
-		if (pwa.isApplePlatform) {
-			return m.push_off_device();
-		}
-		return m.push_off_phone();
-	});
-
-	const pushDevice = new PushDevice({
-		vapidKey: PUBLIC_VAPID_KEY,
-		backend: {
-			async isRegistered(endpoint) {
-				const { data } = await checkPushSubscription({ body: { endpoint } });
-				return data?.subscribed ?? false;
-			},
-			async register(registration) {
-				await pushSubscribeMutation.mutateAsync({ body: registration });
-			},
-			async unregister(endpoint) {
-				await pushUnsubscribeMutation.mutateAsync({ body: { endpoint } });
-			}
-		}
-	});
-
-	onMount(() => {
-		void pushDevice.refresh();
-	});
-
-	const toggleFailureCopy: Record<Exclude<PushToggleOutcome, 'enabled' | 'disabled'>, string> = {
-		unsupported: m.push_status_unsupported(),
-		unavailable: m.push_status_unavailable(),
-		blocked: m.push_status_blocked(),
-		'not-granted': m.push_status_not_granted(),
-		incomplete: m.push_error_incomplete(),
-		rejected: m.push_error_rejected(),
-		failed: m.push_error_failed(),
-		'disable-failed': m.push_error_disable_failed()
-	};
-
-	async function toggleSubscription() {
-		if (pushDevice.state !== 'on' && pwa.pushRequiresInstall && !pwa.isInstalled) {
-			pwa.showInstallDialog();
-			return;
-		}
-
-		const outcome = await pushDevice.toggle();
-		if (outcome !== 'enabled' && outcome !== 'disabled') {
-			toastService.add(toggleFailureCopy[outcome], 'error');
-		}
-	}
 
 	function updateSettings(nextSettings: Partial<UpdateUserSettingsInput>, rollback: () => void) {
 		settingsMutation.mutate(
@@ -202,25 +121,7 @@
 
 	<SettingsSection title={m.push_channels_title()}>
 		<MenuGroup class="divide-y divide-border">
-			<SwitchRow
-				id="push-this-device"
-				title={m.push_this_device_title()}
-				description={m.push_this_device_description()}
-				checked={pushDevice.state === 'on'}
-				disabled={pushDevice.isBusy || pushDevice.state === 'unsupported'}
-				blocked={offlineGate.blocked}
-				onCheckedChange={offlineGate.guard(() => {
-					void toggleSubscription();
-				})}
-			>
-				{#if pushDevice.state === 'unsupported'}
-					<p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-						{m.push_open_in_browser()}
-					</p>
-				{:else if pushDevice.state === 'blocked'}
-					<p class="mt-2 text-sm leading-relaxed text-destructive">{blockedHint}</p>
-				{/if}
-			</SwitchRow>
+			<DevicePushRow />
 
 			{#if hasTelegramAccount}
 				<SwitchRow

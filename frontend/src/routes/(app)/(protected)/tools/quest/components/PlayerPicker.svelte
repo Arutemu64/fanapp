@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 
 	import { getApiErrorCode, gotNoApiAnswer } from '#lib/api/errors.js';
 	import {
@@ -18,6 +18,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { isReachable } from '#lib/services/reachability.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
+	import { createDebounce } from '#lib/utils/debounce.js';
 	import { parseQuestCode } from '#lib/utils/questCode.js';
 
 	import type { AwardTarget } from '../awardTarget.js';
@@ -40,7 +41,8 @@
 	let lookingUp = $state(false);
 	let searchValue = $state('');
 	let searchTerm = $state('');
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	const searchWrite = createDebounce(SEARCH_DEBOUNCE_MS);
+	onDestroy(searchWrite.cancel);
 
 	const searchQuery = createQuery(() => ({
 		...findQuestPlayersOptions({ query: { q: searchTerm } }),
@@ -68,8 +70,7 @@
 	});
 
 	function handleSearchInput() {
-		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => (searchTerm = searchValue.trim()), SEARCH_DEBOUNCE_MS);
+		searchWrite.schedule(() => (searchTerm = searchValue.trim()));
 	}
 
 	function handleDetect(text: string) {

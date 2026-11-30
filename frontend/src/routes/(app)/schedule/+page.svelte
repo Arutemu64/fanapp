@@ -31,6 +31,7 @@
 	import { trackEvent } from '#lib/services/analytics.js';
 	import { currentUserOptions } from '#lib/services/identity.js';
 	import { reachability } from '#lib/services/reachability.js';
+	import { createDebounce } from '#lib/utils/debounce.js';
 	import { queryView } from '#lib/utils/queryView.js';
 	import {
 		blockTitleByEventId,
@@ -109,25 +110,17 @@
 		});
 	}
 
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-
-	function cancelSearchWrite() {
-		clearTimeout(searchTimer);
-		searchTimer = undefined;
-	}
+	const searchWrite = createDebounce(SEARCH_WRITE_DELAY_MS);
+	onDestroy(searchWrite.cancel);
 
 	function writeSearchSoon() {
-		cancelSearchWrite();
-		searchTimer = setTimeout(() => {
-			searchTimer = undefined;
+		searchWrite.schedule(() => {
 			void applyFilters({ ...filters, search: searchQuery });
-		}, SEARCH_WRITE_DELAY_MS);
+		});
 	}
 
-	onDestroy(cancelSearchWrite);
-
 	afterNavigate(() => {
-		if (searchTimer !== undefined) return;
+		if (searchWrite.pending) return;
 		if (filters.search !== searchQuery.trim()) {
 			searchQuery = filters.search;
 		}
@@ -139,7 +132,7 @@
 
 	function setScope(value: string) {
 		if (value === '') return;
-		cancelSearchWrite();
+		searchWrite.cancel();
 		void applyFilters({ search: searchQuery, onlySubscribed: value === 'subscribed' });
 	}
 
@@ -177,7 +170,7 @@
 	let hasActiveFilters = $derived(showOnlySubscribed || searchQuery.trim().length > 0);
 
 	function resetFilters() {
-		cancelSearchWrite();
+		searchWrite.cancel();
 		searchQuery = '';
 		return applyFilters({ search: '', onlySubscribed: false });
 	}
@@ -274,19 +267,7 @@
 			<div class="flex flex-col gap-6">
 				{#each groupedSchedule as node (node.key)}
 					{#if node.kind === 'interlude'}
-						<div
-							data-event-id={node.event.id}
-							{@attach node.event.id === currentEvent?.id ? registerCurrentRow : undefined}
-							class="scroll-mt-28 overflow-clip rounded-xl border border-dashed border-border bg-muted/40 **:scroll-mt-28"
-						>
-							<EventCard
-								event={node.event}
-								{currentEvent}
-								{user}
-								secondsAhead={secondsAhead.get(node.event.id) ?? null}
-								variant="interlude"
-							/>
-						</div>
+						{@render eventRow(node.event, true)}
 					{:else}
 						{@render blockSection(node)}
 					{/if}
@@ -355,21 +336,29 @@
 
 				<div class="divide-y divide-border">
 					{#each nomination.events as event (event.id)}
-						<div
-							data-event-id={event.id}
-							{@attach event.id === currentEvent?.id ? registerCurrentRow : undefined}
-							class="scroll-mt-28 **:scroll-mt-28"
-						>
-							<EventCard
-								{event}
-								{currentEvent}
-								{user}
-								secondsAhead={secondsAhead.get(event.id) ?? null}
-							/>
-						</div>
+						{@render eventRow(event)}
 					{/each}
 				</div>
 			</div>
 		{/each}
 	</section>
+{/snippet}
+
+{#snippet eventRow(event: ScheduleEventWithSubscription, interlude = false)}
+	<div
+		data-event-id={event.id}
+		{@attach event.id === currentEvent?.id ? registerCurrentRow : undefined}
+		class={[
+			'scroll-mt-28 **:scroll-mt-28',
+			interlude && 'overflow-clip rounded-xl border border-dashed border-border bg-muted/40'
+		]}
+	>
+		<EventCard
+			{event}
+			{currentEvent}
+			{user}
+			secondsAhead={secondsAhead.get(event.id) ?? null}
+			variant={interlude ? 'interlude' : undefined}
+		/>
+	</div>
 {/snippet}

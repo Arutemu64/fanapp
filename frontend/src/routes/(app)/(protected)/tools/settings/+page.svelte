@@ -17,12 +17,13 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
-	import { fromEventDateTimeLocal, toEventDateTimeLocal } from '#lib/utils/formatters.js';
+	import { toEventDateTimeLocal } from '#lib/utils/formatters.js';
 	import { offlineWriteGate } from '#lib/utils/offlineAction.js';
 
 	import type { PageProps } from './$types';
 
 	import ToolSection from '../components/ToolSection.svelte';
+	import { buildSettingsPayload } from './settingsPayload';
 	import {
 		checkFestivalEnd,
 		checkFestivalStart,
@@ -151,27 +152,23 @@
 		if (nextQuestMaxAward === undefined || nextQuestCancelWindow === undefined) {
 			return;
 		}
-		const nextQuest = {
-			enabled: questEnabled,
-			max_award: nextQuestMaxAward,
-			cancel_window_minutes: nextQuestCancelWindow
+		const submitted = {
+			festivalStart,
+			festivalEnd,
+			quest: {
+				enabled: questEnabled,
+				max_award: nextQuestMaxAward,
+				cancel_window_minutes: nextQuestCancelWindow
+			}
 		};
 
 		saveMutation.mutate(
-			{
-				body: {
-					festival_starts_at: fromEventDateTimeLocal(festivalStart),
-					festival_ends_at: fromEventDateTimeLocal(festivalEnd),
-					quest_enabled: nextQuest.enabled,
-					quest_max_award: nextQuest.max_award,
-					quest_cancel_window_minutes: nextQuest.cancel_window_minutes
-				}
-			},
+			{ body: buildSettingsPayload(submitted) },
 			{
 				onSuccess: () => {
-					savedFestivalStart = festivalStart;
-					savedFestivalEnd = festivalEnd;
-					savedQuest = nextQuest;
+					savedFestivalStart = submitted.festivalStart;
+					savedFestivalEnd = submitted.festivalEnd;
+					savedQuest = submitted.quest;
 					festivalStartError = '';
 					festivalEndError = '';
 					toastService.add(m.settings_saved(), 'success');
