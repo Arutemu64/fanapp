@@ -216,8 +216,29 @@ jobs:
         run: pnpm check
 
       - name: Unit tests (vitest)
+        id: unit-tests
         if: ${{ !cancelled() }}
-        run: pnpm test
+        run: pnpm test:coverage
+
+      - name: Frontend unit coverage summary
+        if: ${{ !cancelled() && steps.unit-tests.outcome == 'success' }}
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          import { readFileSync } from 'node:fs';
+
+          const { total } = JSON.parse(readFileSync('coverage/coverage-summary.json', 'utf8'));
+          console.log('## Frontend unit coverage\n');
+          console.log(`- Lines **${total.lines.pct}%** (${total.lines.covered}/${total.lines.total})`);
+          console.log(`- Branches **${total.branches.pct}%** (${total.branches.covered}/${total.branches.total})`);
+          JS
+
+      - name: Upload frontend unit coverage report
+        if: ${{ !cancelled() && steps.unit-tests.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-unit-coverage
+          path: frontend/coverage/
+          retention-days: 7
 
       - name: API client drift
         if: ${{ !cancelled() }}

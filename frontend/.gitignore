@@ -17,6 +17,7 @@ pnpm-debug.log
 .env.sentry-build-plugin
 /playwright-report
 /test-results
+/coverage
 /blob-report
 
 /src/lib/paraglide

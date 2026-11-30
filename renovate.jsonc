@@ -50,6 +50,7 @@
         "@eslint/js",
         "@playwright/test",
         "@types/node",
+        "@vitest/coverage-v8",
         "@vitest/eslint-plugin",
         "eslint",
         "eslint-config-prettier",
@@ -107,6 +108,12 @@
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true,
       "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "The V8 coverage provider requires the exact same version of Vitest.",
+      "groupName": "vitest",
+      "matchFileNames": ["frontend/package.json"],
+      "matchPackageNames": ["vitest", "@vitest/coverage-v8"]
     },
     {
       "groupName": "playwright",

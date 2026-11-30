@@ -1,75 +1,79 @@
-import { describe, expect, it } from 'vitest';
+import { ESLint } from 'eslint';
+import { fileURLToPath } from 'node:url';
+import { expect, it } from 'vitest';
 
-import { RESTRICTION_GROUPS } from '../../eslint.tailwind.js';
+const RESTRICTED_CLASSES = [
+	'sm:text-lg',
+	'sm:text-base/relaxed',
+	'sm:hover:text-base',
+	'dark:md:text-sm',
+	'@md:text-lg',
+	'min-[25rem]:text-xs',
+	'text-xl',
+	'text-xl/8',
+	'text-2xl',
+	'hover:text-lg',
+	'text-[13px]',
+	'text-[13px]/6',
+	'text-red-500',
+	'bg-gray-100/50',
+	'dark:border-zinc-700',
+	'text-[#fff]',
+	'bg-[#fff]/50',
+	'z-31',
+	'z-39',
+	'z-40',
+	'z-50',
+	'hover:z-100',
+	'z-[60]'
+];
 
-type Group = keyof typeof RESTRICTION_GROUPS;
+const ALLOWED_CLASSES = [
+	'text-sm',
+	'text-sm/6',
+	'text-base',
+	'text-xs',
+	'text-body',
+	'text-section',
+	'hover:text-foreground',
+	'sm:text-primary',
+	'sm:text-left',
+	'text-muted-foreground',
+	'text-primary',
+	'bg-primary-600',
+	'text-white',
+	'bg-muted',
+	'text-destructive',
+	'z-0',
+	'z-10',
+	'z-30',
+	'-z-10',
+	'z-(--z-overlay)',
+	'z-(--z-chrome)'
+];
 
-function restricted(group: Group, className: string): boolean {
-	return RESTRICTION_GROUPS[group].some(({ pattern }) => new RegExp(pattern).test(className));
-}
+it(
+	'enforces Tailwind class restrictions in the project ESLint config',
+	{ timeout: 20_000 },
+	async () => {
+		const restrictionRule = 'better-tailwindcss/no-restricted-classes';
+		const lint = new ESLint({
+			cwd: fileURLToPath(new URL('../../', import.meta.url)),
+			ruleFilter: (rule) => rule.ruleId === restrictionRule,
+			// The rule reads Svelte markup and does not need a TypeScript project.
+			overrideConfig: { languageOptions: { parserOptions: { projectService: false } } }
+		});
+		const classes = [...RESTRICTED_CLASSES, ...ALLOWED_CLASSES];
+		const markup = classes.map((className) => `<p class="${className}">Проверка</p>`).join('\n');
+		const [result] = await lint.lintText(markup, { filePath: 'src/lib/tailwind-probe.svelte' });
 
-describe('type restrictions', () => {
-	it.each([
-		'sm:text-lg',
-		'sm:text-base/relaxed',
-		'sm:hover:text-base',
-		'dark:md:text-sm',
-		'@md:text-lg',
-		'min-[25rem]:text-xs',
-		'text-xl',
-		'text-xl/8',
-		'text-2xl',
-		'hover:text-lg',
-		'text-[13px]',
-		'text-[13px]/6'
-	])('rejects %s', (className) => {
-		expect(restricted('type', className)).toBe(true);
-	});
-
-	it.each([
-		'text-sm',
-		'text-sm/6',
-		'text-base',
-		'text-xs',
-		'text-body',
-		'text-section',
-		'hover:text-foreground',
-		'sm:text-primary',
-		'sm:text-left',
-		'text-muted-foreground'
-	])('allows %s', (className) => {
-		expect(restricted('type', className)).toBe(false);
-	});
-});
-
-describe('palette restrictions', () => {
-	it.each([
-		'text-red-500',
-		'bg-gray-100/50',
-		'dark:border-zinc-700',
-		'text-[#fff]',
-		'bg-[#fff]/50'
-	])('rejects %s', (className) => {
-		expect(restricted('palette', className)).toBe(true);
-	});
-
-	it.each(['text-primary', 'bg-primary-600', 'text-white', 'bg-muted', 'text-destructive'])(
-		'allows %s',
-		(className) => {
-			expect(restricted('palette', className)).toBe(false);
-		}
-	);
-});
-
-describe('z-index restrictions', () => {
-	it.each(['z-31', 'z-39', 'z-40', 'z-50', 'hover:z-100', 'z-[60]'])('rejects %s', (className) => {
-		expect(restricted('zIndex', className)).toBe(true);
-	});
-
-	it.each(['z-0', 'z-10', 'z-30', '-z-10', 'z-(--z-overlay)', 'z-(--z-chrome)'])(
-		'allows %s',
-		(className) => {
-			expect(restricted('zIndex', className)).toBe(false);
-		}
-	);
-});
+		const diagnostics = result?.messages.map(({ line, ruleId, severity }) => ({
+			className: classes[line - 1],
+			ruleId,
+			severity
+		}));
+		expect(diagnostics).toEqual(
+			RESTRICTED_CLASSES.map((className) => ({ className, ruleId: restrictionRule, severity: 2 }))
+		);
+	}
+);

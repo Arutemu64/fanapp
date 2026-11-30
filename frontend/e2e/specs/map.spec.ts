@@ -14,23 +14,18 @@ test.describe('map', () => {
 		await expect(row).toHaveAttribute('aria-pressed', 'false');
 	});
 
-	test('switching floors swaps the plan and its list', async ({ page }) => {
-		await page.goto('/map');
-		await expect(page.getByRole('img', { name: 'Карта 1 этажа' })).toBeVisible();
-
-		await page.getByRole('radio', { name: '2 и 3 этажи' }).click();
-
-		await expect(page.getByRole('img', { name: 'Карта 2 и 3 этажа' })).toBeVisible();
-		await expect(page.getByRole('button', { name: /Just Dance/ })).toBeVisible();
-		await expect(page.getByRole('button', { name: /Женский туалет/ })).toHaveCount(0);
-	});
-
 	test('tapping a zone lights every zone with its number, and tapping again clears it', async ({
 		page
 	}) => {
 		await page.goto('/map');
+		await expect(page.getByRole('img', { name: 'Карта 1 этажа' })).toBeVisible();
+
 		await page.getByRole('radio', { name: '2 и 3 этажи' }).click();
 		const plan = page.getByRole('img', { name: 'Карта 2 и 3 этажа' });
+		await expect(plan).toBeVisible();
+		await expect(page.getByRole('button', { name: /Just Dance/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /Женский туалет/ })).toHaveCount(0);
+
 		const photoZones = plan.locator('[data-point="7"]');
 		await expect(photoZones).toHaveCount(4);
 

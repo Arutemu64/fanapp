@@ -14,25 +14,6 @@ function urlsOf(immutable: string[], assets: string[] = []): string[] {
 }
 
 describe('buildPrecacheManifest', () => {
-	it('precaches the hashed app shell', () => {
-		expect(
-			urlsOf([
-				'_app/immutable/entry/app.CF4D9Ccr.js',
-				'_app/immutable/assets/0.Cgo3sDEd.css',
-				'_app/immutable/assets/logo.Bx1c2d3e.svg',
-				'_app/immutable/assets/inter-cyrillic-wght-normal.DqGufNeO.woff2',
-				'_app/immutable/assets/zxing_reader.B7f3k2Qa.wasm'
-			])
-		).toEqual([
-			'_app/immutable/entry/app.CF4D9Ccr.js',
-			'_app/immutable/assets/0.Cgo3sDEd.css',
-			'_app/immutable/assets/logo.Bx1c2d3e.svg',
-			'_app/immutable/assets/inter-cyrillic-wght-normal.DqGufNeO.woff2',
-			'_app/immutable/assets/zxing_reader.B7f3k2Qa.wasm',
-			'200.html'
-		]);
-	});
-
 	it('leaves responsive image variants to the runtime cache', () => {
 		expect(
 			urlsOf([
@@ -82,16 +63,23 @@ describe('buildPrecacheManifest', () => {
 		]);
 	});
 
-	it('keys hashed files by URL and the rest by build version', () => {
+	it('precaches the hashed app shell by URL and unversioned files by build version', () => {
+		const hashedFiles = [
+			'_app/immutable/entry/app.CF4D9Ccr.js',
+			'_app/immutable/assets/0.Cgo3sDEd.css',
+			'_app/immutable/assets/logo.Bx1c2d3e.svg',
+			'_app/immutable/assets/inter-cyrillic-wght-normal.DqGufNeO.woff2',
+			'_app/immutable/assets/zxing_reader.B7f3k2Qa.wasm'
+		];
 		const entries = buildPrecacheManifest({
-			immutable: [{ path: '_app/immutable/entry/app.CF4D9Ccr.js' }],
+			immutable: hashedFiles.map((path) => ({ path })),
 			assets: [{ path: 'manifest.json' }],
 			fallbackPage: '200.html',
 			version: VERSION
 		});
 
 		expect(entries).toEqual([
-			{ url: '_app/immutable/entry/app.CF4D9Ccr.js', revision: null },
+			...hashedFiles.map((url) => ({ url, revision: null })),
 			{ url: 'manifest.json', revision: VERSION },
 			{ url: '200.html', revision: VERSION }
 		]);

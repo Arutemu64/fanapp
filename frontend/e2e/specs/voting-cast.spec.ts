@@ -39,30 +39,36 @@ function nomination(voted: boolean): GetVotingNominationOutput {
 
 test.describe('voting — casting a ballot', { tag: '@critical' }, () => {
 	test('holds the counted vote until the refetch lands', async ({ page, api }) => {
-		let release = () => {};
-		const released = new Promise<void>((resolve) => (release = resolve));
+		const refetch = Promise.withResolvers<undefined>();
+		let voted = false;
 		api.use(loggedInAs());
 		api.use({
 			'GET /voting/status': json(OPEN),
 			'GET /voting/nominations/best-cosplay': async () => {
-				const voted = api.countCalls('POST /voting/votes') > 0;
-				if (voted) await released;
+				if (voted) await refetch.promise;
 				return json(nomination(voted));
 			},
-			'POST /voting/votes': json<AddVoteOutput>({ vote_id: VOTE_ID }, 201)
+			'POST /voting/votes': (route) => {
+				const submitted: unknown = route.request().postDataJSON();
+				expect(submitted).toEqual({ participant_id: PARTICIPANT_ID });
+				voted = true;
+				return json<AddVoteOutput>({ vote_id: VOTE_ID }, 201);
+			}
 		});
 
 		await page.goto('/voting/best-cosplay');
 
 		const voteButton = page.getByRole('button', { name: 'Голосовать за Косплей на Аи-тян' });
 		const voteAnswered = page.waitForResponse('**/voting/votes');
-		await voteButton.click();
-		await voteAnswered;
+		try {
+			await voteButton.click();
+			await voteAnswered;
+			await expect(page.getByText('1 голос', { exact: true })).toBeVisible();
+			await expect(voteButton).toBeDisabled();
+		} finally {
+			refetch.resolve(undefined);
+		}
 
-		await expect(page.getByText('1 голос', { exact: true })).toBeVisible();
-		await expect(voteButton).toBeDisabled();
-
-		release();
 		await expect(page.getByText('Голос учтён')).toBeVisible();
 		await expect(page.getByText('Твой голос')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Отменить голос' })).toBeVisible();

@@ -23,6 +23,7 @@ Read the relevant guide and load the listed skills for the work at hand. Fanapp'
 - For **API contracts and DTOs**, use `api-and-interface-design`. [Fanapp API conventions](docs/api.md)
 - For **Svelte Query, cache persistence, service workers, and push**, follow the project guides. [Query and mutation patterns](docs/api.md) · [Offline guide](docs/offline.md)
 - For **tests**, use `python-testing-patterns` for Python, `vitest` for frontend unit tests, and `playwright-best-practices` for E2E. Locate UI elements by role and Russian name. [Testing guide](docs/testing.md)
+- For **test audits**, use `test-audit` with Fanapp's validation guidance. [Test audits](.agents/context/agent-tooling.md#test-audits)
 - For **auth, user input, and webhooks**, use `security-and-hardening`. [Backend guide](docs/backend.md)
 - For **Docker and deployment**, use `docker-expert`. [Dependencies](docs/dependencies.md) · [Deployment](docs/deployment.md)
 - For **docs and ADRs**, use `documentation-writer`. [ADR index](docs/adr/README.md)
