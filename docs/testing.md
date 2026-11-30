@@ -383,6 +383,18 @@ whether the logic can be lifted out and tested without one.
 The same judgement call as the backend applies: write a test when the change
 encodes a rule that can break silently, skip it for copy, styling and config.
 
+## Frontend unit coverage
+
+Run `just frontend-test-cov` to print coverage totals and generate a per-file
+HTML report at `frontend/coverage/index.html`. The report includes handwritten
+TypeScript in `src/lib/` and route helpers, including files the tests never
+import. It excludes declarations, generated code, test files and helpers,
+vendored UI, and SvelteKit route entry points.
+
+The frontend CI job publishes line and branch totals in its summary and uploads
+the detailed report as `frontend-unit-coverage`. Use it to find logic that needs
+stronger tests. Coverage has no minimum threshold. [ADR-0051](adr/0051-report-frontend-unit-coverage.md)
+
 ## Conventions
 
 1. **Colocate**: `foo.ts` is tested by `foo.test.ts` in the same folder, and

@@ -29,8 +29,9 @@ pinned exactly and Renovate auto-merging dev-tooling minors.
 We will use **Vitest** for frontend unit tests, scoped to plain-TypeScript
 modules under `frontend/src/`.
 
-- One dev dependency (`vitest`), pinned like every other; its Vite peer range
-  already covers the Vite 8 the app builds with.
+- Pin `vitest` as a dev dependency. Its Vite peer range already covers
+  the Vite 8 the app builds with. [ADR-0051](0051-report-frontend-unit-coverage.md)
+  adds the V8 coverage provider.
 - Config lives in the `test` block of `frontend/vite.config.ts`, which is what
   the Svelte testing docs and `sv add vitest` do. Tests therefore run through
   the SvelteKit plugin — that is what resolves `$lib`/`$app` and compiles runes,

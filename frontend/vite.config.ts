@@ -80,7 +80,21 @@ export default defineConfig((config) => {
 			restoreMocks: true,
 			unstubGlobals: true,
 			unstubEnvs: true,
-			fsModuleCache: true
+			fsModuleCache: true,
+			coverage: {
+				provider: 'v8',
+				include: ['src/lib/**/*.ts', 'src/routes/**/*.ts'],
+				exclude: [
+					'**/*.d.ts',
+					'**/*.test.ts',
+					'src/lib/api/generated/**',
+					'src/lib/components/ui/**',
+					'src/lib/paraglide/**',
+					'src/lib/testing/**',
+					'src/routes/**/+*.ts'
+				],
+				reporter: ['text-summary', 'json-summary', 'html']
+			}
 		},
 		resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
 		server: {

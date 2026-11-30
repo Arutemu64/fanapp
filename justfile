@@ -157,6 +157,10 @@ backend-check-migrations:
 frontend-test:
     cd frontend && pnpm test
 
+[group("tests")]
+frontend-test-cov:
+    cd frontend && pnpm test:coverage
+
 # Run Playwright against a production build with a mocked backend.
 [group("tests")]
 frontend-e2e:
