@@ -5,7 +5,7 @@ import type {
 	OAuthProvidersOutput
 } from '../../src/lib/api/generated/types.gen';
 
-import { expect, json, problem, test } from '../fixtures';
+import { expect, json, loggedInAs, problem, test } from '../fixtures';
 
 const CAPTCHA_CHALLENGE = {
 	parameters: {
@@ -27,6 +27,37 @@ async function openEmailStep(page: Page, url = '/login') {
 }
 
 test.describe('email login', { tag: '@critical' }, () => {
+	test('returns to the protected destination after a successful email code', async ({
+		page,
+		api
+	}) => {
+		const address = 'ann@example.com';
+		const otp = '123456';
+		api.use({
+			'POST /auth/request-login-code': { status: 204 },
+			'POST /auth/login-with-code': (route) => {
+				const submitted: unknown = route.request().postDataJSON();
+				expect(submitted).toEqual({ email: address, code: otp });
+				api.use(loggedInAs({ email: address }));
+				return { status: 204 };
+			}
+		});
+
+		await page.goto('/notifications');
+		await expect(page).toHaveURL('/login?next=%2Fnotifications');
+		await page.getByRole('button', { name: 'Войти по почте' }).click();
+		const email = page.getByLabel('Почта');
+		await email.fill(address);
+		await email.press('Enter');
+
+		const code = page.getByLabel('Код подтверждения');
+		await expect(code).toBeFocused();
+		await code.pressSequentially(otp);
+
+		await expect(page).toHaveURL('/notifications');
+		await expect(page.getByRole('heading', { name: 'Уведомления' })).toBeVisible();
+	});
+
 	test('fits all code digits at a larger browser font size', async ({
 		page,
 		context,

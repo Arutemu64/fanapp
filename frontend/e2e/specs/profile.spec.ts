@@ -123,19 +123,27 @@ test.describe('profile hub', () => {
 		await expect(dialog).toBeHidden();
 	});
 
-	test('links an organizer to the toolbox and keeps the tab lit there', async ({ page, api }) => {
-		api.use(organizer());
-		await page.goto('/profile');
+	test(
+		'opens the toolbox from the organizer profile and keeps its tab selected',
+		{ tag: '@critical' },
+		async ({ page, api }) => {
+			api.use(organizer());
+			await page.goto('/profile');
 
-		await page.getByRole('main').getByRole('link', { name: 'Инструменты' }).click();
-		await expect(page).toHaveURL('/tools');
+			const main = page.getByRole('main');
+			await main.getByRole('link', { name: 'Инструменты' }).click();
+			await expect(page).toHaveURL('/tools');
+			await expect(main.getByText('Инструменты для работы на фестивале.')).toBeVisible();
+			await expect(main.getByRole('link', { name: 'Пользователи' })).toBeVisible();
+			await expect(main.getByRole('link', { name: 'Синхронизация' })).toBeVisible();
 
-		const nav = page.getByRole('navigation', { name: 'Разделы' });
-		await expect(nav.getByRole('link', { name: 'Профиль' })).toHaveAttribute(
-			'aria-current',
-			'location'
-		);
-	});
+			const nav = page.getByRole('navigation', { name: 'Разделы' });
+			await expect(nav.getByRole('link', { name: 'Профиль' })).toHaveAttribute(
+				'aria-current',
+				'location'
+			);
+		}
+	);
 
 	test('opens a settings page behind the hub with a way back', async ({ page, api }) => {
 		api.use(loggedInAs());

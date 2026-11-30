@@ -7,7 +7,7 @@ const PALETTE_HUES =
 const COLOR_UTILITIES =
 	'text|bg|border(?:-[trblxyse])?|ring|ring-offset|fill|stroke|from|via|to|outline|decoration|divide|placeholder|caret|accent|shadow';
 
-export const RESTRICTION_GROUPS = {
+const RESTRICTION_GROUPS = {
 	type: [
 		{
 			pattern: `${VARIANTS}(?:sm|md|lg|xl|2xl|@[a-z0-9]+|min-\\[[^\\]]+\\]|max-[a-z0-9-]+):(?:.*:)?text-(?:[23]?xs|sm|base|lg|[2-9]?xl|headline|section|body)${MODIFIER}`,
