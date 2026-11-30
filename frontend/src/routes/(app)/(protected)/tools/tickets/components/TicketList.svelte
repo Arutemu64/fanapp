@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { createInfiniteQuery, keepPreviousData } from '@tanstack/svelte-query';
+	import { onDestroy } from 'svelte';
 
 	import type { ListTicketsData } from '#lib/api/generated/index.js';
 
@@ -13,6 +14,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { reachability } from '#lib/services/reachability.js';
+	import { createDebounce } from '#lib/utils/debounce.js';
 	import { queryView } from '#lib/utils/queryView.js';
 	import { getRoleLabel } from '#lib/utils/users.js';
 
@@ -52,15 +54,15 @@
 		})
 	);
 
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	const searchWrite = createDebounce(300);
+	onDestroy(searchWrite.cancel);
 
 	function onSearchInput() {
-		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => (search = searchValue.trim()), 300);
+		searchWrite.schedule(() => (search = searchValue.trim()));
 	}
 
 	function clearSearch() {
-		clearTimeout(searchTimer);
+		searchWrite.cancel();
 		searchValue = '';
 		search = '';
 	}

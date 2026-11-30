@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { createInfiniteQuery, keepPreviousData } from '@tanstack/svelte-query';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 
 	import type { ListUsersData } from '#lib/api/generated/index.js';
 
@@ -19,6 +19,7 @@
 	import { USER_ROLES, USERS_PAGE_SIZE } from '#lib/constants/users.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { reachability } from '#lib/services/reachability.js';
+	import { createDebounce } from '#lib/utils/debounce.js';
 	import { queryView } from '#lib/utils/queryView.js';
 	import { getRoleLabel } from '#lib/utils/users.js';
 
@@ -64,21 +65,24 @@
 		});
 	}
 
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	const searchWrite = createDebounce(300);
+	onDestroy(searchWrite.cancel);
+	beforeNavigate(({ to }) => {
+		if (to?.route.id !== page.route.id) searchWrite.cancel();
+	});
 
 	function onSearchInput(value: string) {
-		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => applyFilters({ ...filters, search: value }), 300);
+		searchWrite.schedule(() => applyFilters({ ...filters, search: value }));
 	}
 
 	function clearSearch() {
-		clearTimeout(searchTimer);
+		searchWrite.cancel();
 		searchValue = '';
 		applyFilters({ ...filters, search: '' });
 	}
 
 	function resetFilters() {
-		clearTimeout(searchTimer);
+		searchWrite.cancel();
 		searchValue = '';
 		applyFilters({ search: '', role: null, hasTicket: null });
 	}
