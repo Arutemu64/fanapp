@@ -41,6 +41,12 @@ Matt Pocock's engineering and productivity skills are installed in the shared `.
 - In `antislop` (R-25) and `antislop-human` (`SKILL.md` and `contrast-check.py`), use the WCAG large-text threshold of 24px, or about 18.66px bold. [W3C, Understanding 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum)
 - `antislop-human/references/A11Y-PATTERNS.md`: the fallback focus trap filters disabled, hidden, inert and non-tabbable controls on each Tab keypress, and handles dialogs with no tab stops.
 
+## Test audits
+
+Use Fanapp's test commands and CI workflow when applying the `test-audit` skill in this checkout. [Testing guide](../../docs/testing.md) · [CI workflow](../../.github/workflows/ci.yml)
+
+The skill's writing guide and proof policy live outside the installed folder. Read them upstream. [Writing tests](https://github.com/openclaw/openclaw/blob/main/docs/help/testing/writing-tests.md) · [Proof policy](https://github.com/openclaw/openclaw/blob/main/.agents/skills/openclaw-testing/SKILL.md#proof-policy) · [MIT license](../skills/LICENSE-openclaw)
+
 ## CodeGraph
 
 CodeGraph is opt-in. Check that the local index and tools are available before using it. The tracked `.codegraph/.gitignore` reserves the directory for local index files.

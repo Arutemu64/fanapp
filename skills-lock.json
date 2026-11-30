@@ -344,6 +344,15 @@
       "computedHash": "31bb3eed09dd2787e290e933def99fbf7d65044a29119c224af47c01404ab228",
       "installMode": "copy"
     },
+    "test-audit": {
+      "source": "openclaw/openclaw",
+      "ref": "6a8dff446563455399e0387731c07965b34f5b61",
+      "commit": "6a8dff446563455399e0387731c07965b34f5b61",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/test-audit/SKILL.md",
+      "computedHash": "eddf859d77bc36219cfffb49ffb7f36fd7edc98a07f8c00530671bee9b8e0625",
+      "installMode": "copy"
+    },
     "to-questionnaire": {
       "source": "mattpocock/skills",
       "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a",
