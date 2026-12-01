@@ -29,16 +29,20 @@ def _command(headers: dict[str, str]) -> Any:  # noqa: ANN401
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("tracing")
-async def test_consumer_continues_the_producer_trace() -> None:
+@pytest.mark.parametrize("sampled", ["0", "1"])
+async def test_consumer_continues_the_producer_trace(sampled: str) -> None:
     seen: list[str] = []
 
     async def handler(_msg: object) -> None:
         seen.append(sentry_sdk.get_traceparent() or "")
 
-    await _middleware().consume_scope(handler, _message({"sentry-trace": _PARENT}))
+    producer = f"{_PARENT[:-1]}{sampled}"
+    with sentry_sdk.start_span(name="unrelated trace", parent_span=None):
+        await _middleware().consume_scope(handler, _message({"sentry-trace": producer}))
 
     [traceparent] = seen
     assert traceparent.startswith(_TRACE_ID)
+    assert traceparent.endswith(f"-{sampled}")
 
 
 @pytest.mark.asyncio
@@ -48,10 +52,10 @@ async def test_publish_inside_a_trace_stamps_its_headers() -> None:
 
     async def send(_cmd: object) -> None: ...
 
-    with sentry_sdk.start_transaction(name="request") as transaction:
+    with sentry_sdk.start_span(name="request", parent_span=None) as span:
         await _middleware().publish_scope(send, cmd)
 
-    assert cmd.headers["sentry-trace"].startswith(transaction.trace_id)
+    assert cmd.headers["sentry-trace"].startswith(span.trace_id)
 
 
 @pytest.mark.asyncio
@@ -61,7 +65,7 @@ async def test_publish_keeps_trace_headers_the_relay_forwarded() -> None:
 
     async def send(_cmd: object) -> None: ...
 
-    with sentry_sdk.start_transaction(name="relay"):
+    with sentry_sdk.start_span(name="relay", parent_span=None):
         await _middleware().publish_scope(send, cmd)
 
     assert cmd.headers["sentry-trace"] == _PARENT

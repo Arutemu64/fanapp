@@ -196,7 +196,7 @@ async def test_relay_forwards_the_trace_of_the_request_that_wrote_the_event(
     uow = await dishka_request.get(UnitOfWork)
     aggregate = AggregateRoot()
     aggregate.record_event(_TracedEvent())
-    with sentry_sdk.start_transaction(name="POST /request") as transaction:
+    with sentry_sdk.start_span(name="POST /request", parent_span=None) as span:
         uow.register(aggregate)
         await uow.commit()
 
@@ -206,4 +206,4 @@ async def test_relay_forwards_the_trace_of_the_request_that_wrote_the_event(
 
     [trace_headers] = events_broker.published_trace_headers
     assert trace_headers is not None
-    assert trace_headers["sentry-trace"].startswith(transaction.trace_id)
+    assert trace_headers["sentry-trace"].startswith(span.trace_id)

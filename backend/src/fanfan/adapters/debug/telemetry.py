@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -6,8 +7,9 @@ import sentry_sdk
 from sentry_sdk.integrations.asyncio import AsyncioIntegration
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.httpx2 import Httpx2Integration
+from sentry_sdk.integrations.logging import LoggingIntegration
 from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
-from sentry_sdk.types import Event
+from sentry_sdk.types import Event, SpanJSON
 
 from fanfan.adapters.debug.redaction import redact_secret_paths
 
@@ -58,6 +60,9 @@ def _scrub_sensitive_data(event: Event) -> Event:
     url = request.get("url")
     if isinstance(url, str):
         request["url"] = redact_secret_paths(url)
+    transaction = event.get("transaction")
+    if isinstance(transaction, str):
+        event["transaction"] = redact_secret_paths(transaction)
 
     if event.get("request", {}).get("headers"):
         headers = cast("dict[str, str]", event["request"]["headers"])
@@ -66,14 +71,22 @@ def _scrub_sensitive_data(event: Event) -> Event:
             if key.lower() in sensitive:
                 headers[key] = "[Filtered]"
 
-    if event.get("user"):
-        user = event["user"]
-        allowed_keys = {"id", "username"}
-        for key in list(user.keys()):
-            if key not in allowed_keys:
-                del user[key]
+    user = event.get("user") or {}
+    for key in user.keys() - {"id", "username"}:
+        del user[key]
 
     return event
+
+
+def _scrub_span(span: SpanJSON, _hint: dict[str, Any]) -> SpanJSON:
+    # ASGI can use the raw request URL as the span name before routing.
+    span["name"] = redact_secret_paths(span["name"])
+    attributes = span.get("attributes", {})
+    for key in ("sentry.segment.name", "url.full", "url.path"):
+        value = attributes.get(key)
+        if isinstance(value, str):
+            attributes[key] = redact_secret_paths(value)
+    return span
 
 
 def setup_telemetry(  # noqa: PLR0913, PLR0917
@@ -91,19 +104,49 @@ def setup_telemetry(  # noqa: PLR0913, PLR0917
             environment=environment,
             release=release,
             traces_sample_rate=traces_sample_rate,
-            profiles_sample_rate=profiles_sample_rate,
-            enable_logs=False,
-            send_default_pii=False,
+            profile_session_sample_rate=profiles_sample_rate,
+            profile_lifecycle="trace",
+            attach_stacktrace=False,
+            data_collection={
+                "user_info": False,
+                "http_bodies": [],
+                "graphql": {"document": False, "variables": False},
+                "gen_ai": {"inputs": False, "outputs": False},
+                "mcp": {"inputs": False, "outputs": False},
+                "database_query_data": False,
+                "queues": False,
+                "stack_frame_variables": {"mode": "denylist"},
+                "http_headers": {
+                    "request": {
+                        "mode": "denylist",
+                        "terms": [
+                            "cookie",
+                            "forwarded",
+                            "-ip",
+                            "remote-",
+                            "via",
+                            "-user",
+                        ],
+                    },
+                },
+                "cookies": {"mode": "off"},
+                "url_query_params": {
+                    "mode": "denylist",
+                    "terms": ["forwarded", "-ip", "remote-", "via", "-user"],
+                },
+            },
             before_send=lambda event, hint: _drop_expected_errors(
                 event, hint, is_expected_error
             ),
-            # Sampled transactions carry the request URL too.
-            before_send_transaction=lambda event, _hint: _scrub_sensitive_data(event),
+            before_send_span=_scrub_span,
             integrations=[
                 AsyncioIntegration(),
                 FastApiIntegration(failed_request_status_codes={*range(500, 600)}),
                 SqlalchemyIntegration(),
                 Httpx2Integration(),
+                LoggingIntegration(
+                    level=None, event_level=logging.ERROR, breadcrumb_level=logging.INFO
+                ),
             ],
         )
         sentry_sdk.set_tag("service", service_name)
