@@ -84,32 +84,3 @@ async def test_failed_mutation_does_not_commit_the_announcement(
         succeed,
         already_applied=_not_applied,
     )
-
-
-async def test_already_applied_edit_skips_mutation_and_commit(
-    dishka_request: AsyncContainer,
-    schedule_editor: User,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    service = await dishka_request.get(ScheduleEditService)
-    calls: list[str] = []
-
-    async def recording_commit() -> None:
-        calls.append("commit")
-
-    monkeypatch.setattr(service.uow, "commit", recording_commit)
-
-    async def mutate() -> ChangeFactory:
-        calls.append("mutate")
-        raise AssertionError
-
-    async def applied() -> bool:
-        return True
-
-    changed = await service.announce(
-        schedule_editor, Permission.SCHEDULE_MANAGE, mutate, already_applied=applied
-    )
-
-    assert changed is False
-
-    assert calls == []

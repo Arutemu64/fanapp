@@ -35,7 +35,8 @@ async def test_insert_trigger_wakes_the_listener(dishka: AsyncContainer) -> None
     writer = await _raw_connect(config)
     row_id = uuid7()
     try:
-        await asyncio.sleep(0.3)
+        # Consume the wake-up emitted when LISTEN is ready.
+        await asyncio.wait_for(signal.wait(5), timeout=2)
         signal.arm()
 
         await writer.execute(
