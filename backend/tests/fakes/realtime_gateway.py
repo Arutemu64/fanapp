@@ -1,4 +1,5 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import asynccontextmanager
 from typing import override
 
 from fanfan.application.dto.realtime import SSEMessage
@@ -21,11 +22,12 @@ class FakeRealtimeGateway(RealtimeGateway):
         self.published.append((user_id, message))
 
     @override
-    def subscribe(
+    @asynccontextmanager
+    async def subscribe(
         self,
         user_id: UserId | None = None,
-    ) -> AsyncIterator[SSEMessage]:
-        return self._empty_stream()
+    ) -> AsyncGenerator[AsyncIterator[SSEMessage]]:
+        yield self._empty_stream()
 
     async def _empty_stream(self) -> AsyncIterator[SSEMessage]:
         return

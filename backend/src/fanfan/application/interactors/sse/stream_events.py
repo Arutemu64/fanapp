@@ -21,24 +21,21 @@ class StreamEvents:
 
     async def __call__(self) -> AsyncGenerator[SSEMessage]:
         user_id = await self.current_user_provider.get_user_id()
-        connection_id = uuid4().hex
+        async with self.realtime_gateway.subscribe(user_id=user_id) as messages:
+            connection_id = uuid4().hex
+            authenticated = user_id is not None
+            logger.info(
+                "SSE handshake sent",
+                extra={"connection_id": connection_id, "authenticated": authenticated},
+            )
+            yield SSEMessage(
+                event_name=SSEEventName.CONNECTION_ESTABLISHED,
+                data={
+                    "server_time": datetime.now(UTC).isoformat(),
+                    "authenticated": authenticated,
+                    "connection_id": connection_id,
+                },
+            )
 
-        handshake = SSEMessage(
-            event_name=SSEEventName.CONNECTION_ESTABLISHED,
-            data={
-                "server_time": datetime.now(UTC).isoformat(),
-                "authenticated": user_id is not None,
-                "connection_id": connection_id,
-            },
-        )
-        logger.info(
-            "SSE handshake sent",
-            extra={
-                "connection_id": connection_id,
-                "authenticated": user_id is not None,
-            },
-        )
-        yield handshake
-
-        async for message in self.realtime_gateway.subscribe(user_id=user_id):
-            yield message
+            async for message in messages:
+                yield message

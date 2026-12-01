@@ -1,10 +1,12 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import aclosing, asynccontextmanager
 from typing import override
 
 from nats.aio.msg import Msg
 from nats.aio.subscription import Subscription
+from nats.errors import ConnectionReconnectingError
 from pydantic import TypeAdapter
 
 from fanfan.adapters.nats.factory import NATSClient
@@ -77,42 +79,42 @@ class NatsRealtimeGateway(RealtimeGateway):
             )
 
     @override
-    def subscribe(self, user_id: UserId | None = None) -> AsyncIterator[SSEMessage]:
-        async def iterator() -> AsyncIterator[SSEMessage]:
-            queue: asyncio.Queue[SSEMessage] = asyncio.Queue(maxsize=SSE_QUEUE_MAXSIZE)
+    @asynccontextmanager
+    async def subscribe(
+        self, user_id: UserId | None = None
+    ) -> AsyncGenerator[AsyncIterator[SSEMessage]]:
+        queue: asyncio.Queue[SSEMessage] = asyncio.Queue(maxsize=SSE_QUEUE_MAXSIZE)
 
-            async def user_handler(msg: Msg) -> None:
-                _offer(queue, _decode(msg), user_id=user_id)
+        async def user_handler(msg: Msg) -> None:
+            _offer(queue, _decode(msg), user_id=user_id)
 
-            await self._ensure_broadcast_subscription()
-            self._broadcast_queues[queue] = user_id
-            user_subscription: Subscription | None = None
-            try:
-                if user_id:
-                    user_subscription = await self.nc.subscribe(
-                        f"sse.user.{user_id}.*", cb=user_handler
-                    )
+        async def messages() -> AsyncGenerator[SSEMessage]:
+            while True:
+                yield await queue.get()
 
-                logger.info(
-                    "Realtime subscriptions attached",
-                    extra={
-                        "authenticated": user_id is not None,
-                        "user_id": str(user_id) if user_id else None,
-                    },
+        await self._ensure_broadcast_subscription()
+        self._broadcast_queues[queue] = user_id
+        user_subscription: Subscription | None = None
+        log_context = {
+            "authenticated": user_id is not None,
+            "user_id": str(user_id) if user_id else None,
+        }
+        try:
+            if user_id is not None:
+                user_subscription = await self.nc.subscribe(
+                    f"sse.user.{user_id}.*", cb=user_handler
                 )
 
-                while True:
-                    yield await queue.get()
-            finally:
-                self._broadcast_queues.pop(queue, None)
-                if user_subscription is not None:
-                    await user_subscription.unsubscribe()
-                logger.info(
-                    "Realtime subscriptions closed",
-                    extra={
-                        "authenticated": user_id is not None,
-                        "user_id": str(user_id) if user_id else None,
-                    },
-                )
+            await self.nc.flush()
+            # nats.py can return from flush without a PONG during reconnect.
+            if self.nc.is_reconnecting:
+                raise ConnectionReconnectingError
 
-        return iterator()
+            logger.info("Realtime subscriptions attached", extra=log_context)
+            async with aclosing(messages()) as stream:
+                yield stream
+        finally:
+            self._broadcast_queues.pop(queue, None)
+            if user_subscription is not None:
+                await user_subscription.unsubscribe()
+            logger.info("Realtime subscriptions closed", extra=log_context)
