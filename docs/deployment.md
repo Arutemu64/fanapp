@@ -351,6 +351,9 @@ profile sample rates (`DEBUG__SENTRY_TRACES_SAMPLE_RATE` → `1.0`,
 The bounded burst makes 100% sampling cheap, and the off-season default keeps the
 sink quiet the rest of the year.
 
+The backend profile rate samples continuous profiling sessions. Sampled sessions
+collect profiles while a trace is active.
+
 ## Backups and restore
 
 The `pgbackup` service (`ops` profile, in

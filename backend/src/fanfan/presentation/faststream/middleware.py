@@ -5,7 +5,6 @@ from typing import override
 import sentry_sdk
 from faststream import BaseMiddleware
 from nats.aio.msg import Msg
-from sentry_sdk.tracing import Span, TransactionSource
 
 from fanfan.adapters.debug.tracing import current_trace_headers
 
@@ -14,6 +13,7 @@ if typing.TYPE_CHECKING:
 
     from faststream.message import StreamMessage
     from faststream.response import PublishCommand
+    from sentry_sdk.traces import Span
 
 _PUBLISH_OP = "queue.publish"
 _PROCESS_OP = "queue.process"
@@ -37,8 +37,13 @@ class SentryMiddleware(BaseMiddleware):
     ) -> typing.Any:
         if sentry_sdk.get_current_span() is None:
             return await call_next(cmd)
-        with sentry_sdk.start_span(op=_PUBLISH_OP, name=cmd.destination) as span:
-            span.set_data("messaging.destination.name", cmd.destination)
+        with sentry_sdk.start_span(
+            name=cmd.destination,
+            attributes={
+                "sentry.op": _PUBLISH_OP,
+                "messaging.destination.name": cmd.destination,
+            },
+        ):
             for name, value in current_trace_headers().items():
                 cmd.headers.setdefault(name, value)
             return await call_next(cmd)
@@ -52,17 +57,12 @@ class SentryMiddleware(BaseMiddleware):
         msg: StreamMessage[typing.Any],
     ) -> typing.Any:
         with sentry_sdk.isolation_scope():
-            name = _consumer_name(msg)
-            transaction = sentry_sdk.continue_trace(
-                dict(msg.headers),
-                op=_PROCESS_OP,
-                name=name,
-                source=TransactionSource.TASK,
-            )
-            with (
-                sentry_sdk.start_transaction(transaction),
-                sentry_sdk.start_span(op=_PROCESS_OP, name=name) as span,
-            ):
+            sentry_sdk.continue_trace(dict(msg.headers))
+            with sentry_sdk.start_span(
+                name=_consumer_name(msg),
+                attributes={"sentry.op": _PROCESS_OP},
+                parent_span=None,
+            ) as span:
                 _describe_message(span, msg)
                 try:
                     return await call_next(msg)
@@ -96,12 +96,14 @@ def _describe_message(span: Span, msg: StreamMessage[typing.Any]) -> None:
     raw = msg.raw_message
     if not isinstance(raw, Msg):
         return
-    span.set_data("messaging.message.id", msg.message_id)
-    span.set_data("messaging.destination.name", raw.subject)
-    span.set_data("messaging.message.body.size", len(raw.data))
+    span.set_attribute("messaging.message.id", msg.message_id)
+    span.set_attribute("messaging.destination.name", raw.subject)
+    span.set_attribute("messaging.message.body.size", len(raw.data))
     if not raw.reply.startswith("$JS.ACK."):
         return
     metadata = raw.metadata
-    span.set_data("messaging.message.retry.count", metadata.num_delivered - 1)
+    span.set_attribute("messaging.message.retry.count", metadata.num_delivered - 1)
     stored_at = metadata.timestamp.timestamp()
-    span.set_data("messaging.message.receive.latency", (time.time() - stored_at) * 1000)
+    span.set_attribute(
+        "messaging.message.receive.latency", (time.time() - stored_at) * 1000
+    )
