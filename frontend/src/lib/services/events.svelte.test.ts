@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/sveltekit';
-import { QueryClient } from '@tanstack/svelte-query';
+import { QueryClient, QueryObserver } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NotificationDto } from '#lib/api/generated/index.js';
@@ -242,22 +242,42 @@ describe('EventsClient', () => {
 		expect(source.closed).toBe(true);
 	});
 
-	it('invalidates cached queries once, only after the replacement stream handshakes', () => {
-		const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
-		queryClient.setQueryData(['schedule'], []);
-		start();
-		const source = currentSource();
-		source.establish();
-		source.onerror?.();
-		vi.advanceTimersByTime(500);
-		const replacement = currentSource();
-		replacement.onopen?.();
-		expect(queryClient.getQueryState(['schedule'])?.isInvalidated).toBe(false);
+	it('catches up once after a silent stream reconnects while HTTP is healthy', async () => {
+		const scheduleKey = ['schedule'];
+		const notificationsKey = ['notifications'];
+		const fetchSchedule = vi.fn(() => Promise.resolve('После перерыва'));
+		queryClient.setQueryData(scheduleKey, 'До перерыва');
+		queryClient.setQueryData(notificationsKey, []);
+		const schedule = new QueryObserver(queryClient, {
+			queryKey: scheduleKey,
+			queryFn: fetchSchedule,
+			staleTime: Infinity
+		});
+		const unsubscribe = schedule.subscribe(() => {});
 
-		replacement.handshake();
-		replacement.handshake();
-		expect(queryClient.getQueryState(['schedule'])?.isInvalidated).toBe(true);
-		expect(invalidateQueries).toHaveBeenCalledOnce();
+		try {
+			start();
+			currentSource().establish();
+			await vi.advanceTimersByTimeAsync(45_500);
+			expect(isReachable()).toBe(true);
+			expect(FakeEventSource.instances).toHaveLength(2);
+
+			const replacement = currentSource();
+			replacement.onopen?.();
+			expect(schedule.getCurrentResult().data).toBe('До перерыва');
+			expect(queryClient.getQueryState(notificationsKey)?.isInvalidated).toBe(false);
+
+			replacement.handshake();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(schedule.getCurrentResult().data).toBe('После перерыва');
+			expect(queryClient.getQueryState(notificationsKey)?.isInvalidated).toBe(true);
+
+			replacement.handshake();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(fetchSchedule).toHaveBeenCalledOnce();
+		} finally {
+			unsubscribe();
+		}
 	});
 
 	it('retries immediately when backend reachability recovers during backoff', () => {
