@@ -1,6 +1,4 @@
 <script lang="ts">
-	import type { PWAInstallElement } from '@khmyznikov/pwa-install';
-
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import * as Sentry from '@sentry/sveltekit';
 
@@ -206,7 +204,7 @@
 <Toaster />
 
 <pwa-install
-	{@attach (node: Element) => pwa.attach(node as PWAInstallElement)}
+	{@attach (node: Element) => pwa.attach(node)}
 	manual-chrome
 	manual-apple
 	manifest-url="/manifest.json"
