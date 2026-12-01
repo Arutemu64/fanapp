@@ -4,14 +4,18 @@ import { PUBLIC_API_URL } from '$app/env/public';
 import * as Sentry from '@sentry/sveltekit';
 import { createContext } from 'svelte';
 
-import type { NotificationDto, SseEventName } from '#lib/api/generated/index.js';
-
 import {
 	isReachable,
 	markReachable,
 	onReachableChange,
 	probeReachability
 } from '#lib/services/reachability.js';
+
+import type { SSEEventName, SSEHandler } from './eventsPayloads.js';
+
+import { ALL_SSE_EVENTS, INVALID_PAYLOAD, readEventPayload } from './eventsPayloads.js';
+
+export type { SSEEventName, SSEHandler } from './eventsPayloads.js';
 
 const [getEvents, setEvents] = createContext<EventsClient>();
 
@@ -24,57 +28,9 @@ const HEARTBEAT_TIMEOUT_MS = 45000;
 const STALE_ON_RESUME_MS = 30000;
 const HIDDEN_PAUSE_GRACE_MS = 60000;
 
-interface EventsHandshakePayload {
-	server_time: string;
-	authenticated: boolean;
-	connection_id: string;
-}
-
-interface SyncRunUpdatedPayload {
-	source: string;
-	status: string;
-}
-
-// Keys must equal the generated SseEventName union: a new backend event fails
-// here until it has a payload type, and a removed one fails as an extra key.
-type EventPayloads<
-	T extends Record<SseEventName, unknown> & Record<Exclude<keyof T, SseEventName>, never>
-> = T;
-
-type SSEEventMap = EventPayloads<{
-	connection_established: EventsHandshakePayload;
-	schedule_updated: undefined;
-	notification_created: NotificationDto;
-	sync_run_updated: SyncRunUpdatedPayload;
-	config_updated: undefined;
-	ping: undefined;
-}>;
-
-export type SSEEventName = SseEventName;
-
-const ALL_SSE_EVENTS = Object.keys({
-	connection_established: true,
-	schedule_updated: true,
-	notification_created: true,
-	sync_run_updated: true,
-	config_updated: true,
-	ping: true
-} satisfies Record<SSEEventName, true>) as SSEEventName[];
-export type SSEHandler<K extends SSEEventName> = (data: SSEEventMap[K]) => void;
-
 interface RegisteredListener {
 	handler: unknown;
 	wrapper: EventListener;
-}
-
-function parseEventData(raw: unknown): unknown {
-	if (typeof raw !== 'string' || raw.length === 0) return undefined;
-	try {
-		return JSON.parse(raw);
-	} catch {
-		console.warn('SSE event payload is not valid JSON', raw);
-		return raw;
-	}
 }
 
 export class EventsClient {
@@ -84,6 +40,7 @@ export class EventsClient {
 	#watchdogId: ReturnType<typeof setTimeout> | null = null;
 	#visibilityTimerId: ReturnType<typeof setTimeout> | null = null;
 	#lastEventAt = 0;
+	#handshakeReceived = false;
 	#needsCatchUp = false;
 	readonly #queryClient: QueryClient;
 	#pausedForVisibility = false;
@@ -100,6 +57,7 @@ export class EventsClient {
 		window.addEventListener('online', this.#handleOnline);
 		document.addEventListener('visibilitychange', this.#handleVisibilityChange);
 		this.#unsubscribeReachable = onReachableChange(this.#handleReachableChange);
+		this.#handleVisibilityChange();
 		this.#connect();
 	}
 
@@ -112,8 +70,8 @@ export class EventsClient {
 		if (handlers.some((registered) => registered.handler === handler)) return;
 
 		const wrapper: EventListener = (domEvent) => {
-			const data = parseEventData(domEvent instanceof MessageEvent ? domEvent.data : undefined);
-			(handler as (payload: unknown) => void)(data);
+			const data = readEventPayload(event, domEvent);
+			if (data !== INVALID_PAYLOAD) handler(data);
 		};
 
 		handlers.push({ handler, wrapper });
@@ -159,11 +117,12 @@ export class EventsClient {
 		if (this.#destroyed || this.#source) return;
 		this.#clearDialTimer();
 
-		if (!navigator.onLine) return;
+		if (this.#pausedForVisibility || !navigator.onLine) return;
 
 		const source = new EventSource(`${PUBLIC_API_URL}/events`, { withCredentials: true });
 		this.#source = source;
 		this.#lastEventAt = Date.now();
+		this.#handshakeReceived = false;
 		this.#armWatchdog(DIAL_TIMEOUT_MS, 'dial_timeout');
 
 		source.onopen = () => {
@@ -188,7 +147,6 @@ export class EventsClient {
 
 	#resume() {
 		this.#closeSource();
-		this.#needsCatchUp = true;
 		this.#reconnectAttempts = 0;
 		this.#connect();
 	}
@@ -196,14 +154,15 @@ export class EventsClient {
 	#suspend() {
 		this.#closeSource();
 		this.#clearDialTimer();
-		this.#needsCatchUp = true;
 	}
 
 	readonly #handleOffline = () => {
+		this.#needsCatchUp = true;
 		this.#suspend();
 	};
 
 	readonly #handleOnline = () => {
+		this.#needsCatchUp = true;
 		if (!this.#pausedForVisibility) this.#resume();
 	};
 
@@ -222,19 +181,24 @@ export class EventsClient {
 		if (this.#pausedForVisibility) {
 			this.#pausedForVisibility = false;
 			this.#resume();
-			this.#needsCatchUp = false;
 			return;
 		}
 
 		const silentForMs = Date.now() - this.#lastEventAt;
-		if (this.#source && silentForMs > STALE_ON_RESUME_MS) this.#resume();
+		if (this.#source && silentForMs > STALE_ON_RESUME_MS) {
+			this.#needsCatchUp = true;
+			this.#resume();
+		}
 	};
 
 	readonly #handleReachableChange = () => {
-		if (isReachable() && this.#dialTimerId !== null) this.#resume();
+		if (isReachable() && this.#dialTimerId !== null && this.#reconnectAttempts > 0) this.#resume();
 	};
 
-	readonly #handleHandshake = () => {
+	readonly #handleHandshake = (event: Event) => {
+		if (this.#handshakeReceived) return;
+		if (readEventPayload('connection_established', event) === INVALID_PAYLOAD) return;
+		this.#handshakeReceived = true;
 		markReachable(true);
 		this.#reconnectAttempts = 0;
 		this.#failureReported = false;
@@ -251,6 +215,7 @@ export class EventsClient {
 	};
 
 	readonly #handleAnyEvent = () => {
+		if (!this.#handshakeReceived) return;
 		this.#lastEventAt = Date.now();
 		this.#armWatchdog(HEARTBEAT_TIMEOUT_MS, 'heartbeat_silence');
 	};

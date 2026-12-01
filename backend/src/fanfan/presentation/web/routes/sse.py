@@ -35,8 +35,9 @@ async def _stream_with_heartbeat(
 
     async def pump() -> None:
         try:
-            async for message in source:
-                await queue.put(message)
+            async with contextlib.aclosing(source):
+                async for message in source:
+                    await queue.put(message)
         finally:
             queue.put_nowait(None)
 
