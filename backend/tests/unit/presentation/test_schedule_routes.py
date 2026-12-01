@@ -25,20 +25,33 @@ def _client() -> TestClient:
 
 
 @pytest.mark.parametrize(
-    "body",
+    ("body", "error_location"),
     [
-        {},
-        {"is_skipped": None},
-        {"is_skipped": True, "place_after_entry_id": None},
-        {"place_after_entry_id": None, "is_skippped": True},
+        ({}, ["body"]),
+        ({"is_skipped": None}, ["body", "is_skipped"]),
+        ({"is_skipped": True, "place_after_entry_id": None}, ["body"]),
+        (
+            {
+                "is_skipped": True,
+                "place_after_entry_id": "01890a5d-ac96-774b-bcce-b302099a8058",
+            },
+            ["body"],
+        ),
+        (
+            {"place_after_entry_id": None, "is_skippped": True},
+            ["body", "is_skippped"],
+        ),
     ],
 )
-def test_event_update_takes_exactly_one_change(body: dict[str, object]) -> None:
+def test_event_update_rejects_invalid_changes(
+    body: dict[str, object], error_location: list[str]
+) -> None:
     event_id = "01890a5d-ac96-774b-bcce-b302099a8057"
 
     response = _client().patch(f"/schedule/{event_id}", json=body)
 
     assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == error_location
 
 
 def test_move_has_no_route_of_its_own() -> None:

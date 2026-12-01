@@ -5,6 +5,7 @@ import pytest
 from dishka import AsyncContainer
 
 from fanfan.application.ports.gateways.mailings import MailingGateway
+from fanfan.application.ports.gateways.notifications import NotificationGateway
 from fanfan.application.ports.gateways.users import UserGateway
 from fanfan.application.ports.uow import UnitOfWork
 from fanfan.application.services import notification_fan_out
@@ -99,6 +100,7 @@ async def test_fan_out_of_a_cancelled_mailing_stores_nothing(
 ) -> None:
     fan_out = await dishka_request.get(NotificationFanOut)
     mailing_gateway = await dishka_request.get(MailingGateway)
+    notification_gateway = await dishka_request.get(NotificationGateway)
     broker = await dishka_request.get(FakeEventBroker)
     login(visitor)
 
@@ -107,12 +109,15 @@ async def test_fan_out_of_a_cancelled_mailing_stores_nothing(
     mailing.cancel()
     await mailing_gateway.add(mailing)
     await uow.commit()
+    notifications = _broadcast(mailing, users)
 
     with pytest.raises(MailingAlreadyCancelled):
-        await fan_out(_broadcast(mailing, users), mailing_id=mailing.id)
+        await fan_out(notifications, mailing_id=mailing.id)
 
+    await uow.rollback()
     assert broker.published_events == []
-    assert await delivered_notifications(dishka_request) == []
+    for notification in notifications:
+        assert await notification_gateway.get(notification.id, lock=False) is None
     stored = await mailing_gateway.get(mailing.id, lock=False)
     assert stored is not None
     assert stored.status is MailingStatus.CANCELLED

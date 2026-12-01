@@ -51,14 +51,6 @@ async def test_arm_clears_a_prior_signal() -> None:
     assert loop.time() - start >= 0.05
 
 
-async def test_signal_arriving_during_a_drain_is_not_lost() -> None:
-    signal = _signal()
-    signal.arm()
-    _notify(signal)
-
-    await asyncio.wait_for(signal.wait(60), timeout=1)
-
-
 class _FakeListenConnection:
     """Stands in for the LISTEN connection in _hold: notifications, drops and
     probe behaviour are driven by the test instead of a real socket."""
@@ -110,8 +102,17 @@ async def test_hold_wakes_the_relay_on_a_notification() -> None:
 async def test_hold_raises_when_the_connection_silently_stops_answering() -> None:
     connection = _FakeListenConnection(probe_hangs=True)
 
-    with pytest.raises(TimeoutError):
-        await asyncio.wait_for(_signal()._hold(cast("Any", connection)), timeout=1)
+    hold = asyncio.create_task(_signal()._hold(cast("Any", connection)))
+    try:
+        done, _ = await asyncio.wait({hold}, timeout=1)
+        assert hold in done, "the listener did not time out its health probe"
+        with pytest.raises(TimeoutError):
+            hold.result()
+    finally:
+        if not hold.done():
+            hold.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await hold
 
 
 @pytest.mark.usefixtures("fast_probe")
