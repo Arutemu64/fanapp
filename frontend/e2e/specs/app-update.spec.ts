@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 
-async function stageWaitingUpdate(page: Page) {
-	await page.addInitScript(() => {
+async function stageWaitingUpdate(page: Page, { emitControllerChange = true } = {}) {
+	await page.addInitScript((emitControllerChange) => {
 		const APPLIED = 'e2e:update-applied';
 		const container = new EventTarget();
 		const waiting = {
@@ -12,7 +12,9 @@ async function stageWaitingUpdate(page: Page) {
 			postMessage(message: unknown) {
 				if (message !== 'skipWaiting') return;
 				sessionStorage.setItem(APPLIED, '1');
-				setTimeout(() => container.dispatchEvent(new Event('controllerchange')));
+				if (emitControllerChange) {
+					setTimeout(() => container.dispatchEvent(new Event('controllerchange')));
+				}
 			}
 		};
 		const registration = Object.assign(new EventTarget(), {
@@ -30,7 +32,7 @@ async function stageWaitingUpdate(page: Page) {
 				removeEventListener: container.removeEventListener.bind(container)
 			}
 		});
-	});
+	}, emitControllerChange);
 }
 
 const waitForUpdateApplied = (page: Page) =>
@@ -62,6 +64,26 @@ test.describe('app update', () => {
 
 		await expect(page).toHaveURL(/\/map$/);
 		await waitForUpdateApplied(page);
+		await page.waitForFunction(() => !('e2eSamePage' in window));
+	});
+
+	test('loads the tapped destination when the update receives no controller change', async ({
+		page
+	}) => {
+		await page.clock.install();
+		await stageWaitingUpdate(page, { emitControllerChange: false });
+		await page.goto('/profile');
+		await page.evaluate(() => Object.assign(window, { e2eSamePage: true }));
+
+		await page
+			.getByRole('navigation', { name: 'Разделы' })
+			.getByRole('link', { name: 'Карта' })
+			.click();
+		await waitForUpdateApplied(page);
+		await page.clock.fastForward(3_000);
+
+		await expect(page).toHaveURL('/map');
+		await expect(page.getByRole('heading', { name: 'Карта' })).toBeVisible();
 		await page.waitForFunction(() => !('e2eSamePage' in window));
 	});
 

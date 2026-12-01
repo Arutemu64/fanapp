@@ -4,7 +4,7 @@ import type {
 	UnreadNotificationsCountOutput
 } from '../../src/lib/api/generated/types.gen';
 
-import { emitSse, expect, json, loggedInAs, test } from '../fixtures';
+import { emitSse, expect, json, loggedInAs, problem, test } from '../fixtures';
 
 const UNREAD: NotificationDto = {
 	id: '01890000-0000-7000-8000-0000000000e1',
@@ -64,6 +64,39 @@ test.describe('notifications', { tag: '@critical' }, () => {
 
 		await expect(markAll).toBeHidden();
 		expect(api.countCalls('POST /notifications/mark-all-read')).toBe(1);
+	});
+
+	test('returns to login with the current destination when the session expires', async ({
+		page,
+		api
+	}) => {
+		const destination = '/notifications?from=profile';
+		const expired = problem('USER_NOT_AUTHENTICATED', 401);
+		api.use({
+			...loggedInAs(),
+			'GET /notifications': json<ListUserNotificationsOutput>({
+				next_cursor: null,
+				notifications: [{ ...UNREAD, seen_at: UNREAD.created_at }]
+			}),
+			'GET /notifications/unread-count': json<UnreadNotificationsCountOutput>({ count: 30 }),
+			'POST /notifications/mark-all-read': () => {
+				api.use({ 'GET /me': expired });
+				return expired;
+			}
+		});
+		await page.goto(destination);
+
+		const markAll = page.getByRole('button', { name: 'Прочитать все' });
+		await expect(markAll).toBeVisible();
+		await Promise.all([
+			page.waitForResponse(
+				(response) => new URL(response.url()).pathname === '/api/me' && response.status() === 401
+			),
+			markAll.click()
+		]);
+
+		await expect(page).toHaveURL(`/login?next=${encodeURIComponent(destination)}`);
+		await expect(page.getByRole('button', { name: 'Войти по почте' })).toBeVisible();
 	});
 
 	test('does not link an organizer mailing back to the feed it sits in', async ({ page, api }) => {
