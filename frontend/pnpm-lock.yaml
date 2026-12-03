@@ -204,11 +204,11 @@ importers:
         specifier: 11.16.0
         version: 11.16.0(@sveltejs/kit@3.4.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.0(@typescript-eslint/types@8.71.2))(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(terser@5.50.0)(yaml@2.9.1)))(svelte@5.59.0(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(terser@5.50.0)(yaml@2.9.1)))(rollup@4.62.4)(svelte@5.59.0(@typescript-eslint/types@8.71.2))(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(terser@5.50.0)(yaml@2.9.1))
       '@tanstack/svelte-query':
-        specifier: 6.4.3
-        version: 6.4.3(svelte@5.59.0(@typescript-eslint/types@8.71.2))
+        specifier: 6.4.4
+        version: 6.4.4(svelte@5.59.0(@typescript-eslint/types@8.71.2))
       '@tanstack/svelte-query-persist-client':
-        specifier: 6.4.3
-        version: 6.4.3(@tanstack/svelte-query@6.4.3(svelte@5.59.0(@typescript-eslint/types@8.71.2)))(svelte@5.59.0(@typescript-eslint/types@8.71.2))
+        specifier: 6.4.4
+        version: 6.4.4(@tanstack/svelte-query@6.4.4(svelte@5.59.0(@typescript-eslint/types@8.71.2)))(svelte@5.59.0(@typescript-eslint/types@8.71.2))
       altcha:
         specifier: 3.7.0
         version: 3.7.0
@@ -1960,20 +1960,20 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@tanstack/query-core@5.108.0':
-    resolution: {integrity: sha512-X9zJUtEV/0D2q9pmGS/Bza8S4bNovSBhZOtdhtu0fzsHwizC6C+Eh/q5CX3MQBchsRMrirWVQmv7Fp4OStzV9g==}
+  '@tanstack/query-core@5.108.1':
+    resolution: {integrity: sha512-GBX6Xsc9E+9eVLLxuM7orQNbssQjpruOCbocBYwT78MjxOWT5I+CWdvEo0N+UM6+oCZEKxuSud1oFLvE3OEmIg==}
 
-  '@tanstack/query-persist-client-core@5.108.0':
-    resolution: {integrity: sha512-gmMIk+46b7PPRR/llm25XTox7Ag8pDMNFmkLzkvQnUIPnN3m/MexSNipIZFgnxmdf+svZUG+YrLaBcJcaKS96w==}
+  '@tanstack/query-persist-client-core@5.108.1':
+    resolution: {integrity: sha512-nbgpHTp+8wnG3mIIqYUELvIx/GHWooDQ9jHzAJcNxcEtapndS2OAxKAKEYk7q2Q8Hb0piBa8NQeUDIEymavR9g==}
 
-  '@tanstack/svelte-query-persist-client@6.4.3':
-    resolution: {integrity: sha512-QiMD8nxZ/AbovrZXfBIqmMxuhHH0Y9rhUPDfIMuiVZLPkbnWUjFbRn7z6Pw9DjAT4LmQzfzhfBIWd7w132JXVw==}
+  '@tanstack/svelte-query-persist-client@6.4.4':
+    resolution: {integrity: sha512-hWNyvbND6yDuXh+n/Zz2JNFns4iEgfWEganhASqpzknpi2TBupyV4C/Lpgbpp60DLFIk8OE14oMlLThp0AK87w==}
     peerDependencies:
-      '@tanstack/svelte-query': ^6.4.3
+      '@tanstack/svelte-query': ^6.4.4
       svelte: ^5.25.0
 
-  '@tanstack/svelte-query@6.4.3':
-    resolution: {integrity: sha512-bGQWKr2qYdfcMOsmUJicc3+Po3GIxa92P8gU0oR21UuaMMgWI7AkH57z/hMZV8exTTed/u3r+goxBAz9qM9UYw==}
+  '@tanstack/svelte-query@6.4.4':
+    resolution: {integrity: sha512-BqLa+1Bv7jtaB1hXlKeNK12DqbFe6GvXZufMkulHlHYw1QiwxLrauDpNjPmn7AZ0BHkzq7TJ2dPmayzvONTZEg==}
     peerDependencies:
       svelte: ^5.25.0
 
@@ -5370,21 +5370,21 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 8.3.8(@types/node@26.6.6)(jiti@2.7.0)(terser@5.50.0)(yaml@2.9.1)
 
-  '@tanstack/query-core@5.108.0': {}
+  '@tanstack/query-core@5.108.1': {}
 
-  '@tanstack/query-persist-client-core@5.108.0':
+  '@tanstack/query-persist-client-core@5.108.1':
     dependencies:
-      '@tanstack/query-core': 5.108.0
+      '@tanstack/query-core': 5.108.1
 
-  '@tanstack/svelte-query-persist-client@6.4.3(@tanstack/svelte-query@6.4.3(svelte@5.59.0(@typescript-eslint/types@8.71.2)))(svelte@5.59.0(@typescript-eslint/types@8.71.2))':
+  '@tanstack/svelte-query-persist-client@6.4.4(@tanstack/svelte-query@6.4.4(svelte@5.59.0(@typescript-eslint/types@8.71.2)))(svelte@5.59.0(@typescript-eslint/types@8.71.2))':
     dependencies:
-      '@tanstack/query-persist-client-core': 5.108.0
-      '@tanstack/svelte-query': 6.4.3(svelte@5.59.0(@typescript-eslint/types@8.71.2))
+      '@tanstack/query-persist-client-core': 5.108.1
+      '@tanstack/svelte-query': 6.4.4(svelte@5.59.0(@typescript-eslint/types@8.71.2))
       svelte: 5.59.0(@typescript-eslint/types@8.71.2)
 
-  '@tanstack/svelte-query@6.4.3(svelte@5.59.0(@typescript-eslint/types@8.71.2))':
+  '@tanstack/svelte-query@6.4.4(svelte@5.59.0(@typescript-eslint/types@8.71.2))':
     dependencies:
-      '@tanstack/query-core': 5.108.0
+      '@tanstack/query-core': 5.108.1
       svelte: 5.59.0(@typescript-eslint/types@8.71.2)
 
   '@twinkleplop/annotation@0.1.10':
