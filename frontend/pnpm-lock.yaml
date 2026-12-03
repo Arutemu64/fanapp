@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@dicebear/core':
-        specifier: 10.7.0
-        version: 10.7.0
+        specifier: 11.0.0
+        version: 11.0.0
       '@dicebear/styles':
         specifier: 10.6.0
         version: 10.6.0
@@ -504,8 +504,8 @@ packages:
       '@devframes/agentic':
         optional: true
 
-  '@dicebear/core@10.7.0':
-    resolution: {integrity: sha512-JUOzKOd8RUByJJo8ZL+C7YE/pvEsWewfpbWUmR8OIQZWv/PvUQHnohdevySC3icyyxe6EIU/8B/rQgA42us1QA==}
+  '@dicebear/core@11.0.0':
+    resolution: {integrity: sha512-L0k5hMkpfyukn+Me5zF69+Gvo2Pvv/z1NXnQwNPrgN2gC2DQKp/yUNVmzs0dyOYquouHKvqzYPYtK4rulTg7yQ==}
     engines: {node: '>=22.0.0'}
 
   '@dicebear/styles@10.6.0':
@@ -4250,7 +4250,7 @@ snapshots:
       - crossws
       - ocache
 
-  '@dicebear/core@10.7.0': {}
+  '@dicebear/core@11.0.0': {}
 
   '@dicebear/styles@10.6.0': {}
 
