@@ -27,6 +27,9 @@
   "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
   "osvVulnerabilityAlerts": true,
+  "toolSettings": {
+    "pnpmMinimumReleaseAgeExcludeSecurityUpdates": false
+  },
   "lockFileMaintenance": {
     "enabled": true,
     "automerge": false,
@@ -195,11 +198,11 @@
       "rangeStrategy": "replace"
     },
     {
-      "description": "Renovate 44 requires Node ^24.11.0. Keep its validator runtime separate from the Node 26 application.",
+      "description": "Keep the validator on the Node 24 line supported by Renovate 45.",
       "matchFileNames": [".github/renovate/mise.toml"],
       "matchDepNames": ["node"],
       "groupName": "renovate validator runtime",
-      "allowedVersions": "^24.11.0"
+      "allowedVersions": "^24.22.3"
     }
   ],
   "customManagers": [

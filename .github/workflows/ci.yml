@@ -101,7 +101,6 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.renovate == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          # Renovate 44 supports Node 24; the application uses Node 26.
           node-version-file: .github/renovate/mise.toml
           package-manager-cache: false
 
