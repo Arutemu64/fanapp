@@ -23,12 +23,11 @@ reads it through [native Python version-file discovery](https://mise.jdx.dev/lan
 Renovate updates the backend file through its pyenv manager.
 
 `just` also has one pin in `mise.toml`, read by CI. Renovate's validator and its
-Node runtime live together in `.github/renovate/mise.toml`. Renovate 44 declares
-Node `^24.11.0` support, so this tool uses Node 24 independently of the Node 26
-application. Both the CI validator step and `just renovate-check` read that
-isolated toolchain. Keep its runtime rule in Renovate aligned with upstream's
-[engines](https://github.com/renovatebot/renovate/blob/main/package.json) when
-upgrading the validator.
+Node runtime live together in `.github/renovate/mise.toml`. Renovate 45 supports
+Node `^24.22.3 || ^26.13.1`. The CI validator step and `just renovate-check` use
+the pinned Node 24 runtime. When upgrading the validator, check its upstream
+`package.json` and update the allowed Node range in `renovate.jsonc`.
+[Renovate 45 release notes](https://github.com/renovatebot/renovate/releases/tag/45.0.0#minimum-node-versions-48424)
 
 `requires-python` sets the supported Python minor (`>=3.15`) and stays fixed
 for patch releases. `uv_build` is a bounded build requirement, not an exact runtime
@@ -118,6 +117,15 @@ the update passes its release-age check. The Dependency Dashboard lists waiting
 updates under **Pending Status Checks**. Checking a box there requests immediate
 PR creation and bypasses the cooldown. [Renovate's minimum release age guide](https://docs.renovatebot.com/key-concepts/minimum-release-age/)
 describes the filter and the dashboard override.
+
+Renovate opens security PRs before the cooldown elapses. pnpm applies its
+seven-day cooldown during lockfile generation, and Renovate 45 leaves exceptions
+to reviewers.
+If pnpm blocks an urgent fix, review the release and add its exact `package@version`
+to `minimumReleaseAgeExclude` in `frontend/pnpm-workspace.yaml`, then regenerate
+the lockfile. Remove the exception after the release clears the cooldown.
+[Renovate's security-update behavior](https://docs.renovatebot.com/key-concepts/minimum-release-age/#what-happens-to-security-updates)
+explains when a PR can show a lockfile error.
 
 GitHub Actions and pre-commit hooks automerge minor/patch updates after 14 days.
 Shared hadolint and gitleaks groups use 14 days at every pin site. Major runtime,
