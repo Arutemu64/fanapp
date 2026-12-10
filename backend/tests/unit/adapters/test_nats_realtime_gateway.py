@@ -11,7 +11,7 @@ from nats.errors import ConnectionReconnectingError
 from fanfan.adapters.nats.factory import NATSClient
 from fanfan.adapters.nats.realtime_gateway import NatsRealtimeGateway
 from fanfan.application.dto.realtime import SSEEventName, SSEMessage
-from fanfan.application.interactors.sse.stream_events import StreamEvents
+from fanfan.application.interactors.sse import StreamEvents
 from fanfan.application.services.current_user import CurrentUserProvider
 from fanfan.core.vo.user import UserId
 

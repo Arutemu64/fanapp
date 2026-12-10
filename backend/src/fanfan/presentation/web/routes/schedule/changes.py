@@ -5,12 +5,10 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Path, Query
 
 from fanfan.application.dto.page import CursorPagination
-from fanfan.application.interactors.schedule_mgmt.list_schedule_changes import (
+from fanfan.application.interactors.schedule_mgmt import (
     ListScheduleChanges,
     ListScheduleChangesInput,
     ListScheduleChangesOutput,
-)
-from fanfan.application.interactors.schedule_mgmt.undo_schedule_change import (
     UndoScheduleChange,
     UndoScheduleChangeInput,
 )

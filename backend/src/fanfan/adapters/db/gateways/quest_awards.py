@@ -1,4 +1,4 @@
-from typing import Any, override
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Row, Select, func, or_, select
@@ -8,6 +8,7 @@ from sqlalchemy.orm import joinedload
 from fanfan.adapters.db.constraints import translate_integrity_error
 from fanfan.adapters.db.models import QuestAwardORM, UserORM
 from fanfan.adapters.db.pagination import rows_after
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.adapters.db.user_ref import parse_user_ref
 from fanfan.application.dto.page import CursorPagination
 from fanfan.application.dto.quest import (
@@ -15,11 +16,9 @@ from fanfan.application.dto.quest import (
     QuestAwardDTO,
     QuestPlayerDTO,
 )
-from fanfan.application.ports.gateways.quest_awards import QuestAwardGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.quest import QuestAwardAlreadyExists
 from fanfan.core.models.quest_award import QuestAward
-from fanfan.core.vo.quest import QuestAwardId
+from fanfan.core.vo.ids import QuestAwardId
 from fanfan.core.vo.user import (
     USER_NUMBER_MAX,
     USER_NUMBER_MIN,
@@ -104,26 +103,23 @@ def _players_stmt() -> Select[UUID, int, str, str, Any]:
     ).outerjoin(live_points, live_points.c.user_id == UserORM.id)
 
 
-class SqlQuestAwardGateway(QuestAwardGateway):
+class QuestAwardGateway:
     def __init__(self, session: AsyncSession, uow: UnitOfWork) -> None:
         self.session = session
         self.uow = uow
 
-    @override
     async def add(self, award: QuestAward) -> None:
         with translate_integrity_error({"pk_quest_awards": QuestAwardAlreadyExists}):
             self.session.add(_from_model(award))
             await self.session.flush()
         self.uow.register(award)
 
-    @override
     async def get(self, award_id: QuestAwardId) -> QuestAward | None:
         orm = await self.session.get(QuestAwardORM, award_id)
         if orm is None:
             return None
         return _to_model(orm)
 
-    @override
     async def get_for_update(self, award_id: QuestAwardId) -> QuestAward | None:
         stmt = (
             select(QuestAwardORM).where(QuestAwardORM.id == award_id).with_for_update()
@@ -135,12 +131,10 @@ class SqlQuestAwardGateway(QuestAwardGateway):
         self.uow.register(award)
         return award
 
-    @override
     async def save(self, award: QuestAward) -> None:
         await self.session.merge(_from_model(award))
         await self.session.flush()
 
-    @override
     async def read_player(self, number: UserNumber) -> QuestPlayerDTO | None:
         stmt = _players_stmt().where(UserORM.number == number)
         row = (await self.session.execute(stmt)).one_or_none()
@@ -148,7 +142,6 @@ class SqlQuestAwardGateway(QuestAwardGateway):
             return None
         return _parse_player_dto(row)
 
-    @override
     async def read_players_by_search(
         self, search: str, limit: int
     ) -> list[QuestPlayerDTO]:
@@ -166,7 +159,6 @@ class SqlQuestAwardGateway(QuestAwardGateway):
         rows = await self.session.execute(stmt)
         return [_parse_player_dto(row) for row in rows]
 
-    @override
     async def read_leaderboard(
         self, *, limit: int, user_id: UserId
     ) -> tuple[list[LeaderboardEntryDTO], LeaderboardEntryDTO | None]:
@@ -221,7 +213,6 @@ class SqlQuestAwardGateway(QuestAwardGateway):
                 own = entry
         return top, own
 
-    @override
     async def read_awards_page(
         self,
         *,

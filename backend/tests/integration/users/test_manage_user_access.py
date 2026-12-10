@@ -3,16 +3,14 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.users.set_user_permission import (
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.application.interactors.users import (
     SetUserPermission,
     SetUserPermissionInput,
-)
-from fanfan.application.interactors.users.set_user_role import (
     SetUserRole,
     SetUserRoleInput,
 )
-from fanfan.application.ports.gateways import UserPermissionGateway
-from fanfan.application.ports.gateways.users import UserGateway
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.users import CannotChangeOwnAccess, PermissionNotAssignable
 from fanfan.core.models.user import User
@@ -85,8 +83,8 @@ async def test_superuser_grants_and_revokes(
                 user_id=visitor.id, permission=Permission.FEEDBACK_READ, granted=True
             )
         )
-    granted = await perm_gateway.get_all_for_user(visitor.id)
-    assert [p.permission for p in granted] == [Permission.FEEDBACK_READ]
+    granted = await perm_gateway.list_for_user(visitor.id)
+    assert granted == [Permission.FEEDBACK_READ]
 
     for _ in range(2):
         await interactor(
@@ -94,7 +92,7 @@ async def test_superuser_grants_and_revokes(
                 user_id=visitor.id, permission=Permission.FEEDBACK_READ, granted=False
             )
         )
-    assert await perm_gateway.get_all_for_user(visitor.id) == []
+    assert await perm_gateway.list_for_user(visitor.id) == []
 
 
 async def test_permission_change_requires_superuser(

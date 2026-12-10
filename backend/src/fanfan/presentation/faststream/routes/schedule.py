@@ -4,11 +4,11 @@ from faststream import AckPolicy
 from faststream.nats import NatsMessage, NatsRouter, PullSub
 
 from fanfan.application.commands.notifications import CancelMailingCommand
-from fanfan.application.interactors.notifications.send_schedule_change_notifications import (  # noqa: E501
+from fanfan.application.interactors.notifications.schedule import (
     SendScheduleChangeNotifications,
     SendScheduleChangeNotificationsInput,
 )
-from fanfan.application.interactors.schedule.publish_schedule_updated import (
+from fanfan.application.interactors.schedule import (
     PublishScheduleUpdated,
 )
 from fanfan.application.ports.events_broker import EventBroker

@@ -1,13 +1,13 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.auth.authorize_social_login import (
+from fanfan.adapters.db.expiring.session_store import SessionStore
+from fanfan.adapters.db.gateways.social_identity import SocialIdentityGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.application.interactors.auth.social import (
     AuthorizeSocialLogin,
     AuthorizeSocialLoginInput,
 )
-from fanfan.application.ports.gateways.social_identity import SocialIdentityGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.session_store import SessionStore
 from fanfan.core.vo.social_identity import SocialProvider
 from fanfan.core.vo.user import UserRole
 

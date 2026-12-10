@@ -8,8 +8,8 @@ from webpush.types import WebPushKeys
 from webpush.vapid import VAPIDException
 
 from fanfan.adapters.push.config import PushConfig
+from fanfan.application.dto.push_subscription import PushSubscriptionDTO
 from fanfan.core.exceptions.notifications import NotificationChannelUnavailable
-from fanfan.core.models.push_subscription import PushSubscription
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ class WebPushClient:
     async def send(
         self,
         *,
-        subscription: PushSubscription,
+        subscription: PushSubscriptionDTO,
         message_data: MessageData,
         ttl_seconds: int,
         urgency: PushUrgency,

@@ -3,18 +3,14 @@ from uuid import uuid7
 import pytest_asyncio
 from dishka import AsyncContainer
 
-from fanfan.application.ports.gateways import (
-    UserPermissionGateway,
-)
-from fanfan.application.ports.gateways.tickets import TicketGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
-from fanfan.core.models.permission import UserPermission
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
+from fanfan.adapters.db.gateways.tickets import TicketGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.core.models.ticket import Ticket
 from fanfan.core.models.user import User
 from fanfan.core.vo.permission import (
     Permission,
-    generate_user_permission_id,
 )
 from fanfan.core.vo.ticket import generate_ticket_id
 from fanfan.core.vo.user import UserId, Username, UserRole
@@ -77,13 +73,7 @@ async def _org_user_with(
     )
     await user_gateway.add(user)
     for permission in permissions:
-        await user_permission_gateway.add(
-            UserPermission(
-                id=generate_user_permission_id(),
-                permission=permission,
-                user_id=user.id,
-            )
-        )
+        await user_permission_gateway.add(permission=permission, user_id=user.id)
     await uow.commit()
     return user
 

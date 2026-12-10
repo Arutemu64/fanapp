@@ -1,5 +1,3 @@
-from typing import override
-
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
@@ -7,14 +5,13 @@ from sqlalchemy.orm import joinedload
 from fanfan.adapters.db.constraints import translate_integrity_error
 from fanfan.adapters.db.models import MailingORM
 from fanfan.adapters.db.pagination import rows_after
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.adapters.db.user_ref import parse_user_ref
 from fanfan.application.dto.mailing import MailingDTO
 from fanfan.application.dto.page import CursorPagination
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.notifications import MailingAlreadyExists
 from fanfan.core.models.mailing import Mailing
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.user import UserId, UserRole
 
 
@@ -52,12 +49,11 @@ def _parse_dto(orm: MailingORM) -> MailingDTO:
     )
 
 
-class SqlMailingGateway(MailingGateway):
+class MailingGateway:
     def __init__(self, session: AsyncSession, uow: UnitOfWork) -> None:
         self.session = session
         self.uow = uow
 
-    @override
     async def add(self, mailing: Mailing) -> None:
         mailing_orm = _from_model(mailing)
         with translate_integrity_error({"pk_mailings": MailingAlreadyExists}):
@@ -65,7 +61,6 @@ class SqlMailingGateway(MailingGateway):
             await self.session.flush()
         self.uow.register(mailing)
 
-    @override
     async def get(self, mailing_id: MailingId, *, lock: bool = True) -> Mailing | None:
         stmt = select(MailingORM).where(MailingORM.id == mailing_id)
         if lock:
@@ -77,7 +72,6 @@ class SqlMailingGateway(MailingGateway):
         self.uow.register(mailing)
         return mailing
 
-    @override
     async def save(self, mailing: Mailing) -> None:
         stmt = (
             update(MailingORM)
@@ -90,7 +84,6 @@ class SqlMailingGateway(MailingGateway):
         )
         await self.session.execute(stmt)
 
-    @override
     async def read_broadcasts(self, pagination: CursorPagination) -> list[MailingDTO]:
         stmt = (
             select(MailingORM)

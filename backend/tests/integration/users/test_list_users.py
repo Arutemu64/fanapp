@@ -4,12 +4,12 @@ from uuid import uuid7
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.tickets import TicketGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.page import CursorPagination
 from fanfan.application.dto.user import UserListFilter
-from fanfan.application.interactors.users.list_users import ListUsers, ListUsersInput
-from fanfan.application.ports.gateways.tickets import TicketGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
+from fanfan.application.interactors.users import ListUsers, ListUsersInput
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.models.ticket import Ticket
 from fanfan.core.models.user import User

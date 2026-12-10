@@ -1,13 +1,13 @@
 import pytest
 
-from fanfan.adapters.profanity.filter import WordListProfanityFilter
+from fanfan.adapters.profanity.filter import ProfanityFilter
 
 pytestmark = pytest.mark.unit
 
 
 @pytest.fixture(scope="module")
-def profanity_filter() -> WordListProfanityFilter:
-    return WordListProfanityFilter()
+def profanity_filter() -> ProfanityFilter:
+    return ProfanityFilter()
 
 
 @pytest.mark.parametrize(
@@ -25,9 +25,7 @@ def profanity_filter() -> WordListProfanityFilter:
         "ебанько",
     ],
 )
-def test_detects_profanity(
-    profanity_filter: WordListProfanityFilter, value: str
-) -> None:
+def test_detects_profanity(profanity_filter: ProfanityFilter, value: str) -> None:
     assert profanity_filter.contains_profanity(value) is True
 
 
@@ -42,7 +40,5 @@ def test_detects_profanity(
         "",
     ],
 )
-def test_allows_clean_text(
-    profanity_filter: WordListProfanityFilter, value: str
-) -> None:
+def test_allows_clean_text(profanity_filter: ProfanityFilter, value: str) -> None:
     assert profanity_filter.contains_profanity(value) is False

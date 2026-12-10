@@ -3,13 +3,13 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.schedule_changes import ScheduleChangeGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.page import CursorPagination
-from fanfan.application.interactors.schedule_mgmt.list_schedule_changes import (
+from fanfan.application.interactors.schedule_mgmt import (
     ListScheduleChanges,
     ListScheduleChangesInput,
 )
-from fanfan.application.ports.gateways import ScheduleChangeGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.models.schedule_change import ScheduleChange
 from fanfan.core.models.user import User

@@ -5,11 +5,11 @@ from typing import Any, override
 
 import nh3
 
+from fanfan.adapters.db.gateways.social_identity import SocialIdentityGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.adapters.notification_button import button_label_for
 from fanfan.adapters.vk.client import VkApiClient, VkApiError
-from fanfan.application.ports.gateways.social_identity import SocialIdentityGateway
 from fanfan.application.ports.notifier import VkNotifierPort
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.notifications import (
     NotificationChannelUnavailable,
     NotificationRetryAfter,

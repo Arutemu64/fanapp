@@ -5,13 +5,14 @@ from uuid import uuid7
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.voting.add_vote import AddVote, AddVoteInput
-from fanfan.application.ports.gateways.app_settings import AppSettingsGateway
-from fanfan.application.ports.gateways.nominations import NominationGateway
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.gateways.participants import ParticipantGateway
-from fanfan.application.ports.gateways.votes import VoteGateway
-from fanfan.application.ports.uow import UnitOfWork
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
+from fanfan.adapters.db.gateways.nominations import NominationGateway
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
+from fanfan.adapters.db.gateways.participants import ParticipantGateway
+from fanfan.adapters.db.gateways.votes import VoteGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.dto.participant import ParticipantRecordDTO
+from fanfan.application.interactors.voting import AddVote, AddVoteInput
 from fanfan.core.exceptions.nominations import NominationNotVotable
 from fanfan.core.exceptions.participants import ParticipantNotFound
 from fanfan.core.exceptions.votes import (
@@ -20,12 +21,10 @@ from fanfan.core.exceptions.votes import (
     VotingTicketRequired,
 )
 from fanfan.core.models.nomination import Nomination
-from fanfan.core.models.participant import Participant
 from fanfan.core.models.user import User
-from fanfan.core.models.vote import Vote
-from fanfan.core.vo.nomination import generate_nomination_id
-from fanfan.core.vo.participant import (
+from fanfan.core.vo.ids import (
     ParticipantId,
+    generate_nomination_id,
     generate_participant_id,
 )
 
@@ -63,7 +62,7 @@ async def test_add_vote_creates_vote(
         title="Тестовая номинация add-vote-test",
         is_votable=True,
     )
-    participant = Participant(
+    participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2001,
         title="Тестовый участник",
@@ -114,7 +113,7 @@ async def test_add_vote_without_linked_ticket_raises_access_denied(
         title="Тестовая номинация add-vote-no-ticket-test",
         is_votable=True,
     )
-    participant = Participant(
+    participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2002,
         title="Тестовый участник без билета",
@@ -161,7 +160,7 @@ async def test_add_vote_when_voting_disabled_raises_access_denied(
         title="Тестовая номинация add-vote-disabled-test",
         is_votable=True,
     )
-    participant = Participant(
+    participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2003,
         title="Тестовый участник при выключенном голосовании",
@@ -210,7 +209,7 @@ async def test_add_vote_in_non_votable_nomination_raises_access_denied(
         title="Тестовая номинация add-vote-non-votable-test",
         is_votable=False,
     )
-    participant = Participant(
+    participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2090,
         title="Тестовый участник вне голосования",
@@ -284,14 +283,14 @@ async def test_add_vote_twice_in_same_nomination_raises_already_voted(
         title="Тестовая номинация add-vote-same-nomination-test",
         is_votable=True,
     )
-    first_participant = Participant(
+    first_participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2004,
         title="Первый участник",
         nomination_id=nomination.id,
         voting_number=1,
     )
-    second_participant = Participant(
+    second_participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2005,
         title="Второй участник",
@@ -341,14 +340,14 @@ async def test_gateway_add_second_vote_in_same_nomination_raises_already_voted(
         title="Тестовая номинация add-vote-db-backstop-test",
         is_votable=True,
     )
-    first_participant = Participant(
+    first_participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2008,
         title="Первый участник backstop-теста",
         nomination_id=nomination.id,
         voting_number=1,
     )
-    second_participant = Participant(
+    second_participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2009,
         title="Второй участник backstop-теста",
@@ -361,15 +360,13 @@ async def test_gateway_add_second_vote_in_same_nomination_raises_already_voted(
     await uow.commit()
 
     await vote_gateway.add(
-        Vote.create(user_id=visitor_with_ticket.id, participant_id=first_participant.id)
+        user_id=visitor_with_ticket.id, participant_id=first_participant.id
     )
     await uow.commit()
 
     with pytest.raises(VoteAlreadyExists):
         await vote_gateway.add(
-            Vote.create(
-                user_id=visitor_with_ticket.id, participant_id=second_participant.id
-            )
+            user_id=visitor_with_ticket.id, participant_id=second_participant.id
         )
 
 
@@ -406,7 +403,7 @@ async def test_reassigning_participant_nomination_updates_existing_vote(
         title="Новая номинация reassign-теста",
         is_votable=True,
     )
-    participant = Participant(
+    participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2010,
         title="Переназначаемый участник",
@@ -419,11 +416,11 @@ async def test_reassigning_participant_nomination_updates_existing_vote(
     await uow.commit()
 
     await vote_gateway.add(
-        Vote.create(user_id=visitor_with_ticket.id, participant_id=participant.id)
+        user_id=visitor_with_ticket.id, participant_id=participant.id
     )
     await uow.commit()
 
-    reassigned = Participant(
+    reassigned = ParticipantRecordDTO(
         id=participant.id,
         cosplay2_id=participant.cosplay2_id,
         title=participant.title,
@@ -474,7 +471,7 @@ async def test_add_vote_allows_votes_in_different_nominations(
         title="Первая номинация",
         is_votable=True,
     )
-    first_participant = Participant(
+    first_participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2006,
         title="Участник первой номинации",
@@ -488,7 +485,7 @@ async def test_add_vote_allows_votes_in_different_nominations(
         title="Вторая номинация",
         is_votable=True,
     )
-    second_participant = Participant(
+    second_participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2007,
         title="Участник второй номинации",

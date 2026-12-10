@@ -3,7 +3,8 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from fanfan.application.dto.user import UserRefDTO
-from fanfan.core.vo.mailing import MailingId, MailingStatus
+from fanfan.core.vo.ids import MailingId
+from fanfan.core.vo.notification import MailingStatus
 from fanfan.core.vo.user import UserRole
 
 

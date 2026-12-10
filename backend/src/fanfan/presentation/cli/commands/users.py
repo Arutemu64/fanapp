@@ -3,7 +3,7 @@ import logging
 import click
 from pydantic import ValidationError
 
-from fanfan.application.interactors.users.create_user import (
+from fanfan.application.interactors.users import (
     CreateUser,
     CreateUserInput,
 )

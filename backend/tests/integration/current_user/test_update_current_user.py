@@ -3,12 +3,12 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.current_user.update_current_user import (
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.current_user import (
     UpdateCurrentUser,
     UpdateCurrentUserInput,
 )
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.users import UsernameAlreadyTaken, UsernameProfanity
 from fanfan.core.models.user import User
 from fanfan.core.vo.user import Username, UserRole, generate_user_id

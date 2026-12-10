@@ -2,9 +2,9 @@ from typing import ClassVar
 
 import pytest
 
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.commands.base import Command
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.uow import UnitOfWork
 from tests.integration.conftest import as_outbox
 
 pytestmark = [

@@ -1,13 +1,13 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.auth.request_login_code import (
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.auth.login import (
     LOGIN_CODE_IP_MAX_REQUESTS,
     RequestLoginCode,
     RequestLoginCodeInput,
 )
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.captcha import CaptchaVerificationFailed
 from fanfan.core.exceptions.rate_limit import (
     EmailCodeRequestTooFast,

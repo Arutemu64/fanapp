@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import NewType
 from uuid import NAMESPACE_URL, UUID, uuid5, uuid7
 
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.schedule_change import ScheduleChangeId
 from fanfan.core.vo.user import UserId
 
@@ -47,6 +47,13 @@ def schedule_notification_id_for(
             f"schedule_notification:{schedule_change_id}:{user_id}:{discriminator}",
         )
     )
+
+
+class MailingStatus(StrEnum):
+    PENDING = "pending"
+    FINISHED = "finished"
+    CANCELLED = "cancelled"
+    FAILED = "failed"
 
 
 class NotificationType(StrEnum):

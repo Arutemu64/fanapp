@@ -2,13 +2,9 @@ import logging
 
 import click
 
-from fanfan.application.interactors.permissions.grant_permission import (
+from fanfan.application.interactors.permissions import (
     GrantPermission,
-)
-from fanfan.application.interactors.permissions.list_user_permissions import (
     ListUserPermissions,
-)
-from fanfan.application.interactors.permissions.revoke_permission import (
     RevokePermission,
 )
 from fanfan.core.vo.permission import Permission

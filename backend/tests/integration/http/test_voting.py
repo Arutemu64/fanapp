@@ -4,14 +4,13 @@ from http import HTTPStatus
 from dishka import AsyncContainer
 from httpx2 import AsyncClient
 
-from fanfan.application.ports.gateways.nominations import NominationGateway
-from fanfan.application.ports.gateways.participants import ParticipantGateway
-from fanfan.application.ports.uow import UnitOfWork
+from fanfan.adapters.db.gateways.nominations import NominationGateway
+from fanfan.adapters.db.gateways.participants import ParticipantGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.dto.participant import ParticipantRecordDTO
 from fanfan.core.models.nomination import Nomination
-from fanfan.core.models.participant import Participant
 from fanfan.core.models.user import User
-from fanfan.core.vo.nomination import generate_nomination_id
-from fanfan.core.vo.participant import generate_participant_id
+from fanfan.core.vo.ids import generate_nomination_id, generate_participant_id
 
 OPEN_VOTING = {
     "voting_starts_at": "2020-01-01T00:00:00Z",
@@ -19,7 +18,7 @@ OPEN_VOTING = {
 }
 
 
-async def _add_participant(dishka_request: AsyncContainer) -> Participant:
+async def _add_participant(dishka_request: AsyncContainer) -> ParticipantRecordDTO:
     nomination_gateway = await dishka_request.get(NominationGateway)
     participant_gateway = await dishka_request.get(ParticipantGateway)
     uow = await dishka_request.get(UnitOfWork)
@@ -30,7 +29,7 @@ async def _add_participant(dishka_request: AsyncContainer) -> Participant:
         title="Косплей-дефиле",
         is_votable=True,
     )
-    participant = Participant(
+    participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2001,
         title="Участник",

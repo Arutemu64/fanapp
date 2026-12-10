@@ -2,7 +2,7 @@ from dishka import FromDishka
 from dishka.integrations.fastapi import inject
 from fastapi import APIRouter
 
-from fanfan.application.interactors.auth.confirm_email_code import (
+from fanfan.application.interactors.auth.credentials import (
     ConfirmEmailCode,
     ConfirmEmailCodeInput,
 )

@@ -4,18 +4,18 @@ from uuid import uuid7
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.notifications.process_broadcast import (
+from fanfan.adapters.db.gateways.mailings import MailingGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.notifications.mailings import (
     ProcessBroadcast,
     ProcessBroadcastInput,
 )
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.notifications import MailingNotFound
 from fanfan.core.models.mailing import Mailing
 from fanfan.core.models.user import User
-from fanfan.core.vo.mailing import MailingId, MailingStatus
-from fanfan.core.vo.notification import NotificationType
+from fanfan.core.vo.ids import MailingId
+from fanfan.core.vo.notification import MailingStatus, NotificationType
 from fanfan.core.vo.user import UserId, Username, UserRole
 from tests.fakes.event_broker import FakeEventBroker
 from tests.integration.notifications.delivered import delivered_notifications

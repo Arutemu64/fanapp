@@ -1,8 +1,7 @@
 from pydantic import BaseModel, ConfigDict
 
-from fanfan.core.vo.nomination import NominationCode, NominationId
-from fanfan.core.vo.participant import ParticipantId
-from fanfan.core.vo.vote import VoteId
+from fanfan.core.vo.ids import NominationId, ParticipantId, VoteId
+from fanfan.core.vo.voting import NominationCode
 
 
 class NominationBaseDTO(BaseModel):

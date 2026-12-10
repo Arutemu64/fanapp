@@ -1,12 +1,12 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.auth.send_login_code_email import (
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.auth.login import (
     SendLoginCodeEmail,
     SendLoginCodeEmailInput,
 )
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.users import UserHasNoEmail, UserNotFound
 from fanfan.core.models.user import User
 from fanfan.core.vo.user import Username, UserRole, generate_user_id

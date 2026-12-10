@@ -1,6 +1,6 @@
 import pytest
 
-from fanfan.application.interactors.schedule.get_schedule import _compute_etag
+from fanfan.application.interactors.schedule import _compute_etag
 from fanfan.presentation.web.routes.schedule.public import _if_none_match_hits
 
 pytestmark = pytest.mark.unit

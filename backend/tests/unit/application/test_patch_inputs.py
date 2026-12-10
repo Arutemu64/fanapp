@@ -7,16 +7,14 @@ that cannot be cleared refuses `null` instead of reading it as "no change".
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from fanfan.application.interactors.current_user.update_current_user import (
+from fanfan.application.interactors.current_user import (
     UpdateCurrentUserInput,
-)
-from fanfan.application.interactors.current_user.update_user_settings import (
     UpdateUserSettingsInput,
 )
-from fanfan.application.interactors.schedule_mgmt.schedule_settings import (
+from fanfan.application.interactors.schedule import (
     UpdateScheduleSettingsInput,
 )
-from fanfan.application.interactors.settings.update_settings import (
+from fanfan.application.interactors.settings import (
     UpdateAppSettingsInput,
 )
 from fanfan.presentation.web.schemas.schedule import UpdateScheduleEventBody

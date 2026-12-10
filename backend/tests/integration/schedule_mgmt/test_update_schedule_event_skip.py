@@ -4,18 +4,16 @@ from uuid import UUID
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.mailings import MailingGateway
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
+from fanfan.adapters.db.gateways.schedule_changes import ScheduleChangeGateway
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.page import CursorPagination
-from fanfan.application.interactors.schedule_mgmt.update_schedule_event_skip import (
+from fanfan.application.interactors.schedule_mgmt import (
     UpdateScheduleEventSkip,
     UpdateScheduleEventSkipInput,
 )
-from fanfan.application.ports.gateways import (
-    ScheduleChangeGateway,
-    ScheduleEntryGateway,
-)
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.events.schedule import ScheduleChangeCreated
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.schedule import (

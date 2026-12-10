@@ -9,8 +9,8 @@ from typing import Any, override
 from altcha import Payload, create_challenge, verify_solution
 
 from fanfan.adapters.captcha.config import AltchaConfig
+from fanfan.adapters.db.expiring.cooldown import Cooldown
 from fanfan.application.ports.captcha import CaptchaVerifier
-from fanfan.application.ports.cooldown import Cooldown
 from fanfan.core.exceptions.captcha import CaptchaVerificationFailed
 from fanfan.core.exceptions.rate_limit import CooldownActive
 

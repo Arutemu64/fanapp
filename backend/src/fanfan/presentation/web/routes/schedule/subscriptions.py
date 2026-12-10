@@ -4,20 +4,16 @@ from dishka import FromDishka
 from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Path, Request, Response
 
-from fanfan.application.interactors.subscriptions.create_subscription import (
+from fanfan.application.interactors.subscriptions import (
     CreateSubscription,
     CreateSubscriptionInput,
     CreateSubscriptionOutput,
-)
-from fanfan.application.interactors.subscriptions.delete_subscription import (
     DeleteSubscription,
     DeleteSubscriptionInput,
-)
-from fanfan.application.interactors.subscriptions.list_subscriptions import (
     ListSubscriptions,
     ListSubscriptionsOutput,
 )
-from fanfan.core.vo.subscription import SubscriptionId
+from fanfan.core.vo.ids import SubscriptionId
 from fanfan.presentation.web.responses import (
     AUTH_RESPONSES,
     location_header,

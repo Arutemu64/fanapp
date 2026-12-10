@@ -1,14 +1,14 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.auth.login_with_code import (
+from fanfan.adapters.db.expiring.session_store import SessionStore
+from fanfan.adapters.db.expiring.token_registry import TokenRegistry
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.auth.login import (
     LoginWithCode,
     LoginWithCodeInput,
 )
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.session_store import SessionStore
-from fanfan.application.ports.token_registry import TokenRegistry
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.auth import InvalidOtpCode
 from fanfan.core.exceptions.rate_limit import TooManyOtpAttempts
 from fanfan.core.exceptions.users import UserNotFound

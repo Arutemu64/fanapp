@@ -5,33 +5,27 @@ import pytest
 import pytest_asyncio
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.commands.notifications import CreateNotificationCommand
 from fanfan.application.dto.page import CursorPagination
-from fanfan.application.interactors.quest.award_quest_points import (
+from fanfan.application.interactors.quest import (
     AwardQuestPoints,
     AwardQuestPointsInput,
-)
-from fanfan.application.interactors.quest.cancel_quest_award import CancelQuestAward
-from fanfan.application.interactors.quest.find_quest_players import (
+    CancelQuestAward,
     FindQuestPlayers,
     FindQuestPlayersInput,
-)
-from fanfan.application.interactors.quest.get_quest import GetQuest
-from fanfan.application.interactors.quest.list_quest_awards import (
+    GetQuest,
     ListQuestAwards,
     ListQuestAwardsInput,
-)
-from fanfan.application.interactors.quest.list_quest_history import (
     ListQuestHistory,
     ListQuestHistoryInput,
 )
-from fanfan.application.ports.gateways.app_settings import AppSettingsGateway
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.quest import QuestAwardAlreadyExists, QuestDisabled
 from fanfan.core.models.user import User
-from fanfan.core.vo.quest import QuestAwardId
+from fanfan.core.vo.ids import QuestAwardId
 
 pytestmark = [
     pytest.mark.asyncio,

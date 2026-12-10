@@ -1,51 +1,41 @@
-from typing import cast, override
-from uuid import UUID
-
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fanfan.adapters.db.constraints import translate_integrity_error
 from fanfan.adapters.db.models import ParticipantORM, VoteORM
-from fanfan.application.ports.gateways.votes import VoteGateway
+from fanfan.application.dto.vote import VoteDTO
 from fanfan.core.exceptions.participants import ParticipantNotFound
 from fanfan.core.exceptions.votes import VoteAlreadyExists
-from fanfan.core.models.vote import Vote
-from fanfan.core.vo.nomination import NominationId
-from fanfan.core.vo.participant import ParticipantId
+from fanfan.core.vo.ids import NominationId, ParticipantId, VoteId, generate_vote_id
 from fanfan.core.vo.user import UserId
-from fanfan.core.vo.vote import VoteId
 
 
-def _from_model(model: Vote) -> VoteORM:
-    return VoteORM(
-        id=model.id,
-        user_id=model.user_id,
-        participant_id=model.participant_id,
-    )
-
-
-def _to_model(orm: VoteORM) -> Vote:
-    return Vote(
+def _parse_dto(orm: VoteORM) -> VoteDTO:
+    return VoteDTO(
         id=VoteId(orm.id),
         user_id=UserId(orm.user_id),
         participant_id=ParticipantId(orm.participant_id),
     )
 
 
-class SqlVoteGateway(VoteGateway):
+class VoteGateway:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    @override
-    async def add(self, vote: Vote) -> None:
-        vote_orm = _from_model(vote)
-        vote_orm.nomination_id = cast(
-            "UUID",
-            await self.session.scalar(
-                select(ParticipantORM.nomination_id).where(
-                    ParticipantORM.id == vote.participant_id
-                )
-            ),
+    async def add(self, *, user_id: UserId, participant_id: ParticipantId) -> VoteId:
+        vote_id = generate_vote_id()
+        nomination_id = await self.session.scalar(
+            select(ParticipantORM.nomination_id).where(
+                ParticipantORM.id == participant_id
+            )
+        )
+        if nomination_id is None:
+            raise ParticipantNotFound
+        vote_orm = VoteORM(
+            id=vote_id,
+            user_id=user_id,
+            participant_id=participant_id,
+            nomination_id=nomination_id,
         )
         with translate_integrity_error(
             {
@@ -56,20 +46,19 @@ class SqlVoteGateway(VoteGateway):
         ):
             self.session.add(vote_orm)
             await self.session.flush()
+        return vote_id
 
-    @override
-    async def get(self, vote_id: VoteId) -> Vote | None:
+    async def get(self, vote_id: VoteId) -> VoteDTO | None:
         vote_orm = await self.session.scalar(
             select(VoteORM).where(VoteORM.id == vote_id).with_for_update()
         )
         if vote_orm is None:
             return None
-        return _to_model(vote_orm)
+        return _parse_dto(vote_orm)
 
-    @override
     async def get_user_vote_by_nomination(
         self, nomination_id: NominationId, user_id: UserId
-    ) -> Vote | None:
+    ) -> VoteDTO | None:
         vote_orm = await self.session.scalar(
             select(VoteORM)
             .where(
@@ -82,9 +71,8 @@ class SqlVoteGateway(VoteGateway):
         )
         if vote_orm is None:
             return None
-        return _to_model(vote_orm)
+        return _parse_dto(vote_orm)
 
-    @override
     async def count_user_votes(self, user_id: UserId) -> int:
         return (
             await self.session.scalar(
@@ -93,10 +81,8 @@ class SqlVoteGateway(VoteGateway):
             or 0
         )
 
-    @override
     async def delete_all_by_user(self, user_id: UserId) -> None:
         await self.session.execute(delete(VoteORM).where(VoteORM.user_id == user_id))
 
-    @override
-    async def delete(self, vote: Vote) -> None:
-        await self.session.execute(delete(VoteORM).where(VoteORM.id == vote.id))
+    async def delete(self, vote_id: VoteId) -> None:
+        await self.session.execute(delete(VoteORM).where(VoteORM.id == vote_id))

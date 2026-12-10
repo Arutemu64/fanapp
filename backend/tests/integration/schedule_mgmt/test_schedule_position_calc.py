@@ -1,9 +1,9 @@
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.schedule import ScheduleEventFullDTO
-from fanfan.application.ports.gateways import ScheduleEntryGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.models.schedule_entry import ScheduleBlockStart, ScheduleEvent
 from fanfan.core.vo.schedule_entry import generate_schedule_entry_id
 

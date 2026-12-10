@@ -4,7 +4,7 @@ import pytest
 
 from fanfan.core.exceptions.notifications import MailingAlreadyCancelled
 from fanfan.core.models.mailing import Mailing
-from fanfan.core.vo.mailing import MailingStatus
+from fanfan.core.vo.notification import MailingStatus
 from fanfan.core.vo.user import UserId, UserRole
 
 pytestmark = pytest.mark.unit

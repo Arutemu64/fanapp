@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request, Response
 from starlette import status
 
 from fanfan.application.dto.schedule import ScheduleDTO
-from fanfan.application.interactors.schedule.get_schedule import GetSchedule
+from fanfan.application.interactors.schedule import GetSchedule
 
 public_router = APIRouter()
 

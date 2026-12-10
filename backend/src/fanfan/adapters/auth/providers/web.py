@@ -3,8 +3,8 @@ from typing import override
 import sentry_sdk
 from fastapi import Request
 
+from fanfan.adapters.db.expiring.session_store import SessionStore
 from fanfan.application.ports.id_provider import IdProvider
-from fanfan.application.ports.session_store import SessionStore
 from fanfan.core.vo.user import UserId
 from fanfan.presentation.web.routes.auth.cookies import SESSION_COOKIE_NAME
 

@@ -3,7 +3,7 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Request, Response
 from starlette import status
 
-from fanfan.application.interactors.auth.logout_user import LogoutUser
+from fanfan.application.interactors.auth.login import LogoutUser
 from fanfan.presentation.web.routes.auth.cookies import (
     SESSION_COOKIE_NAME,
     delete_auth_cookie,

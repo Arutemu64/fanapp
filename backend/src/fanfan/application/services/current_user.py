@@ -1,4 +1,4 @@
-from fanfan.application.ports.gateways.users import UserGateway
+from fanfan.adapters.db.gateways.users import UserGateway
 from fanfan.application.ports.id_provider import IdProvider
 from fanfan.core.exceptions.auth import UserNotAuthenticated
 from fanfan.core.exceptions.users import UserNotFound
@@ -27,9 +27,9 @@ class CurrentUserProvider:
 
         return await self.user_gateway.get_by_id(current_user_id)
 
-    async def require_user(self) -> User:
+    async def require_user(self, *, lock: bool = False) -> User:
         current_user_id = await self.require_user_id()
-        current_user = await self.user_gateway.get_by_id(current_user_id)
+        current_user = await self.user_gateway.get_by_id(current_user_id, lock=lock)
         if current_user is None:
             raise UserNotFound
         return current_user

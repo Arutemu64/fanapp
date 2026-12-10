@@ -10,12 +10,13 @@ from alembic.config import Config as AlembicConfig
 from dishka import AnyOf, AsyncContainer, Provider, Scope, make_async_container
 
 from fanfan.adapters.db.config import DatabaseConfig
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.ports.captcha import CaptchaVerifier
 from fanfan.application.ports.email_sender import EmailSender
 from fanfan.application.ports.events_broker import EventBroker
-from fanfan.application.ports.gateways import UserPermissionGateway
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.gateways.users import UserGateway
 from fanfan.application.ports.id_provider import IdProvider
 from fanfan.application.ports.notifier import (
     PushNotifierPort,
@@ -25,19 +26,15 @@ from fanfan.application.ports.notifier import (
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
 from fanfan.application.ports.sources.cosplay import CosplaySource
 from fanfan.application.ports.sources.tickets import TicketsSource
-from fanfan.application.ports.uow import UnitOfWork
+from fanfan.application.ports.vk_messages import VkMessagesPermission
 from fanfan.core.events.base import Message
-from fanfan.core.models.permission import UserPermission
 from fanfan.core.models.user import User
-from fanfan.core.vo.permission import Permission, generate_user_permission_id
+from fanfan.core.vo.permission import Permission
 from fanfan.core.vo.user import UserId, Username, UserRole
-from fanfan.main.ioc.db import DbProvider, SqlGatewaysProvider
+from fanfan.main.ioc.db import DbProvider, GatewaysProvider
 from fanfan.main.ioc.expiring import ExpiringStateProvider
-from fanfan.main.ioc.html import HtmlProvider
+from fanfan.main.ioc.in_process import InProcessProvider
 from fanfan.main.ioc.interactors import InteractorsProvider
-from fanfan.main.ioc.jinja import JinjaProvider
-from fanfan.main.ioc.profanity import ProfanityProvider
-from fanfan.main.ioc.security import SecurityProvider
 from fanfan.main.ioc.services import ServicesProvider
 from fanfan.main.ioc.sync import SyncProvider
 from tests.fakes.captcha import FakeCaptchaVerifier
@@ -48,6 +45,7 @@ from tests.fakes.id_provider import FakeIdProvider
 from tests.fakes.notifier import (
     FakePushNotifier,
     FakeTelegramNotifier,
+    FakeVkMessagesPermission,
     FakeVkNotifier,
 )
 from tests.fakes.realtime_gateway import FakeRealtimeGateway
@@ -81,7 +79,8 @@ def make_test_providers() -> list[Provider]:
         FakePushNotifier, provides=AnyOf[PushNotifierPort, FakePushNotifier]
     )
     fakes_provider.provide(
-        FakeVkNotifier, provides=AnyOf[VkNotifierPort, FakeVkNotifier]
+        FakeVkNotifier,
+        provides=AnyOf[VkNotifierPort, FakeVkNotifier],
     )
     fakes_provider.provide(
         FakeRealtimeGateway, provides=AnyOf[RealtimeGateway, FakeRealtimeGateway]
@@ -95,19 +94,20 @@ def make_test_providers() -> list[Provider]:
     fakes_provider.provide(
         FakeCaptchaVerifier, provides=AnyOf[CaptchaVerifier, FakeCaptchaVerifier]
     )
+    fakes_provider.provide(
+        FakeVkMessagesPermission,
+        provides=AnyOf[VkMessagesPermission, FakeVkMessagesPermission],
+    )
     return [
         fakes_provider,
         TestConfigProvider(),
         InteractorsProvider(),
+        InProcessProvider(),
         DbProvider(),
         ExpiringStateProvider(),
         ServicesProvider(),
-        SqlGatewaysProvider(),
+        GatewaysProvider(),
         SyncProvider(),
-        SecurityProvider(),
-        JinjaProvider(),
-        ProfanityProvider(),
-        HtmlProvider(),
         TestSyncProvider(),
     ]
 
@@ -147,11 +147,7 @@ async def make_broadcaster(dishka_request: AsyncContainer, uow: UnitOfWork) -> U
     )
     await user_gateway.add(broadcaster)
     await permission_gateway.add(
-        UserPermission(
-            id=generate_user_permission_id(),
-            permission=Permission.NOTIFICATIONS_SEND,
-            user_id=broadcaster.id,
-        )
+        permission=Permission.NOTIFICATIONS_SEND, user_id=broadcaster.id
     )
     await uow.commit()
     return broadcaster

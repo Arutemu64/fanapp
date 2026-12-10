@@ -1,5 +1,4 @@
 import math
-from typing import override
 
 from sqlalchemy import case, delete, func
 from sqlalchemy.dialects.postgresql import insert
@@ -7,11 +6,10 @@ from sqlalchemy.dialects.postgresql import insert
 from fanfan.adapters.db.expiring.expiry import expires_in
 from fanfan.adapters.db.expiring.sessions import ExpiringSessionFactory
 from fanfan.adapters.db.models import RateLimitORM
-from fanfan.application.ports.rate_limiter import RateLimiter
 from fanfan.core.exceptions.rate_limit import TooManyAttempts
 
 
-class PostgresRateLimiter(RateLimiter):
+class RateLimiter:
     """Fixed-window attempt counter, one upsert per hit.
 
     Runs in its own transaction, so a hit sticks even when the caller's unit of
@@ -21,7 +19,6 @@ class PostgresRateLimiter(RateLimiter):
     def __init__(self, sessions: ExpiringSessionFactory) -> None:
         self.sessions = sessions
 
-    @override
     async def hit(self, key: str, *, limit: int, window_seconds: int) -> None:
         window_end = expires_in(window_seconds)
         window_over = RateLimitORM.expires_at <= func.now()
@@ -47,7 +44,6 @@ class PostgresRateLimiter(RateLimiter):
         if hits > limit:
             raise TooManyAttempts(retry_after=max(1, math.ceil(seconds_left)))
 
-    @override
     async def reset(self, key: str) -> None:
         async with self.sessions.begin() as session:
             await session.execute(delete(RateLimitORM).where(RateLimitORM.key == key))

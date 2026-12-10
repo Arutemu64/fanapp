@@ -5,14 +5,14 @@ from dishka import AsyncContainer
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fanfan.adapters.db.gateways.mailings import MailingGateway
+from fanfan.adapters.db.gateways.notifications import NotificationGateway
 from fanfan.adapters.db.models import NotificationORM
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.gateways.notifications import NotificationGateway
-from fanfan.application.ports.uow import UnitOfWork
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.core.models.mailing import Mailing
 from fanfan.core.models.notification import Notification
 from fanfan.core.models.user import User
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.notification import NotificationType, generate_notification_id
 
 pytestmark = [

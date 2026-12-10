@@ -8,18 +8,18 @@ import sentry_sdk
 from dishka import AsyncContainer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.models import OutboxEventORM
-from fanfan.application.interactors.outbox.config import OutboxConfig
-from fanfan.application.interactors.outbox.publish_outbox_events import (
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.outbox import (
     _STUCK_AFTER_ATTEMPTS,
+    OutboxConfig,
     PublishOutboxEvents,
 )
-from fanfan.application.interactors.outbox.publish_outbox_events import (
+from fanfan.application.interactors.outbox import (
     logger as relay_logger,
 )
 from fanfan.application.ports.events_broker import EventBroker
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.events.base import DomainEvent
 from fanfan.core.models.base import AggregateRoot
 from tests.fakes.event_broker import FakeEventBroker

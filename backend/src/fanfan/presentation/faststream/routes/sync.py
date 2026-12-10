@@ -4,8 +4,7 @@ from faststream import AckPolicy
 from faststream.nats import NatsMessage, NatsRouter, PullSub
 
 from fanfan.application.commands.sync import RunSyncCommand
-from fanfan.application.interactors.sync.execute_cosplay_sync import ExecuteCosplaySync
-from fanfan.application.interactors.sync.execute_tickets_sync import ExecuteTicketsSync
+from fanfan.application.interactors.sync import ExecuteCosplaySync, ExecuteTicketsSync
 from fanfan.core.vo.sync import SyncSource
 from fanfan.presentation.faststream.jstream import stream
 from fanfan.presentation.faststream.redelivery import (

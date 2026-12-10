@@ -1,7 +1,7 @@
 from typing import ClassVar
 
 from fanfan.core.events.base import DomainEvent
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.schedule_change import ScheduleChangeId
 
 

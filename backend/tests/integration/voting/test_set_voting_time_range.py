@@ -4,12 +4,12 @@ from datetime import UTC, datetime
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
 from fanfan.application.dto.realtime import SSEEventName
-from fanfan.application.interactors.voting.set_voting_time_range import (
+from fanfan.application.interactors.voting import (
     SetVotingTimeRange,
     SetVotingTimeRangeInput,
 )
-from fanfan.application.ports.gateways.app_settings import AppSettingsGateway
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.models.user import User
 from tests.fakes.realtime_gateway import FakeRealtimeGateway

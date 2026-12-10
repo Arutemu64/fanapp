@@ -2,11 +2,9 @@ from dishka import FromDishka
 from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Response
 
-from fanfan.application.interactors.auth.change_email import (
+from fanfan.application.interactors.auth.credentials import (
     ChangeEmail,
     ChangeEmailInput,
-)
-from fanfan.application.interactors.auth.change_password import (
     ChangePassword,
     ChangePasswordInput,
 )

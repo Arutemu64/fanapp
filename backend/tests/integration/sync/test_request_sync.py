@@ -6,16 +6,16 @@ from dishka import AsyncContainer
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
+from fanfan.adapters.db.gateways.sync_runs import SyncRunGateway
 from fanfan.adapters.db.models import SyncRunORM
-from fanfan.adapters.db.worker_lock import PostgresWorkerLock
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.adapters.db.worker_lock import WorkerLock
 from fanfan.application.commands.sync import RunSyncCommand
-from fanfan.application.interactors.sync.request_sync import (
+from fanfan.application.interactors.sync import (
     RequestSync,
     RequestSyncInput,
 )
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.gateways.sync_runs import SyncRunGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.application.services.sync_run_tracker import (
     STALE_RUN_ERROR,
     STALE_RUN_TIMEOUT,
@@ -131,7 +131,7 @@ async def test_request_sync_spares_an_old_run_whose_worker_is_alive(
     await gateway.add(running)
     await uow.commit()
     await _age_run(dishka_request, running)
-    live_worker = PostgresWorkerLock(await dishka_request.get(AsyncEngine))
+    live_worker = WorkerLock(await dishka_request.get(AsyncEngine))
     assert await live_worker.try_acquire(sync_lock_key(SyncSource.COSPLAY2))
 
     interactor = await dishka_request.get(RequestSync)

@@ -5,7 +5,7 @@ import pytest
 import xlsxwriter
 
 from fanfan.adapters.parsers.schedule import REQUIRED_COLUMNS, parse_schedule_from_excel
-from fanfan.application.interactors.schedule_mgmt.import_schedule import (
+from fanfan.application.interactors.schedule import (
     ScheduleBlockRow,
     ScheduleEventRow,
 )

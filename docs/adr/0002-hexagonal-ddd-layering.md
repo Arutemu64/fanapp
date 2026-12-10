@@ -1,6 +1,6 @@
 # ADR-0002: Hexagonal + DDD layering with enforced boundaries
 
-- **Status:** Accepted
+- **Status:** Accepted, the port requirement superseded by [ADR-0052](0052-selective-ports-and-domain-models.md)
 - **Date:** 2026-07-09
 - **Deciders:** Project maintainers
 

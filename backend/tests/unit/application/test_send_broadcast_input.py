@@ -4,11 +4,11 @@ from uuid import uuid4, uuid7
 import pytest
 from pydantic import ValidationError
 
-from fanfan.application.interactors.notifications.send_broadcast import (
+from fanfan.application.interactors.notifications.mailings import (
     BROADCAST_BODY_MAX_LENGTH,
     SendBroadcastInput,
 )
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.user import UserRole
 
 pytestmark = pytest.mark.unit

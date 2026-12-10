@@ -11,8 +11,8 @@ from fanfan.core.exceptions.quest import (
 from fanfan.core.models.base import AggregateRoot
 from fanfan.core.models.notification import NewNotification
 from fanfan.core.utils.pluralize import Plurals, pluralize
+from fanfan.core.vo.ids import QuestAwardId
 from fanfan.core.vo.notification import NotificationType, generate_notification_id
-from fanfan.core.vo.quest import QuestAwardId
 from fanfan.core.vo.user import UserId
 
 QUEST_PATH = "/profile/quest"

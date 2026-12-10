@@ -1,6 +1,6 @@
 import pytest
 
-from fanfan.application.interactors.notifications.send_schedule_change_notifications import (  # noqa: E501
+from fanfan.application.interactors.notifications.schedule import (
     _rounded_wait_minutes,
 )
 

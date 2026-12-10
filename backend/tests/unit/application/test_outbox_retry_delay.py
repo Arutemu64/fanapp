@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from fanfan.application.interactors.outbox.publish_outbox_events import (
+from fanfan.application.interactors.outbox import (
     _RETRY_MAX_DELAY,
     _retry_delay,
 )

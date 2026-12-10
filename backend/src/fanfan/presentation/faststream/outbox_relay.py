@@ -5,7 +5,7 @@ import logging
 import sentry_sdk
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.outbox.publish_outbox_events import (
+from fanfan.application.interactors.outbox import (
     PublishOutboxEvents,
 )
 from fanfan.application.ports.outbox_signal import OutboxSignal

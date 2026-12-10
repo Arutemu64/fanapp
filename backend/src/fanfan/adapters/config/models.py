@@ -15,8 +15,8 @@ from fanfan.adapters.nats.config import NatsConfig
 from fanfan.adapters.push.config import PushConfig
 from fanfan.adapters.tgbot.config import TelegramConfig
 from fanfan.adapters.vk.config import VkConfig
-from fanfan.application.interactors.notifications.config import NotificationConfig
-from fanfan.application.interactors.outbox.config import OutboxConfig
+from fanfan.application.interactors.notifications.delivery import NotificationConfig
+from fanfan.application.interactors.outbox import OutboxConfig
 from fanfan.presentation.faststream.schedules.config import SchedulerConfig
 from fanfan.presentation.web.config import WebConfig
 from fanfan.presentation.web.festengine.config import FestEngineConfig

@@ -2,7 +2,6 @@ import math
 import secrets
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import override
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -10,11 +9,10 @@ from sqlalchemy.dialects.postgresql import insert
 from fanfan.adapters.db.expiring.expiry import expires_in
 from fanfan.adapters.db.expiring.sessions import ExpiringSessionFactory
 from fanfan.adapters.db.models import CooldownORM
-from fanfan.application.ports.cooldown import Cooldown
 from fanfan.core.exceptions.rate_limit import CooldownActive
 
 
-class PostgresCooldown(Cooldown):
+class Cooldown:
     """One row per window; the upsert both serializes callers and starts it.
 
     The upsert takes over a row only once its window has passed, so of two
@@ -25,7 +23,6 @@ class PostgresCooldown(Cooldown):
     def __init__(self, sessions: ExpiringSessionFactory) -> None:
         self.sessions = sessions
 
-    @override
     @asynccontextmanager
     async def claim(self, key: str, seconds: int) -> AsyncGenerator[None]:
         token = secrets.token_hex(16)

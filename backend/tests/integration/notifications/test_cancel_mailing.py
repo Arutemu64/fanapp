@@ -4,14 +4,14 @@ from uuid import uuid7
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.mailings import MailingGateway
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.commands.notifications import CancelMailingCommand
-from fanfan.application.interactors.notifications.cancel_mailing import (
+from fanfan.application.interactors.notifications.mailings import (
     CancelMailing,
     CancelMailingInput,
 )
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.notifications import (
     MailingAlreadyCancelled,
@@ -19,7 +19,8 @@ from fanfan.core.exceptions.notifications import (
 )
 from fanfan.core.models.mailing import Mailing
 from fanfan.core.models.user import User
-from fanfan.core.vo.mailing import MailingId, MailingStatus
+from fanfan.core.vo.ids import MailingId
+from fanfan.core.vo.notification import MailingStatus
 from tests.integration.conftest import as_outbox, make_broadcaster
 
 pytestmark = [

@@ -6,21 +6,16 @@ from fastapi import APIRouter, Path, Query
 
 from fanfan.application.dto.page import CursorPagination
 from fanfan.application.dto.user import UserDetailsDTO, UserListFilter
-from fanfan.application.interactors.users.get_user import GetUser, GetUserInput
-from fanfan.application.interactors.users.list_users import (
+from fanfan.application.interactors.users import (
+    GetUser,
+    GetUserInput,
     ListUsers,
     ListUsersInput,
     ListUsersOutput,
-)
-from fanfan.application.interactors.users.set_user_permission import (
     SetUserPermission,
     SetUserPermissionInput,
-)
-from fanfan.application.interactors.users.set_user_role import (
     SetUserRole,
     SetUserRoleInput,
-)
-from fanfan.application.interactors.users.unlink_user_ticket import (
     UnlinkUserTicket,
     UnlinkUserTicketInput,
 )

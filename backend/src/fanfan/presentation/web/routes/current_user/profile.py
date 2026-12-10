@@ -3,15 +3,11 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter
 
 from fanfan.application.dto.user import CurrentUserDTO, UsernameSuggestionDTO
-from fanfan.application.interactors.current_user.get_current_user import GetCurrentUser
-from fanfan.application.interactors.current_user.suggest_username import (
+from fanfan.application.interactors.current_user import (
+    GetCurrentUser,
     SuggestUsername,
-)
-from fanfan.application.interactors.current_user.update_current_user import (
     UpdateCurrentUser,
     UpdateCurrentUserInput,
-)
-from fanfan.application.interactors.current_user.update_user_settings import (
     UpdateUserSettings,
     UpdateUserSettingsInput,
 )

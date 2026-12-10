@@ -1,6 +1,6 @@
 from dishka import AsyncContainer
 
-from fanfan.application.ports.gateways.notifications import NotificationGateway
+from fanfan.adapters.db.gateways.notifications import NotificationGateway
 from fanfan.core.events.notifications import NotificationCreated
 from fanfan.core.models.notification import Notification
 from tests.fakes.event_broker import FakeEventBroker

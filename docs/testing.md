@@ -34,8 +34,8 @@ correct test.
    `tests/integration/schedule_mgmt/test_set_current_event.py` (happy path,
    permission failure, rate limit, rollback on error).
 4. **Real vs fake**: everything behind PostgreSQL is real (gateways,
-   `UnitOfWork`, rate limiter, sessions), and so are deterministic ports
-   (hasher, Jinja). Ports that reach _other_ external systems (NATS, SMTP,
+   `UnitOfWork`, rate limiter, sessions), and so are deterministic helpers
+   (hasher, Jinja, sanitizer, profanity filter). Ports that reach _other_ external systems (NATS, SMTP,
    Telegram, WebPush, realtime) are faked. New side-effecting port? Add a
    recording fake in `tests/fakes/` and register it in
    `tests/integration/conftest.py` via `AnyOf[ThePort, TheFake]`.
@@ -114,7 +114,8 @@ def test_set_as_used_twice_raises():
 ```
 
 Aggregates record domain events via `record_event`; assert on `pull_events()`
-to verify the right event was raised (see `tests/unit/core/test_vote.py`).
+to verify the right event was raised. Pure application projections can also be
+tested directly, as in `tests/unit/application/test_get_public_config.py`.
 
 ### Drift guards
 
@@ -207,16 +208,16 @@ Rule of thumb: take the plumbing you need from fixtures, but resolve the
 The rule follows the architecture: **run everything behind the DB
 adapters for real; fake the ports that reach other external systems.**
 
-| Dependency                                                                   | In tests                       | Why                                                                                                  |
-| ---------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Gateways, `UnitOfWork`                                                       | **real** (PostgreSQL)          | behavior is in the SQL                                                                               |
-| `TokenRegistry`, `SessionStore`, `RateLimiter`, `Cooldown`                   | **real** (PostgreSQL)          | behavior is in the upserts and expiry checks                                                         |
-| `PasswordHasher`, Jinja `TemplateRenderer`                                   | **real**                       | deterministic, no external I/O                                                                       |
-| `EventBroker`                                                                | **fake** (`FakeEventBroker`)   | assert _what_ was published, not NATS delivery                                                       |
-| `IdProvider`                                                                 | **fake** (`FakeIdProvider`)    | the test sets the acting user                                                                        |
-| `EmailSender`, `TelegramNotifierPort`, `PushNotifierPort`, `RealtimeGateway` | **fake**                       | external side-effects (SMTP / Telegram / WebPush / NATS)                                             |
-| `TicketsSource` (TicketsCloud)                                               | **fake** (`FakeTicketsSource`) | external HTTP; test supplies the tickets a sync should see and the refunded sales it should revoke   |
-| `CosplaySource` (Cosplay2)                                                   | **fake** (`FakeCosplaySource`) | external HTTP; test supplies nominations/participants, or sets `raises` to exercise the failure path |
+| Dependency                                                               | In tests                       | Why                                                                                                  |
+| ------------------------------------------------------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Gateways, `UnitOfWork`                                                   | **real** (PostgreSQL)          | behavior is in the SQL                                                                               |
+| `TokenRegistry`, `SessionStore`, `RateLimiter`, `Cooldown`               | **real** (PostgreSQL)          | behavior is in the upserts and expiry checks                                                         |
+| `PasswordHasher`, Jinja `TemplateRenderer`                               | **real**                       | deterministic, no external I/O                                                                       |
+| `EventBroker`                                                            | **fake** (`FakeEventBroker`)   | assert _what_ was published, not NATS delivery                                                       |
+| `IdProvider`                                                             | **fake** (`FakeIdProvider`)    | the test sets the acting user                                                                        |
+| `EmailSender`, notifier ports, `VkMessagesPermission`, `RealtimeGateway` | **fake**                       | external side-effects (SMTP / Telegram / WebPush / NATS)                                             |
+| `TicketsSource` (TicketsCloud)                                           | **fake** (`FakeTicketsSource`) | external HTTP; test supplies the tickets a sync should see and the refunded sales it should revoke   |
+| `CosplaySource` (Cosplay2)                                               | **fake** (`FakeCosplaySource`) | external HTTP; test supplies nominations/participants, or sets `raises` to exercise the failure path |
 
 Fakes live in `tests/fakes/` and record what they received so tests can assert
 on it. When you make a new side-effecting port testable, add a fake there and
@@ -232,8 +233,9 @@ silenced at the call site. `ty` checks `tests/` too, so the inheritance is what
 makes a port signature change fail the type check instead of the test run — and
 a partial double is fine, since only the methods it does define are checked.
 
-A double for a _concrete_ collaborator (`WebPushClient`, `TCloudClient`) does
-the same and skips `super().__init__()`, since the overrides replace every use
+Integration tests use concrete gateways, expiring-state collaborators, and
+the unit of work. For a test double of an external client such as
+`WebPushClient` or `TCloudClient`, subclass the client and skips `super().__init__()`, since the overrides replace every use
 of what the real constructor builds. Where even that is impossible, the double
 stays structural and the call site carries a `# ty: ignore[<rule>]` naming the
 reason. Mypy-syntax `# type: ignore[code]` does **not** work: ty ignores a
@@ -272,8 +274,8 @@ shares with the HTTP container, which swaps `TestDbProvider` and
 `TestSessionProvider` for a cloned database and adds `FastapiProvider` and
 `WebAuthProvider`:
 
-- Real: `InteractorsProvider`, `DbProvider`, `SqlGatewaysProvider`,
-  `ExpiringStateProvider`, `ServicesProvider`, `SecurityProvider`, `JinjaProvider`.
+- Real providers include `InteractorsProvider`, `DbProvider`, `GatewaysProvider`,
+  `ExpiringStateProvider`, `ServicesProvider`, and `InProcessProvider`.
 - Test: `TestDbProvider` (testcontainers config), `TestConfigProvider`
   (fixed test `WebConfig` for the session store and token registry — the full
   `EnvConfig` is not built in tests), `TestSessionProvider` (rollback session),

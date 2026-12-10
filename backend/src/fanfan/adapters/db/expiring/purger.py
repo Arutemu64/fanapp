@@ -1,4 +1,4 @@
-from typing import Any, cast, override
+from typing import Any, cast
 
 from sqlalchemy import CursorResult, delete, func
 
@@ -9,16 +9,14 @@ from fanfan.adapters.db.models import (
     CooldownORM,
     RateLimitORM,
 )
-from fanfan.application.ports.expired_state import ExpiredStatePurger
 
 _TABLES = (AuthSessionORM, AuthCodeORM, RateLimitORM, CooldownORM)
 
 
-class PostgresExpiredStatePurger(ExpiredStatePurger):
+class ExpiredStateStore:
     def __init__(self, sessions: ExpiringSessionFactory) -> None:
         self.sessions = sessions
 
-    @override
     async def purge_expired(self) -> int:
         deleted = 0
         async with self.sessions.begin() as session:

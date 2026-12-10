@@ -3,13 +3,13 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.notifications import NotificationGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.realtime import SSEEventName
-from fanfan.application.interactors.notifications.create_notification import (
+from fanfan.application.interactors.notifications.delivery import (
     CreateNotification,
     CreateNotificationInput,
 )
-from fanfan.application.ports.gateways.notifications import NotificationGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.events.notifications import NotificationCreated
 from fanfan.core.models.notification import NewNotification, Notification
 from fanfan.core.models.user import User

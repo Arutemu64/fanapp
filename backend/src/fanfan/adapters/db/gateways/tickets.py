@@ -1,4 +1,4 @@
-from typing import Any, override
+from typing import Any
 
 from sqlalchemy import Select, delete, func, select
 from sqlalchemy.exc import IntegrityError
@@ -14,7 +14,6 @@ from fanfan.adapters.db.pagination import rows_after
 from fanfan.adapters.db.user_ref import parse_user_ref
 from fanfan.application.dto.page import CursorPagination
 from fanfan.application.dto.ticket import TicketListFilter, TicketListItemDTO
-from fanfan.application.ports.gateways.tickets import TicketGateway
 from fanfan.core.exceptions.tickets import (
     TicketBatchAlreadyExists,
     UserAlreadyHasTicketLinked,
@@ -93,16 +92,14 @@ def _to_list_item_dto(orm: TicketORM) -> TicketListItemDTO:
     )
 
 
-class SqlTicketGateway(TicketGateway):
+class TicketGateway:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    @override
     async def add(self, ticket: Ticket) -> None:
         ticket_orm = _from_model(ticket)
         self.session.add(ticket_orm)
 
-    @override
     async def add_batch(self, batch: TicketBatch) -> None:
         for attempt in range(1, _BARCODE_ATTEMPTS + 1):
             try:
@@ -127,7 +124,6 @@ class SqlTicketGateway(TicketGateway):
                 self.session.add_all([_from_model(ticket) for ticket in batch.tickets])
                 await self.session.flush()
 
-    @override
     async def get_batch(self, batch_id: TicketBatchId) -> TicketBatch | None:
         batch_orm = await self.session.get(TicketBatchORM, batch_id)
         if batch_orm is None:
@@ -140,13 +136,11 @@ class SqlTicketGateway(TicketGateway):
         tickets = list(await self.session.scalars(stmt))
         return _batch_to_model(batch_orm, tickets)
 
-    @override
     async def get_by_barcode(self, barcode: str) -> Ticket | None:
         stmt = select(TicketORM).where(TicketORM.barcode == barcode).with_for_update()
         ticket_orm = await self.session.scalar(stmt)
         return _to_model(ticket_orm) if ticket_orm else None
 
-    @override
     async def get_by_ticketscloud_sale(
         self, order_id: str, ticket_id: str
     ) -> Ticket | None:
@@ -161,7 +155,6 @@ class SqlTicketGateway(TicketGateway):
         ticket_orm = await self.session.scalar(stmt)
         return _to_model(ticket_orm) if ticket_orm else None
 
-    @override
     async def get_legacy_by_ticketscloud_ticket_id(
         self, ticket_id: str
     ) -> Ticket | None:
@@ -176,7 +169,6 @@ class SqlTicketGateway(TicketGateway):
         ticket_orm = await self.session.scalar(stmt)
         return _to_model(ticket_orm) if ticket_orm else None
 
-    @override
     async def get_by_user_id(self, user_id: UserId) -> Ticket | None:
         stmt = (
             select(TicketORM)
@@ -186,7 +178,6 @@ class SqlTicketGateway(TicketGateway):
         ticket_orm = await self.session.scalar(stmt)
         return _to_model(ticket_orm) if ticket_orm else None
 
-    @override
     async def save(self, ticket: Ticket) -> None:
         with translate_integrity_error(
             {
@@ -196,11 +187,9 @@ class SqlTicketGateway(TicketGateway):
             await self.session.merge(_from_model(ticket))
             await self.session.flush()
 
-    @override
     async def delete(self, ticket: Ticket) -> None:
         await self.session.execute(delete(TicketORM).where(TicketORM.id == ticket.id))
 
-    @override
     async def read_tickets_page(
         self, *, pagination: CursorPagination, ticket_filter: TicketListFilter
     ) -> list[TicketListItemDTO]:
@@ -216,7 +205,6 @@ class SqlTicketGateway(TicketGateway):
         tickets_orm = await self.session.scalars(stmt)
         return [_to_list_item_dto(ticket) for ticket in tickets_orm]
 
-    @override
     async def count_tickets(self, *, ticket_filter: TicketListFilter) -> int:
         stmt = select(func.count(TicketORM.id))
         stmt = self._apply_ticket_filter(stmt, ticket_filter)

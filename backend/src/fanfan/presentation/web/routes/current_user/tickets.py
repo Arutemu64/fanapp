@@ -2,7 +2,7 @@ from dishka import FromDishka
 from dishka.integrations.fastapi import inject
 from fastapi import APIRouter
 
-from fanfan.application.interactors.tickets.link_ticket import (
+from fanfan.application.interactors.tickets import (
     LinkTicket,
     LinkTicketInput,
 )

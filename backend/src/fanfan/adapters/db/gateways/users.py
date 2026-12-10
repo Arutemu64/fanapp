@@ -1,4 +1,4 @@
-from typing import Any, override
+from typing import Any
 
 from sqlalchemy import Select, Subquery, func, select
 from sqlalchemy.exc import IntegrityError
@@ -18,6 +18,7 @@ from fanfan.adapters.db.models import (
 )
 from fanfan.adapters.db.models.permission import UserPermissionORM
 from fanfan.adapters.db.pagination import rows_after
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.page import CursorPagination
 from fanfan.application.dto.user import (
     CurrentUserDTO,
@@ -30,8 +31,6 @@ from fanfan.application.dto.user import (
     UserSocialLinkDTO,
     UserTicketDTO,
 )
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.users import (
     EmailAlreadyExists,
     UserAlreadyExists,
@@ -169,19 +168,11 @@ def _voting_contest_pool() -> Subquery:
     )
 
 
-class SqlUserGateway(UserGateway):
+class UserGateway:
     def __init__(self, session: AsyncSession, uow: UnitOfWork) -> None:
         self.session = session
         self.uow = uow
 
-    def _to_tracked_model(self, user_orm: UserORM | None) -> User | None:
-        if user_orm is None:
-            return None
-        user = _to_model(user_orm)
-        self.uow.register(user)
-        return user
-
-    @override
     async def add(self, user: User) -> None:
         for attempt in range(1, _NUMBER_ATTEMPTS + 1):
             try:
@@ -206,46 +197,40 @@ class SqlUserGateway(UserGateway):
                 self.session.add(_from_model(user))
                 await self.session.flush()
 
-    @override
-    async def get_by_id(self, user_id: UserId) -> User | None:
-        stmt = (
-            select(UserORM).where(UserORM.id == user_id).with_for_update(key_share=True)
-        )
+    async def _get_user(
+        self, stmt: Select[UserORM], *, lock: bool = False
+    ) -> User | None:
+        if lock:
+            stmt = stmt.with_for_update(key_share=True).execution_options(
+                populate_existing=True
+            )
         user_orm = await self.session.scalar(stmt)
-        return self._to_tracked_model(user_orm)
+        if user_orm is None:
+            return None
 
-    @override
+        user = _to_model(user_orm)
+        if lock:
+            self.uow.register(user)
+        return user
+
+    async def get_by_id(self, user_id: UserId, *, lock: bool = False) -> User | None:
+        return await self._get_user(
+            select(UserORM).where(UserORM.id == user_id), lock=lock
+        )
+
     async def get_by_number(self, number: UserNumber) -> User | None:
-        stmt = (
-            select(UserORM)
-            .where(UserORM.number == number)
-            .with_for_update(key_share=True)
-        )
-        user_orm = await self.session.scalar(stmt)
-        return self._to_tracked_model(user_orm)
+        return await self._get_user(select(UserORM).where(UserORM.number == number))
 
-    @override
-    async def get_by_username(self, username: str) -> User | None:
-        stmt = (
-            select(UserORM)
-            .where(func.lower(UserORM.username) == username.lower())
-            .with_for_update(key_share=True)
-        )
-        user_orm = await self.session.scalar(stmt)
-        return self._to_tracked_model(user_orm)
+    async def get_by_username(
+        self, username: str, *, lock: bool = False
+    ) -> User | None:
+        stmt = select(UserORM).where(func.lower(UserORM.username) == username.lower())
+        return await self._get_user(stmt, lock=lock)
 
-    @override
-    async def get_by_email(self, email: str) -> User | None:
-        normalized_email = normalize_email(email)
-        stmt = (
-            select(UserORM)
-            .where(UserORM.email == normalized_email)
-            .with_for_update(key_share=True)
-        )
-        user_orm = await self.session.scalar(stmt)
-        return self._to_tracked_model(user_orm)
+    async def get_by_email(self, email: str, *, lock: bool = False) -> User | None:
+        stmt = select(UserORM).where(UserORM.email == normalize_email(email))
+        return await self._get_user(stmt, lock=lock)
 
-    @override
     async def save(self, user: User) -> None:
         user_orm = _from_model(user)
         with translate_integrity_error(
@@ -258,7 +243,6 @@ class SqlUserGateway(UserGateway):
             await self.session.flush()
         self.uow.register(user)
 
-    @override
     async def read_current_user(self, user_id: UserId) -> CurrentUserDTO | None:
         stmt = (
             select(UserORM)
@@ -272,19 +256,16 @@ class SqlUserGateway(UserGateway):
         user_orm = await self.session.scalar(stmt)
         return _parse_current_user_dto(user_orm) if user_orm else None
 
-    @override
     async def read_ids_by_roles(self, *roles: UserRole) -> list[UserId]:
         stmt = select(UserORM.id).where(UserORM.role.in_(roles))
         user_ids = await self.session.scalars(stmt)
         return [UserId(user_id) for user_id in user_ids]
 
-    @override
     async def count_voting_contest_pool(self) -> int:
         pool = _voting_contest_pool()
         stmt = select(func.count()).select_from(pool)
         return await self.session.scalar(stmt) or 0
 
-    @override
     async def draw_voting_contest_winner(self) -> tuple[UserBaseDTO | None, int]:
         pool = _voting_contest_pool()
         stmt = (
@@ -299,13 +280,11 @@ class SqlUserGateway(UserGateway):
         user_orm, pool_size = row
         return _parse_base_dto(user_orm), pool_size
 
-    @override
     async def read_ids_receiving_all_announcements(self) -> list[UserId]:
         stmt = select(UserORM.id).where(UserORM.receive_all_announcements)
         user_ids = await self.session.scalars(stmt)
         return [UserId(user_id) for user_id in user_ids]
 
-    @override
     async def read_schedule_editors(self) -> list[UserBaseDTO]:
         stmt = (
             select(UserORM)
@@ -315,7 +294,6 @@ class SqlUserGateway(UserGateway):
         users_orm = await self.session.scalars(stmt)
         return [_parse_base_dto(u) for u in users_orm]
 
-    @override
     async def read_users_page(
         self, *, pagination: CursorPagination, user_filter: UserListFilter
     ) -> list[UserListItemDTO]:
@@ -332,13 +310,11 @@ class SqlUserGateway(UserGateway):
         users_orm = result.scalars().unique()
         return [_parse_list_item_dto(u) for u in users_orm]
 
-    @override
     async def count_users(self, *, user_filter: UserListFilter) -> int:
         stmt = select(func.count(UserORM.id))
         stmt = self._apply_user_filter(stmt, user_filter)
         return await self.session.scalar(stmt) or 0
 
-    @override
     async def read_user_details(self, user_id: UserId) -> UserDetailsDTO | None:
         stmt = (
             select(UserORM)

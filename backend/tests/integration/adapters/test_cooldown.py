@@ -2,9 +2,9 @@ import pytest
 from dishka import AsyncContainer
 from sqlalchemy import update
 
+from fanfan.adapters.db.expiring.cooldown import Cooldown
 from fanfan.adapters.db.expiring.sessions import ExpiringSessionFactory
 from fanfan.adapters.db.models import CooldownORM
-from fanfan.application.ports.cooldown import Cooldown
 from fanfan.core.exceptions.rate_limit import CooldownActive
 
 pytestmark = [

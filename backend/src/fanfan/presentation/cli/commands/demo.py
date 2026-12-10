@@ -2,7 +2,7 @@ import logging
 
 import click
 
-from fanfan.application.interactors.demo.seed_demo_data import SeedDemoData
+from fanfan.application.interactors.demo import SeedDemoData
 from fanfan.presentation.cli.commands.common import async_command, cli_container
 
 logger = logging.getLogger(__name__)

@@ -39,3 +39,7 @@ class UserRole(enum.StrEnum):
     PARTICIPANT = "participant"
     VOLUNTEER = "volunteer"
     ORGANIZER = "organizer"
+
+
+class UserFlagName(enum.StrEnum):
+    pass

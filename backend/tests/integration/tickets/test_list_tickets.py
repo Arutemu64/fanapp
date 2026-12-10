@@ -5,26 +5,23 @@ import pytest
 import pytest_asyncio
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
+from fanfan.adapters.db.gateways.tickets import TicketGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.page import CursorPagination
 from fanfan.application.dto.ticket import TCloudEventRoleDTO, TicketListFilter
-from fanfan.application.interactors.tickets.list_tickets import (
+from fanfan.application.interactors.tickets import (
+    GetTCloudEventRoles,
     ListTickets,
     ListTicketsInput,
-)
-from fanfan.application.interactors.tickets.tcloud_event_roles import (
-    GetTCloudEventRoles,
     SetTCloudEventRoles,
     SetTCloudEventRolesInput,
 )
-from fanfan.application.ports.gateways import UserPermissionGateway
-from fanfan.application.ports.gateways.tickets import TicketGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
-from fanfan.core.models.permission import UserPermission
 from fanfan.core.models.ticket import Ticket
 from fanfan.core.models.user import User
-from fanfan.core.vo.permission import Permission, generate_user_permission_id
+from fanfan.core.vo.permission import Permission
 from fanfan.core.vo.user import UserId, Username, UserRole
 
 pytestmark = [
@@ -46,13 +43,7 @@ async def _add_user(
     )
     await user_gateway.add(user)
     if permission is not None:
-        await user_permission_gateway.add(
-            UserPermission(
-                id=generate_user_permission_id(),
-                permission=permission,
-                user_id=user.id,
-            )
-        )
+        await user_permission_gateway.add(permission=permission, user_id=user.id)
     return user
 
 

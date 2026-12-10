@@ -4,12 +4,12 @@ from typing import Any, cast
 import pytest
 
 from fanfan.adapters.jinja.factory import create_jinja_env
-from fanfan.adapters.jinja.renderer import JinjaTemplateRenderer
+from fanfan.adapters.jinja.renderer import TemplateRenderer
 from fanfan.application.dto.schedule_change import (
     ScheduleChangeEntryDTO,
     ScheduleChangeFullDTO,
 )
-from fanfan.application.interactors.notifications.send_schedule_change_notifications import (  # noqa: E501
+from fanfan.application.interactors.notifications.schedule import (
     SendScheduleChangeNotifications,
 )
 from fanfan.core.vo.schedule_change import (
@@ -24,7 +24,7 @@ pytestmark = pytest.mark.unit
 async def _reason_msg(change: ScheduleChangeFullDTO) -> str | None:
     unused = cast("Any", object())
     interactor = SendScheduleChangeNotifications(
-        JinjaTemplateRenderer(create_jinja_env()),
+        TemplateRenderer(create_jinja_env()),
         unused,
         unused,
         unused,

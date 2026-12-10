@@ -1,9 +1,6 @@
 import re
-from typing import override
 
 import nh3
-
-from fanfan.application.ports.html_sanitizer import HtmlSanitizer
 
 ALLOWED_TAGS: set[str] = {
     "b",
@@ -25,9 +22,9 @@ _PARAGRAPH_BREAK = re.compile(r"(?i)</p\s*>\s*<p[^>]*>")
 _PARAGRAPH_TAG = re.compile(r"(?i)</?p[^>]*>")
 
 
-class Nh3HtmlSanitizer(HtmlSanitizer):
-    @override
-    def sanitize(self, text: str) -> str:
+class HtmlSanitizer:
+    @staticmethod
+    def sanitize(text: str) -> str:
         text = _BR_TAG.sub("\n", text)
         text = _PARAGRAPH_BREAK.sub("\n\n", text)
         text = _PARAGRAPH_TAG.sub("", text)

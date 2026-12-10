@@ -8,12 +8,10 @@ from starlette.concurrency import run_in_threadpool
 
 from fanfan.adapters.parsers.schedule import parse_schedule_from_excel
 from fanfan.application.dto.input import InputModel
-from fanfan.application.interactors.schedule_mgmt.import_schedule import (
+from fanfan.application.interactors.schedule import (
+    GetScheduleSettings,
     ImportSchedule,
     ImportScheduleInput,
-)
-from fanfan.application.interactors.schedule_mgmt.schedule_settings import (
-    GetScheduleSettings,
     ScheduleSettingsDTO,
     UpdateScheduleSettings,
     UpdateScheduleSettingsInput,

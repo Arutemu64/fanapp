@@ -4,23 +4,20 @@ from uuid import uuid7
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.voting.get_voting_dashboard import (
+from fanfan.adapters.db.gateways.nominations import NominationGateway
+from fanfan.adapters.db.gateways.participants import ParticipantGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.gateways.votes import VoteGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.dto.participant import ParticipantRecordDTO
+from fanfan.application.interactors.voting import (
     GetVotingDashboard,
 )
-from fanfan.application.ports.gateways.nominations import NominationGateway
-from fanfan.application.ports.gateways.participants import ParticipantGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.gateways.votes import VoteGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.models.nomination import Nomination
-from fanfan.core.models.participant import Participant
 from fanfan.core.models.user import User
-from fanfan.core.models.vote import Vote
-from fanfan.core.vo.nomination import generate_nomination_id
-from fanfan.core.vo.participant import generate_participant_id
+from fanfan.core.vo.ids import generate_nomination_id, generate_participant_id
 from fanfan.core.vo.user import UserId, Username, UserRole
-from fanfan.core.vo.vote import generate_vote_id
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -50,8 +47,8 @@ async def _add_participant(
     nomination: Nomination,
     cosplay2_id: int,
     voting_number: int,
-) -> Participant:
-    participant = Participant(
+) -> ParticipantRecordDTO:
+    participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=cosplay2_id,
         title=f"Участник {cosplay2_id}",
@@ -65,7 +62,7 @@ async def _add_participant(
 async def _add_votes(
     user_gateway: UserGateway,
     vote_gateway: VoteGateway,
-    participant: Participant,
+    participant: ParticipantRecordDTO,
     count: int,
 ) -> None:
     for _ in range(count):
@@ -77,13 +74,7 @@ async def _add_votes(
             role=UserRole.VISITOR,
         )
         await user_gateway.add(voter)
-        await vote_gateway.add(
-            Vote(
-                id=generate_vote_id(),
-                user_id=voter.id,
-                participant_id=participant.id,
-            )
-        )
+        await vote_gateway.add(user_id=voter.id, participant_id=participant.id)
 
 
 async def test_reports_leader_and_totals_per_nomination(
@@ -197,13 +188,7 @@ async def test_reports_contest_pool_size(
         )
         await user_gateway.add(member)
         for participant in (first_participant, second_participant):
-            await vote_gateway.add(
-                Vote(
-                    id=generate_vote_id(),
-                    user_id=member.id,
-                    participant_id=participant.id,
-                )
-            )
+            await vote_gateway.add(user_id=member.id, participant_id=participant.id)
     await uow.commit()
 
     result = await interactor()

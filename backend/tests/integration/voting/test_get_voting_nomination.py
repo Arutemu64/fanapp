@@ -1,15 +1,16 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.voting.get_voting_nomination import (
+from fanfan.adapters.db.gateways.nominations import NominationGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.voting import (
     GetVotingNomination,
     GetVotingNominationInput,
 )
-from fanfan.application.ports.gateways.nominations import NominationGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.nominations import NominationNotFound
 from fanfan.core.models.nomination import Nomination
-from fanfan.core.vo.nomination import NominationCode, generate_nomination_id
+from fanfan.core.vo.ids import generate_nomination_id
+from fanfan.core.vo.voting import NominationCode
 
 pytestmark = [
     pytest.mark.asyncio,

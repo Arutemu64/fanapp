@@ -3,17 +3,17 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.voting.set_nomination_votable import (
+from fanfan.adapters.db.gateways.nominations import NominationGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.voting import (
     SetNominationVotable,
     SetNominationVotableInput,
 )
-from fanfan.application.ports.gateways.nominations import NominationGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.nominations import NominationNotFound
 from fanfan.core.models.nomination import Nomination
 from fanfan.core.models.user import User
-from fanfan.core.vo.nomination import generate_nomination_id
+from fanfan.core.vo.ids import generate_nomination_id
 
 pytestmark = [
     pytest.mark.asyncio,

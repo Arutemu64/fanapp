@@ -11,8 +11,8 @@ from fanfan.core.exceptions.quest import (
     QuestAwardCancelWindowExpired,
 )
 from fanfan.core.models.quest_award import QuestAward, format_points
+from fanfan.core.vo.ids import QuestAwardId
 from fanfan.core.vo.notification import NotificationType
-from fanfan.core.vo.quest import QuestAwardId
 from fanfan.core.vo.user import UserId
 
 pytestmark = pytest.mark.unit

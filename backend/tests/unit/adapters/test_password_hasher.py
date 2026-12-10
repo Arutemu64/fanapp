@@ -8,7 +8,7 @@ from pwdlib import PasswordHash
 
 from fanfan.adapters.auth.password_hasher import (
     MAX_CONCURRENT_HASHES,
-    PwdlibPasswordHasher,
+    PasswordHasher,
 )
 
 pytestmark = pytest.mark.asyncio
@@ -40,7 +40,7 @@ class CountingHash:
 
 
 async def test_concurrent_calls_never_exceed_the_memory_bound() -> None:
-    hasher = PwdlibPasswordHasher()
+    hasher = PasswordHasher()
     counting = CountingHash()
     hasher._password_hash = cast("PasswordHash", counting)
 
@@ -55,7 +55,7 @@ async def test_concurrent_calls_never_exceed_the_memory_bound() -> None:
 
 
 async def test_round_trips_through_real_argon2() -> None:
-    hasher = PwdlibPasswordHasher()
+    hasher = PasswordHasher()
 
     hashed = await hasher.hash("secret")
 

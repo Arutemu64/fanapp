@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from fanfan.adapters.db.config import DatabaseConfig
-from fanfan.application.ports.session_store import SessionStore
+from fanfan.adapters.db.expiring.session_store import SessionStore
 from fanfan.core.models.user import User
 from fanfan.main.ioc.id_provider import WebAuthProvider
 from fanfan.presentation.web.config import WebConfig

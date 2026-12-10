@@ -4,13 +4,13 @@ from uuid import UUID
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.subscriptions.create_subscription import (
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.adapters.db.gateways.subscriptions import SubscriptionGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.subscriptions import (
     CreateSubscription,
     CreateSubscriptionInput,
 )
-from fanfan.application.ports.gateways.schedule_entries import ScheduleEntryGateway
-from fanfan.application.ports.gateways.subscriptions import SubscriptionGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.schedule import EventNotFound
 from fanfan.core.models.schedule_entry import ScheduleBlockStart, ScheduleEvent
 from fanfan.core.models.user import User

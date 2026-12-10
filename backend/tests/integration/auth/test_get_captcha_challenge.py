@@ -1,7 +1,7 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.auth.get_captcha_challenge import (
+from fanfan.application.interactors.auth.login import (
     CAPTCHA_CHALLENGE_IP_MAX_REQUESTS,
     GetCaptchaChallenge,
     GetCaptchaChallengeInput,

@@ -10,11 +10,11 @@ from pydantic import BaseModel
 from starlette import status
 from starlette.responses import RedirectResponse, Response
 
-from fanfan.application.interactors.auth.authorize_social_login import (
+from fanfan.application.interactors.auth.social import (
     AuthorizeSocialLogin,
     AuthorizeSocialLoginInput,
 )
-from fanfan.application.interactors.current_user.link_social_account import (
+from fanfan.application.interactors.current_user import (
     LinkSocialAccount,
     LinkSocialAccountInput,
 )

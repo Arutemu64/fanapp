@@ -5,6 +5,7 @@ from fanfan.application.ports.notifier import (
     TelegramNotifierPort,
     VkNotifierPort,
 )
+from fanfan.application.ports.vk_messages import VkMessagesPermission
 from fanfan.core.models.notification import Notification
 
 
@@ -39,3 +40,14 @@ class FakeVkNotifier(VkNotifierPort):
     @override
     async def send_notification(self, notification: Notification) -> None:
         self.sent_notifications.append(notification)
+
+
+class FakeVkMessagesPermission(VkMessagesPermission):
+    def __init__(self) -> None:
+        self.allowed = False
+        self.asked: list[int] = []
+
+    @override
+    async def is_allowed(self, vk_user_id: int) -> bool:
+        self.asked.append(vk_user_id)
+        return self.allowed

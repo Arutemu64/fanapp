@@ -3,7 +3,7 @@ from typing import override
 
 from dishka import Provider, Scope, make_async_container
 
-from fanfan.application.interactors.outbox.publish_outbox_events import (
+from fanfan.application.interactors.outbox import (
     PublishOutboxEvents,
 )
 from fanfan.application.ports.outbox_signal import OutboxSignal

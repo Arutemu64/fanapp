@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from fanfan.application.interactors.voting.set_voting_time_range import (
+from fanfan.application.interactors.voting import (
     SetVotingTimeRangeInput,
 )
 

@@ -1,6 +1,4 @@
-from fanfan.application.ports.gateways.user_permissions import (
-    UserPermissionGateway,
-)
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.models.user import User
 from fanfan.core.vo.permission import (
@@ -25,14 +23,14 @@ class PermissionService:
         user: User,
         permission: Permission,
     ) -> bool:
-        user_perm = await self.perm_gateway.get_by_permission(
+        user_perm = await self.perm_gateway.get_grant_id(
             user_id=user.id,
             permission=permission,
         )
         if user_perm is not None:
             return True
 
-        wildcard = await self.perm_gateway.get_by_permission(
+        wildcard = await self.perm_gateway.get_grant_id(
             user_id=user.id,
             permission=Permission.WILDCARD,
         )
