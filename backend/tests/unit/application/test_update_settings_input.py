@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from fanfan.application.interactors.settings.update_settings import (
+from fanfan.application.interactors.settings import (
     UpdateAppSettingsInput,
 )
 

@@ -2,17 +2,17 @@ import itertools
 import logging
 from collections.abc import Sequence
 
+from fanfan.adapters.db.gateways.mailings import MailingGateway
+from fanfan.adapters.db.gateways.notifications import NotificationGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.adapters.html.sanitizer import HtmlSanitizer
 from fanfan.application.dto.realtime import SSEEventName, SSEMessage
 from fanfan.application.ports.events_broker import EventBroker
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.gateways.notifications import NotificationGateway
-from fanfan.application.ports.html_sanitizer import HtmlSanitizer
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.events.notifications import NotificationCreated
 from fanfan.core.exceptions.notifications import MailingNotFound
 from fanfan.core.models.notification import NewNotification, Notification
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.notification import NotificationId
 
 logger = logging.getLogger(__name__)

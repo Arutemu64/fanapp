@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from fanfan.application.interactors.schedule_mgmt.apply_stage_console_action import (
+from fanfan.application.interactors.schedule_mgmt import (
     ApplyStageConsoleActionInput,
     StageConsoleAction,
 )

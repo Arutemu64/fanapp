@@ -7,14 +7,14 @@ from dishka import AsyncContainer
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from fanfan.adapters.db.gateways.nominations import NominationGateway
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
+from fanfan.adapters.db.gateways.sync_runs import SyncRunGateway
 from fanfan.adapters.db.models import SyncRunORM
-from fanfan.adapters.db.worker_lock import PostgresWorkerLock
-from fanfan.application.interactors.sync.execute_cosplay_sync import ExecuteCosplaySync
-from fanfan.application.ports.gateways import UserPermissionGateway
-from fanfan.application.ports.gateways.nominations import NominationGateway
-from fanfan.application.ports.gateways.sync_runs import SyncRunGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.adapters.db.worker_lock import WorkerLock
+from fanfan.application.interactors.sync import ExecuteCosplaySync
 from fanfan.application.ports.sources.cosplay import ExternalNomination
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.application.services.sync_run_tracker import (
     STALE_RUN_TIMEOUT,
     sync_lock_key,
@@ -24,7 +24,7 @@ from fanfan.core.exceptions.sync import SyncAlreadyRunning
 from fanfan.core.models.nomination import Nomination
 from fanfan.core.models.sync_run import SyncRun
 from fanfan.core.models.user import User
-from fanfan.core.vo.nomination import generate_nomination_id
+from fanfan.core.vo.ids import generate_nomination_id
 from fanfan.core.vo.permission import Permission
 from fanfan.core.vo.sync import SyncRunStatus, SyncSource
 from fanfan.core.vo.user import UserId
@@ -156,7 +156,7 @@ async def test_redelivered_trigger_backs_off_while_a_live_worker_holds_the_run(
     running.mark_running(datetime.now(UTC))
     await gateway.add(running)
     await uow.commit()
-    live_worker = PostgresWorkerLock(await dishka_request.get(AsyncEngine))
+    live_worker = WorkerLock(await dishka_request.get(AsyncEngine))
     assert await live_worker.try_acquire(sync_lock_key(SyncSource.COSPLAY2))
 
     interactor = await dishka_request.get(ExecuteCosplaySync)
@@ -235,7 +235,7 @@ async def test_unattended_run_spares_a_long_run_whose_worker_is_alive(
         .where(SyncRunORM.id == running.id)
         .values(created_at=datetime.now(UTC) - STALE_RUN_TIMEOUT * 2)
     )
-    live_worker = PostgresWorkerLock(await dishka_request.get(AsyncEngine))
+    live_worker = WorkerLock(await dishka_request.get(AsyncEngine))
     assert await live_worker.try_acquire(sync_lock_key(SyncSource.COSPLAY2))
 
     interactor = await dishka_request.get(ExecuteCosplaySync)
@@ -339,7 +339,7 @@ async def test_execute_sync_requires_the_permission(
 async def test_system_user_is_granted_sync_run(dishka_request: AsyncContainer) -> None:
     perm_gateway = await dishka_request.get(UserPermissionGateway)
 
-    granted = await perm_gateway.get_by_permission(
+    granted = await perm_gateway.get_grant_id(
         user_id=SYSTEM_USER_ID, permission=Permission.SYNC_RUN
     )
 

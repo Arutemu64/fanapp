@@ -1,6 +1,6 @@
 from secrets import randbelow
 
-from fanfan.application.ports.gateways.users import UserGateway
+from fanfan.adapters.db.gateways.users import UserGateway
 from fanfan.core.vo.user import Username
 
 RUSSIAN_ADJECTIVES: tuple[tuple[str, str], ...] = (
@@ -133,21 +133,25 @@ FEMININE_NOUNS: tuple[str, ...] = (
 )
 
 
+def generate_username_candidate() -> Username:
+    masculine, feminine = RUSSIAN_ADJECTIVES[randbelow(len(RUSSIAN_ADJECTIVES))]
+    if randbelow(2):
+        adjective, nouns = feminine, FEMININE_NOUNS
+    else:
+        adjective, nouns = masculine, MASCULINE_NOUNS
+    noun = nouns[randbelow(len(nouns))]
+    return Username(f"{adjective}{noun}{randbelow(100):02d}")
+
+
 class UserService:
     def __init__(self, user_gateway: UserGateway) -> None:
         self.user_gateway = user_gateway
 
     async def generate_username(self) -> Username:
         for _ in range(500):
-            masculine, feminine = RUSSIAN_ADJECTIVES[randbelow(len(RUSSIAN_ADJECTIVES))]
-            if randbelow(2):
-                adjective, nouns = feminine, FEMININE_NOUNS
-            else:
-                adjective, nouns = masculine, MASCULINE_NOUNS
-            noun = nouns[randbelow(len(nouns))]
-            candidate = f"{adjective}{noun}{randbelow(100):02d}"
+            candidate = generate_username_candidate()
             if not await self.user_gateway.get_by_username(candidate):
-                return Username(candidate)
+                return candidate
 
         msg = "Could not generate unique username"
         raise RuntimeError(msg)

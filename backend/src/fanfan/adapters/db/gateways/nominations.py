@@ -1,5 +1,3 @@
-from typing import override
-
 from sqlalchemy import Select, and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
@@ -7,12 +5,10 @@ from sqlalchemy.orm import undefer
 from fanfan.adapters.db.models import NominationORM, ParticipantORM, VoteORM
 from fanfan.application.dto.nomination import NominationVoteDTO, NominationVotingDTO
 from fanfan.application.dto.voting import ContenderDTO, VotingDashboardNominationDTO
-from fanfan.application.ports.gateways.nominations import NominationGateway
 from fanfan.core.models.nomination import Nomination
-from fanfan.core.vo.nomination import NominationCode, NominationId
-from fanfan.core.vo.participant import ParticipantId
+from fanfan.core.vo.ids import NominationId, ParticipantId, VoteId
 from fanfan.core.vo.user import UserId
-from fanfan.core.vo.vote import VoteId
+from fanfan.core.vo.voting import NominationCode
 
 
 def _from_model(model: Nomination) -> NominationORM:
@@ -73,22 +69,19 @@ def _select_nomination_voting_dto(
     )
 
 
-class SqlNominationGateway(NominationGateway):
+class NominationGateway:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    @override
     async def add(self, nomination: Nomination) -> None:
         nomination_orm = _from_model(nomination)
         self.session.add(nomination_orm)
         await self.session.flush()
 
-    @override
     async def get(self, nomination_id: NominationId) -> Nomination | None:
         nomination_orm = await self.session.get(NominationORM, nomination_id)
         return _to_model(nomination_orm) if nomination_orm else None
 
-    @override
     async def get_for_update(self, nomination_id: NominationId) -> Nomination | None:
         stmt = (
             select(NominationORM)
@@ -98,7 +91,6 @@ class SqlNominationGateway(NominationGateway):
         nomination_orm = await self.session.scalar(stmt)
         return _to_model(nomination_orm) if nomination_orm else None
 
-    @override
     async def get_by_cosplay2_id(self, cosplay2_id: int) -> Nomination | None:
         stmt = (
             select(NominationORM)
@@ -108,14 +100,12 @@ class SqlNominationGateway(NominationGateway):
         nomination_orm = await self.session.scalar(stmt)
         return _to_model(nomination_orm) if nomination_orm else None
 
-    @override
     async def count_votable(self) -> int:
         stmt = select(func.count(NominationORM.id)).where(
             NominationORM.is_votable.is_(True)
         )
         return await self.session.scalar(stmt) or 0
 
-    @override
     async def read_dashboard_nominations(self) -> list[VotingDashboardNominationDTO]:
         votes_count = func.count(VoteORM.id)
         ranked = (
@@ -189,17 +179,14 @@ class SqlNominationGateway(NominationGateway):
             )
         return nominations
 
-    @override
     async def save(self, nomination: Nomination) -> None:
         await self.session.merge(_from_model(nomination))
         await self.session.flush()
 
-    @override
     async def list_cosplay2_ids(self) -> list[int]:
         stmt = select(NominationORM.cosplay2_id)
         return list((await self.session.scalars(stmt)).all())
 
-    @override
     async def delete_by_cosplay2_ids(self, cosplay2_ids: list[int]) -> None:
         if not cosplay2_ids:
             return
@@ -207,7 +194,6 @@ class SqlNominationGateway(NominationGateway):
             delete(NominationORM).where(NominationORM.cosplay2_id.in_(cosplay2_ids))
         )
 
-    @override
     async def read_voting_dto(
         self, nomination_code: NominationCode, user_id: UserId | None = None
     ) -> NominationVotingDTO | None:
@@ -223,7 +209,6 @@ class SqlNominationGateway(NominationGateway):
             return _parse_voting_dto(nomination_orm=nomination_orm, vote_orm=vote_orm)
         return None
 
-    @override
     async def read_list_votable_nominations(
         self, user_id: UserId | None = None
     ) -> list[NominationVotingDTO]:

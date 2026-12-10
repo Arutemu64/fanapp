@@ -4,23 +4,17 @@ from uuid import uuid7
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.push_sub.check_push_subscription import (
+from fanfan.adapters.db.gateways.push_subscriptions import PushSubscriptionGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.push_sub import (
     CheckPushSubscription,
     CheckPushSubscriptionInput,
-)
-from fanfan.application.interactors.push_sub.create_push_subscription import (
     CreatePushSubscription,
     CreatePushSubscriptionInput,
-)
-from fanfan.application.interactors.push_sub.delete_push_subscription import (
     DeletePushSubscription,
     DeletePushSubscriptionInput,
 )
-from fanfan.application.ports.gateways.push_subscriptions import (
-    PushSubscriptionGateway,
-)
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.push_sub import (
     PushSubscriptionAlreadyExists,

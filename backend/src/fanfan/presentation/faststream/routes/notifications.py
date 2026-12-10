@@ -10,21 +10,17 @@ from fanfan.application.commands.notifications import (
     CreateNotificationCommand,
     ProcessBroadcastCommand,
 )
-from fanfan.application.interactors.notifications.create_notification import (
+from fanfan.application.interactors.notifications.delivery import (
     CreateNotification,
     CreateNotificationInput,
-)
-from fanfan.application.interactors.notifications.delete_mailing_notifications import (
-    DeleteMailingNotifications,
-    DeleteMailingNotificationsInput,
-)
-from fanfan.application.interactors.notifications.process_broadcast import (
-    ProcessBroadcast,
-    ProcessBroadcastInput,
-)
-from fanfan.application.interactors.notifications.send_notification import (
     SendNotification,
     SendNotificationInput,
+)
+from fanfan.application.interactors.notifications.mailings import (
+    DeleteMailingNotifications,
+    DeleteMailingNotificationsInput,
+    ProcessBroadcast,
+    ProcessBroadcastInput,
 )
 from fanfan.core.events.notifications import NotificationCreated
 from fanfan.core.exceptions.notifications import (

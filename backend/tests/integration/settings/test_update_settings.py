@@ -4,12 +4,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
 from fanfan.application.dto.realtime import SSEEventName
-from fanfan.application.interactors.settings.update_settings import (
+from fanfan.application.interactors.settings import (
     UpdateAppSettingsInput,
     UpdateSettings,
 )
-from fanfan.application.ports.gateways.app_settings import AppSettingsGateway
 from fanfan.core.exceptions.settings import InvalidFestivalTimeRange
 from fanfan.core.models.app_settings import DEFAULT_FESTIVAL_END
 from fanfan.core.models.user import User

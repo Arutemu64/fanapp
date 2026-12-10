@@ -1,15 +1,15 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.auth.authenticate_user import (
+from fanfan.adapters.auth.password_hasher import PasswordHasher
+from fanfan.adapters.db.expiring.session_store import SessionStore
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.auth.login import (
     LOGIN_EMAIL_MAX_ATTEMPTS,
     AuthenticateUser,
     AuthenticateUserInput,
 )
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.password_hasher import PasswordHasher
-from fanfan.application.ports.session_store import SessionStore
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.auth import InvalidCredentials
 from fanfan.core.exceptions.rate_limit import TooManyLoginAttempts
 from fanfan.core.models.user import User

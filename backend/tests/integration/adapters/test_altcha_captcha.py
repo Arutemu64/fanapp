@@ -12,7 +12,7 @@ from fanfan.adapters.captcha.altcha import (
     AltchaCaptchaVerifier,
 )
 from fanfan.adapters.captcha.config import AltchaConfig
-from fanfan.application.ports.cooldown import Cooldown
+from fanfan.adapters.db.expiring.cooldown import Cooldown
 from fanfan.core.exceptions.captcha import CaptchaVerificationFailed
 
 pytestmark = [

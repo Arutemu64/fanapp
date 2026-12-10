@@ -6,15 +6,11 @@ from starlette import status
 
 from fanfan.application.dto.captcha import CaptchaChallengeDTO
 from fanfan.application.dto.input import InputModel
-from fanfan.application.interactors.auth.get_captcha_challenge import (
+from fanfan.application.interactors.auth.login import (
     GetCaptchaChallenge,
     GetCaptchaChallengeInput,
-)
-from fanfan.application.interactors.auth.login_with_code import (
     LoginWithCode,
     LoginWithCodeInput,
-)
-from fanfan.application.interactors.auth.request_login_code import (
     RequestLoginCode,
     RequestLoginCodeInput,
 )

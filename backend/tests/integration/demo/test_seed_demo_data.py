@@ -4,15 +4,15 @@ from uuid import UUID
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.demo.seed_demo_data import (
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
+from fanfan.adapters.db.gateways.nominations import NominationGateway
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.application.interactors.demo import (
     DEMO_NOMINATIONS,
     DEMO_SCHEDULE,
     SeedDemoData,
 )
-from fanfan.application.ports.gateways import UserPermissionGateway
-from fanfan.application.ports.gateways.app_settings import AppSettingsGateway
-from fanfan.application.ports.gateways.nominations import NominationGateway
-from fanfan.application.ports.gateways.schedule_entries import ScheduleEntryGateway
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.models.schedule_entry import ScheduleEvent
 from fanfan.core.models.user import User
@@ -110,7 +110,7 @@ async def test_seed_requires_the_permission(
 async def test_system_user_is_granted_demo_seed(dishka_request: AsyncContainer) -> None:
     perm_gateway = await dishka_request.get(UserPermissionGateway)
 
-    granted = await perm_gateway.get_by_permission(
+    granted = await perm_gateway.get_grant_id(
         user_id=SYSTEM_USER_ID, permission=Permission.DEMO_SEED
     )
 

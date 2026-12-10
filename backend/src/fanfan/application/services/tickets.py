@@ -1,5 +1,5 @@
-from fanfan.application.ports.gateways.tickets import TicketGateway
-from fanfan.application.ports.gateways.users import UserGateway
+from fanfan.adapters.db.gateways.tickets import TicketGateway
+from fanfan.adapters.db.gateways.users import UserGateway
 from fanfan.core.exceptions.tickets import UserAlreadyHasTicketLinked
 from fanfan.core.models.ticket import Ticket
 from fanfan.core.models.user import User

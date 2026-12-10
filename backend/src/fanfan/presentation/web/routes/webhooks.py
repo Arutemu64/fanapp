@@ -9,10 +9,10 @@ from fastapi import APIRouter, Header, HTTPException, Request, status
 from pydantic import BaseModel
 
 from fanfan.adapters.api.ticketscloud.config import TCloudConfig
-from fanfan.application.interactors.schedule_mgmt.apply_stage_console_action import (
+from fanfan.application.interactors.schedule_mgmt import (
     ApplyStageConsoleAction,
 )
-from fanfan.application.interactors.tickets.process_ticket_order import (
+from fanfan.application.interactors.tickets import (
     ProcessTicketOrder,
     ProcessTicketOrderInput,
 )

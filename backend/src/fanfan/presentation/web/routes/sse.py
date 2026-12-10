@@ -9,7 +9,7 @@ from fastapi import APIRouter
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from fanfan.application.dto.realtime import SSEEventName, SSEMessage
-from fanfan.application.interactors.sse.stream_events import StreamEvents
+from fanfan.application.interactors.sse import StreamEvents
 
 sse_router = APIRouter(tags=["SSE"])
 logger = logging.getLogger(__name__)

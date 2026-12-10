@@ -1,31 +1,16 @@
-from typing import override
-
 from sqlalchemy import delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fanfan.adapters.db.constraints import translate_integrity_error
 from fanfan.adapters.db.models import PushSubscriptionORM
-from fanfan.application.ports.gateways.push_subscriptions import (
-    PushSubscriptionGateway,
-)
+from fanfan.application.dto.push_subscription import PushSubscriptionDTO
 from fanfan.core.exceptions.push_sub import PushSubscriptionAlreadyExists
-from fanfan.core.models.push_subscription import PushSubscription
-from fanfan.core.vo.push_subscription import PushSubscriptionId
+from fanfan.core.vo.ids import PushSubscriptionId, generate_push_subscription_id
 from fanfan.core.vo.user import UserId
 
 
-def _from_model(model: PushSubscription) -> PushSubscriptionORM:
-    return PushSubscriptionORM(
-        id=model.id,
-        user_id=model.user_id,
-        endpoint=model.endpoint,
-        p256dh=model.p256dh,
-        auth=model.auth,
-    )
-
-
-def _to_model(orm: PushSubscriptionORM) -> PushSubscription:
-    return PushSubscription(
+def _parse_dto(orm: PushSubscriptionORM) -> PushSubscriptionDTO:
+    return PushSubscriptionDTO(
         id=PushSubscriptionId(orm.id),
         user_id=UserId(orm.user_id),
         endpoint=orm.endpoint,
@@ -34,32 +19,38 @@ def _to_model(orm: PushSubscriptionORM) -> PushSubscription:
     )
 
 
-class SqlPushSubscriptionGateway(PushSubscriptionGateway):
+class PushSubscriptionGateway:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    @override
-    async def add(self, model: PushSubscription) -> None:
-        push_sub_orm = _from_model(model)
+    async def add(
+        self, *, user_id: UserId, endpoint: str, p256dh: str, auth: str
+    ) -> None:
         with translate_integrity_error(
             {
                 "uq_push_subscriptions_endpoint": PushSubscriptionAlreadyExists,
             }
         ):
-            self.session.add(push_sub_orm)
+            self.session.add(
+                PushSubscriptionORM(
+                    id=generate_push_subscription_id(),
+                    user_id=user_id,
+                    endpoint=endpoint,
+                    p256dh=p256dh,
+                    auth=auth,
+                )
+            )
             await self.session.flush()
 
-    @override
-    async def get_by_endpoint(self, endpoint: str) -> PushSubscription | None:
+    async def get_by_endpoint(self, endpoint: str) -> PushSubscriptionDTO | None:
         stmt = (
             select(PushSubscriptionORM)
             .where(PushSubscriptionORM.endpoint == endpoint)
             .with_for_update()
         )
         push_sub_orm = await self.session.scalar(stmt)
-        return _to_model(push_sub_orm) if push_sub_orm else None
+        return _parse_dto(push_sub_orm) if push_sub_orm else None
 
-    @override
     async def exists_for_user(self, user_id: UserId, endpoint: str) -> bool:
         stmt = select(
             exists().where(
@@ -69,13 +60,13 @@ class SqlPushSubscriptionGateway(PushSubscriptionGateway):
         )
         return bool(await self.session.scalar(stmt))
 
-    @override
-    async def list_by_user(self, user_id: UserId) -> list[PushSubscription]:
+    async def list_by_user(self, user_id: UserId) -> list[PushSubscriptionDTO]:
         stmt = select(PushSubscriptionORM).where(PushSubscriptionORM.user_id == user_id)
         push_sub_orm = await self.session.scalars(stmt)
-        return [_to_model(ps) for ps in push_sub_orm]
+        return [_parse_dto(ps) for ps in push_sub_orm]
 
-    @override
-    async def delete(self, model: PushSubscription) -> None:
-        stmt = delete(PushSubscriptionORM).where(PushSubscriptionORM.id == model.id)
+    async def delete(self, subscription_id: PushSubscriptionId) -> None:
+        stmt = delete(PushSubscriptionORM).where(
+            PushSubscriptionORM.id == subscription_id
+        )
         await self.session.execute(stmt)

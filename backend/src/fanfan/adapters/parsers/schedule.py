@@ -3,7 +3,7 @@ import typing
 
 from python_calamine import CalamineWorkbook
 
-from fanfan.application.interactors.schedule_mgmt.import_schedule import (
+from fanfan.application.interactors.schedule import (
     ScheduleBlockRow,
     ScheduleEventRow,
     ScheduleRow,

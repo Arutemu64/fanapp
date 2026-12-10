@@ -5,46 +5,30 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Path, Request, Response
 from pydantic import MISSING
 
-from fanfan.application.interactors.voting.add_vote import (
+from fanfan.application.interactors.voting import (
     AddVote,
     AddVoteInput,
     AddVoteOutput,
-)
-from fanfan.application.interactors.voting.cancel_vote import (
     CancelVote,
     CancelVoteInput,
-)
-from fanfan.application.interactors.voting.draw_voting_contest_winner import (
     DrawVotingContestWinner,
     DrawVotingContestWinnerOutput,
-)
-from fanfan.application.interactors.voting.get_voting_dashboard import (
     GetVotingDashboard,
     GetVotingDashboardOutput,
-)
-from fanfan.application.interactors.voting.get_voting_nomination import (
     GetVotingNomination,
     GetVotingNominationInput,
     GetVotingNominationOutput,
-)
-from fanfan.application.interactors.voting.get_voting_status import (
     GetVotingStatus,
     GetVotingStatusOutput,
-)
-from fanfan.application.interactors.voting.list_voting_nominations import (
     ListVotingNominations,
     ListVotingNominationsOutput,
-)
-from fanfan.application.interactors.voting.set_nomination_votable import (
     SetNominationVotable,
     SetNominationVotableInput,
-)
-from fanfan.application.interactors.voting.set_voting_time_range import (
     SetVotingTimeRange,
     SetVotingTimeRangeInput,
 )
-from fanfan.core.vo.nomination import NominationCode, NominationId
-from fanfan.core.vo.vote import VoteId
+from fanfan.core.vo.ids import NominationId, VoteId
+from fanfan.core.vo.voting import NominationCode
 from fanfan.presentation.web.responses import (
     AUTH_RESPONSES,
     location_header,

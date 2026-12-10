@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from fanfan.application.ports.gateways.app_settings import AppSettingsGateway
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
 from fanfan.core.exceptions.votes import VotingDisabled, VotingTicketRequired
 from fanfan.core.models.ticket import Ticket
 from fanfan.core.models.user import User
-from fanfan.core.vo.vote import VotingStatus
+from fanfan.core.vo.voting import VotingStatus
 
 
 @dataclass(frozen=True, slots=True)

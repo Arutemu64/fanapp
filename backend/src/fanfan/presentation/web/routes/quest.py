@@ -6,30 +6,25 @@ from fastapi import APIRouter, Path, Query
 
 from fanfan.application.dto.page import CursorPagination
 from fanfan.application.dto.quest import QuestPlayerDTO
-from fanfan.application.interactors.quest.award_quest_points import (
+from fanfan.application.interactors.quest import (
     AwardQuestPoints,
     AwardQuestPointsInput,
     AwardQuestPointsOutput,
-)
-from fanfan.application.interactors.quest.cancel_quest_award import CancelQuestAward
-from fanfan.application.interactors.quest.find_quest_players import (
+    CancelQuestAward,
     FindQuestPlayers,
     FindQuestPlayersInput,
     FindQuestPlayersOutput,
-)
-from fanfan.application.interactors.quest.get_quest import GetQuest, GetQuestOutput
-from fanfan.application.interactors.quest.get_quest_player import GetQuestPlayer
-from fanfan.application.interactors.quest.list_quest_awards import (
+    GetQuest,
+    GetQuestOutput,
+    GetQuestPlayer,
     ListQuestAwards,
     ListQuestAwardsInput,
     ListQuestAwardsOutput,
-)
-from fanfan.application.interactors.quest.list_quest_history import (
     ListQuestHistory,
     ListQuestHistoryInput,
     ListQuestHistoryOutput,
 )
-from fanfan.core.vo.quest import QuestAwardId
+from fanfan.core.vo.ids import QuestAwardId
 from fanfan.core.vo.user import USER_NUMBER_MAX, USER_NUMBER_MIN, UserNumber
 from fanfan.presentation.web.responses import AUTH_RESPONSES
 from fanfan.presentation.web.schemas.error import ProblemDetails

@@ -4,7 +4,7 @@ from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from starlette.testclient import TestClient
 
-from fanfan.application.interactors.schedule_mgmt.import_schedule import (
+from fanfan.application.interactors.schedule import (
     ImportSchedule,
     ImportScheduleInput,
 )

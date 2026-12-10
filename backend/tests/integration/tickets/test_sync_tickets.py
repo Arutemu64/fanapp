@@ -1,17 +1,17 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.tickets.sync_tickets import (
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
+from fanfan.adapters.db.gateways.tickets import TicketGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.tickets import (
     COMMIT_BATCH_SIZE,
     SyncTickets,
 )
-from fanfan.application.ports.gateways.app_settings import AppSettingsGateway
-from fanfan.application.ports.gateways.tickets import TicketGateway
 from fanfan.application.ports.sources.tickets import (
     ExternalTicket,
     RevokedExternalTicket,
 )
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.models.ticket import Ticket
 from fanfan.core.vo.ticket import generate_ticket_id
 from fanfan.core.vo.user import UserRole

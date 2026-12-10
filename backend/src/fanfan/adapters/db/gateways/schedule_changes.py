@@ -1,23 +1,20 @@
-from typing import override
-
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from fanfan.adapters.db.models import ScheduleChangeORM
 from fanfan.adapters.db.pagination import rows_after
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.adapters.db.user_ref import parse_user_ref
 from fanfan.application.dto.page import CursorPagination
 from fanfan.application.dto.schedule_change import (
     ScheduleChangeEntryDTO,
     ScheduleChangeFullDTO,
 )
-from fanfan.application.ports.gateways import ScheduleChangeGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.models.schedule_change import (
     ScheduleChange,
 )
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.schedule_change import ScheduleChangeId
 from fanfan.core.vo.schedule_entry import ScheduleEntryId
 from fanfan.core.vo.user import UserId
@@ -84,19 +81,17 @@ def _parse_full_dto(
     )
 
 
-class SqlScheduleChangeGateway(ScheduleChangeGateway):
+class ScheduleChangeGateway:
     def __init__(self, session: AsyncSession, uow: UnitOfWork) -> None:
         self.session = session
         self.uow = uow
 
-    @override
     async def add(self, change: ScheduleChange) -> None:
         change_orm = _from_model(change)
         change_orm.created_at = func.clock_timestamp()
         self.session.add(change_orm)
         self.uow.register(change)
 
-    @override
     async def get_by_id(self, change_id: ScheduleChangeId) -> ScheduleChange | None:
         stmt = (
             select(ScheduleChangeORM)
@@ -110,13 +105,11 @@ class SqlScheduleChangeGateway(ScheduleChangeGateway):
         self.uow.register(change)
         return change
 
-    @override
     async def delete(self, change: ScheduleChange) -> None:
         await self.session.execute(
             delete(ScheduleChangeORM).where(ScheduleChangeORM.id == change.id)
         )
 
-    @override
     async def get_latest_for_event(
         self, event_id: ScheduleEntryId
     ) -> ScheduleChange | None:
@@ -129,7 +122,6 @@ class SqlScheduleChangeGateway(ScheduleChangeGateway):
         change_orm = await self.session.scalar(stmt)
         return _to_model(change_orm) if change_orm else None
 
-    @override
     async def read_schedule_change(
         self, change_id: ScheduleChangeId
     ) -> ScheduleChangeFullDTO | None:
@@ -145,7 +137,6 @@ class SqlScheduleChangeGateway(ScheduleChangeGateway):
         result = await self.session.scalar(stmt)
         return _parse_full_dto(result) if result else None
 
-    @override
     async def read_list_schedule_changes(
         self, pagination: CursorPagination
     ) -> list[ScheduleChangeFullDTO]:
@@ -168,7 +159,6 @@ class SqlScheduleChangeGateway(ScheduleChangeGateway):
         result = (await self.session.scalars(stmt)).unique()
         return [_parse_full_dto(s) for s in result]
 
-    @override
     async def read_seconds_since_last_change(self) -> float | None:
         elapsed = func.extract(
             "epoch", func.clock_timestamp() - func.max(ScheduleChangeORM.created_at)

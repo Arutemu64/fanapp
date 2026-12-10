@@ -140,6 +140,7 @@ module-name = "fanfan"
 
 [tool.importlinter]
 root_package = "fanfan"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "core stays pure (no outward imports)"
@@ -150,16 +151,39 @@ forbidden_modules = [
     "fanfan.adapters",
     "fanfan.presentation",
     "fanfan.main",
+    "sqlalchemy",
+    "fastapi",
+    "faststream",
 ]
 
 [[tool.importlinter.contracts]]
-name = "application depends only on core (not on adapters/presentation)"
+name = "application imports only approved concrete collaborators"
 type = "forbidden"
 source_modules = ["fanfan.application"]
 forbidden_modules = [
     "fanfan.adapters",
     "fanfan.presentation",
     "fanfan.main",
+    "sqlalchemy",
+    "fastapi",
+    "faststream",
+]
+# Approved collaborators use SQLAlchemy and their ORM internally.
+allow_indirect_imports = true
+unmatched_ignore_imports_alerting = "none"
+ignore_imports = [
+    "fanfan.application.** -> fanfan.adapters.auth.password_hasher",
+    "fanfan.application.** -> fanfan.adapters.db.expiring.cooldown",
+    "fanfan.application.** -> fanfan.adapters.db.expiring.purger",
+    "fanfan.application.** -> fanfan.adapters.db.expiring.rate_limiter",
+    "fanfan.application.** -> fanfan.adapters.db.expiring.session_store",
+    "fanfan.application.** -> fanfan.adapters.db.expiring.token_registry",
+    "fanfan.application.** -> fanfan.adapters.db.gateways.*",
+    "fanfan.application.** -> fanfan.adapters.db.uow",
+    "fanfan.application.** -> fanfan.adapters.db.worker_lock",
+    "fanfan.application.** -> fanfan.adapters.html.sanitizer",
+    "fanfan.application.** -> fanfan.adapters.jinja.renderer",
+    "fanfan.application.** -> fanfan.adapters.profanity.filter",
 ]
 
 [project.scripts]

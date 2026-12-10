@@ -3,18 +3,17 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.current_user.unlink_social_account import (
+from fanfan.adapters.db.gateways.social_identity import SocialIdentityGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.current_user import (
     UnlinkSocialAccount,
     UnlinkSocialAccountInput,
 )
-from fanfan.application.ports.gateways.social_identity import SocialIdentityGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.users import CannotRemoveLastSignInMethod
-from fanfan.core.models.social_identity import SocialIdentity
 from fanfan.core.models.user import User
 from fanfan.core.vo.email import Email
-from fanfan.core.vo.social_identity import SocialProvider, generate_social_identity_id
+from fanfan.core.vo.social_identity import SocialProvider
 from fanfan.core.vo.user import Username, UserRole, generate_user_id
 
 pytestmark = [
@@ -57,13 +56,10 @@ async def _link(
     provider_user_id: int,
 ) -> None:
     await gateway.add(
-        SocialIdentity(
-            id=generate_social_identity_id(),
-            user_id=user.id,
-            provider=provider,
-            subject=subject,
-            provider_user_id=provider_user_id,
-        )
+        user_id=user.id,
+        provider=provider,
+        subject=subject,
+        provider_user_id=provider_user_id,
     )
     await uow.commit()
 

@@ -2,16 +2,12 @@ from dishka import FromDishka
 from dishka.integrations.fastapi import inject
 from fastapi import APIRouter
 
-from fanfan.application.interactors.push_sub.check_push_subscription import (
+from fanfan.application.interactors.push_sub import (
     CheckPushSubscription,
     CheckPushSubscriptionInput,
     CheckPushSubscriptionOutput,
-)
-from fanfan.application.interactors.push_sub.create_push_subscription import (
     CreatePushSubscription,
     CreatePushSubscriptionInput,
-)
-from fanfan.application.interactors.push_sub.delete_push_subscription import (
     DeletePushSubscription,
     DeletePushSubscriptionInput,
 )

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from fanfan.core.models.base import AggregateRoot
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.notification import (
     SCHEDULE_NOTIFICATION_LIFETIME,
     NotificationId,

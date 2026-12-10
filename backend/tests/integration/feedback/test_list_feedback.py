@@ -3,17 +3,16 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.feedback import FeedbackGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.page import CursorPagination
-from fanfan.application.interactors.feedback.list_feedback import (
+from fanfan.application.interactors.feedback import (
     ListFeedback,
     ListFeedbackInput,
 )
-from fanfan.application.ports.gateways.feedback import FeedbackGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
-from fanfan.core.models.feedback import Feedback
 from fanfan.core.models.user import User
-from fanfan.core.vo.feedback import generate_feedback_id
+from fanfan.core.vo.ids import generate_feedback_id
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -27,7 +26,7 @@ async def _add_feedback(
     feedback_gateway = await dishka_request.get(FeedbackGateway)
     uow = await dishka_request.get(UnitOfWork)
     await feedback_gateway.add(
-        Feedback(id=generate_feedback_id(), user_id=author.id, text=text)
+        feedback_id=generate_feedback_id(), user_id=author.id, text=text
     )
     await uow.commit()
 

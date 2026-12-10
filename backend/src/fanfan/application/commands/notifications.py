@@ -2,7 +2,7 @@ from typing import ClassVar, override
 
 from fanfan.application.commands.base import Command
 from fanfan.core.models.notification import NewNotification
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.user import UserRole
 
 

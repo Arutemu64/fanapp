@@ -1,14 +1,16 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.users.create_user import (
+from fanfan.adapters.auth.password_hasher import PasswordHasher
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.application.interactors.users import (
     CreateUser,
     CreateUserInput,
 )
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.password_hasher import PasswordHasher
+from fanfan.application.services.user import UserService
 from fanfan.core.exceptions.users import UserAlreadyExists, UsernameProfanity
-from fanfan.core.vo.user import UserRole
+from fanfan.core.models.user import User
+from fanfan.core.vo.user import Username, UserRole
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -65,3 +67,17 @@ async def test_profane_username_is_rejected(
                 username="fuck", password=_PASSWORD, role=UserRole.ORGANIZER
             )
         )
+
+
+async def test_generate_username_retries_taken_names(
+    dishka_request: AsyncContainer, visitor: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = await dishka_request.get(UserService)
+    available = Username("ТихийГорностай42")
+    candidates = iter((visitor.username, visitor.username, available))
+    monkeypatch.setattr(
+        "fanfan.application.services.user.generate_username_candidate",
+        candidates.__next__,
+    )
+
+    assert await service.generate_username() == available

@@ -6,18 +6,14 @@ from fastapi import APIRouter, Query
 
 from fanfan.application.dto.page import CursorPagination
 from fanfan.application.dto.ticket import TicketListFilter
-from fanfan.application.interactors.tickets.generate_tickets import (
+from fanfan.application.interactors.tickets import (
     GenerateTickets,
     GenerateTicketsInput,
     GenerateTicketsOutput,
-)
-from fanfan.application.interactors.tickets.list_tickets import (
+    GetTCloudEventRoles,
     ListTickets,
     ListTicketsInput,
     ListTicketsOutput,
-)
-from fanfan.application.interactors.tickets.tcloud_event_roles import (
-    GetTCloudEventRoles,
     SetTCloudEventRoles,
     SetTCloudEventRolesInput,
     TCloudEventRolesOutput,

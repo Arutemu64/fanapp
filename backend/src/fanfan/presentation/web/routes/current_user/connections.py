@@ -7,13 +7,9 @@ from fastapi import APIRouter, Request
 from starlette import status
 from starlette.responses import RedirectResponse, Response
 
-from fanfan.application.interactors.current_user.enable_telegram_notifications import (
+from fanfan.application.interactors.current_user import (
     EnableTelegramNotifications,
-)
-from fanfan.application.interactors.current_user.enable_vk_notifications import (
     EnableVkNotifications,
-)
-from fanfan.application.interactors.current_user.unlink_social_account import (
     UnlinkSocialAccount,
     UnlinkSocialAccountInput,
 )

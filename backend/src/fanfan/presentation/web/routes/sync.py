@@ -4,8 +4,8 @@ from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel
 
 from fanfan.application.dto.sync import SyncRunDTO, SyncSourceStatusDTO
-from fanfan.application.interactors.sync.get_sync_sources import GetSyncSources
-from fanfan.application.interactors.sync.request_sync import (
+from fanfan.application.interactors.sync import (
+    GetSyncSources,
     RequestSync,
     RequestSyncInput,
 )

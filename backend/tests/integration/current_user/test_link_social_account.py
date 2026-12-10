@@ -3,13 +3,13 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.current_user.link_social_account import (
+from fanfan.adapters.db.gateways.social_identity import SocialIdentityGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.current_user import (
     LinkSocialAccount,
     LinkSocialAccountInput,
 )
-from fanfan.application.ports.gateways.social_identity import SocialIdentityGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.users import (
     LinkInitiatorMismatch,
     SocialAccountLinkedToAnotherUser,

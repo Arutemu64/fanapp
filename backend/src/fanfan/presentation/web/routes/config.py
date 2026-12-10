@@ -3,7 +3,7 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter
 
 from fanfan.application.dto.settings import PublicConfigDTO
-from fanfan.application.interactors.settings.get_public_config import GetPublicConfig
+from fanfan.application.interactors.settings import GetPublicConfig
 
 config_router = APIRouter(tags=["Config"], prefix="/config")
 

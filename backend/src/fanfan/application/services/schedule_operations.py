@@ -1,8 +1,6 @@
 import logging
 
-from fanfan.application.ports.gateways.schedule_entries import (
-    ScheduleEntryGateway,
-)
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
 from fanfan.application.services.schedule_edit import (
     AnnouncedChangeContext,
     ChangeFactory,

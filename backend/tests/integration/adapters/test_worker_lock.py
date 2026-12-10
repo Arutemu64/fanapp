@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from fanfan.adapters.db.config import DatabaseConfig
 from fanfan.adapters.db.factory import create_engine
-from fanfan.adapters.db.worker_lock import PostgresWorkerLock
+from fanfan.adapters.db.worker_lock import WorkerLock
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -30,8 +30,8 @@ async def test_lock_outlives_the_idle_in_transaction_timeout(
     short_idle_engine: AsyncEngine,
 ) -> None:
     key = "test:worker-lock"
-    holder = PostgresWorkerLock(short_idle_engine)
-    rival = PostgresWorkerLock(short_idle_engine)
+    holder = WorkerLock(short_idle_engine)
+    rival = WorkerLock(short_idle_engine)
     try:
         assert await holder.try_acquire(key)
         await asyncio.sleep(1)
@@ -45,8 +45,8 @@ async def test_lock_frees_when_the_holder_connection_dies(
     short_idle_engine: AsyncEngine,
 ) -> None:
     key = "test:worker-lock"
-    holder = PostgresWorkerLock(short_idle_engine)
-    rival = PostgresWorkerLock(short_idle_engine)
+    holder = WorkerLock(short_idle_engine)
+    rival = WorkerLock(short_idle_engine)
     try:
         assert await holder.try_acquire(key)
         assert holder._connection is not None

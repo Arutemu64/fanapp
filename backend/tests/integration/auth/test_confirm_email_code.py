@@ -3,13 +3,13 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.auth.confirm_email_code import (
+from fanfan.adapters.db.expiring.token_registry import TokenRegistry
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.auth.credentials import (
     ConfirmEmailCode,
     ConfirmEmailCodeInput,
 )
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.token_registry import TokenRegistry
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.auth import InvalidOtpCode
 from fanfan.core.models.user import User
 from fanfan.core.vo.email import Email

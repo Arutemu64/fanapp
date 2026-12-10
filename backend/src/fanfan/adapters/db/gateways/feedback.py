@@ -1,5 +1,3 @@
-from typing import override
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
@@ -9,17 +7,8 @@ from fanfan.adapters.db.pagination import rows_after
 from fanfan.adapters.db.user_ref import parse_user_ref
 from fanfan.application.dto.feedback import FeedbackDTO
 from fanfan.application.dto.page import CursorPagination
-from fanfan.application.ports.gateways.feedback import FeedbackGateway
-from fanfan.core.models.feedback import Feedback
-from fanfan.core.vo.feedback import FeedbackId
-
-
-def _from_model(model: Feedback) -> FeedbackORM:
-    return FeedbackORM(
-        id=model.id,
-        user_id=model.user_id,
-        text=model.text,
-    )
+from fanfan.core.vo.ids import FeedbackId
+from fanfan.core.vo.user import UserId
 
 
 def _parse_dto(orm: FeedbackORM) -> FeedbackDTO:
@@ -31,17 +20,14 @@ def _parse_dto(orm: FeedbackORM) -> FeedbackDTO:
     )
 
 
-class SqlFeedbackGateway(FeedbackGateway):
+class FeedbackGateway:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    @override
-    async def add(self, feedback: Feedback) -> None:
-        feedback_orm = _from_model(feedback)
-        self.session.add(feedback_orm)
+    async def add(self, *, feedback_id: FeedbackId, user_id: UserId, text: str) -> None:
+        self.session.add(FeedbackORM(id=feedback_id, user_id=user_id, text=text))
         await self.session.flush()
 
-    @override
     async def read_list_feedback(
         self, pagination: CursorPagination
     ) -> list[FeedbackDTO]:

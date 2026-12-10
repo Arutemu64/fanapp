@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from starlette.testclient import TestClient
 
-from fanfan.application.interactors.schedule_mgmt.apply_stage_console_action import (
+from fanfan.application.interactors.schedule_mgmt import (
     ApplyStageConsoleAction,
     ApplyStageConsoleActionInput,
     StageConsoleAction,

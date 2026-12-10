@@ -3,16 +3,16 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.realtime import SSEEventName, SSEMessage
-from fanfan.application.interactors.schedule_mgmt.import_schedule import (
+from fanfan.application.interactors.schedule import (
     ImportSchedule,
     ImportScheduleInput,
     ScheduleBlockRow,
     ScheduleEventRow,
 )
-from fanfan.application.ports.gateways import ScheduleEntryGateway
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.models.schedule_entry import ScheduleBlockStart, ScheduleEvent
 from fanfan.core.models.user import User

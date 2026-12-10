@@ -4,18 +4,21 @@ from uuid import uuid7
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.gateways.notifications import NotificationGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
+from fanfan.adapters.db.gateways.mailings import MailingGateway
+from fanfan.adapters.db.gateways.notifications import NotificationGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.services import notification_fan_out
 from fanfan.application.services.notification_fan_out import NotificationFanOut
 from fanfan.core.exceptions.notifications import MailingAlreadyCancelled
 from fanfan.core.models.mailing import Mailing
 from fanfan.core.models.notification import NewNotification
 from fanfan.core.models.user import User
-from fanfan.core.vo.mailing import MailingStatus
-from fanfan.core.vo.notification import NotificationType, notification_id_for
+from fanfan.core.vo.notification import (
+    MailingStatus,
+    NotificationType,
+    notification_id_for,
+)
 from fanfan.core.vo.user import UserId, Username, UserRole
 from tests.fakes.event_broker import FakeEventBroker
 from tests.fakes.realtime_gateway import FakeRealtimeGateway

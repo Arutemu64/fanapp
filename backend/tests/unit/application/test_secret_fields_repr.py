@@ -1,13 +1,15 @@
 import pytest
 from pydantic import BaseModel
 
-from fanfan.application.interactors.auth.authenticate_user import AuthenticateUserInput
-from fanfan.application.interactors.auth.change_password import ChangePasswordInput
-from fanfan.application.interactors.auth.confirm_email_code import (
+from fanfan.application.interactors.auth.credentials import (
+    ChangePasswordInput,
     ConfirmEmailCodeInput,
 )
-from fanfan.application.interactors.auth.login_with_code import LoginWithCodeInput
-from fanfan.application.interactors.users.create_user import CreateUserInput
+from fanfan.application.interactors.auth.login import (
+    AuthenticateUserInput,
+    LoginWithCodeInput,
+)
+from fanfan.application.interactors.users import CreateUserInput
 from fanfan.core.vo.user import UserRole
 from fanfan.presentation.web.routes.auth.credentials import EmailPasswordLoginForm
 

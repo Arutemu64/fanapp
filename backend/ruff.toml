@@ -76,6 +76,10 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
     "PLR0913",
     "SLF001",
 ]
+"src/fanfan/application/interactors/*.py" = [
+    "PLR0913",
+    "PLR0917",
+]
 "src/fanfan/application/interactors/**/*.py" = [
     "PLR0913",
     "PLR0917",

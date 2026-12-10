@@ -3,14 +3,14 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
 from fanfan.application.dto.realtime import SSEEventName
-from fanfan.application.interactors.schedule_mgmt.schedule_settings import (
+from fanfan.application.interactors.schedule import (
     GetScheduleSettings,
     ScheduleSettingsDTO,
     UpdateScheduleSettings,
     UpdateScheduleSettingsInput,
 )
-from fanfan.application.ports.gateways.app_settings import AppSettingsGateway
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.models.user import User
 from tests.fakes.realtime_gateway import FakeRealtimeGateway

@@ -9,18 +9,16 @@ from typing import override
 import httpx2
 import nh3
 
+from fanfan.adapters.db.gateways.push_subscriptions import PushSubscriptionGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.adapters.push.client import MessageData, PushUrgency, WebPushClient
-from fanfan.application.ports.gateways.push_subscriptions import (
-    PushSubscriptionGateway,
-)
+from fanfan.application.dto.push_subscription import PushSubscriptionDTO
 from fanfan.application.ports.notifier import PushNotifierPort
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.notifications import (
     NotificationChannelUnavailable,
     NotificationRetryAfter,
 )
 from fanfan.core.models.notification import Notification
-from fanfan.core.models.push_subscription import PushSubscription
 from fanfan.core.vo.notification import NotificationType
 from fanfan.presentation.web.config import WebConfig
 
@@ -84,7 +82,7 @@ class PushNotifier(PushNotifierPort):
         }
 
     async def _send_to_devices(
-        self, notification: Notification, push_subs: list[PushSubscription]
+        self, notification: Notification, push_subs: list[PushSubscriptionDTO]
     ) -> list[httpx2.Response | BaseException]:
         message_data = self._build_message_data(notification)
         topic = _topic_for(notification)
@@ -134,13 +132,13 @@ class PushNotifier(PushNotifierPort):
     async def _handle_response(
         self,
         notification: Notification,
-        sub: PushSubscription,
+        sub: PushSubscriptionDTO,
         response: httpx2.Response,
     ) -> int | None:
         """Act on one device's response; return seconds to wait if throttled."""
         status_code = response.status_code
         if status_code in _GONE_STATUS_CODES:
-            await self.push_sub_gateway.delete(sub)
+            await self.push_sub_gateway.delete(sub.id)
             await self.uow.commit()
         elif status_code in _CHANNEL_UNAVAILABLE_STATUS_CODES:
             logger.error(

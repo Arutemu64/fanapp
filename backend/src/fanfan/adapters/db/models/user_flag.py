@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from fanfan.adapters.db.models.base import BaseORM, str_enum_column
 from fanfan.adapters.db.models.mixins.pk import UUIDPrimaryKeyMixin
-from fanfan.core.vo.user_flag import UserFlagName
+from fanfan.core.vo.user import UserFlagName
 
 
 class UserFlagORM(UUIDPrimaryKeyMixin, BaseORM):

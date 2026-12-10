@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from fanfan.adapters.db.gateways.schedule_entries import (
     SCHEDULE_EDIT_LOCK_KEY,
-    SqlScheduleEntryGateway,
+    ScheduleEntryGateway,
 )
 
 pytestmark = [
@@ -29,7 +29,7 @@ async def test_edit_lock_is_held_until_the_transaction_ends(
 ) -> None:
     engine = await dishka_request.get(AsyncEngine)
     async with AsyncSession(engine) as session:
-        await SqlScheduleEntryGateway(session).lock_for_edit()
+        await ScheduleEntryGateway(session).lock_for_edit()
         assert not await _rival_can_lock(engine)
 
         await session.commit()

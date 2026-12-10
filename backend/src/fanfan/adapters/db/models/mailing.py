@@ -8,7 +8,7 @@ from fanfan.adapters.db.models.base import BaseORM, str_enum_column
 from fanfan.adapters.db.models.mixins.pk import UUIDPrimaryKeyMixin
 from fanfan.adapters.db.models.mixins.timestamps import UpdatedAtMixin
 from fanfan.adapters.db.models.user import UserORM
-from fanfan.core.vo.mailing import MailingStatus
+from fanfan.core.vo.notification import MailingStatus
 
 
 class MailingORM(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseORM):

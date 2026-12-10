@@ -3,8 +3,8 @@ from dishka import Provider, Scope, provide
 from fanfan.adapters.captcha.altcha import AltchaCaptchaVerifier, NoOpCaptchaVerifier
 from fanfan.adapters.captcha.config import AltchaConfig
 from fanfan.adapters.config.models import EnvConfig
+from fanfan.adapters.db.expiring.cooldown import Cooldown
 from fanfan.application.ports.captcha import CaptchaVerifier
-from fanfan.application.ports.cooldown import Cooldown
 
 
 class CaptchaProvider(Provider):

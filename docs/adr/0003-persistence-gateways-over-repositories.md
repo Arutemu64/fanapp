@@ -1,6 +1,6 @@
 # ADR-0003: Persistence gateways over repositories (no CQRS split)
 
-- **Status:** Accepted
+- **Status:** Accepted, the gateway port requirement superseded by [ADR-0052](0052-selective-ports-and-domain-models.md)
 - **Date:** 2026-07-09
 - **Deciders:** Project maintainers
 

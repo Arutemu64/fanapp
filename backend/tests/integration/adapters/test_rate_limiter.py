@@ -4,9 +4,9 @@ import pytest
 from dishka import AsyncContainer
 from sqlalchemy import func, update
 
+from fanfan.adapters.db.expiring.rate_limiter import RateLimiter
 from fanfan.adapters.db.expiring.sessions import ExpiringSessionFactory
 from fanfan.adapters.db.models import RateLimitORM
-from fanfan.application.ports.rate_limiter import RateLimiter
 from fanfan.core.exceptions.rate_limit import TooManyAttempts
 
 pytestmark = [

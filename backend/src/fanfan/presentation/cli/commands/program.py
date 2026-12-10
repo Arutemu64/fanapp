@@ -2,7 +2,7 @@ import logging
 
 import click
 
-from fanfan.application.interactors.sync.execute_cosplay_sync import ExecuteCosplaySync
+from fanfan.application.interactors.sync import ExecuteCosplaySync
 from fanfan.presentation.cli.commands.common import async_command, cli_container
 
 logger = logging.getLogger(__name__)

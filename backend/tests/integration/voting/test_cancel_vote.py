@@ -5,26 +5,23 @@ from uuid import uuid7
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.voting.cancel_vote import (
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
+from fanfan.adapters.db.gateways.nominations import NominationGateway
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
+from fanfan.adapters.db.gateways.participants import ParticipantGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.gateways.votes import VoteGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.dto.participant import ParticipantRecordDTO
+from fanfan.application.interactors.voting import (
     CancelVote,
     CancelVoteInput,
 )
-from fanfan.application.ports.gateways.app_settings import AppSettingsGateway
-from fanfan.application.ports.gateways.nominations import NominationGateway
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.gateways.participants import ParticipantGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.gateways.votes import VoteGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.votes import VoteNotFound, VotingDisabled
 from fanfan.core.models.nomination import Nomination
-from fanfan.core.models.participant import Participant
 from fanfan.core.models.user import User
-from fanfan.core.models.vote import Vote
-from fanfan.core.vo.nomination import generate_nomination_id
-from fanfan.core.vo.participant import generate_participant_id
+from fanfan.core.vo.ids import VoteId, generate_nomination_id, generate_participant_id
 from fanfan.core.vo.user import UserId, Username, UserRole
-from fanfan.core.vo.vote import VoteId, generate_vote_id
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -66,22 +63,23 @@ async def test_cancel_vote_deletes_vote(
         title="Тестовая номинация cancel-vote-test",
         is_votable=True,
     )
-    participant = Participant(
+    participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2101,
         title="Тестовый участник",
         nomination_id=nomination.id,
         voting_number=1,
     )
-    vote = Vote.create(user_id=visitor_with_ticket.id, participant_id=participant.id)
     await nomination_gateway.add(nomination)
     await participant_gateway.add(participant)
-    await vote_gateway.add(vote)
+    vote_id = await vote_gateway.add(
+        user_id=visitor_with_ticket.id, participant_id=participant.id
+    )
     await uow.commit()
 
-    await interactor(CancelVoteInput(vote_id=vote.id))
+    await interactor(CancelVoteInput(vote_id=vote_id))
 
-    assert await vote_gateway.get(vote.id) is None
+    assert await vote_gateway.get(vote_id) is None
     assert (
         await vote_gateway.get_user_vote_by_nomination(
             nomination_id=nomination.id, user_id=visitor_with_ticket.id
@@ -130,7 +128,7 @@ async def test_cancel_vote_owned_by_another_user_raises_not_found(
         title="Тестовая номинация cancel-vote-other-user-test",
         is_votable=True,
     )
-    participant = Participant(
+    participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2102,
         title="Тестовый участник чужого голоса",
@@ -143,21 +141,18 @@ async def test_cancel_vote_owned_by_another_user_raises_not_found(
         hashed_password=None,
         role=UserRole.VISITOR,
     )
-    other_vote = Vote(
-        id=generate_vote_id(),
-        user_id=other_user.id,
-        participant_id=participant.id,
-    )
     await nomination_gateway.add(nomination)
     await participant_gateway.add(participant)
     await user_gateway.add(other_user)
-    await vote_gateway.add(other_vote)
+    other_vote_id = await vote_gateway.add(
+        user_id=other_user.id, participant_id=participant.id
+    )
     await uow.commit()
 
     with pytest.raises(VoteNotFound):
-        await interactor(CancelVoteInput(vote_id=other_vote.id))
+        await interactor(CancelVoteInput(vote_id=other_vote_id))
 
-    assert await vote_gateway.get(other_vote.id) is not None
+    assert await vote_gateway.get(other_vote_id) is not None
     assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
 
 
@@ -182,21 +177,22 @@ async def test_cancel_vote_when_voting_closed_raises_access_denied(
         title="Тестовая номинация cancel-vote-closed-test",
         is_votable=True,
     )
-    participant = Participant(
+    participant = ParticipantRecordDTO(
         id=generate_participant_id(),
         cosplay2_id=2103,
         title="Тестовый участник после закрытия",
         nomination_id=nomination.id,
         voting_number=1,
     )
-    vote = Vote.create(user_id=visitor_with_ticket.id, participant_id=participant.id)
     await nomination_gateway.add(nomination)
     await participant_gateway.add(participant)
-    await vote_gateway.add(vote)
+    vote_id = await vote_gateway.add(
+        user_id=visitor_with_ticket.id, participant_id=participant.id
+    )
     await uow.commit()
 
     with pytest.raises(VotingDisabled):
-        await interactor(CancelVoteInput(vote_id=vote.id))
+        await interactor(CancelVoteInput(vote_id=vote_id))
 
-    assert await vote_gateway.get(vote.id) is not None
+    assert await vote_gateway.get(vote_id) is not None
     assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []

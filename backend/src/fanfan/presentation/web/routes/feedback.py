@@ -5,12 +5,10 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Query
 
 from fanfan.application.dto.page import CursorPagination
-from fanfan.application.interactors.feedback.list_feedback import (
+from fanfan.application.interactors.feedback import (
     ListFeedback,
     ListFeedbackInput,
     ListFeedbackOutput,
-)
-from fanfan.application.interactors.feedback.submit_feedback import (
     SubmitFeedback,
     SubmitFeedbackInput,
     SubmitFeedbackOutput,

@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterable
 
-from dishka import Provider, Scope, provide
+from dishka import Provider, Scope, provide, provide_all
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -9,56 +9,31 @@ from sqlalchemy.ext.asyncio import (
 
 from fanfan.adapters.db.config import DatabaseConfig
 from fanfan.adapters.db.factory import create_engine, create_session_pool
-from fanfan.adapters.db.gateways.app_settings import SqlAppSettingsGateway
-from fanfan.adapters.db.gateways.feedback import SqlFeedbackGateway
-from fanfan.adapters.db.gateways.mailings import SqlMailingGateway
-from fanfan.adapters.db.gateways.nominations import SqlNominationGateway
-from fanfan.adapters.db.gateways.notifications import SqlNotificationGateway
-from fanfan.adapters.db.gateways.outbox import SqlOutboxGateway
-from fanfan.adapters.db.gateways.participants import SqlParticipantGateway
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
+from fanfan.adapters.db.gateways.feedback import FeedbackGateway
+from fanfan.adapters.db.gateways.mailings import MailingGateway
+from fanfan.adapters.db.gateways.nominations import NominationGateway
+from fanfan.adapters.db.gateways.notifications import NotificationGateway
+from fanfan.adapters.db.gateways.outbox import OutboxGateway
+from fanfan.adapters.db.gateways.participants import ParticipantGateway
 from fanfan.adapters.db.gateways.permissions import (
-    SqlUserPermissionGateway,
-)
-from fanfan.adapters.db.gateways.push_subscriptions import (
-    SqlPushSubscriptionGateway,
-)
-from fanfan.adapters.db.gateways.quest_awards import SqlQuestAwardGateway
-from fanfan.adapters.db.gateways.schedule_changes import SqlScheduleChangeGateway
-from fanfan.adapters.db.gateways.schedule_entries import SqlScheduleEntryGateway
-from fanfan.adapters.db.gateways.social_identity import SqlSocialIdentityGateway
-from fanfan.adapters.db.gateways.subscriptions import SqlSubscriptionGateway
-from fanfan.adapters.db.gateways.sync_runs import SqlSyncRunGateway
-from fanfan.adapters.db.gateways.tickets import SqlTicketGateway
-from fanfan.adapters.db.gateways.user_flags import SqlUserFlagGateway
-from fanfan.adapters.db.gateways.users import SqlUserGateway
-from fanfan.adapters.db.gateways.votes import SqlVoteGateway
-from fanfan.adapters.db.uow import SqlUnitOfWork
-from fanfan.adapters.db.worker_lock import PostgresWorkerLock
-from fanfan.application.ports.gateways import (
-    AppSettingsGateway,
-    ScheduleChangeGateway,
-    ScheduleEntryGateway,
     UserPermissionGateway,
 )
-from fanfan.application.ports.gateways.feedback import FeedbackGateway
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.gateways.nominations import NominationGateway
-from fanfan.application.ports.gateways.notifications import NotificationGateway
-from fanfan.application.ports.gateways.outbox import OutboxGateway
-from fanfan.application.ports.gateways.participants import ParticipantGateway
-from fanfan.application.ports.gateways.push_subscriptions import (
+from fanfan.adapters.db.gateways.push_subscriptions import (
     PushSubscriptionGateway,
 )
-from fanfan.application.ports.gateways.quest_awards import QuestAwardGateway
-from fanfan.application.ports.gateways.social_identity import SocialIdentityGateway
-from fanfan.application.ports.gateways.subscriptions import SubscriptionGateway
-from fanfan.application.ports.gateways.sync_runs import SyncRunGateway
-from fanfan.application.ports.gateways.tickets import TicketGateway
-from fanfan.application.ports.gateways.user_flags import UserFlagGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.gateways.votes import VoteGateway
-from fanfan.application.ports.uow import UnitOfWork
-from fanfan.application.ports.worker_lock import WorkerLock
+from fanfan.adapters.db.gateways.quest_awards import QuestAwardGateway
+from fanfan.adapters.db.gateways.schedule_changes import ScheduleChangeGateway
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.adapters.db.gateways.social_identity import SocialIdentityGateway
+from fanfan.adapters.db.gateways.subscriptions import SubscriptionGateway
+from fanfan.adapters.db.gateways.sync_runs import SyncRunGateway
+from fanfan.adapters.db.gateways.tickets import TicketGateway
+from fanfan.adapters.db.gateways.user_flags import UserFlagGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.gateways.votes import VoteGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.adapters.db.worker_lock import WorkerLock
 
 
 class DbProvider(Provider):
@@ -80,38 +55,36 @@ class DbProvider(Provider):
         async with pool() as session:
             yield session
 
-    uow = provide(SqlUnitOfWork, provides=UnitOfWork, scope=Scope.REQUEST)
+    uow = provide(UnitOfWork, scope=Scope.REQUEST)
 
     @provide(scope=Scope.REQUEST)
     async def get_worker_lock(self, engine: AsyncEngine) -> AsyncIterable[WorkerLock]:
-        lock = PostgresWorkerLock(engine)
+        lock = WorkerLock(engine)
         yield lock
         await lock.release()
 
 
-class SqlGatewaysProvider(Provider):
+class GatewaysProvider(Provider):
     scope = Scope.REQUEST
 
-    nominations = provide(SqlNominationGateway, provides=NominationGateway)
-    participants = provide(SqlParticipantGateway, provides=ParticipantGateway)
-    schedule_entries = provide(SqlScheduleEntryGateway, provides=ScheduleEntryGateway)
-    schedule_changes = provide(SqlScheduleChangeGateway, provides=ScheduleChangeGateway)
-    settings = provide(SqlAppSettingsGateway, provides=AppSettingsGateway)
-    subscriptions = provide(SqlSubscriptionGateway, provides=SubscriptionGateway)
-    tickets = provide(SqlTicketGateway, provides=TicketGateway)
-    feedback = provide(SqlFeedbackGateway, provides=FeedbackGateway)
-    quest_awards = provide(SqlQuestAwardGateway, provides=QuestAwardGateway)
-    users = provide(SqlUserGateway, provides=UserGateway)
-    votes = provide(SqlVoteGateway, provides=VoteGateway)
-    flags = provide(SqlUserFlagGateway, provides=UserFlagGateway)
-    user_permissions = provide(SqlUserPermissionGateway, provides=UserPermissionGateway)
-    push_subscriptions = provide(
-        SqlPushSubscriptionGateway, provides=PushSubscriptionGateway
+    gateways = provide_all(
+        AppSettingsGateway,
+        FeedbackGateway,
+        MailingGateway,
+        NominationGateway,
+        NotificationGateway,
+        OutboxGateway,
+        ParticipantGateway,
+        PushSubscriptionGateway,
+        QuestAwardGateway,
+        ScheduleChangeGateway,
+        ScheduleEntryGateway,
+        SocialIdentityGateway,
+        SubscriptionGateway,
+        SyncRunGateway,
+        TicketGateway,
+        UserFlagGateway,
+        UserGateway,
+        UserPermissionGateway,
+        VoteGateway,
     )
-    mailings = provide(SqlMailingGateway, provides=MailingGateway)
-    notifications = provide(SqlNotificationGateway, provides=NotificationGateway)
-    social_identities = provide(
-        SqlSocialIdentityGateway, provides=SocialIdentityGateway
-    )
-    outbox = provide(SqlOutboxGateway, provides=OutboxGateway)
-    sync_runs = provide(SqlSyncRunGateway, provides=SyncRunGateway)

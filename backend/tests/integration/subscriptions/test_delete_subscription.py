@@ -4,24 +4,21 @@ from uuid import UUID, uuid7
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.subscriptions.delete_subscription import (
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.adapters.db.gateways.subscriptions import SubscriptionGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.subscriptions import (
     DeleteSubscription,
     DeleteSubscriptionInput,
 )
-from fanfan.application.ports.gateways.schedule_entries import ScheduleEntryGateway
-from fanfan.application.ports.gateways.subscriptions import SubscriptionGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.subscriptions import SubscriptionNotFound
 from fanfan.core.models.schedule_entry import ScheduleEvent
 from fanfan.core.models.subscription import Subscription
 from fanfan.core.models.user import User
+from fanfan.core.vo.ids import SubscriptionId, generate_subscription_id
 from fanfan.core.vo.schedule_entry import generate_schedule_entry_id
-from fanfan.core.vo.subscription import (
-    SubscriptionId,
-    generate_subscription_id,
-)
 from fanfan.core.vo.user import UserId, Username, UserRole
 
 pytestmark = [

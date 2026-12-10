@@ -4,8 +4,8 @@ from http import HTTPStatus
 from dishka import AsyncContainer
 from httpx2 import AsyncClient
 
-from fanfan.application.ports.gateways import ScheduleEntryGateway
-from fanfan.application.ports.uow import UnitOfWork
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.core.models.schedule_entry import ScheduleEvent
 from fanfan.core.models.user import User
 from fanfan.core.vo.schedule_entry import generate_schedule_entry_id

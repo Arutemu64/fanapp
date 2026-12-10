@@ -1,11 +1,11 @@
 import logging
 from datetime import UTC, datetime, timedelta
 
+from fanfan.adapters.db.gateways.sync_runs import SyncRunGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.adapters.db.worker_lock import WorkerLock
 from fanfan.application.dto.realtime import SSEEventName, SSEMessage
-from fanfan.application.ports.gateways.sync_runs import SyncRunGateway
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
-from fanfan.application.ports.uow import UnitOfWork
-from fanfan.application.ports.worker_lock import WorkerLock
 from fanfan.core.exceptions.sync import SyncAlreadyRunning
 from fanfan.core.models.sync_run import SyncRun
 from fanfan.core.vo.sync import SyncRunId, SyncRunStatus, SyncSource

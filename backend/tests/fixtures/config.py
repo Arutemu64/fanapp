@@ -2,7 +2,7 @@ from dishka import Provider, Scope, provide
 from pydantic import HttpUrl, SecretStr
 from pydantic_extra_types.timezone_name import TimeZoneName
 
-from fanfan.application.interactors.sync.get_sync_sources import AvailableSyncSources
+from fanfan.application.dto.sync import AvailableSyncSources
 from fanfan.core.vo.sync import SyncSource
 from fanfan.presentation.web.config import WebConfig
 

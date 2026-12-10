@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from fanfan.core.exceptions.nominations import NominationNotVotable
 from fanfan.core.models.base import AggregateRoot
-from fanfan.core.vo.nomination import NominationId
+from fanfan.core.vo.ids import NominationId
 
 
 @dataclass(slots=True, kw_only=True)

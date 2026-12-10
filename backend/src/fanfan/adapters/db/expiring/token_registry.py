@@ -1,17 +1,15 @@
 import hashlib
 import hmac
 from enum import StrEnum
-from typing import override
 from uuid import UUID
 
 from sqlalchemy import delete, func
 from sqlalchemy.dialects.postgresql import insert
 
 from fanfan.adapters.db.expiring.expiry import expires_in
+from fanfan.adapters.db.expiring.rate_limiter import RateLimiter
 from fanfan.adapters.db.expiring.sessions import ExpiringSessionFactory
 from fanfan.adapters.db.models import AuthCodeORM
-from fanfan.application.ports.rate_limiter import RateLimiter
-from fanfan.application.ports.token_registry import TokenRegistry
 from fanfan.core.exceptions.rate_limit import TooManyAttempts, TooManyOtpAttempts
 from fanfan.core.vo.user import UserId
 from fanfan.presentation.web.config import WebConfig
@@ -22,7 +20,7 @@ class _Purpose(StrEnum):
     EMAIL_LOGIN = "email-login"
 
 
-class PostgresTokenRegistry(TokenRegistry):
+class TokenRegistry:
     """One row per purpose and subject, so issuing a code replaces the last one."""
 
     def __init__(
@@ -89,7 +87,6 @@ class PostgresTokenRegistry(TokenRegistry):
             await self.rate_limiter.reset(attempts_key)
         return value
 
-    @override
     async def issue_email_confirmation_code(
         self,
         user_id: UserId,
@@ -101,7 +98,6 @@ class PostgresTokenRegistry(TokenRegistry):
             _Purpose.EMAIL_CONFIRMATION, str(user_id), code, email, ttl_seconds
         )
 
-    @override
     async def consume_email_confirmation_code(
         self,
         user_id: UserId,
@@ -117,7 +113,6 @@ class PostgresTokenRegistry(TokenRegistry):
             window_seconds,
         )
 
-    @override
     async def issue_email_login_code(
         self,
         user_id: UserId,
@@ -127,7 +122,6 @@ class PostgresTokenRegistry(TokenRegistry):
     ) -> None:
         await self._issue(_Purpose.EMAIL_LOGIN, email, code, str(user_id), ttl_seconds)
 
-    @override
     async def consume_email_login_code(
         self,
         email: str,

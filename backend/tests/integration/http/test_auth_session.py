@@ -3,9 +3,9 @@ from http import HTTPStatus
 from dishka import AsyncContainer
 from httpx2 import AsyncClient
 
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.password_hasher import PasswordHasher
-from fanfan.application.ports.uow import UnitOfWork
+from fanfan.adapters.auth.password_hasher import PasswordHasher
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.core.models.user import User
 from fanfan.core.vo.email import Email
 from fanfan.core.vo.user import Username, UserRole, generate_user_id

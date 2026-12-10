@@ -3,12 +3,12 @@ import logging
 from http import HTTPStatus
 from typing import Any, override
 
+from fanfan.adapters.db.gateways.social_identity import SocialIdentityGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.adapters.notification_button import button_label_for
 from fanfan.adapters.rate_limiter import RateLimiter
 from fanfan.adapters.tgbot.client import TelegramApiClient, TelegramApiError
-from fanfan.application.ports.gateways.social_identity import SocialIdentityGateway
 from fanfan.application.ports.notifier import TelegramNotifierPort
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.notifications import (
     NotificationChannelUnavailable,
     NotificationRetryAfter,

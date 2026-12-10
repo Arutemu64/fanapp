@@ -6,7 +6,7 @@ from fanfan.core.events.schedule import (
     ScheduleChangeUndone,
 )
 from fanfan.core.models.base import AggregateRoot
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.schedule_change import (
     ScheduleChangeId,
     ScheduleChangeType,

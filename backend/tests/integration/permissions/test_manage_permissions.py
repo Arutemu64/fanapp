@@ -1,16 +1,12 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.permissions.grant_permission import (
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
+from fanfan.application.interactors.permissions import (
     GrantPermission,
-)
-from fanfan.application.interactors.permissions.list_user_permissions import (
     ListUserPermissions,
-)
-from fanfan.application.interactors.permissions.revoke_permission import (
     RevokePermission,
 )
-from fanfan.application.ports.gateways import UserPermissionGateway
 from fanfan.core.exceptions.users import UserNotFound
 from fanfan.core.models.user import User
 from fanfan.core.vo.permission import Permission
@@ -33,7 +29,7 @@ async def test_grant_adds_the_permission(
     )
 
     assert added is True
-    granted = await perm_gateway.get_by_permission(
+    granted = await perm_gateway.get_grant_id(
         user_id=visitor.id, permission=Permission.SCHEDULE_MANAGE
     )
     assert granted is not None
@@ -67,7 +63,7 @@ async def test_revoke_removes_the_permission(
     )
 
     assert removed is True
-    remaining = await perm_gateway.get_by_permission(
+    remaining = await perm_gateway.get_grant_id(
         user_id=sync_operator.id, permission=Permission.SYNC_RUN
     )
     assert remaining is None

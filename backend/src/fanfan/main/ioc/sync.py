@@ -1,24 +1,11 @@
-from dishka import Provider, Scope, provide, provide_all
+from dishka import Provider, Scope, provide
 
 from fanfan.adapters.config.models import EnvConfig
-from fanfan.application.interactors.sync.execute_cosplay_sync import ExecuteCosplaySync
-from fanfan.application.interactors.sync.execute_tickets_sync import ExecuteTicketsSync
-from fanfan.application.interactors.sync.get_sync_sources import (
-    AvailableSyncSources,
-    GetSyncSources,
-)
-from fanfan.application.interactors.sync.request_sync import RequestSync
+from fanfan.application.dto.sync import AvailableSyncSources
 from fanfan.core.vo.sync import SyncSource
 
 
 class SyncProvider(Provider):
-    scope = Scope.REQUEST
-
-    request_sync = provide(RequestSync)
-    get_sync_sources = provide(GetSyncSources)
-
-    execute_syncs = provide_all(ExecuteCosplaySync, ExecuteTicketsSync)
-
     @provide(scope=Scope.APP)
     def get_available_sync_sources(self, config: EnvConfig) -> AvailableSyncSources:
         """Which vendors this deployment is configured for.

@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import override
 
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -7,9 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fanfan.adapters.db.constraints import translate_integrity_error
 from fanfan.adapters.db.models import SyncRunORM
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.sync import SyncRunDTO
-from fanfan.application.ports.gateways.sync_runs import SyncRunGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.sync import SyncAlreadyRunning
 from fanfan.core.models.sync_run import SyncRun
 from fanfan.core.vo.sync import SyncRunId, SyncRunStatus, SyncSource
@@ -54,12 +52,11 @@ def _parse_dto(orm: SyncRunORM) -> SyncRunDTO:
     )
 
 
-class SqlSyncRunGateway(SyncRunGateway):
+class SyncRunGateway:
     def __init__(self, session: AsyncSession, uow: UnitOfWork) -> None:
         self.session = session
         self.uow = uow
 
-    @override
     async def add(self, run: SyncRun) -> None:
         run_orm = _from_model(run)
         with translate_integrity_error({"uq_sync_runs_active": SyncAlreadyRunning}):
@@ -67,7 +64,6 @@ class SqlSyncRunGateway(SyncRunGateway):
             await self.session.flush()
         self.uow.register(run)
 
-    @override
     async def get(self, run_id: SyncRunId) -> SyncRun | None:
         stmt = select(SyncRunORM).where(SyncRunORM.id == run_id).with_for_update()
         run_orm = await self.session.scalar(stmt)
@@ -77,12 +73,10 @@ class SqlSyncRunGateway(SyncRunGateway):
         self.uow.register(run)
         return run
 
-    @override
     async def save(self, run: SyncRun) -> None:
         run_orm = _from_model(run)
         await self.session.merge(run_orm)
 
-    @override
     async def get_active(self, source: SyncSource) -> SyncRun | None:
         stmt = (
             select(SyncRunORM)
@@ -99,7 +93,6 @@ class SqlSyncRunGateway(SyncRunGateway):
         self.uow.register(run)
         return run
 
-    @override
     async def fail_stale(
         self, source: SyncSource, *, older_than: datetime, error: str
     ) -> int:
@@ -120,7 +113,6 @@ class SqlSyncRunGateway(SyncRunGateway):
         reaped = await self.session.scalars(stmt)
         return len(reaped.all())
 
-    @override
     async def read_latest_by_source(self) -> dict[SyncSource, SyncRunDTO]:
         stmt = (
             select(SyncRunORM)

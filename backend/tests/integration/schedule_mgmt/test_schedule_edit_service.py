@@ -1,8 +1,8 @@
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.schedule.get_schedule import GetSchedule
-from fanfan.application.ports.gateways import ScheduleEntryGateway
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.application.interactors.schedule import GetSchedule
 from fanfan.application.services.schedule_edit import (
     ChangeFactory,
     ScheduleEditService,

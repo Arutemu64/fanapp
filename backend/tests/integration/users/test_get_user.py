@@ -4,18 +4,16 @@ from uuid import uuid7
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.users.get_user import GetUser, GetUserInput
-from fanfan.application.ports.gateways.social_identity import SocialIdentityGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
+from fanfan.adapters.db.gateways.social_identity import SocialIdentityGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.users import GetUser, GetUserInput
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.users import UserNotFound
-from fanfan.core.models.social_identity import SocialIdentity
 from fanfan.core.models.user import User
 from fanfan.core.vo.email import Email
 from fanfan.core.vo.social_identity import (
     SocialProvider,
-    generate_social_identity_id,
 )
 from fanfan.core.vo.user import UserId, Username, UserRole
 
@@ -45,13 +43,10 @@ async def test_returns_basics_and_social_links(
     )
     await user_gateway.add(user)
     await social_gateway.add(
-        SocialIdentity(
-            id=generate_social_identity_id(),
-            user_id=user.id,
-            provider=SocialProvider.TELEGRAM,
-            subject="tg-subject",
-            provider_user_id=987654321,
-        )
+        user_id=user.id,
+        provider=SocialProvider.TELEGRAM,
+        subject="tg-subject",
+        provider_user_id=987654321,
     )
     await uow.commit()
 

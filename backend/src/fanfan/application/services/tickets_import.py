@@ -1,7 +1,7 @@
 import logging
 from datetime import UTC, datetime
 
-from fanfan.application.ports.gateways.tickets import TicketGateway
+from fanfan.adapters.db.gateways.tickets import TicketGateway
 from fanfan.application.ports.sources.tickets import (
     ExternalTicket,
     RevokedExternalTicket,

@@ -5,28 +5,26 @@ from uuid import uuid7
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.application.interactors.notifications.send_schedule_change_notifications import (  # noqa: E501
+from fanfan.adapters.db.gateways.mailings import MailingGateway
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
+from fanfan.adapters.db.gateways.schedule_changes import ScheduleChangeGateway
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.adapters.db.gateways.subscriptions import SubscriptionGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.notifications.schedule import (
     SendScheduleChangeNotifications,
     SendScheduleChangeNotificationsInput,
 )
-from fanfan.application.ports.gateways import ScheduleChangeGateway
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.gateways.schedule_entries import ScheduleEntryGateway
-from fanfan.application.ports.gateways.subscriptions import SubscriptionGateway
-from fanfan.application.ports.gateways.user_permissions import UserPermissionGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.models.mailing import Mailing
-from fanfan.core.models.permission import UserPermission
 from fanfan.core.models.schedule_change import ScheduleChange
 from fanfan.core.models.schedule_entry import ScheduleEvent
 from fanfan.core.models.subscription import Subscription
 from fanfan.core.models.user import User, UserSettings
-from fanfan.core.vo.mailing import MailingStatus
-from fanfan.core.vo.notification import NotificationType
-from fanfan.core.vo.permission import Permission, generate_user_permission_id
+from fanfan.core.vo.ids import generate_subscription_id
+from fanfan.core.vo.notification import MailingStatus, NotificationType
+from fanfan.core.vo.permission import Permission
 from fanfan.core.vo.schedule_entry import generate_schedule_entry_id
-from fanfan.core.vo.subscription import generate_subscription_id
 from fanfan.core.vo.user import STAGE_CONSOLE_USER_ID, UserId, Username, UserRole
 from tests.fakes.event_broker import FakeEventBroker
 from tests.integration.notifications.delivered import delivered_notifications
@@ -462,11 +460,7 @@ async def test_schedule_change_notifies_subscribers_first_and_editors_last(
         )
     )
     await permission_gateway.add(
-        UserPermission(
-            id=generate_user_permission_id(),
-            permission=Permission.SCHEDULE_MANAGE,
-            user_id=editor.id,
-        )
+        permission=Permission.SCHEDULE_MANAGE, user_id=editor.id
     )
     await uow.commit()
     await subscription_gateway.add(
@@ -517,11 +511,7 @@ async def _add_schedule_editor(dishka_request: AsyncContainer, uow: UnitOfWork) 
     )
     await user_gateway.add(editor)
     await permission_gateway.add(
-        UserPermission(
-            id=generate_user_permission_id(),
-            permission=Permission.SCHEDULE_MANAGE,
-            user_id=editor.id,
-        )
+        permission=Permission.SCHEDULE_MANAGE, user_id=editor.id
     )
     await uow.commit()
     return editor

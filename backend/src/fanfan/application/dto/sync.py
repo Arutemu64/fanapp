@@ -1,8 +1,11 @@
 from datetime import datetime
+from typing import NewType
 
 from pydantic import BaseModel
 
 from fanfan.core.vo.sync import SyncRunId, SyncRunStatus, SyncSource
+
+AvailableSyncSources = NewType("AvailableSyncSources", frozenset[SyncSource])
 
 
 class SyncRunDTO(BaseModel):

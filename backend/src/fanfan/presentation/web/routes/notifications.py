@@ -5,38 +5,30 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Path, Query
 
 from fanfan.application.dto.page import CursorPagination
-from fanfan.application.interactors.notifications.cancel_mailing import (
-    CancelMailing,
-    CancelMailingInput,
+from fanfan.application.interactors.notifications.delivery import (
+    SendTestNotification,
 )
-from fanfan.application.interactors.notifications.get_unread_count import (
+from fanfan.application.interactors.notifications.feed import (
     GetUnreadNotificationsCount,
-    UnreadNotificationsCountOutput,
-)
-from fanfan.application.interactors.notifications.list_broadcasts import (
-    ListBroadcasts,
-    ListBroadcastsInput,
-    ListBroadcastsOutput,
-)
-from fanfan.application.interactors.notifications.list_user_notifications import (
     ListUserNotifications,
     ListUserNotificationsInput,
     ListUserNotificationsOutput,
-)
-from fanfan.application.interactors.notifications.mark_all_read import MarkAllRead
-from fanfan.application.interactors.notifications.mark_read import (
+    MarkAllRead,
     MarkNotificationsRead,
     MarkNotificationsReadInput,
+    UnreadNotificationsCountOutput,
 )
-from fanfan.application.interactors.notifications.send_broadcast import (
+from fanfan.application.interactors.notifications.mailings import (
+    CancelMailing,
+    CancelMailingInput,
+    ListBroadcasts,
+    ListBroadcastsInput,
+    ListBroadcastsOutput,
     SendBroadcast,
     SendBroadcastInput,
     SendBroadcastOutput,
 )
-from fanfan.application.interactors.notifications.send_test_notification import (
-    SendTestNotification,
-)
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.presentation.web.responses import AUTH_RESPONSES, RATE_LIMIT_RESPONSES
 from fanfan.presentation.web.schemas.error import ProblemDetails
 from fanfan.presentation.web.schemas.page import PageCursorQuery

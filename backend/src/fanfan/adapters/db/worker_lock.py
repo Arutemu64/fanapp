@@ -1,13 +1,9 @@
-from typing import override
-
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from fanfan.application.ports.worker_lock import WorkerLock
 
-
-class PostgresWorkerLock(WorkerLock):
+class WorkerLock:
     """A session-level Postgres advisory lock on a dedicated connection.
 
     Postgres drops a session-level advisory lock when its connection closes, so
@@ -23,7 +19,6 @@ class PostgresWorkerLock(WorkerLock):
         self._connection: AsyncConnection | None = None
         self._key: str | None = None
 
-    @override
     async def try_acquire(self, key: str) -> bool:
         if self._connection is None:
             self._connection = await self._engine.connect()
@@ -36,7 +31,6 @@ class PostgresWorkerLock(WorkerLock):
             self._key = key
         return bool(acquired)
 
-    @override
     async def release(self) -> None:
         if self._connection is None:
             return

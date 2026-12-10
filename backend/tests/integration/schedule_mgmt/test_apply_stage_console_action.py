@@ -6,24 +6,18 @@ from dishka import AsyncContainer
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
+from fanfan.adapters.db.gateways.schedule_changes import ScheduleChangeGateway
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
 from fanfan.adapters.db.models import ScheduleChangeORM
-from fanfan.application.interactors.schedule_mgmt.apply_stage_console_action import (
+from fanfan.adapters.db.uow import UnitOfWork
+from fanfan.application.interactors.schedule_mgmt import (
     ApplyStageConsoleAction,
     ApplyStageConsoleActionInput,
-    StageConsoleAction,
-)
-from fanfan.application.interactors.schedule_mgmt.move_schedule_event import (
     MoveScheduleEvent,
     MoveScheduleEventInput,
+    StageConsoleAction,
 )
-from fanfan.application.ports.gateways import (
-    ScheduleChangeGateway,
-    ScheduleEntryGateway,
-)
-from fanfan.application.ports.gateways.user_permissions import (
-    UserPermissionGateway,
-)
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.schedule import (
     CurrentEventNotAllowed,
@@ -161,7 +155,7 @@ async def test_service_user_without_schedule_manage_is_rejected(
     interactor = await dishka_request.get(ApplyStageConsoleAction)
     perm_gateway = await dishka_request.get(UserPermissionGateway)
     await _add_events(dishka_request, uow, 7)
-    grant = await perm_gateway.get_by_permission(
+    grant = await perm_gateway.get_grant_id(
         user_id=STAGE_CONSOLE_USER_ID, permission=Permission.SCHEDULE_MANAGE
     )
     assert grant is not None

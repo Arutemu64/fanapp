@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
 from fanfan.core.models.base import AggregateRoot
+from fanfan.core.vo.ids import SubscriptionId
 from fanfan.core.vo.schedule_change import ScheduleChangeId
 from fanfan.core.vo.schedule_entry import ScheduleEntryId
-from fanfan.core.vo.subscription import SubscriptionId
 from fanfan.core.vo.user import UserId
 
 REMINDER_POSITIONS_AHEAD = 2

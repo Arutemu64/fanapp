@@ -6,16 +6,13 @@ from fanfan.main.ioc.auth import OAuthProvider
 from fanfan.main.ioc.captcha import CaptchaProvider
 from fanfan.main.ioc.config import ConfigProvider
 from fanfan.main.ioc.cosplay2 import Cosplay2Provider
-from fanfan.main.ioc.db import DbProvider, SqlGatewaysProvider
+from fanfan.main.ioc.db import DbProvider, GatewaysProvider
 from fanfan.main.ioc.expiring import ExpiringStateProvider
-from fanfan.main.ioc.html import HtmlProvider
 from fanfan.main.ioc.id_provider import SystemAuthProvider, WebAuthProvider
+from fanfan.main.ioc.in_process import InProcessProvider
 from fanfan.main.ioc.interactors import InteractorsProvider
-from fanfan.main.ioc.jinja import JinjaProvider
 from fanfan.main.ioc.mail import MailProvider
-from fanfan.main.ioc.profanity import ProfanityProvider
 from fanfan.main.ioc.push import PushProvider
-from fanfan.main.ioc.security import SecurityProvider
 from fanfan.main.ioc.services import ServicesProvider
 from fanfan.main.ioc.stream import StreamProvider
 from fanfan.main.ioc.sync import SyncProvider
@@ -31,18 +28,15 @@ def get_common_providers() -> list[Provider]:
         DbConfigProvider(),
         DbProvider(),
         InteractorsProvider(),
+        InProcessProvider(),
         TelegramProvider(),
         ExpiringStateProvider(),
         TCloudProvider(),
-        SecurityProvider(),
         ServicesProvider(),
-        SqlGatewaysProvider(),
+        GatewaysProvider(),
         StreamProvider(),
         SyncProvider(),
         Cosplay2Provider(),
-        JinjaProvider(),
-        HtmlProvider(),
-        ProfanityProvider(),
         PushProvider(),
         MailProvider(),
         OAuthProvider(),

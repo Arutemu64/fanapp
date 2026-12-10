@@ -3,8 +3,8 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter
 
 from fanfan.application.dto.settings import AppSettingsDTO
-from fanfan.application.interactors.settings.get_settings import GetSettings
-from fanfan.application.interactors.settings.update_settings import (
+from fanfan.application.interactors.settings import (
+    GetSettings,
     UpdateAppSettingsInput,
     UpdateSettings,
 )

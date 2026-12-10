@@ -5,21 +5,20 @@ import pytest
 import pytest_asyncio
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
+from fanfan.adapters.db.gateways.tickets import TicketGateway
+from fanfan.adapters.db.gateways.users import UserGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.ticket import TicketListFilter
-from fanfan.application.interactors.tickets.generate_tickets import (
+from fanfan.application.interactors.tickets import (
     GenerateTickets,
     GenerateTicketsInput,
 )
-from fanfan.application.ports.gateways import UserPermissionGateway
-from fanfan.application.ports.gateways.tickets import TicketGateway
-from fanfan.application.ports.gateways.users import UserGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.tickets import TicketBatchAlreadyExists
-from fanfan.core.models.permission import UserPermission
 from fanfan.core.models.ticket_batch import TicketBatch
 from fanfan.core.models.user import User
-from fanfan.core.vo.permission import Permission, generate_user_permission_id
+from fanfan.core.vo.permission import Permission
 from fanfan.core.vo.ticket import TicketBatchId
 from fanfan.core.vo.user import UserId, Username, UserRole
 
@@ -51,11 +50,7 @@ async def ticket_issuer(dishka_request: AsyncContainer) -> User:
     )
     await user_gateway.add(issuer)
     await user_permission_gateway.add(
-        UserPermission(
-            id=generate_user_permission_id(),
-            permission=Permission.TICKETS_MANAGE,
-            user_id=issuer.id,
-        )
+        permission=Permission.TICKETS_MANAGE, user_id=issuer.id
     )
     await uow.commit()
     return issuer

@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from pydantic import AwareDatetime, BaseModel
 
-from fanfan.application.interactors.schedule_mgmt.apply_stage_console_action import (
+from fanfan.application.interactors.schedule_mgmt import (
     ApplyStageConsoleActionInput,
     StageConsoleAction,
 )

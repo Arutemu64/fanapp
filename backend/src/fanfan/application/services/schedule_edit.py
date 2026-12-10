@@ -2,21 +2,17 @@ import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from fanfan.application.ports.gateways.app_settings import AppSettingsGateway
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.gateways.schedule_changes import (
-    ScheduleChangeGateway,
-)
-from fanfan.application.ports.gateways.schedule_entries import (
-    ScheduleEntryGateway,
-)
-from fanfan.application.ports.uow import UnitOfWork
+from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
+from fanfan.adapters.db.gateways.mailings import MailingGateway
+from fanfan.adapters.db.gateways.schedule_changes import ScheduleChangeGateway
+from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.services.permissions import PermissionService
 from fanfan.core.exceptions.schedule import ScheduleEditTooFast
 from fanfan.core.models.mailing import Mailing
 from fanfan.core.models.schedule_change import ScheduleChange
 from fanfan.core.models.user import User
-from fanfan.core.vo.mailing import MailingId
+from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.permission import Permission
 from fanfan.core.vo.user import UserId
 

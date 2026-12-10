@@ -4,7 +4,7 @@ Companion web app for the "FAN FAN" Russian anime convention. Users are teens an
 
 ## Never
 
-- Never import outward from `core/` or `application/`. Infrastructure reaches them only through ports in `application/ports/` (`just backend-import-lint`).
+- Keep `core/` pure. Application code may import the concrete collaborators allowed by `just backend-import-lint`. Use Protocol ports for external integrations and keep ORM, SQLAlchemy, and transports outside application code.
 - Never ship user-facing English. All copy is Russian and lives in `frontend/messages/ru.json` ([docs/frontend.md](docs/frontend.md) §6). Code comments and docstrings are English.
 - Never keep user-scoped state in a frontend module singleton unless `Session` resets it on every identity change. Modules outlive login and logout, so the next person on a shared phone would see the last account's data.
 - Never change an env var without updating `.env.example` in the same change. The backend ignores unknown keys, so drift fails silently.
@@ -67,11 +67,11 @@ Use `codegraph_explore` first in indexed checkouts with CodeGraph available. Run
 ## Code
 
 - **Research, then cite.** Before non-trivial work (a refactor, a feature, a library, a config default, a security policy), check current docs or the web and decide from what you find. Training memory goes stale. Cite the source in the PR, comment or reply. Typos, renames and copy tweaks are exempt.
-- **Design by SOLID, KISS, YAGNI and DRY.** Pick the simplest design for today's requirement. Build nothing for a guessed future need ([Fowler](https://martinfowler.com/bliki/Yagni.html)). Give each module one reason to change, and depend on ports, not adapters (ADR-0005). When principles conflict, the simpler code wins.
+- **Design by SOLID, KISS, YAGNI and DRY.** Pick the simplest design for today's requirement. Build nothing for a guessed future need ([Fowler](https://martinfowler.com/bliki/Yagni.html)). Give each module one reason to change, and use the dependency seams in [ADR-0052](docs/adr/0052-selective-ports-and-domain-models.md). When principles conflict, the simpler code wins.
 - **Optimize what you measured.** Write the plain version first. Add a cache, throttle, batch or index only for a bottleneck a profile or benchmark shows, and cite the number in the comment or PR ([Knuth](https://dl.acm.org/doi/10.1145/356635.356640)).
 - **Offer options when the choice is real.** When approaches differ in cost, risk or reach, give two or three with their trade-offs, simplest first, and recommend one.
 - **Lint limits.** Python: complexity 8, nesting 3, `@override` on port implementations, no method that ignores `self`. TypeScript: complexity 10, nesting 3, 4 parameters, 60 lines per function, no nested ternaries. Over a limit means split the function, not suppress the rule.
-- **Write for the next reader.** Prefer the obvious construction: no dense one-liners, no logic buried in a comprehension. Ports, interactors and value objects stay even with one adapter.
+- **Write for the next reader.** Prefer the obvious construction: no dense one-liners, no logic buried in a comprehension. Group interactors by feature. Keep domain models for behavior and invariants, and use typed fields or DTOs for CRUD records.
 - **A helper or constant earns its name.** Extract a single-caller helper only for a better name, a home for a _why_, a callback slot or a test seam. Name a tuning knob, an unclear magic number or a value two sites share. Use the stdlib's names (`HTTPStatus.NOT_FOUND`). Extract duplication on the third copy, or the second when the copies must stay in sync.
 - **Comments.** Comment only where the code needs clarification: a constraint, a rejected alternative, an upstream bug, an ADR. One or two short lines; link to `docs/` for more. Describe the code as it stands, not its history. Change a comment with its code.
 - **`TODO`s explain themselves:** `# TODO: <what> — <why deferred>`. File an issue only for cross-cutting work that needs discussion.

@@ -7,7 +7,7 @@ from pydantic import EmailStr, Field
 from starlette import status
 
 from fanfan.application.dto.input import InputModel
-from fanfan.application.interactors.auth.authenticate_user import (
+from fanfan.application.interactors.auth.login import (
     AuthenticateUser,
     AuthenticateUserInput,
 )

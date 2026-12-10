@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from fanfan.application.dto.user import UserRefDTO
-from fanfan.core.vo.quest import QuestAwardId
+from fanfan.core.vo.ids import QuestAwardId
 from fanfan.core.vo.user import UserId, UserNumber
 
 

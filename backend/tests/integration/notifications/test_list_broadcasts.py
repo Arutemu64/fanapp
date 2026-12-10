@@ -3,13 +3,13 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
+from fanfan.adapters.db.gateways.mailings import MailingGateway
+from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.page import CursorPagination
-from fanfan.application.interactors.notifications.list_broadcasts import (
+from fanfan.application.interactors.notifications.mailings import (
     ListBroadcasts,
     ListBroadcastsInput,
 )
-from fanfan.application.ports.gateways.mailings import MailingGateway
-from fanfan.application.ports.uow import UnitOfWork
 from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.models.mailing import Mailing
 from fanfan.core.models.user import User

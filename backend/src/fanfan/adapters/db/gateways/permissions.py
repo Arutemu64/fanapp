@@ -1,74 +1,48 @@
-from typing import override
-
-from sqlalchemy import and_, delete, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fanfan.adapters.db.models.permission import UserPermissionORM
-from fanfan.application.ports.gateways import (
-    UserPermissionGateway,
-)
-from fanfan.core.models.permission import UserPermission
 from fanfan.core.vo.permission import (
     Permission,
     UserPermissionId,
+    generate_user_permission_id,
 )
 from fanfan.core.vo.user import UserId
 
 
-def _from_model(model: UserPermission) -> UserPermissionORM:
-    return UserPermissionORM(
-        id=model.id,
-        permission=model.permission,
-        user_id=model.user_id,
-    )
-
-
-def _to_model(orm: UserPermissionORM) -> UserPermission:
-    return UserPermission(
-        id=UserPermissionId(orm.id),
-        permission=Permission(orm.permission),
-        user_id=UserId(orm.user_id),
-    )
-
-
-class SqlUserPermissionGateway(UserPermissionGateway):
+class UserPermissionGateway:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    @override
-    async def add(self, user_permission: UserPermission) -> None:
-        user_perm_orm = _from_model(user_permission)
-        self.session.add(user_perm_orm)
-        await self.session.flush()
-
-    @override
-    async def delete(self, user_permission: UserPermission) -> None:
-        await self.session.execute(
-            delete(UserPermissionORM).where(UserPermissionORM.id == user_permission.id)
-        )
-        await self.session.flush()
-
-    @override
-    async def get_by_permission(
-        self,
-        user_id: UserId,
-        permission: Permission,
-    ) -> UserPermission | None:
-        user_perm_orm = await self.session.scalar(
-            select(UserPermissionORM).where(
-                and_(
-                    UserPermissionORM.user_id == user_id,
-                    UserPermissionORM.permission == permission,
-                )
+    async def add(self, *, user_id: UserId, permission: Permission) -> None:
+        self.session.add(
+            UserPermissionORM(
+                id=generate_user_permission_id(), user_id=user_id, permission=permission
             )
         )
-        return _to_model(user_perm_orm) if user_perm_orm else None
+        await self.session.flush()
 
-    @override
-    async def get_all_for_user(self, user_id: UserId) -> list[UserPermission]:
-        user_perm_orms = await self.session.scalars(
-            select(UserPermissionORM)
+    async def delete(self, grant_id: UserPermissionId) -> None:
+        await self.session.execute(
+            delete(UserPermissionORM).where(UserPermissionORM.id == grant_id)
+        )
+        await self.session.flush()
+
+    async def get_grant_id(
+        self, user_id: UserId, permission: Permission
+    ) -> UserPermissionId | None:
+        grant_id = await self.session.scalar(
+            select(UserPermissionORM.id).where(
+                UserPermissionORM.user_id == user_id,
+                UserPermissionORM.permission == permission,
+            )
+        )
+        return UserPermissionId(grant_id) if grant_id is not None else None
+
+    async def list_for_user(self, user_id: UserId) -> list[Permission]:
+        permissions = await self.session.scalars(
+            select(UserPermissionORM.permission)
             .where(UserPermissionORM.user_id == user_id)
             .order_by(UserPermissionORM.permission)
         )
-        return [_to_model(orm) for orm in user_perm_orms]
+        return [Permission(permission) for permission in permissions]
