@@ -1,6 +1,6 @@
 # ADR-0048: FestEngine drives the stage over Standard Webhooks
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR-0054](0054-standardwebhooks-for-festengine.md) supersedes the signature implementation.
 - **Date:** 2026-10-27
 - **Deciders:** Project maintainers
 

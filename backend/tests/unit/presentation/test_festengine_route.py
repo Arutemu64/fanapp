@@ -8,6 +8,7 @@ from dishka import Provider, Scope, make_async_container
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from pydantic import SecretStr
+from standardwebhooks.webhooks import Webhook
 from starlette.testclient import TestClient
 
 from fanfan.application.interactors.schedule_mgmt import (
@@ -17,7 +18,6 @@ from fanfan.application.interactors.schedule_mgmt import (
 )
 from fanfan.presentation.web.exceptions import add_exception_handlers
 from fanfan.presentation.web.festengine.config import FestEngineConfig
-from fanfan.presentation.web.festengine.signature import sign
 from fanfan.presentation.web.routes.webhooks import webhooks_router
 
 pytestmark = pytest.mark.unit
@@ -62,13 +62,17 @@ def _body(event_type: str, *, age: timedelta = timedelta()) -> bytes:
     return json.dumps(payload).encode()
 
 
-def _signed_headers(body: bytes, secret: str = SECRET) -> dict[str, str]:
-    timestamp = int(time.time())
+def _signed_headers(
+    body: bytes, secret: str = SECRET, *, skew: int = 0
+) -> dict[str, str]:
+    timestamp = int(time.time()) + skew
     return {
         "content-type": "application/json",
         "webhook-id": "msg_1",
         "webhook-timestamp": str(timestamp),
-        "webhook-signature": sign(secret, "msg_1", timestamp, body),
+        "webhook-signature": Webhook(secret).sign(
+            "msg_1", datetime.fromtimestamp(timestamp, UTC), body
+        ),
     }
 
 
@@ -117,16 +121,19 @@ def test_late_show_cue_is_stale() -> None:
     assert recorder.received == []
 
 
-def test_without_a_configured_secret_the_route_is_not_found() -> None:
+@pytest.mark.parametrize("secret", [None, "whsec_", "whsec_A"])
+def test_missing_or_invalid_secret_returns_not_found(secret: str | None) -> None:
     body = _body("row.show")
 
-    with _client(_RecordAction(changed=True), secret=None) as client:
+    with _client(_RecordAction(changed=True), secret=secret) as client:
         response = client.post(URL, content=body, headers=_signed_headers(body))
 
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("tamper", ["unsigned", "other_key", "edited_body"])
+@pytest.mark.parametrize(
+    "tamper", ["unsigned", "other_key", "edited_body", "fractional_time"]
+)
 def test_unverified_request_is_not_found(tamper: str) -> None:
     recorder = _RecordAction(changed=True)
     body = _body("row.show")
@@ -135,6 +142,8 @@ def test_unverified_request_is_not_found(tamper: str) -> None:
         del headers["webhook-signature"]
     if tamper == "other_key":
         headers = _signed_headers(body, secret="whsec_" + "A" * 43 + "=")
+    if tamper == "fractional_time":
+        headers["webhook-timestamp"] += ".1"
     if tamper == "edited_body":
         body = _body("row.skip")
 
@@ -152,3 +161,22 @@ def test_malformed_payload_is_unprocessable() -> None:
         response = client.post(URL, content=body, headers=_signed_headers(body))
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("skew", [-360, 360])
+def test_rejects_signed_request_outside_window(skew: int) -> None:
+    body = _body("row.show")
+    with _client(_RecordAction(changed=True)) as client:
+        response = client.post(
+            URL, content=body, headers=_signed_headers(body, skew=skew)
+        )
+    assert response.status_code == 404
+
+
+def test_accepts_rotating_signatures() -> None:
+    body = _body("row.show")
+    headers = _signed_headers(body)
+    headers["webhook-signature"] = "v1,bm90LWl0 " + headers["webhook-signature"]
+    with _client(_RecordAction(changed=True)) as client:
+        response = client.post(URL, content=body, headers=headers)
+    assert response.status_code == 200

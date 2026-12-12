@@ -5,11 +5,12 @@ from dataclasses import replace
 import pytest
 from dishka import AsyncContainer
 from procrastinate.jobs import Status
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from fanfan.adapters.config.scheduler import SchedulerConfig
 from fanfan.adapters.db.config import DatabaseConfig
+from fanfan.adapters.db.gateways.notifications import NotificationGateway
 from fanfan.adapters.db.gateways.push_subscriptions import PushSubscriptionGateway
 from fanfan.adapters.db.jobs import enqueue_job
 from fanfan.adapters.db.models import NotificationORM
@@ -51,6 +52,25 @@ def _command(user: User) -> CreateNotificationCommand:
             mailing_id=None,
         )
     )
+
+
+async def test_realtime_batch_is_independent_of_delivery_channels(
+    dishka_request: AsyncContainer, visitor: User, uow: UnitOfWork
+) -> None:
+    notification = _command(visitor).notification
+    create = await dishka_request.get(CreateNotification)
+    await create(CreateNotificationInput(notification=notification))
+    batch = await uow.session.scalar(select(DeliveryORM.batch_id))
+    assert batch is not None
+    gateway = await dishka_request.get(NotificationGateway)
+    items = await gateway.read_realtime_notifications(batch)
+    assert [item.id for item in items] == [notification.id]
+
+    await uow.session.execute(
+        delete(DeliveryORM).where(DeliveryORM.channel == "telegram")
+    )
+    items = await gateway.read_realtime_notifications(batch)
+    assert [item.id for item in items] == [notification.id]
 
 
 async def test_worker_and_private_realtime(

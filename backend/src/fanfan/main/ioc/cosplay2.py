@@ -3,7 +3,7 @@ from collections.abc import AsyncIterable
 from cosplay2py import AsyncCosplay2
 from dishka import Provider, Scope, provide
 
-from fanfan.adapters.api.base import DEFAULT_TIMEOUT
+from fanfan.adapters.api import DEFAULT_TIMEOUT
 from fanfan.adapters.api.cosplay2.config import Cosplay2Config
 from fanfan.adapters.api.cosplay2.exceptions import NoCosplay2ConfigProvided
 from fanfan.adapters.api.cosplay2.source import Cosplay2Source

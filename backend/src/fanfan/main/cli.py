@@ -1,6 +1,7 @@
 import click
 from dishka.integrations.click import CONTAINER_NAME
 
+from fanfan.adapters.config.parsers import get_config
 from fanfan.main.common import init
 from fanfan.main.di import create_system_container
 from fanfan.presentation.cli.commands.demo import seed_demo_command
@@ -17,7 +18,9 @@ from fanfan.presentation.cli.commands.users import create_user_command
 @click.group()
 @click.pass_context
 def cli(context: click.Context) -> None:
-    context.meta[CONTAINER_NAME] = create_system_container()
+    config = get_config()
+    init("cli", config)
+    context.meta[CONTAINER_NAME] = create_system_container(config)
 
 
 @click.group(name="sync")
@@ -41,8 +44,6 @@ def users_group() -> None:
 
 
 def main() -> None:
-    init(service_name="cli")
-
     sync_group.add_command(sync_cosplay2_command)
     sync_group.add_command(sync_tcloud_command)
 

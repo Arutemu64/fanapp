@@ -4,14 +4,17 @@ from contextlib import suppress
 import uvicorn
 
 from fanfan.adapters.config.parsers import get_config
+from fanfan.presentation.web.factory import create_app
 
 
 def main() -> None:
     config = get_config()
     with suppress(KeyboardInterrupt):
         uvicorn.run(
-            "fanfan.presentation.web.factory:create_app",
-            factory=True,
+            "fanfan.presentation.web.factory:create_app"
+            if config.debug.enabled
+            else create_app(config),
+            factory=config.debug.enabled,
             reload=config.debug.enabled,
             host=config.web.host,
             port=config.web.port,

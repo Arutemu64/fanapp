@@ -1,48 +1,38 @@
 import pytest
-from starlette.applications import Starlette
-from starlette.responses import PlainTextResponse
-from starlette.routing import Route
+from dishka import make_async_container
 from starlette.testclient import TestClient
 
-from fanfan.presentation.web.middlewares import (
-    _MAX_REQUEST_BODY_BYTES,
-    LimitRequestBodySizeMiddleware,
-)
+from fanfan.presentation.web.factory import build_app
+from tests.fixtures import config
 
 pytestmark = pytest.mark.unit
+LIMIT = 10 * 1024 * 1024
 
 
 def _client() -> TestClient:
-    app = Starlette(
-        routes=[Route("/", lambda _: PlainTextResponse("ok"), methods=["POST"])]
+    app = build_app(
+        make_async_container(), config.TestConfigProvider().get_web_config()
     )
-    app.add_middleware(LimitRequestBodySizeMiddleware)
+
     return TestClient(app)
 
 
-def test_passes_through_a_body_within_the_limit() -> None:
-    response = _client().post(
-        "/", headers={"content-length": str(_MAX_REQUEST_BODY_BYTES)}
-    )
-
-    assert response.text == "ok"
-
-
-def test_passes_through_when_content_length_is_absent() -> None:
-    response = _client().post("/")
-
-    assert response.text == "ok"
+def test_accepts_body_at_limit() -> None:
+    with _client() as client:
+        response = client.post(
+            "/webhooks/festengine", content=b"{}" + b" " * (LIMIT - 2)
+        )
+    assert response.status_code == 422  # Reached payload validation.
 
 
-def test_rejects_a_body_over_the_limit() -> None:
-    response = _client().post(
-        "/", headers={"content-length": str(_MAX_REQUEST_BODY_BYTES + 1)}
-    )
-
+@pytest.mark.parametrize("chunked", [True, False])
+def test_rejects_oversized_body(*, chunked: bool) -> None:
+    body = b"{}" + b" " * (LIMIT - 2)
+    with _client() as client:
+        response = client.post(
+            "/webhooks/festengine",
+            content=iter([body, b"x"]) if chunked else body + b"x",
+        )
     assert response.status_code == 413
-
-
-def test_passes_through_a_malformed_content_length() -> None:
-    response = _client().post("/", headers={"content-length": "not-a-number"})
-
-    assert response.text == "ok"
+    assert response.json()["code"] == "HTTP_ERROR"
+    assert response.headers["content-type"] == "application/problem+json"

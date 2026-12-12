@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
+from fanfan.adapters.config.models import EnvConfig
 from fanfan.adapters.config.parsers import get_config
 from fanfan.common.version import APP_VERSION
 from fanfan.main.common import init
@@ -16,9 +17,9 @@ from fanfan.presentation.web.exceptions import add_exception_handlers
 from fanfan.presentation.web.middlewares import (
     BindRequestContextMiddleware,
     CatchUnexpectedErrorsMiddleware,
-    LimitRequestBodySizeMiddleware,
     NoStoreCacheControlMiddleware,
     RefreshSessionCookieMiddleware,
+    RejectOversizedContentLength,
     SecurityHeadersMiddleware,
 )
 from fanfan.presentation.web.oauth import OAUTH_STATE_TTL_SECONDS
@@ -32,11 +33,13 @@ from fanfan.presentation.web.openapi import (
 from fanfan.presentation.web.routes import setup_api_router
 
 
-def create_app() -> FastAPI:
-    init(service_name="web")
-
-    config = get_config()
-    return build_app(create_web_container(), config.web, debug=config.debug.enabled)
+def create_app(config: EnvConfig | None = None) -> FastAPI:
+    if config is None:
+        config = get_config()
+    init("web", config)
+    return build_app(
+        create_web_container(config), config.web, debug=config.debug.enabled
+    )
 
 
 def build_app(
@@ -69,7 +72,8 @@ def build_app(
 
     app.add_middleware(CatchUnexpectedErrorsMiddleware)
 
-    app.include_router(setup_api_router())
+    max_body_size = 10 * 1024 * 1024
+    app.include_router(setup_api_router(), max_body_size=max_body_size)
 
     add_exception_handlers(app)
 
@@ -93,8 +97,7 @@ def build_app(
 
     app.add_middleware(SecurityHeadersMiddleware)
 
-    app.add_middleware(LimitRequestBodySizeMiddleware)
-
+    app.add_middleware(RejectOversizedContentLength, limit=max_body_size)
     app.add_middleware(BindRequestContextMiddleware)
 
     return app

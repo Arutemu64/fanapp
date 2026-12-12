@@ -1,12 +1,14 @@
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any, cast
+from uuid import UUID
 
 from sqlalchemy import CursorResult, and_, delete, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fanfan.adapters.db.models import NotificationORM
+from fanfan.adapters.db.models.delivery import DeliveryORM
 from fanfan.adapters.db.pagination import rows_after
 from fanfan.application.dto.notification import NotificationDTO
 from fanfan.application.dto.page import CursorPagination
@@ -155,8 +157,11 @@ class NotificationGateway:
         return cast("CursorResult[Any]", result).rowcount
 
     async def read_realtime_notifications(
-        self, notification_ids: Sequence[NotificationId]
+        self, batch_id: UUID
     ) -> list[NotificationDTO]:
+        notification_ids = select(DeliveryORM.notification_id).where(
+            DeliveryORM.batch_id == batch_id
+        )
         stmt = select(NotificationORM).where(NotificationORM.id.in_(notification_ids))
         notifications_orm = await self.session.scalars(stmt)
         return [_parse_dto(orm) for orm in notifications_orm]

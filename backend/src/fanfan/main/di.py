@@ -1,6 +1,7 @@
 from dishka import AsyncContainer, Provider, make_async_container
 from dishka.integrations.fastapi import FastapiProvider
 
+from fanfan.adapters.config.models import EnvConfig
 from fanfan.main.db_config import DbConfigProvider
 from fanfan.main.ioc.auth import OAuthProvider
 from fanfan.main.ioc.captcha import CaptchaProvider
@@ -44,13 +45,13 @@ def get_common_providers() -> list[Provider]:
     ]
 
 
-def create_web_container() -> AsyncContainer:
+def create_web_container(config: EnvConfig) -> AsyncContainer:
     providers = get_common_providers()
     providers += [FastapiProvider(), WebAuthProvider()]
-    return make_async_container(*providers)
+    return make_async_container(*providers, context={EnvConfig: config})
 
 
-def create_system_container() -> AsyncContainer:
+def create_system_container(config: EnvConfig) -> AsyncContainer:
     providers = get_common_providers()
     providers += [SystemAuthProvider()]
-    return make_async_container(*providers)
+    return make_async_container(*providers, context={EnvConfig: config})

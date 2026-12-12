@@ -5,13 +5,12 @@ import httpx2
 import pytest
 from pydantic import BaseModel
 
-from fanfan.adapters.api.base import (
+from fanfan.adapters.api.ticketscloud.client import (
     MAX_ATTEMPTS,
     RETRY_AFTER_MAX_DELAY,
     RETRY_BASE_DELAY,
-    BaseApiClient,
+    TCloudClient,
 )
-from fanfan.adapters.api.ticketscloud.client import TCloudClient
 from fanfan.adapters.api.ticketscloud.dto.order import OrderStatus
 
 
@@ -58,12 +57,12 @@ def _timeout() -> httpx2.ReadTimeout:
     return httpx2.ReadTimeout("vendor read timed out")
 
 
-def _client(handler: _ScriptedHandler) -> BaseApiClient:
+def _client(handler: _ScriptedHandler) -> TCloudClient:
     http = httpx2.AsyncClient(
         transport=httpx2.MockTransport(handler),
         base_url="https://vendor.test/",
     )
-    return BaseApiClient(client=http)
+    return TCloudClient(client=http)
 
 
 @pytest.fixture(autouse=True)
