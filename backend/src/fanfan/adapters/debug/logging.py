@@ -30,6 +30,27 @@ class SecretPathFilter(logging.Filter):
         return True
 
 
+class JobLogFilter(logging.Filter):
+    """Procrastinate renders arguments into both the message and structured extras."""
+
+    @override
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.name.startswith("procrastinate."):
+            fields = vars(record)
+            fields.pop("jobs", None)
+            if fields.get("action") == "ending_job":
+                record.msg = "Waiting for background job to finish"
+                record.args = ()
+            if job := fields.pop("job", None):
+                record.msg = "Job %s %s [%s]"
+                record.args = (
+                    fields.get("action"),
+                    job.get("task_name"),
+                    job.get("id"),
+                )
+        return True
+
+
 def setup_logging(level: int, *, json_logs: bool) -> None:
     default_processors = [
         structlog.stdlib.add_log_level,
@@ -70,6 +91,7 @@ def setup_logging(level: int, *, json_logs: bool) -> None:
 
     handler = logging.StreamHandler(stream=sys.stdout)
     handler.set_name("default")
+    handler.addFilter(JobLogFilter())
     handler.setLevel(level)
     handler.setFormatter(formatter)
 

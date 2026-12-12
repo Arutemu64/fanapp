@@ -1,6 +1,7 @@
 from typing import Protocol
 
 from fanfan.core.models.notification import Notification
+from fanfan.core.vo.ids import PushSubscriptionId
 
 
 class Notifier(Protocol):
@@ -20,8 +21,10 @@ class TelegramNotifierPort(Notifier, Protocol):
     pass
 
 
-class PushNotifierPort(Notifier, Protocol):
-    pass
+class PushNotifierPort(Protocol):
+    async def send_notification(
+        self, notification: Notification, *, device_id: PushSubscriptionId | None = None
+    ) -> None: ...
 
 
 class VkNotifierPort(Notifier, Protocol):

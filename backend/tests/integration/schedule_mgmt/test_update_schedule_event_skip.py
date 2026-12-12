@@ -5,7 +5,6 @@ import pytest
 from dishka import AsyncContainer
 
 from fanfan.adapters.db.gateways.mailings import MailingGateway
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.gateways.schedule_changes import ScheduleChangeGateway
 from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
 from fanfan.adapters.db.uow import UnitOfWork
@@ -28,7 +27,8 @@ from fanfan.core.vo.schedule_entry import (
     ScheduleEntryId,
     generate_schedule_entry_id,
 )
-from tests.integration.conftest import as_outbox
+from tests.fixtures.jobs import QueuedJobs
+from tests.integration.conftest import as_jobs
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -59,7 +59,7 @@ async def test_skip_marks_event_and_records_change(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UpdateScheduleEventSkip)
@@ -99,16 +99,16 @@ async def test_skip_marks_event_and_records_change(
     assert mailing is not None
     assert mailing.by_user_id == schedule_editor.id
 
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(ScheduleChangeCreated(schedule_change_id=change.id))
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
+        ScheduleChangeCreated(schedule_change_id=change.id)
+    )
 
 
 async def test_unskip_marks_event_and_records_change(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UpdateScheduleEventSkip)
@@ -138,16 +138,16 @@ async def test_unskip_marks_event_and_records_change(
     assert change.user is not None
     assert change.user.id == schedule_editor.id
 
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(ScheduleChangeCreated(schedule_change_id=change.id))
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
+        ScheduleChangeCreated(schedule_change_id=change.id)
+    )
 
 
 async def test_skip_current_event_raises_and_records_nothing(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UpdateScheduleEventSkip)
@@ -175,14 +175,14 @@ async def test_skip_current_event_raises_and_records_nothing(
         )
         == []
     )
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_skip_raises_when_event_not_found(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UpdateScheduleEventSkip)
@@ -202,14 +202,14 @@ async def test_skip_raises_when_event_not_found(
         )
         == []
     )
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_skip_without_permission_raises_access_denied(
     dishka_request: AsyncContainer,
     visitor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UpdateScheduleEventSkip)
@@ -235,14 +235,14 @@ async def test_skip_without_permission_raises_access_denied(
         )
         == []
     )
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_skip_twice_in_a_row_raises_too_fast(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UpdateScheduleEventSkip)
@@ -272,16 +272,16 @@ async def test_skip_twice_in_a_row_raises_too_fast(
     assert len(changes) == 1
     assert changes[0].changed_event is not None
     assert changes[0].changed_event.id == first.id
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(ScheduleChangeCreated(schedule_change_id=changes[0].id))
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
+        ScheduleChangeCreated(schedule_change_id=changes[0].id)
+    )
 
 
 async def test_skip_repeat_is_a_no_op_inside_the_cooldown(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UpdateScheduleEventSkip)
@@ -301,6 +301,6 @@ async def test_skip_repeat_is_a_no_op_inside_the_cooldown(
         pagination=CursorPagination(limit=100)
     )
     assert len(changes) == 1
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(ScheduleChangeCreated(schedule_change_id=changes[0].id))
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
+        ScheduleChangeCreated(schedule_change_id=changes[0].id)
+    )

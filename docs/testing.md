@@ -35,11 +35,11 @@ correct test.
    permission failure, rate limit, rollback on error).
 4. **Real vs fake**: everything behind PostgreSQL is real (gateways,
    `UnitOfWork`, rate limiter, sessions), and so are deterministic helpers
-   (hasher, Jinja, sanitizer, profanity filter). Ports that reach _other_ external systems (NATS, SMTP,
+   (hasher, Jinja, sanitizer, profanity filter). Ports that reach _other_ external systems (SMTP,
    Telegram, WebPush, realtime) are faked. New side-effecting port? Add a
    recording fake in `tests/fakes/` and register it in
    `tests/integration/conftest.py` via `AnyOf[ThePort, TheFake]`.
-5. **Fixtures are for plumbing only** (`login`, `outbox`, `uow`, user
+5. **Fixtures are for plumbing only** (`login`, `jobs`, `uow`, user
    personas like `visitor` / `schedule_editor`). The interactor
    under test and the gateways you assert on are resolved explicitly with
    `dishka_request.get(...)` in the test body — never hidden in a fixture.
@@ -160,7 +160,7 @@ instead of verifying behavior.
 
 A test resolves what it needs from `dishka_request`, sets up state through
 gateways, runs the interactor, and asserts on persisted state and
-enqueued events and commands. The shared plumbing (acting user, outbox, unit of
+enqueued events and commands. The shared plumbing (acting user, jobs, unit of
 work) comes in as fixtures; the interactor under test and the
 gateways it asserts on stay explicit so a reader sees the test's
 surface at a glance:
@@ -172,15 +172,15 @@ async def test_set_current_event_replaces_previous_current_and_records_change(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ):
     login(schedule_editor)                  # set the acting user
     interactor = await dishka_request.get(SetCurrentScheduleEvent)
     ...
     assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(ScheduleChangeCreated(...))
+        (m.subject, m.payload) for m in await jobs.pending(1000)
+    ] == as_jobs(ScheduleChangeCreated(...))
 ```
 
 `tests/integration/schedule_mgmt/test_set_current_event.py` is the reference
@@ -193,11 +193,11 @@ These live in `tests/integration/conftest.py` and exist only to remove the
 identical `dishka_request.get(...)` boilerplate every test would otherwise
 repeat:
 
-| Fixture  | Type                     | Use                                                                                                       |
-| -------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `login`  | `Callable[[User], None]` | `login(user)` sets the acting user (wraps `FakeIdProvider`)                                               |
-| `outbox` | `OutboxGateway`          | assert on enqueued aggregate events: compare `fetch_unpublished(...)` against the `as_outbox(...)` helper |
-| `uow`    | `UnitOfWork`             | commit setup state; `uow.rollback()` after an expected error                                              |
+| Fixture | Type                     | Use                                                                                           |
+| ------- | ------------------------ | --------------------------------------------------------------------------------------------- |
+| `login` | `Callable[[User], None]` | `login(user)` sets the acting user (wraps `FakeIdProvider`)                                   |
+| `jobs`  | `QueuedJobs`             | assert on enqueued aggregate events: compare `pending(...)` against the `as_jobs(...)` helper |
+| `uow`   | `UnitOfWork`             | commit setup state; `uow.rollback()` after an expected error                                  |
 
 Rule of thumb: take the plumbing you need from fixtures, but resolve the
 **interactor under test and its gateways explicitly** in the body
@@ -208,16 +208,16 @@ Rule of thumb: take the plumbing you need from fixtures, but resolve the
 The rule follows the architecture: **run everything behind the DB
 adapters for real; fake the ports that reach other external systems.**
 
-| Dependency                                                               | In tests                       | Why                                                                                                  |
-| ------------------------------------------------------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Gateways, `UnitOfWork`                                                   | **real** (PostgreSQL)          | behavior is in the SQL                                                                               |
-| `TokenRegistry`, `SessionStore`, `RateLimiter`, `Cooldown`               | **real** (PostgreSQL)          | behavior is in the upserts and expiry checks                                                         |
-| `PasswordHasher`, Jinja `TemplateRenderer`                               | **real**                       | deterministic, no external I/O                                                                       |
-| `EventBroker`                                                            | **fake** (`FakeEventBroker`)   | assert _what_ was published, not NATS delivery                                                       |
-| `IdProvider`                                                             | **fake** (`FakeIdProvider`)    | the test sets the acting user                                                                        |
-| `EmailSender`, notifier ports, `VkMessagesPermission`, `RealtimeGateway` | **fake**                       | external side-effects (SMTP / Telegram / WebPush / NATS)                                             |
-| `TicketsSource` (TicketsCloud)                                           | **fake** (`FakeTicketsSource`) | external HTTP; test supplies the tickets a sync should see and the refunded sales it should revoke   |
-| `CosplaySource` (Cosplay2)                                               | **fake** (`FakeCosplaySource`) | external HTTP; test supplies nominations/participants, or sets `raises` to exercise the failure path |
+| Dependency                                                               | In tests                       | Why                                                                                                                                               |
+| ------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gateways, `UnitOfWork`                                                   | **real** (PostgreSQL)          | behavior is in the SQL                                                                                                                            |
+| `TokenRegistry`, `SessionStore`, `RateLimiter`, `Cooldown`               | **real** (PostgreSQL)          | behavior is in the upserts and expiry checks                                                                                                      |
+| `PasswordHasher`, Jinja `TemplateRenderer`                               | **real**                       | deterministic, no external I/O                                                                                                                    |
+| `QueuedJobs`                                                             | **real database**              | Inspect jobs in the current transaction. The worker tests in `tests/integration/http/test_background.py` use a migrated clone and committed rows. |
+| `IdProvider`                                                             | **fake** (`FakeIdProvider`)    | the test sets the acting user                                                                                                                     |
+| `EmailSender`, notifier ports, `VkMessagesPermission`, `RealtimeGateway` | **fake**                       | external side-effects (SMTP / Telegram / WebPush / live updates)                                                                                  |
+| `TicketsSource` (TicketsCloud)                                           | **fake** (`FakeTicketsSource`) | external HTTP; test supplies the tickets a sync should see and the refunded sales it should revoke                                                |
+| `CosplaySource` (Cosplay2)                                               | **fake** (`FakeCosplaySource`) | external HTTP; test supplies nominations/participants, or sets `raises` to exercise the failure path                                              |
 
 Fakes live in `tests/fakes/` and record what they received so tests can assert
 on it. When you make a new side-effecting port testable, add a fake there and
@@ -280,8 +280,7 @@ shares with the HTTP container, which swaps `TestDbProvider` and
   (fixed test `WebConfig` for the session store and token registry — the full
   `EnvConfig` is not built in tests), `TestSessionProvider` (rollback session),
   and the fakes above.
-- `skip_validation=True` is intentional: external integrations (NATS broker,
-  Telegram Bot API, SMTP, OAuth) are not wired, so interactors needing them are not
+- `skip_validation=True` is intentional: external integrations (Telegram Bot API, SMTP, OAuth) are not wired, so interactors needing them are not
   yet resolvable. Everything else resolves. Both vendor syncs sit behind
   ports with fakes (`FakeTicketsSource`, `FakeCosplaySource`), so the sync
   interactors are testable. When the remaining integrations gain a port + fake,
@@ -337,7 +336,7 @@ Reusable user fixtures (`visitor`, `visitor_with_ticket`, `superuser`, and one
 per permission: `sync_operator`, `demo_seeder`, `settings_editor`,
 `voting_manager`, `schedule_editor`, `feedback_reader`, `users_reader`,
 `users_manager`) live in `tests/fixtures/users.py` and are registered as a plugin in
-`tests/conftest.py`. The shared plumbing fixtures (`login`, `outbox`,
+`tests/conftest.py`. The shared plumbing fixtures (`login`, `jobs`,
 `uow`) live in `tests/integration/conftest.py` — see _Shared plumbing
 fixtures_ above. Add shared setup in these places rather than copying it
 between tests.

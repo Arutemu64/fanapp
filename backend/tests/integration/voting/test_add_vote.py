@@ -7,7 +7,6 @@ from dishka import AsyncContainer
 
 from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
 from fanfan.adapters.db.gateways.nominations import NominationGateway
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.gateways.participants import ParticipantGateway
 from fanfan.adapters.db.gateways.votes import VoteGateway
 from fanfan.adapters.db.uow import UnitOfWork
@@ -27,6 +26,7 @@ from fanfan.core.vo.ids import (
     generate_nomination_id,
     generate_participant_id,
 )
+from tests.fixtures.jobs import QueuedJobs
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -38,7 +38,7 @@ async def test_add_vote_creates_vote(
     dishka_request: AsyncContainer,
     visitor_with_ticket: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(AddVote)
@@ -82,14 +82,14 @@ async def test_add_vote_creates_vote(
     assert saved_vote.id == result.vote_id
     assert saved_vote.user_id == visitor_with_ticket.id
     assert saved_vote.participant_id == participant.id
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_add_vote_without_linked_ticket_raises_access_denied(
     dishka_request: AsyncContainer,
     visitor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(AddVote)
@@ -132,14 +132,14 @@ async def test_add_vote_without_linked_ticket_raises_access_denied(
         )
         is None
     )
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_add_vote_when_voting_disabled_raises_access_denied(
     dishka_request: AsyncContainer,
     visitor_with_ticket: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(AddVote)
@@ -179,7 +179,7 @@ async def test_add_vote_when_voting_disabled_raises_access_denied(
         )
         is None
     )
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_add_vote_in_non_votable_nomination_raises_access_denied(
@@ -234,7 +234,7 @@ async def test_add_vote_for_missing_participant_raises_not_found(
     dishka_request: AsyncContainer,
     visitor_with_ticket: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(AddVote)
@@ -252,14 +252,14 @@ async def test_add_vote_for_missing_participant_raises_not_found(
     with pytest.raises(ParticipantNotFound):
         await interactor(AddVoteInput(participant_id=ParticipantId(uuid7())))
 
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_add_vote_twice_in_same_nomination_raises_already_voted(
     dishka_request: AsyncContainer,
     visitor_with_ticket: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(AddVote)
@@ -312,14 +312,14 @@ async def test_add_vote_twice_in_same_nomination_raises_already_voted(
     assert saved_vote is not None
     assert saved_vote.id == first_result.vote_id
     assert saved_vote.participant_id == first_participant.id
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_gateway_add_second_vote_in_same_nomination_raises_already_voted(
     dishka_request: AsyncContainer,
     visitor_with_ticket: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     """The DB unique constraint is the backstop, not just the app-level check.
@@ -447,7 +447,7 @@ async def test_add_vote_allows_votes_in_different_nominations(
     dishka_request: AsyncContainer,
     visitor_with_ticket: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(AddVote)
@@ -513,4 +513,4 @@ async def test_add_vote_allows_votes_in_different_nominations(
     assert second_vote is not None
     assert second_vote.id == second_result.vote_id
     assert second_vote.participant_id == second_participant.id
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []

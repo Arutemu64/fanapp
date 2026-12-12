@@ -5,7 +5,6 @@ import pytest
 from dishka import AsyncContainer
 
 from fanfan.adapters.db.gateways.mailings import MailingGateway
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.commands.notifications import CancelMailingCommand
 from fanfan.application.interactors.notifications.mailings import (
@@ -21,7 +20,8 @@ from fanfan.core.models.mailing import Mailing
 from fanfan.core.models.user import User
 from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.notification import MailingStatus
-from tests.integration.conftest import as_outbox, make_broadcaster
+from tests.fixtures.jobs import QueuedJobs
+from tests.integration.conftest import as_jobs, make_broadcaster
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -32,7 +32,7 @@ pytestmark = [
 async def test_cancel_mailing_marks_cancelled_and_enqueues_command(
     dishka_request: AsyncContainer,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(CancelMailing)
@@ -49,9 +49,9 @@ async def test_cancel_mailing_marks_cancelled_and_enqueues_command(
     stored = await mailing_gateway.get(mailing.id, lock=False)
     assert stored is not None
     assert stored.status is MailingStatus.CANCELLED
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(CancelMailingCommand(mailing_id=mailing.id))
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
+        CancelMailingCommand(mailing_id=mailing.id)
+    )
 
 
 async def test_cancel_mailing_twice_raises_already_cancelled(
@@ -77,7 +77,7 @@ async def test_cancel_mailing_twice_raises_already_cancelled(
 async def test_cancel_finished_mailing_recalls_it(
     dishka_request: AsyncContainer,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     """FINISHED means stored, not delivered, so a finished mailing can still be
@@ -97,9 +97,9 @@ async def test_cancel_finished_mailing_recalls_it(
     stored = await mailing_gateway.get(mailing.id, lock=False)
     assert stored is not None
     assert stored.status is MailingStatus.CANCELLED
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(CancelMailingCommand(mailing_id=mailing.id))
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
+        CancelMailingCommand(mailing_id=mailing.id)
+    )
 
 
 async def test_cancel_missing_mailing_raises_not_found(

@@ -1,4 +1,5 @@
-from typing import ClassVar, override
+from typing import ClassVar, Literal
+from uuid import UUID
 
 from fanfan.application.commands.base import Command
 from fanfan.core.models.notification import NewNotification
@@ -11,9 +12,15 @@ class CreateNotificationCommand(Command):
 
     notification: NewNotification
 
-    @override
-    def dedup_id(self) -> str | None:
-        return str(self.notification.id)
+
+type DeliveryChannel = Literal["telegram", "vk", "push"]
+
+
+class DeliverBatchCommand(Command):
+    subject: ClassVar[str] = "cmd.notifications.deliver"
+
+    batch_id: UUID
+    channel: DeliveryChannel
 
 
 class ProcessBroadcastCommand(Command):

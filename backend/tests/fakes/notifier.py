@@ -7,6 +7,7 @@ from fanfan.application.ports.notifier import (
 )
 from fanfan.application.ports.vk_messages import VkMessagesPermission
 from fanfan.core.models.notification import Notification
+from fanfan.core.vo.ids import PushSubscriptionId
 
 
 class FakeTelegramNotifier(TelegramNotifierPort):
@@ -27,7 +28,9 @@ class FakePushNotifier(PushNotifierPort):
         self.sent_notifications: list[Notification] = []
 
     @override
-    async def send_notification(self, notification: Notification) -> None:
+    async def send_notification(
+        self, notification: Notification, *, device_id: PushSubscriptionId | None = None
+    ) -> None:
         self.sent_notifications.append(notification)
 
 

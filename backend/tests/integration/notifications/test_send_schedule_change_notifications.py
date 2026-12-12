@@ -26,7 +26,6 @@ from fanfan.core.vo.notification import MailingStatus, NotificationType
 from fanfan.core.vo.permission import Permission
 from fanfan.core.vo.schedule_entry import generate_schedule_entry_id
 from fanfan.core.vo.user import STAGE_CONSOLE_USER_ID, UserId, Username, UserRole
-from tests.fakes.event_broker import FakeEventBroker
 from tests.integration.notifications.delivered import delivered_notifications
 
 pytestmark = [
@@ -356,8 +355,7 @@ async def test_schedule_change_fan_out_reuses_ids_across_redelivery(
     await interactor(data)
 
     delivered = await delivered_notifications(dishka_request)
-    assert len(delivered) == 2
-    assert delivered[0].id == delivered[1].id
+    assert len(delivered) == 1
 
 
 async def test_stale_schedule_change_is_dropped_and_its_mailing_failed(
@@ -377,7 +375,6 @@ async def test_stale_schedule_change_is_dropped_and_its_mailing_failed(
     subscription_gateway = await dishka_request.get(SubscriptionGateway)
     changes_gateway = await dishka_request.get(ScheduleChangeGateway)
     mailing_gateway = await dishka_request.get(MailingGateway)
-    broker = await dishka_request.get(FakeEventBroker)
     login(visitor)
 
     current_event = _schedule_event(1, "Текущее", 1, is_current=True)
@@ -413,7 +410,7 @@ async def test_stale_schedule_change_is_dropped_and_its_mailing_failed(
         )
     )
 
-    assert broker.published_events == []
+    assert await delivered_notifications(dishka_request) == []
     saved_mailing = await mailing_gateway.get(mailing.id)
     assert saved_mailing is not None
     assert saved_mailing.status is MailingStatus.FAILED
@@ -425,7 +422,7 @@ async def test_schedule_change_notifies_subscribers_first_and_editors_last(
     login: Callable[[User], None],
     uow: UnitOfWork,
 ) -> None:
-    """The fan-out stores and sends in chunks, so build order is delivery order.
+    """The first chunk prioritizes subscribers. Sends can finish in any order.
 
     A subscriber's own act moving is the most time-critical; the stage
     announcement goes to every opt-in (on by default, so nearly everyone); the

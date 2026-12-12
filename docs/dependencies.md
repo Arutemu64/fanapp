@@ -5,6 +5,14 @@ installer supports it. Keep remaining exact pins equal, including image digests,
 and change them in one PR. `just check-toolchain` enforces this offline before
 project dependencies are installed.
 
+## Procrastinate schema
+
+The Python package and its database functions must match. When updating
+`procrastinate` in `backend/pyproject.toml`, check upstream SQL migrations,
+add any required upgrade as a new Alembic revision in the `jobstore` schema
+and run the migration and worker integration tests. Keep the frozen SQL for
+older revisions intact.
+
 ## Shared pins
 
 | Dependency | Authoritative declaration | Other consumers                                                                        |

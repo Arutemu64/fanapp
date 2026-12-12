@@ -1,7 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fanfan.adapters.db.models import OutboxEventORM
-from fanfan.adapters.debug.tracing import current_trace_headers
+from fanfan.adapters.db.jobs import enqueue_job
 from fanfan.application.commands.base import Command
 from fanfan.core.events.base import Message
 from fanfan.core.models.base import AggregateRoot
@@ -20,7 +19,7 @@ class UnitOfWork:
         self._commands.append(command)
 
     async def commit(self) -> None:
-        self._store_messages()
+        await self._store_messages()
         await self.session.commit()
 
     async def rollback(self) -> None:
@@ -31,19 +30,12 @@ class UnitOfWork:
     async def flush(self) -> None:
         await self.session.flush()
 
-    def _store_messages(self) -> None:
+    async def _store_messages(self) -> None:
         messages: list[Message] = []
         for entity in self._tracked.values():
             messages.extend(entity.pull_events())
         messages.extend(self._commands)
         self._tracked.clear()
         self._commands.clear()
-        trace_headers = current_trace_headers() or None
         for message in messages:
-            self.session.add(
-                OutboxEventORM(
-                    subject=message.subject,
-                    payload=message.model_dump(mode="json"),
-                    trace_headers=trace_headers,
-                )
-            )
+            await enqueue_job(self.session, message)

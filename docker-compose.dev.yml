@@ -52,14 +52,13 @@ services:
 
   worker:
     read_only: false
-    command: ["faststream", "run", "--factory", "--reload", "fanfan.main.worker:create_app"]
     deploy:
       resources:
         limits:
           memory: 512M
     develop:
       watch:
-        - action: sync
+        - action: sync+restart
           path: ./backend
           target: /app
           initial_sync: true

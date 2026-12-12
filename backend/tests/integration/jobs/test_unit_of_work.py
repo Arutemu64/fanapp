@@ -2,10 +2,10 @@ from typing import ClassVar
 
 import pytest
 
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.commands.base import Command
-from tests.integration.conftest import as_outbox
+from tests.fixtures.jobs import QueuedJobs
+from tests.integration.conftest import as_jobs
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -19,33 +19,33 @@ class _DummyCommand(Command):
     value: int
 
 
-async def _stored(outbox: OutboxGateway) -> list[tuple[str, dict[str, object]]]:
-    return [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)]
+async def _stored(jobs: QueuedJobs) -> list[tuple[str, dict[str, object]]]:
+    return [(m.subject, m.payload) for m in await jobs.pending(1000)]
 
 
 async def test_enqueued_command_is_stored_on_commit(
-    uow: UnitOfWork, outbox: OutboxGateway
+    uow: UnitOfWork, jobs: QueuedJobs
 ) -> None:
     command = _DummyCommand(value=1)
 
     uow.enqueue(command)
     await uow.commit()
 
-    assert await _stored(outbox) == as_outbox(command)
+    assert await _stored(jobs) == as_jobs(command)
 
 
 async def test_rolled_back_command_is_never_stored(
-    uow: UnitOfWork, outbox: OutboxGateway
+    uow: UnitOfWork, jobs: QueuedJobs
 ) -> None:
     uow.enqueue(_DummyCommand(value=1))
     await uow.rollback()
     await uow.commit()
 
-    assert await _stored(outbox) == []
+    assert await _stored(jobs) == []
 
 
 async def test_command_is_stored_once_across_commits(
-    uow: UnitOfWork, outbox: OutboxGateway
+    uow: UnitOfWork, jobs: QueuedJobs
 ) -> None:
     command = _DummyCommand(value=1)
 
@@ -53,4 +53,4 @@ async def test_command_is_stored_once_across_commits(
     await uow.commit()
     await uow.commit()
 
-    assert await _stored(outbox) == as_outbox(command)
+    assert await _stored(jobs) == as_jobs(command)

@@ -54,7 +54,7 @@ def _link_as_text(match: re.Match[str]) -> str:
 
 
 def _random_id_for(notification_id: NotificationId) -> int:
-    """A stable, non-zero int32, so a JetStream redelivery cannot send twice."""
+    """A stable, non-zero int32, so VK can deduplicate retries."""
     return notification_id.int % _INT32_MAX + 1
 
 

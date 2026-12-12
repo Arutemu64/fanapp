@@ -17,8 +17,10 @@ from fanfan.application.ports.notifier import PushNotifierPort
 from fanfan.core.exceptions.notifications import (
     NotificationChannelUnavailable,
     NotificationRetryAfter,
+    UserNotReachable,
 )
 from fanfan.core.models.notification import Notification
+from fanfan.core.vo.ids import PushSubscriptionId
 from fanfan.core.vo.notification import NotificationType
 from fanfan.presentation.web.config import WebConfig
 
@@ -108,10 +110,14 @@ class PushNotifier(PushNotifierPort):
         )
 
     @override
-    async def send_notification(self, notification: Notification) -> None:
+    async def send_notification(
+        self, notification: Notification, *, device_id: PushSubscriptionId | None = None
+    ) -> None:
         self.client.ensure_available()
         push_subs = await self.push_sub_gateway.list_by_user(notification.user_id)
         await self.uow.commit()
+        if device_id is not None:
+            push_subs = [self._require_device(push_subs, device_id)]
         responses = await self._send_to_devices(notification, push_subs)
         retry_after: int | None = None
         send_error: BaseException | None = None
@@ -122,6 +128,8 @@ class PushNotifier(PushNotifierPort):
             response_retry_after = await self._handle_response(
                 notification, sub, response
             )
+            if device_id is not None and response.status_code in _GONE_STATUS_CODES:
+                raise UserNotReachable
             if response_retry_after is not None:
                 retry_after = response_retry_after
         if send_error is not None:
@@ -172,6 +180,7 @@ class PushNotifier(PushNotifierPort):
                     "status_code": status_code,
                 },
             )
+            raise UserNotReachable
         return None
 
     @staticmethod
@@ -185,3 +194,12 @@ class PushNotifier(PushNotifierPort):
             if parsed > 0:
                 return parsed
         return _RETRY_AFTER_DEFAULT_SECONDS
+
+    @staticmethod
+    def _require_device(
+        subscriptions: list[PushSubscriptionDTO], device_id: PushSubscriptionId
+    ) -> PushSubscriptionDTO:
+        for subscription in subscriptions:
+            if subscription.id == device_id:
+                return subscription
+        raise UserNotReachable

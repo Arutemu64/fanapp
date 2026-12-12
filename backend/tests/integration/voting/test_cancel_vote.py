@@ -7,7 +7,6 @@ from dishka import AsyncContainer
 
 from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
 from fanfan.adapters.db.gateways.nominations import NominationGateway
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.gateways.participants import ParticipantGateway
 from fanfan.adapters.db.gateways.users import UserGateway
 from fanfan.adapters.db.gateways.votes import VoteGateway
@@ -22,6 +21,7 @@ from fanfan.core.models.nomination import Nomination
 from fanfan.core.models.user import User
 from fanfan.core.vo.ids import VoteId, generate_nomination_id, generate_participant_id
 from fanfan.core.vo.user import UserId, Username, UserRole
+from tests.fixtures.jobs import QueuedJobs
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -46,7 +46,7 @@ async def test_cancel_vote_deletes_vote(
     dishka_request: AsyncContainer,
     visitor_with_ticket: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(CancelVote)
@@ -86,14 +86,14 @@ async def test_cancel_vote_deletes_vote(
         )
         is None
     )
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_cancel_vote_for_missing_vote_raises_not_found(
     dishka_request: AsyncContainer,
     visitor_with_ticket: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(CancelVote)
@@ -103,14 +103,14 @@ async def test_cancel_vote_for_missing_vote_raises_not_found(
     with pytest.raises(VoteNotFound):
         await interactor(CancelVoteInput(vote_id=VoteId(uuid7())))
 
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_cancel_vote_owned_by_another_user_raises_not_found(
     dishka_request: AsyncContainer,
     visitor_with_ticket: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(CancelVote)
@@ -153,14 +153,14 @@ async def test_cancel_vote_owned_by_another_user_raises_not_found(
         await interactor(CancelVoteInput(vote_id=other_vote_id))
 
     assert await vote_gateway.get(other_vote_id) is not None
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_cancel_vote_when_voting_closed_raises_access_denied(
     dishka_request: AsyncContainer,
     visitor_with_ticket: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(CancelVote)
@@ -195,4 +195,4 @@ async def test_cancel_vote_when_voting_closed_raises_access_denied(
         await interactor(CancelVoteInput(vote_id=vote_id))
 
     assert await vote_gateway.get(vote_id) is not None
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []

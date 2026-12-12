@@ -191,6 +191,7 @@ class UndoScheduleChange:
                 changed_event.skip()
                 await self.schedule_gateway.save(changed_event)
 
+            await self.schedule_edit.cancel_mailing(schedule_change.mailing_id)
             schedule_change.mark_undone()
             await self.changes_gateway.delete(schedule_change)
 

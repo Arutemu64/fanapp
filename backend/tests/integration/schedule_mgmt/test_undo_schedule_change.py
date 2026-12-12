@@ -5,7 +5,6 @@ import pytest
 from dishka import AsyncContainer
 
 from fanfan.adapters.db.gateways.mailings import MailingGateway
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.gateways.schedule_changes import ScheduleChangeGateway
 from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
 from fanfan.adapters.db.uow import UnitOfWork
@@ -28,7 +27,8 @@ from fanfan.core.vo.schedule_change import (
     ScheduleChangeId,
 )
 from fanfan.core.vo.schedule_entry import generate_schedule_entry_id
-from tests.integration.conftest import as_outbox
+from tests.fixtures.jobs import QueuedJobs
+from tests.integration.conftest import as_jobs
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -59,7 +59,7 @@ async def test_undo_skipped_change_unskips_event(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UndoScheduleChange)
@@ -95,9 +95,7 @@ async def test_undo_skipped_change_unskips_event(
         == []
     )
 
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
         ScheduleChangeCreated(schedule_change_id=change.id),
         ScheduleChangeUndone(mailing_id=mailing.id),
     )
@@ -107,7 +105,7 @@ async def test_undo_unskipped_change_skips_event(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UndoScheduleChange)
@@ -136,9 +134,7 @@ async def test_undo_unskipped_change_skips_event(
     assert saved_event.is_skipped is True
     assert await changes_gateway.get_by_id(change.id) is None
 
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
         ScheduleChangeCreated(schedule_change_id=change.id),
         ScheduleChangeUndone(mailing_id=mailing.id),
     )
@@ -148,7 +144,7 @@ async def test_undo_moved_change_places_event_back_on_top(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UndoScheduleChange)
@@ -181,9 +177,7 @@ async def test_undo_moved_change_places_event_back_on_top(
     assert saved_moved.order == 0
     assert await changes_gateway.get_by_id(change.id) is None
 
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
         ScheduleChangeCreated(schedule_change_id=change.id),
         ScheduleChangeUndone(mailing_id=mailing.id),
     )
@@ -193,7 +187,7 @@ async def test_undo_set_as_current_restores_previous_event(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UndoScheduleChange)
@@ -227,9 +221,7 @@ async def test_undo_set_as_current_restores_previous_event(
     assert saved_previous.is_current is True
     assert await changes_gateway.get_by_id(change.id) is None
 
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
         ScheduleChangeCreated(schedule_change_id=change.id),
         ScheduleChangeUndone(mailing_id=mailing.id),
     )
@@ -239,7 +231,7 @@ async def test_undo_set_as_current_raises_when_current_moved_on(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UndoScheduleChange)
@@ -269,16 +261,16 @@ async def test_undo_set_as_current_raises_when_current_moved_on(
     assert saved_now_current.is_current is True
     assert await changes_gateway.get_by_id(change.id) is not None
 
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(ScheduleChangeCreated(schedule_change_id=change.id))
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
+        ScheduleChangeCreated(schedule_change_id=change.id)
+    )
 
 
 async def test_undo_raises_when_change_not_found(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
 ) -> None:
     interactor = await dishka_request.get(UndoScheduleChange)
     login(schedule_editor)
@@ -287,14 +279,14 @@ async def test_undo_raises_when_change_not_found(
     with pytest.raises(ScheduleChangeNotFound):
         await interactor(UndoScheduleChangeInput(schedule_change_id=unknown_change_id))
 
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_undo_without_permission_raises_access_denied(
     dishka_request: AsyncContainer,
     visitor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(UndoScheduleChange)
@@ -321,6 +313,6 @@ async def test_undo_without_permission_raises_access_denied(
     assert saved_event.is_skipped is True
     assert await changes_gateway.get_by_id(change.id) is not None
 
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(ScheduleChangeCreated(schedule_change_id=change.id))
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
+        ScheduleChangeCreated(schedule_change_id=change.id)
+    )

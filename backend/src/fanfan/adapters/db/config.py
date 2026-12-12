@@ -91,3 +91,10 @@ class DatabaseConfig(BaseModel):
             path=self.name,
         )
         return dsn.unicode_string()
+
+    def psycopg_dsn(self) -> str:
+        return (
+            make_url(self.build_connection_str())
+            .set(drivername="postgresql")
+            .render_as_string(hide_password=False)
+        )

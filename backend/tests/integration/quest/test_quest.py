@@ -6,7 +6,6 @@ import pytest_asyncio
 from dishka import AsyncContainer
 
 from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.commands.notifications import CreateNotificationCommand
 from fanfan.application.dto.page import CursorPagination
@@ -26,6 +25,7 @@ from fanfan.core.exceptions.base import AccessDenied
 from fanfan.core.exceptions.quest import QuestAwardAlreadyExists, QuestDisabled
 from fanfan.core.models.user import User
 from fanfan.core.vo.ids import QuestAwardId
+from tests.fixtures.jobs import QueuedJobs
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -131,14 +131,14 @@ async def test_award_and_cancel_each_enqueue_one_notification_for_the_player(
     quest_volunteer: User,
     visitor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
 ) -> None:
     login(quest_volunteer)
     award_id = await _award(dishka_request, visitor, 10)
     await _award(dishka_request, visitor, 10, award_id)
     await (await dishka_request.get(CancelQuestAward))(award_id)
 
-    messages = await outbox.fetch_unpublished(1000)
+    messages = await jobs.pending(1000)
     assert {m.subject for m in messages} == {CreateNotificationCommand.subject}
     titles = [m.payload["notification"]["title"] for m in messages]
     assert titles == ["+10 баллов в квесте", "Начисление отменено"]

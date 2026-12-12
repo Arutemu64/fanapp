@@ -25,40 +25,28 @@ async def _stream_with_heartbeat(
     source: AsyncGenerator[SSEMessage],
     heartbeat_interval: float,
 ) -> AsyncGenerator[ServerSentEvent]:
-    """Map source messages to SSE events, injecting `ping` events when idle.
+    """Keep one read pending across heartbeats, applying backpressure."""
 
-    The queue indirection exists because timing out on the source directly
-    (asyncio.wait_for around anext()) would cancel *inside* its generator and
-    kill the NATS subscription; cancelling queue.get() is safe.
-    """
-    queue: asyncio.Queue[SSEMessage | None] = asyncio.Queue()
+    async def read() -> SSEMessage | None:
+        return await anext(source, None)
 
-    async def pump() -> None:
-        try:
-            async with contextlib.aclosing(source):
-                async for message in source:
-                    await queue.put(message)
-        finally:
-            queue.put_nowait(None)
-
-    pump_task = asyncio.create_task(pump())
+    pending = asyncio.create_task(read())
     try:
         while True:
-            try:
-                message = await asyncio.wait_for(
-                    queue.get(), timeout=heartbeat_interval
-                )
-            except TimeoutError:
+            ready, _ = await asyncio.wait({pending}, timeout=heartbeat_interval)
+            if not ready:
                 yield _to_sse(SSEMessage(event_name=SSEEventName.PING))
                 continue
+            message = pending.result()
             if message is None:
-                await pump_task
-                break
+                return
             yield _to_sse(message)
+            pending = asyncio.create_task(read())
     finally:
-        pump_task.cancel()
+        pending.cancel()
         with contextlib.suppress(asyncio.CancelledError):
-            await pump_task
+            await pending
+        await source.aclose()
 
 
 @sse_router.get(

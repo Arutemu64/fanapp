@@ -138,7 +138,7 @@ async def test_read_transaction_ends_before_the_external_send(
     notifier = await dishka_request.get(notifier_type)
     interactor = await dishka_request.get(SendNotification)
 
-    async def record_send(notification: Notification) -> None:
+    async def record_send(notification: Notification, **_kwargs: object) -> None:
         assert not session.in_transaction()
         notifier.sent_notifications.append(notification)
 

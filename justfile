@@ -25,11 +25,11 @@ bootstrap:
 
 [group("development")]
 run-infra:
-    docker compose up -d db nats
+    docker compose up -d db
 
 [group("development")]
 stop-infra:
-    docker compose stop db nats
+    docker compose stop db
 
 [group("development")]
 backend-install:
@@ -45,7 +45,7 @@ backend-dev:
 
 [group("development")]
 backend-worker:
-    cd backend && uv run --locked faststream run --factory --reload --port 8001 fanfan.main.worker:create_app
+    cd backend && uv run --locked worker
 
 [group("development")]
 frontend-dev:
