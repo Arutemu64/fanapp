@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { droppedConnectionError } from '#lib/testing/connection.js';
 
 import {
-	fetchRecordingConnectionFailures,
 	getApiErrorDetail,
 	getApiFieldError,
 	gotNoApiAnswer,
@@ -12,6 +11,7 @@ import {
 	isUnexpectedRequestError,
 	throwApiError
 } from './errors';
+import { fetchRecordingConnectionFailures, HttpFailure } from './transport';
 
 const CONNECTION_FAILED = 'Не удалось связаться с сервером. Попробуй ещё раз.';
 
@@ -45,6 +45,13 @@ describe('getApiErrorDetail', () => {
 	it('says nothing about a deliberate abort', () => {
 		expect(getApiErrorDetail(new DOMException('aborted', 'AbortError'))).toBeNull();
 	});
+
+	it.each(['NEW_SERVER_CODE', 'constructor', 'toString'])(
+		'falls back for unknown code %s',
+		(code) => {
+			expect(getApiErrorDetail({ code })).toBeNull();
+		}
+	);
 
 	it('never passes a non-JSON error body through as copy', () => {
 		expect(getApiErrorDetail('<html>502 Bad Gateway</html>')).toBeNull();
@@ -104,7 +111,8 @@ describe('gotNoApiAnswer', () => {
 	it('is true for a dropped connection, a timeout and a proxy page', async () => {
 		expect(gotNoApiAnswer(await droppedConnectionError())).toBe(true);
 		expect(gotNoApiAnswer(new DOMException('signal timed out', 'TimeoutError'))).toBe(true);
-		expect(gotNoApiAnswer('<html>502 Bad Gateway</html>')).toBe(true);
+		expect(gotNoApiAnswer(new HttpFailure(502))).toBe(true);
+		expect(gotNoApiAnswer('Forbidden')).toBe(false);
 	});
 
 	it('is false for an API error body and for a bug in our own code', () => {
@@ -124,7 +132,7 @@ describe('isUnexpectedRequestError', () => {
 	it('leaves out API errors, missing answers and cancellations', async () => {
 		expect(isUnexpectedRequestError({ code: 'TICKET_NOT_FOUND' })).toBe(false);
 		expect(isUnexpectedRequestError(await droppedConnectionError())).toBe(false);
-		expect(isUnexpectedRequestError('<html>502 Bad Gateway</html>')).toBe(false);
+		expect(isUnexpectedRequestError(new HttpFailure(413))).toBe(false);
 		expect(isUnexpectedRequestError(new DOMException('aborted', 'AbortError'))).toBe(false);
 		expect(isUnexpectedRequestError(new CancelledError())).toBe(false);
 	});
@@ -239,6 +247,13 @@ describe('throwApiError', () => {
 		expect(thrown({ code: 'USER_NOT_FOUND', status: 404 })).toMatchObject({
 			status: 404,
 			body: { code: 'USER_NOT_FOUND' }
+		});
+	});
+
+	it('preserves a non-JSON rejection status without displaying proxy text', () => {
+		expect(thrown(new HttpFailure(413))).toMatchObject({
+			status: 413,
+			body: { message: 'Не удалось загрузить' }
 		});
 	});
 

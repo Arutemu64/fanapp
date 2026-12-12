@@ -164,6 +164,10 @@ An action that cannot finish inside the request returns **202** with the created
 
 ## Russian Localization & Error Handling
 
+The SDK error interceptor keeps coded problem bodies intact. Other HTTP failures become `HttpFailure` with the response status and no raw text. Only connection failures and uncoded 502/503/504 responses qualify for offline retries. A permanent rejection such as an HTML 413 ends the queued write even if the body read times out or the connection drops after the headers arrive.
+
+Give a failure a new public code when the client needs distinct wording, behavior or recovery. Reuse validation parameters for different limits. Keep unexpected implementation failures behind `INTERNAL_ERROR`. Older cached clients use the calling screen's fallback for unknown codes.
+
 Russian copy is mandatory (AGENTS.md, "Never"). API-specific rule: normalize failures before presenting them — never expose raw backend stack traces or internal identifiers, and show a friendly Russian message explaining how to recover or retry.
 
 - **Error shape**: every error response is [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) problem details, `application/problem+json` ([ADR-0044](adr/0044-errors-as-rfc-9457-problem-details.md)): `type`, `title`, `status`, our `code` extension, and problem-specific members (`retry_after`, `reason`, `errors`, …) beside them at the top level (`ProblemDetails`; built by `problem_response()` in backend `presentation/web/exceptions.py`). Map failures by the machine-readable `code`, not by HTTP status, `type` or `title`.
