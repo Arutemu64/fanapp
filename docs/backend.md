@@ -245,6 +245,10 @@ connection. The transaction commits business rows and jobs together. Never
 defer through a separate connection for a change that must be atomic.
 
 The separate `worker` process runs Procrastinate with four concurrent jobs.
+Schedule-change creation jobs share an ordered execution lock. Each handler
+commits its subscription reminder markers before the next change reads them.
+Delivery jobs still run in parallel across channels and batches.
+
 Handlers validate the payload, open a fresh Dishka scope and retry errors up
 to four times with exponential delays. Use stable IDs and idempotent handlers
 because execution can repeat. Recovery checks stale worker heartbeats and

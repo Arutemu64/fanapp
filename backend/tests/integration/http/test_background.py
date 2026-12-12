@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 from dishka import AsyncContainer
+from procrastinate.jobs import Status
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -23,11 +24,13 @@ from fanfan.application.interactors.notifications.delivery import (
 )
 from fanfan.application.services.notification_fan_out import NotificationFanOut
 from fanfan.core.events.base import Message
+from fanfan.core.events.schedule import ScheduleChangeCreated
 from fanfan.core.exceptions.notifications import NotificationRetryAfter
 from fanfan.core.models.notification import NewNotification, Notification
 from fanfan.core.models.user import User
 from fanfan.core.vo.ids import PushSubscriptionId
 from fanfan.core.vo.notification import NotificationType, generate_notification_id
+from fanfan.core.vo.schedule_change import generate_schedule_change_id
 from fanfan.main.worker import create_app
 from fanfan.presentation.tasks import deliveries
 from fanfan.presentation.tasks.schedules import recover, register_schedules
@@ -336,3 +339,36 @@ async def test_unknown_delivery_logs_searchable_fields(
     assert warnings[0].getMessage() == "Unknown delivery outcome"
     assert vars(warnings[0])["delivery_id"] == str(delivery_id)
     assert vars(warnings[0])["error_type"] == "TimeoutError"
+
+
+async def test_workers_serialize_schedule_reminders_but_allow_other_jobs(
+    http_container: AsyncContainer,
+    uow: UnitOfWork,
+    visitor: User,
+) -> None:
+    first = ScheduleChangeCreated(schedule_change_id=generate_schedule_change_id())
+    second = ScheduleChangeCreated(schedule_change_id=generate_schedule_change_id())
+    for message in (first, second, _command(visitor)):
+        await enqueue_job(uow.session, message)
+    await uow.commit()
+
+    app = create_app(await http_container.get(DatabaseConfig), http_container)
+    async with app.open_async():
+        jobs = app.job_manager
+        worker = await jobs.register_worker()
+        peer = await jobs.register_worker()
+        current = await jobs.fetch_job(None, worker)
+        assert current is not None
+        assert current.task_kwargs["payload"] == first.model_dump(mode="json")
+
+        # Hold the first handler open while another worker looks for work.
+        other = await jobs.fetch_job(None, peer)
+        assert other is not None
+        assert other.task_name == CreateNotificationCommand.subject
+        await jobs.finish_job(other, Status.SUCCEEDED, delete_job=False)
+        assert await jobs.fetch_job(None, peer) is None
+
+        await jobs.finish_job(current, Status.SUCCEEDED, delete_job=False)
+        following = await jobs.fetch_job(None, peer)
+        assert following is not None
+        assert following.task_kwargs["payload"] == second.model_dump(mode="json")
