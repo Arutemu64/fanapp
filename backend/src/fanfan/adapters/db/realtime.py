@@ -93,8 +93,9 @@ class PostgresRealtimeGateway(RealtimeGateway):
             yield self._messages(queue)
         finally:
             clients.discard(queue)
-            if not clients:
-                self.clients.pop(user_id, None)
+            # A reconnect may already have registered a replacement set.
+            if not clients and self.clients.get(user_id) is clients:
+                del self.clients[user_id]
 
     @staticmethod
     async def _messages(queue: _Queue) -> AsyncIterator[SSEMessage]:

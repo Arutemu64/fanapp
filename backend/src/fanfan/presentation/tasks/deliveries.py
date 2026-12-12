@@ -3,7 +3,12 @@ import logging
 
 from dishka import AsyncContainer
 
-from fanfan.adapters.db.gateways.deliveries import MAX_ATTEMPTS, Claim, DeliveryGateway
+from fanfan.adapters.db.gateways.deliveries import (
+    DELIVERY_LEASE,
+    MAX_ATTEMPTS,
+    Claim,
+    DeliveryGateway,
+)
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.commands.notifications import (
     DeliverBatchCommand,
@@ -26,6 +31,11 @@ from fanfan.core.exceptions.notifications import (
 from fanfan.core.vo.ids import PushSubscriptionId
 
 logger = logging.getLogger(__name__)
+
+_CLAIM_SIZE = 4
+# Leave time to record a timeout before another worker can reclaim the send.
+_SETTLEMENT_MARGIN_SECONDS = 30
+_SEND_TIMEOUT_SECONDS = DELIVERY_LEASE.total_seconds() - _SETTLEMENT_MARGIN_SECONDS
 
 
 async def _send(scope: AsyncContainer, channel: DeliveryChannel, claim: Claim) -> None:
@@ -51,7 +61,7 @@ async def _deliver(
     retry_in = None
     error = None
     try:
-        async with container() as scope, asyncio.timeout(90):
+        async with container() as scope, asyncio.timeout(_SEND_TIMEOUT_SECONDS):
             await _send(scope, channel, claim)
     except (
         UserNotReachable,
@@ -76,7 +86,10 @@ async def _deliver(
         # The provider might have accepted a request before the connection died.
         status = "ambiguous"
         error = type(exc).__name__
-        logger.warning("Unknown delivery outcome for %s (%s)", claim.id, error)
+        logger.warning(
+            "Unknown delivery outcome",
+            extra={"delivery_id": str(claim.id), "error_type": error},
+        )
         if claim.attempts < MAX_ATTEMPTS:
             retry_in = 10 * 2**claim.attempts
     async with container() as scope:
@@ -90,7 +103,8 @@ async def deliver_batch(
 ) -> None:
     while True:
         async with container() as scope:
-            claims = await (await scope.get(DeliveryGateway)).claim(command, limit=4)
+            gateway = await scope.get(DeliveryGateway)
+            claims = await gateway.claim(command, limit=_CLAIM_SIZE)
             await (await scope.get(UnitOfWork)).commit()
         if not claims:
             return

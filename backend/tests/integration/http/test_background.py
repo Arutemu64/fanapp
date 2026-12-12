@@ -29,8 +29,9 @@ from fanfan.core.models.user import User
 from fanfan.core.vo.ids import PushSubscriptionId
 from fanfan.core.vo.notification import NotificationType, generate_notification_id
 from fanfan.main.worker import create_app
+from fanfan.presentation.tasks import deliveries
 from fanfan.presentation.tasks.schedules import recover, register_schedules
-from tests.fakes.notifier import FakePushNotifier
+from tests.fakes.notifier import FakePushNotifier, FakeTelegramNotifier
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
 
@@ -273,3 +274,65 @@ async def test_overflow_closes_only_the_slow_stream(
             await gateway.publish(signal)
             assert await anext(fast) == signal
         assert await anext(slow, None) is None
+
+
+async def test_old_stream_cleanup_preserves_a_reconnected_stream(
+    http_container: AsyncContainer,
+    visitor: User,
+) -> None:
+    db = await http_container.get(DatabaseConfig)
+    pool = await http_container.get(async_sessionmaker[AsyncSession])
+    gateway = PostgresRealtimeGateway(db, pool)
+    signal = SSEMessage(SSEEventName.SCHEDULE_UPDATED)
+    async with (
+        asyncio.timeout(10),
+        contextlib.aclosing(gateway),
+        contextlib.AsyncExitStack() as delayed_cleanup,
+        gateway.subscribe() as observer,
+    ):
+        old = await delayed_cleanup.enter_async_context(gateway.subscribe(visitor.id))
+        async with gateway.subscribe(visitor.id) as other:
+            # Overflow both queues before either stream cleans up.
+            for _ in range(65):
+                await gateway.publish(signal)
+                assert await anext(observer) == signal
+            assert await anext(other, None) is None
+            assert await anext(old, None) is None
+
+        async with gateway.subscribe(visitor.id) as replacement:
+            await delayed_cleanup.aclose()
+            await gateway.publish(signal)
+            assert await anext(observer) == signal
+            async with asyncio.timeout(2):
+                assert await anext(replacement) == signal
+
+
+async def test_unknown_delivery_logs_searchable_fields(
+    http_container: AsyncContainer,
+    visitor: User,
+    uow: UnitOfWork,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def fail(self: FakeTelegramNotifier, notification: Notification) -> None:
+        raise TimeoutError
+
+    # Alembic disables existing loggers when it loads the migration config.
+    monkeypatch.setattr(deliveries.logger, "disabled", False)
+    monkeypatch.setattr(FakeTelegramNotifier, "send_notification", fail)
+    uow.enqueue(_command(visitor))
+    await uow.commit()
+    app = create_app(await http_container.get(DatabaseConfig), http_container)
+    async with app.open_async(), asyncio.timeout(15):
+        await app.run_worker_async(wait=False, install_signal_handlers=False)
+    delivery_id = await uow.session.scalar(
+        select(DeliveryORM.id).where(DeliveryORM.status == "ambiguous")
+    )
+    assert delivery_id is not None
+    warnings = [
+        record for record in caplog.records if record.name == deliveries.logger.name
+    ]
+    assert len(warnings) == 1
+    assert warnings[0].getMessage() == "Unknown delivery outcome"
+    assert vars(warnings[0])["delivery_id"] == str(delivery_id)
+    assert vars(warnings[0])["error_type"] == "TimeoutError"

@@ -16,6 +16,7 @@ from fanfan.core.vo.notification import NotificationId
 from fanfan.core.vo.user import UserId
 
 MAX_ATTEMPTS = 5
+DELIVERY_LEASE = timedelta(minutes=2)
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +100,7 @@ class DeliveryGateway:
             row.status = "sending"
             lease = uuid7()
             row.lease = lease
-            row.due_at = func.now() + timedelta(minutes=2)
+            row.due_at = func.now() + DELIVERY_LEASE
             claims.append(
                 Claim(
                     row.id,
