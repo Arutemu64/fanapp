@@ -127,3 +127,10 @@ class ScheduleEditService:
         if elapsed is None or elapsed >= cooldown_seconds:
             return
         raise ScheduleEditTooFast(retry_after=math.ceil(cooldown_seconds - elapsed))
+
+    async def cancel_mailing(self, mailing_id: MailingId | None) -> None:
+        if mailing_id is not None:
+            mailing = await self.mailing_gateway.get(mailing_id)
+            if mailing is not None:
+                mailing.confirm_cancelled()
+                await self.mailing_gateway.save(mailing)

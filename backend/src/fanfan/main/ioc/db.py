@@ -10,11 +10,11 @@ from sqlalchemy.ext.asyncio import (
 from fanfan.adapters.db.config import DatabaseConfig
 from fanfan.adapters.db.factory import create_engine, create_session_pool
 from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
+from fanfan.adapters.db.gateways.deliveries import DeliveryGateway
 from fanfan.adapters.db.gateways.feedback import FeedbackGateway
 from fanfan.adapters.db.gateways.mailings import MailingGateway
 from fanfan.adapters.db.gateways.nominations import NominationGateway
 from fanfan.adapters.db.gateways.notifications import NotificationGateway
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.gateways.participants import ParticipantGateway
 from fanfan.adapters.db.gateways.permissions import (
     UserPermissionGateway,
@@ -73,7 +73,7 @@ class GatewaysProvider(Provider):
         MailingGateway,
         NominationGateway,
         NotificationGateway,
-        OutboxGateway,
+        DeliveryGateway,
         ParticipantGateway,
         PushSubscriptionGateway,
         QuestAwardGateway,

@@ -3,7 +3,6 @@ from collections.abc import Callable
 import pytest
 from dishka import AsyncContainer
 
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.realtime import SSEEventName, SSEMessage
@@ -20,6 +19,7 @@ from fanfan.core.vo.schedule_entry import (
     generate_schedule_entry_id,
 )
 from tests.fakes.realtime_gateway import FakeRealtimeGateway
+from tests.fixtures.jobs import QueuedJobs
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -58,7 +58,7 @@ async def test_import_creates_events_on_empty_schedule(
     dishka_request: AsyncContainer,
     schedule_editor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(ImportSchedule)
@@ -86,7 +86,7 @@ async def test_import_creates_events_on_empty_schedule(
 
     assert by_number[1].order < by_number[2].order < by_number[3].order
 
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
     assert realtime.published == [(None, SSEMessage(SSEEventName.SCHEDULE_UPDATED))]
 

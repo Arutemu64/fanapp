@@ -10,13 +10,11 @@ from alembic.config import Config as AlembicConfig
 from dishka import AnyOf, AsyncContainer, Provider, Scope, make_async_container
 
 from fanfan.adapters.db.config import DatabaseConfig
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.gateways.permissions import UserPermissionGateway
 from fanfan.adapters.db.gateways.users import UserGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.ports.captcha import CaptchaVerifier
 from fanfan.application.ports.email_sender import EmailSender
-from fanfan.application.ports.events_broker import EventBroker
 from fanfan.application.ports.id_provider import IdProvider
 from fanfan.application.ports.notifier import (
     PushNotifierPort,
@@ -40,7 +38,6 @@ from fanfan.main.ioc.sync import SyncProvider
 from tests.fakes.captcha import FakeCaptchaVerifier
 from tests.fakes.cosplay_source import FakeCosplaySource
 from tests.fakes.email_sender import FakeEmailSender
-from tests.fakes.event_broker import FakeEventBroker
 from tests.fakes.id_provider import FakeIdProvider
 from tests.fakes.notifier import (
     FakePushNotifier,
@@ -53,6 +50,7 @@ from tests.fakes.tickets_source import FakeTicketsSource
 from tests.fixtures.config import TestConfigProvider, TestSyncProvider
 from tests.fixtures.db_provider import TestDbProvider
 from tests.fixtures.db_session import TestSessionProvider
+from tests.fixtures.jobs import QueuedJobs
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
@@ -64,9 +62,7 @@ def make_test_providers() -> list[Provider]:
     (`tests/integration/http/conftest.py`), which uses the production pools.
     """
     fakes_provider = Provider(scope=Scope.REQUEST)
-    fakes_provider.provide(
-        FakeEventBroker, provides=AnyOf[EventBroker, FakeEventBroker]
-    )
+    fakes_provider.provide(QueuedJobs)
     fakes_provider.provide(FakeIdProvider, provides=AnyOf[IdProvider, FakeIdProvider])
     fakes_provider.provide(
         FakeEmailSender, provides=AnyOf[EmailSender, FakeEmailSender]
@@ -153,20 +149,13 @@ async def make_broadcaster(dishka_request: AsyncContainer, uow: UnitOfWork) -> U
     return broadcaster
 
 
-def as_outbox(*messages: Message) -> list[tuple[str, dict[str, Any]]]:
-    """Render typed messages the way they land in the outbox table.
-
-    Recorded events and enqueued commands are not published on commit — the
-    UnitOfWork writes them to the outbox, and the relay delivers them later.
-    Tests assert that the right messages were *enqueued* by comparing against
-    this serialization.
-    """
+def as_jobs(*messages: Message) -> list[tuple[str, dict[str, Any]]]:
     return [(m.subject, m.model_dump(mode="json")) for m in messages]
 
 
 @pytest_asyncio.fixture
-async def outbox(dishka_request: AsyncContainer) -> OutboxGateway:
-    return await dishka_request.get(OutboxGateway)
+async def jobs(dishka_request: AsyncContainer) -> QueuedJobs:
+    return await dishka_request.get(QueuedJobs)
 
 
 @pytest_asyncio.fixture

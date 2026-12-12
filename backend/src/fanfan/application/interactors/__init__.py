@@ -50,7 +50,6 @@ from fanfan.application.interactors.notifications.mailings import (
 from fanfan.application.interactors.notifications.schedule import (
     SendScheduleChangeNotifications,
 )
-from fanfan.application.interactors.outbox import PublishOutboxEvents, PurgeOutboxEvents
 from fanfan.application.interactors.permissions import (
     GrantPermission,
     ListUserPermissions,
@@ -220,8 +219,6 @@ ALL_INTERACTORS = (
     CreatePushSubscription,
     CheckPushSubscription,
     DeletePushSubscription,
-    PublishOutboxEvents,
-    PurgeOutboxEvents,
     PurgeExpiredState,
     PurgeNotifications,
     CreateNotification,

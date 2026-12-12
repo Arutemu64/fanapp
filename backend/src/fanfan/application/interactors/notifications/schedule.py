@@ -372,7 +372,6 @@ class SendScheduleChangeNotifications:
             await self.subscription_gateway.set_reminded_by(
                 subscription_notices.rearmed, None
             )
-            await self.uow.commit()
             notifications.extend(subscription_notices.notifications)
         if schedule_change.next_event_changed and current_event:
             notifications.extend(

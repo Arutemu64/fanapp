@@ -10,7 +10,7 @@ class SchedulerConfig(BaseModel):
 
     sync_tcloud_cron: str | None = None
     sync_cosplay2_cron: str | None = None
-    outbox_retention_cron: str | None = "10 4 * * *"
+    job_retention_cron: str | None = "10 4 * * *"
     notification_retention_cron: str | None = "20 4 * * *"
     expired_state_retention_cron: str | None = "30 4 * * *"
 

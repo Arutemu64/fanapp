@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 class ExecuteCosplaySync:
     """Run a Cosplay2 sync and record it, for every trigger.
 
-    Cron, the CLI and the NATS consumer all go through here rather than calling
+    Cron, the CLI and the worker all go through here rather than calling
     SyncCosplay directly, so every run leaves an audit row and takes part in the
     one-active-run-per-source guard.
     """

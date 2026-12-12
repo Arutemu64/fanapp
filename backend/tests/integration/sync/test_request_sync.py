@@ -6,7 +6,6 @@ from dishka import AsyncContainer
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.gateways.sync_runs import SyncRunGateway
 from fanfan.adapters.db.models import SyncRunORM
 from fanfan.adapters.db.uow import UnitOfWork
@@ -26,7 +25,8 @@ from fanfan.core.exceptions.sync import SyncAlreadyRunning
 from fanfan.core.models.sync_run import SyncRun
 from fanfan.core.models.user import User
 from fanfan.core.vo.sync import SyncRunStatus, SyncSource
-from tests.integration.conftest import as_outbox
+from tests.fixtures.jobs import QueuedJobs
+from tests.integration.conftest import as_jobs
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -38,7 +38,7 @@ async def test_request_sync_creates_pending_run_and_enqueues_event(
     dishka_request: AsyncContainer,
     sync_operator: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
 ) -> None:
     login(sync_operator)
     interactor = await dishka_request.get(RequestSync)
@@ -48,9 +48,9 @@ async def test_request_sync_creates_pending_run_and_enqueues_event(
     assert run.source is SyncSource.COSPLAY2
     assert run.status is SyncRunStatus.PENDING
     assert run.finished_at is None
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(RunSyncCommand(sync_run_id=run.id, source=SyncSource.COSPLAY2))
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
+        RunSyncCommand(sync_run_id=run.id, source=SyncSource.COSPLAY2)
+    )
 
 
 async def test_request_sync_records_the_requesting_organizer(

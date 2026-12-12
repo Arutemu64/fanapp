@@ -23,7 +23,7 @@ just dev
 ```
 
 `just setup` installs the locked dependencies and prepares local configuration and
-keys. `just dev` starts the frontend, API, worker, Postgres, and NATS with hot
+keys. `just dev` starts the frontend, API, worker, and Postgres with hot
 reload and applies database migrations.
 
 When the stack is ready, load sample programme and voting data in a second terminal.
@@ -66,7 +66,7 @@ screenshot to view it at full size.
 
 ## Repository layout
 
-- [`backend/`](backend/) contains the FastAPI app and worker. The stack uses PostgreSQL and NATS JetStream.
+- [`backend/`](backend/) contains the FastAPI app and worker. The stack uses PostgreSQL and Procrastinate.
 - [`frontend/`](frontend/) contains the SvelteKit app with TanStack Query, shadcn-svelte, and Tailwind CSS.
 - [`shared/`](shared/) contains the OpenAPI contract. See [API integration](docs/api.md) for how to regenerate the client after changing the API.
 

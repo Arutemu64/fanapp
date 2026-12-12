@@ -10,7 +10,6 @@ from fanfan.adapters.db.gateways.notifications import NotificationGateway
 from fanfan.adapters.db.gateways.users import UserGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.commands.notifications import CreateNotificationCommand
-from fanfan.application.ports.events_broker import EventBroker
 from fanfan.application.ports.notifier import (
     PushNotifierPort,
     TelegramNotifierPort,
@@ -32,6 +31,7 @@ from fanfan.core.exceptions.rate_limit import CooldownActive
 from fanfan.core.exceptions.users import UserNotFound
 from fanfan.core.models.notification import NewNotification, Notification
 from fanfan.core.models.user import UserSettings
+from fanfan.core.vo.ids import PushSubscriptionId
 from fanfan.core.vo.notification import (
     NotificationId,
     NotificationType,
@@ -73,6 +73,7 @@ class CreateNotification:
 
 
 class SendNotificationInput(BaseModel):
+    device_id: PushSubscriptionId | None = None
     notification_id: NotificationId
 
 
@@ -140,7 +141,9 @@ class SendNotification:
     async def send_notification_to_push(self, data: SendNotificationInput) -> None:
         notification = await self._get_notification(data)
         await self._end_read_transaction()
-        await self.push_notifier.send_notification(notification)
+        await self.push_notifier.send_notification(
+            notification, device_id=data.device_id
+        )
 
     async def send_notification_to_vk(self, data: SendNotificationInput) -> None:
         notification = await self._get_notification(data)
@@ -184,13 +187,13 @@ class SendPersonalNotification:
         mailing_gateway: MailingGateway,
         current_user_provider: CurrentUserProvider,
         perm_service: PermissionService,
-        events_broker: EventBroker,
+        uow: UnitOfWork,
     ) -> None:
         self.user_gateway = user_gateway
         self.mailing_gateway = mailing_gateway
         self.current_user_provider = current_user_provider
         self.perm_service = perm_service
-        self.events_broker = events_broker
+        self.uow = uow
 
     async def __call__(self, data: SendPersonalNotificationInput) -> None:
         current_user = await self.current_user_provider.require_user()
@@ -202,7 +205,7 @@ class SendPersonalNotification:
         if user is None:
             raise UserNotFound
 
-        await self.events_broker.publish(
+        self.uow.enqueue(
             CreateNotificationCommand(
                 notification=NewNotification(
                     id=generate_notification_id(),
@@ -216,8 +219,9 @@ class SendPersonalNotification:
             )
         )
 
+        await self.uow.commit()
         logger.info(
-            "Personal notification sent",
+            "Personal notification queued",
             extra={
                 "actor_id": str(current_user.id),
                 "target_user_id": str(user.id),
@@ -232,11 +236,11 @@ class SendTestNotification:
     def __init__(
         self,
         current_user_provider: CurrentUserProvider,
-        events_broker: EventBroker,
+        uow: UnitOfWork,
         cooldown: Cooldown,
     ) -> None:
         self.current_user_provider = current_user_provider
-        self.events_broker = events_broker
+        self.uow = uow
         self.cooldown = cooldown
 
     async def __call__(self) -> None:
@@ -247,7 +251,7 @@ class SendTestNotification:
         )
         try:
             async with claim:
-                await self.events_broker.publish(
+                self.uow.enqueue(
                     CreateNotificationCommand(
                         notification=NewNotification(
                             id=generate_notification_id(),
@@ -263,5 +267,6 @@ class SendTestNotification:
                         )
                     )
                 )
+                await self.uow.commit()
         except CooldownActive as e:
             raise TestNotificationTooFast(retry_after=e.details["retry_after"]) from e

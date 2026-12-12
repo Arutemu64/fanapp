@@ -20,8 +20,6 @@ from fanfan.core.vo.notification import (
     notification_id_for,
 )
 from fanfan.core.vo.user import UserId, Username, UserRole
-from tests.fakes.event_broker import FakeEventBroker
-from tests.fakes.realtime_gateway import FakeRealtimeGateway
 from tests.integration.notifications.delivered import delivered_notifications
 
 pytestmark = [
@@ -75,7 +73,6 @@ async def test_fan_out_stores_every_chunk_and_finishes_the_mailing(
     monkeypatch.setattr(notification_fan_out, "_CHUNK_SIZE", 2)
     fan_out = await dishka_request.get(NotificationFanOut)
     mailing_gateway = await dishka_request.get(MailingGateway)
-    realtime = await dishka_request.get(FakeRealtimeGateway)
     login(visitor)
 
     users = await _recipients(dishka_request, uow, count=3)
@@ -88,7 +85,6 @@ async def test_fan_out_stores_every_chunk_and_finishes_the_mailing(
     delivered = await delivered_notifications(dishka_request)
     assert {n.user_id for n in delivered} == {u.id for u in users}
     assert all("<script>" not in n.body for n in delivered)
-    assert {user_id for user_id, _ in realtime.published} == {u.id for u in users}
     stored = await mailing_gateway.get(mailing.id, lock=False)
     assert stored is not None
     assert stored.total_count == 3
@@ -104,7 +100,6 @@ async def test_fan_out_of_a_cancelled_mailing_stores_nothing(
     fan_out = await dishka_request.get(NotificationFanOut)
     mailing_gateway = await dishka_request.get(MailingGateway)
     notification_gateway = await dishka_request.get(NotificationGateway)
-    broker = await dishka_request.get(FakeEventBroker)
     login(visitor)
 
     users = await _recipients(dishka_request, uow, count=2)
@@ -118,7 +113,7 @@ async def test_fan_out_of_a_cancelled_mailing_stores_nothing(
         await fan_out(notifications, mailing_id=mailing.id)
 
     await uow.rollback()
-    assert broker.published_events == []
+    assert await delivered_notifications(dishka_request) == []
     for notification in notifications:
         assert await notification_gateway.get(notification.id, lock=False) is None
     stored = await mailing_gateway.get(mailing.id, lock=False)

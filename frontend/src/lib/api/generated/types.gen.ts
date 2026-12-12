@@ -2054,13 +2054,7 @@ export type VotingStatus = 'open' | 'not_authenticated' | 'no_ticket' | 'disable
  * Published in the OpenAPI spec as the `GET /events` item's `event` type, so
  * the generated `SseEventName` union checks the frontend's `SSEEventMap`.
  *
- * Naming standard (see docs/backend.md "Realtime (SSE)"):
- * * snake_case, single token — NO dots. The NATS subject is built as
- * `sse.broadcast.{event_name}` / `sse.user.{user_id}.{event_name}` and
- * consumers subscribe with a single-token wildcard (`sse.broadcast.*`).
- * A dot in the name would split into extra subject tokens and silently
- * stop matching that wildcard.
- * * Prefer `<entity>_<event>` for new names.
+ * Use snake_case names such as <entity>_<event>.
  */
 export type SseEventName =
 	| 'connection_established'

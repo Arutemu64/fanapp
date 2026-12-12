@@ -9717,7 +9717,7 @@
         "title": "VotingStatus"
       },
       "SSEEventName": {
-        "description": "Canonical names for every Server-Sent Event the backend emits.\n\nPublished in the OpenAPI spec as the `GET /events` item's `event` type, so\nthe generated `SseEventName` union checks the frontend's `SSEEventMap`.\n\nNaming standard (see docs/backend.md \"Realtime (SSE)\"):\n  * snake_case, single token — NO dots. The NATS subject is built as\n    `sse.broadcast.{event_name}` / `sse.user.{user_id}.{event_name}` and\n    consumers subscribe with a single-token wildcard (`sse.broadcast.*`).\n    A dot in the name would split into extra subject tokens and silently\n    stop matching that wildcard.\n  * Prefer `<entity>_<event>` for new names.",
+        "description": "Canonical names for every Server-Sent Event the backend emits.\n\nPublished in the OpenAPI spec as the `GET /events` item's `event` type, so\nthe generated `SseEventName` union checks the frontend's `SSEEventMap`.\n\nUse snake_case names such as <entity>_<event>.",
         "enum": [
           "connection_established",
           "ping",

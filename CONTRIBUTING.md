@@ -33,7 +33,7 @@ just frontend-dev
 
 The worker handles notifications and background jobs. Run `just backend-seed-demo`
 to load sample data and `just stop-infra` to stop the backing services while keeping
-that data. Host processes read the root `.env`, with `DB__HOST` and `NATS__HOST`
+that data. Host processes read the root `.env`, with `DB__HOST`
 set to `localhost`.
 
 ### Local configuration

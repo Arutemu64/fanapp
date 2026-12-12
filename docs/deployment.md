@@ -62,11 +62,11 @@ Cosplay2 — is runtime config in `.env` and needs no rebuild.
 Cloning the repo is the simplest way to get all of it, but only three things are
 read at runtime:
 
-| Path                                             | Why                                                                                                                                                                                               |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docker-compose.yml` + `docker-compose.prod.yml` | Service definitions; `just deploy` passes both. The NATS server config is inlined here as top-level `configs:`, and the `migration` service reads the `alembic.ini` baked into the backend image. |
-| `.env`                                           | All runtime config. Start from `.env.example`.                                                                                                                                                    |
-| `secrets/`                                       | VAPID PEM keys, mounted read-only. Ships empty — the keys are yours.                                                                                                                              |
+| Path                                             | Why                                                                                                                           |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `docker-compose.yml` + `docker-compose.prod.yml` | Service definitions; `just deploy` passes both. The `migration` service reads the `alembic.ini` baked into the backend image. |
+| `.env`                                           | All runtime config. Start from `.env.example`.                                                                                |
+| `secrets/`                                       | VAPID PEM keys, mounted read-only. Ships empty — the keys are yours.                                                          |
 
 `backups/` is created by `just deploy` (see [Backups and restore](#backups-and-restore)).
 
@@ -158,70 +158,37 @@ services gate on it with `service_completed_successfully`. `just deploy` caps th
 wait at 300s, which covers `pgbackup`'s on-start dump. `--remove-orphans` stops
 containers of services the Compose files no longer define.
 
-### Changing a JetStream consumer's config
+### Worker and queue
 
-nats-py sends a `ConsumerConfig` only when it creates a durable; an existing
-durable keeps its first config, and the NATS data volume outlives deploys. The
-worker closes that gap on startup: `sync_consumer_configs`
-(`presentation/faststream/redelivery.py`) re-sends every durable subscriber's
-declared config, and NATS updates the
-[editable fields](https://docs.nats.io/nats-concepts/jetstream/consumers) —
-`ack_wait`, `max_deliver`, `max_ack_pending`, the filter subject — in place. So a
-change to one of those takes effect on the next deploy with no manual step; the
-worker logs `Consumer config updated` with the changed fields.
+Start one `worker` with the API image after `migration` succeeds. The first
+deployment of [ADR-0053](adr/0053-transactional-postgres-jobs.md) assumes a fresh
+installation. The migration discards old outbox data. Rolling back that migration
+also removes the new queue. Stop workers before restoring a backup and inspect
+pending sends before restarting them.
 
-A change to a **non-editable** field (`ack_policy`, `deliver_policy`) is rejected
-by the server. The worker logs `Could not update consumer config` and keeps
-running on the old config, so the deploy succeeds but the change does not apply
-until the durable is recreated.
+The worker runs periodic jobs in `TIMEZONE` (default `Europe/Moscow`). Set
+`SCHEDULER__SYNC_TCLOUD_CRON` and `SCHEDULER__SYNC_COSPLAY2_CRON` to five-field
+cron expressions to enable vendor syncs. Blank disables a schedule. The three
+retention defaults are listed in `.env.example`. Recovery runs every minute.
+A stopped worker cannot schedule new ticks. Check sync history after downtime.
 
-Renaming a durable is not an update and logs nothing: startup finds no consumer
-under the new name and creates one, which starts from the default `DeliverAll`
-and so replays every message the stream still holds (up to its 24 h `max_age`,
-`presentation/faststream/jstream.py`). The old durable stays on the server,
-orphaned. Delete it with the command below.
+Check for a growing backlog, failed jobs, ambiguous outcomes and expired leases.
+Use the following queries on the application database without printing payloads.
 
-To apply a non-editable change in production, delete the affected durables once so
-FastStream recreates them with the new config on the next boot. Deleting a
-_consumer_ is safe: it is routing/cursor state, not the stream or its messages,
-and any un-acked in-flight message is redelivered after recreation (the
-notification consumers are idempotent, which is why this stream tolerates
-redelivery — see [backend.md](backend.md)). The `nats:2.14-alpine` image is the
-server only and carries no `nats` CLI, so run one from `nats-box` on the backend
-network. The server's creds live in `.env` (Compose's `env_file`), not your
-shell, so pass that file into the container with `--env-file` and let the
-container's shell expand them — hence `sh -c '…'` in single quotes, so the host
-shell doesn't strip the unset `$NATS__*` first. Run it from the deploy directory
-(where `.env` is):
+```sql
+SELECT task_name, status, count(*), min(scheduled_at)
+FROM jobstore.procrastinate_jobs
+WHERE status IN ('todo', 'doing', 'failed')
+GROUP BY task_name, status;
 
-```sh
-# Look up the app's backend network, then substitute it below. It is named
-# <project>_backend-network, where the Compose project name defaults to the
-# deploy directory (usually fanapp) but can differ (a renamed dir, or -p /
-# COMPOSE_PROJECT_NAME). Look it up rather than auto-derive: a host running more
-# than one stack has several *_backend-network networks, and picking the wrong
-# one — or matching several — silently leaves the durables on their old config.
-docker network ls | grep backend-network
-
-docker run --rm -it --network <project>_backend-network --env-file .env natsio/nats-box \
-  sh -c 'nats --server "nats://$NATS__USER:$NATS__PASSWORD@nats:4222" \
-    consumer rm stream send_notification_to_telegram'
-# repeat for send_notification_to_vk and send_push_notification
+SELECT channel, status, count(*), min(due_at)
+FROM notification_deliveries
+WHERE status IN ('pending', 'sending', 'failed', 'retry', 'ambiguous')
+GROUP BY channel, status;
 ```
 
-This applies to server-side config only. FastStream's `ack_policy`
-(`NACK_ON_ERROR` vs the default) is client-side handler behaviour, not consumer
-config, so a change to it takes effect on redeploy with no consumer recreation.
-
-### Changing the JetStream stream's config
-
-FastStream declares the stream on boot (`presentation/faststream/jstream.py`). If
-the server's stream differs, FastStream updates it in place, so a change to
-`max_age`, `max_bytes` or `discard` reaches production on the next deploy. It
-keeps every subject the server's stream already captures, though, so dropping a
-subject from the code does not remove it from the server. To remove one, add it
-to `_RETIRED_SUBJECTS` in the same file; the worker removes it on startup and
-logs `Retired stream subjects`.
+Investigate a growing backlog before adding replicas. Telegram and VK rate
+limits are shared within a process. Multiple workers multiply those limits.
 
 ### Creating a user
 
@@ -304,8 +271,8 @@ by tag.
 
 Two layers watch health, and they catch different failures — keep both:
 
-- **Container healthchecks** (internal) live in the images and are inherited by
-  Compose — nothing is configured per service here. The frontend NGINX container
+- **Container healthchecks** include a worker check for a PostgreSQL heartbeat
+  within 45 seconds. The frontend NGINX container
   probes its own `/healthz` (a dedicated `return 200`, `access_log off` location
   in [`nginx.conf`](../frontend/nginx.conf)); the backing services and API carry
   their own. These answer "should this container restart?" and drive Compose's
@@ -480,9 +447,8 @@ The shape of it:
 
 - **Resource limits** (`deploy.resources.limits` in
   [`docker-compose.yml`](../docker-compose.yml)) are sized so the steady-state
-  memory total of the long-running services (`core` + `ops` profiles) is 1792 MiB,
-  leaving ~12% of the 2 GB for the kernel, Docker and sshd. The one-shot
-  `migration` limit applies only while it runs at deploy.
+  memory total of the long-running services (`core` + `ops` profiles) is 1184 MiB.
+  The one-shot `migration` limit applies only while it runs at deploy.
   A `cpus` limit may never exceed the host's core count or the container fails to
   create. Plain `docker compose up` (non-swarm) enforces `limits` only —
   `reservations` are ignored ([docker/compose#10046](https://github.com/docker/compose/issues/10046)) —
@@ -494,17 +460,10 @@ The shape of it:
   single core JIT-compiling OLTP queries), and `max_connections` (tracks the pools
   below). `shared_buffers` stays at the 128 MB default — ~28% of the container cap,
   matched to `shm_size`.
-- **NATS** caps JetStream at `max_memory_store: 16MB` / `max_file_store: 1GB`
-  (the `nats-conf` config) and the one stream at 256 MiB `max_bytes`. Without
-  the caps the server would size them from 75% of the host's RAM and disk
-  ([NATS: Sizing](https://docs.nats.io/learn/deployment/sizing-and-resources)).
-  `GOMEMLIMIT` sits at ~90% of the container's 96M so Go collects harder before
-  the container is OOM-killed.
-- **Connection pools** are trimmed per service: only the api carries real request
-  concurrency, so the workers use small pools. The combined backend count stays
-  under `max_connections`, and fewer idle backends means less RAM (each is a
-  process). Each backend process also keeps a 3 + 2 pool for sessions, codes,
-  rate limits and cooldowns (`adapters/db/expiring/sessions.py`, ADR-0047). Host runs (`just backend-dev`) use the `.env` defaults.
+- **Connection pools** allow 20 API and 15 worker connections plus up to five
+  expiring-state connections per process. Allow five more for Procrastinate and
+  one dedicated API listener. With one of each process, the 60-connection cap
+  leaves headroom for administration, migrations and probes.
 
 If you move to a larger host, the levers to raise in order are: the vCPU count
 (the real ceiling under load), then the memory limits, then `shared_buffers` and
@@ -640,7 +599,7 @@ network Docker DNS also resolves the bare `api` / `frontend`, and if another
 stack on `proxy` defines a service by the same name, DNS returns both containers
 and round-robins between them silently. The prefixed alias stays unambiguous no
 matter what else joins the network. The internal service-to-service names
-(`db`, `nats`, and `api` for same-stack callers) are unaffected — they
+(`db` and `api` for same-stack callers) are unaffected — they
 resolve on the private `backend-network` / `frontend-network` as before.
 
 The base file's loopback host bindings (`127.0.0.1:3000` / `:8000`) are kept, so

@@ -1,6 +1,6 @@
 # ADR-0046: NATS message schedules replace APScheduler, and the worker hosts the outbox relay
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0053](0053-transactional-postgres-jobs.md)
 - **Date:** 2026-10-23
 - **Deciders:** Project maintainers
 

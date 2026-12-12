@@ -5,12 +5,10 @@ from dishka import AsyncContainer
 
 from fanfan.adapters.db.gateways.notifications import NotificationGateway
 from fanfan.adapters.db.uow import UnitOfWork
-from fanfan.application.dto.realtime import SSEEventName
 from fanfan.application.interactors.notifications.delivery import (
     CreateNotification,
     CreateNotificationInput,
 )
-from fanfan.core.events.notifications import NotificationCreated
 from fanfan.core.models.notification import NewNotification, Notification
 from fanfan.core.models.user import User
 from fanfan.core.vo.notification import (
@@ -18,8 +16,7 @@ from fanfan.core.vo.notification import (
     generate_notification_id,
 )
 from fanfan.core.vo.user import UserId
-from tests.fakes.event_broker import FakeEventBroker
-from tests.fakes.realtime_gateway import FakeRealtimeGateway
+from tests.integration.notifications.delivered import delivered_notifications
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -31,15 +28,9 @@ async def test_create_notification_redelivery_is_a_single_row(
     dishka_request: AsyncContainer,
     visitor: User,
 ) -> None:
-    """Plan 007: a redelivered CreateNotificationCommand must not duplicate.
-
-    Calling CreateNotification twice with the same id — as a redelivery of the
-    same NATS message would — must insert exactly one row, instead of raising an
-    IntegrityError (which would nack-and-redeliver forever).
-    """
+    """Replaying the job preserves the inbox row and its delivery records."""
     interactor = await dishka_request.get(CreateNotification)
     notification_gateway = await dishka_request.get(NotificationGateway)
-    broker = await dishka_request.get(FakeEventBroker)
 
     notification = NewNotification(
         id=generate_notification_id(),
@@ -58,7 +49,7 @@ async def test_create_notification_redelivery_is_a_single_row(
     stored = await notification_gateway.get(notification.id)
     assert stored is not None
     assert stored.body == notification.body
-    assert len(broker.published_events) == 2
+    assert len(await delivered_notifications(dishka_request)) == 1
 
 
 async def test_notification_gateway_add_many_counts_only_new_rows(
@@ -87,62 +78,5 @@ async def test_notification_gateway_add_many_counts_only_new_rows(
     inserted_second = await notification_gateway.add_many([notification])
     await uow.commit()
 
-    assert inserted_first == 1
-    assert inserted_second == 0
-
-
-async def test_create_notification_pushes_it_to_its_user_in_realtime(
-    dishka_request: AsyncContainer,
-    visitor: User,
-) -> None:
-    interactor = await dishka_request.get(CreateNotification)
-    realtime = await dishka_request.get(FakeRealtimeGateway)
-
-    notification_id = generate_notification_id()
-    await interactor(
-        CreateNotificationInput(
-            notification=NewNotification(
-                id=notification_id,
-                user_id=visitor.id,
-                title="Заголовок",
-                body="Тело",
-                path="/schedule",
-                mailing_id=None,
-                type=NotificationType.DEFAULT,
-            )
-        )
-    )
-
-    assert len(realtime.published) == 1
-    user_id, message = realtime.published[0]
-    assert user_id == visitor.id
-    assert message.event_name is SSEEventName.NOTIFICATION_CREATED
-    assert message.data["id"] == str(notification_id)
-    assert message.data["created_at"] is not None
-
-
-async def test_create_notification_hands_it_to_the_delivery_channels(
-    dishka_request: AsyncContainer,
-    visitor: User,
-) -> None:
-    interactor = await dishka_request.get(CreateNotification)
-    broker = await dishka_request.get(FakeEventBroker)
-    notification_id = generate_notification_id()
-
-    await interactor(
-        CreateNotificationInput(
-            notification=NewNotification(
-                id=notification_id,
-                user_id=visitor.id,
-                title="Заголовок",
-                body="Тело",
-                path=None,
-                mailing_id=None,
-                type=NotificationType.DEFAULT,
-            )
-        )
-    )
-
-    assert broker.published_events == [
-        NotificationCreated(notification_id=notification_id)
-    ]
+    assert inserted_first == {notification.id}
+    assert inserted_second == set()

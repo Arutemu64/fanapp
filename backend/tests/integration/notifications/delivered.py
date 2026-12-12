@@ -1,20 +1,23 @@
 from dishka import AsyncContainer
+from sqlalchemy import select
 
 from fanfan.adapters.db.gateways.notifications import NotificationGateway
-from fanfan.core.events.notifications import NotificationCreated
+from fanfan.adapters.db.models.delivery import DeliveryORM
 from fanfan.core.models.notification import Notification
-from tests.fakes.event_broker import FakeEventBroker
+from fanfan.core.vo.notification import NotificationId
 
 
 async def delivered_notifications(dishka_request: AsyncContainer) -> list[Notification]:
     """The stored notifications a fan-out handed to the channels, in order."""
-    broker = await dishka_request.get(FakeEventBroker)
     gateway = await dishka_request.get(NotificationGateway)
     notifications: list[Notification] = []
-    for event in broker.published_events:
-        if not isinstance(event, NotificationCreated):
-            continue
-        notification = await gateway.get(event.notification_id, lock=False)
+    ids = await gateway.session.scalars(
+        select(DeliveryORM.notification_id)
+        .where(DeliveryORM.channel == "telegram")
+        .order_by(DeliveryORM.id)
+    )
+    for id_ in ids:
+        notification = await gateway.get(NotificationId(id_), lock=False)
         assert notification is not None, "handed over but never stored"
         notifications.append(notification)
     return notifications

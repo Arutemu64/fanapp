@@ -8,7 +8,7 @@ Username = NewType("Username", str)
 UserNumber = NewType("UserNumber", int)
 
 
-# Seeded by the initial migration; cron, the CLI and NATS consumers act as it.
+# Seeded by the initial migration; cron, the CLI and workers act as it.
 SYSTEM_USER_ID = UserId(UUID("00000000-0000-0000-0000-000000000000"))
 # Seeded by migration 4b8e2d6f1a37; the stage console's webhook acts as it.
 STAGE_CONSOLE_USER_ID = UserId(UUID("00000000-0000-0000-0000-000000000001"))

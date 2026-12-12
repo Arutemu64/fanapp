@@ -50,9 +50,11 @@ class NotificationGateway:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def add_many(self, notifications: Sequence[Notification]) -> int:
+    async def add_many(
+        self, notifications: Sequence[Notification]
+    ) -> set[NotificationId]:
         if not notifications:
-            return 0
+            return set()
         rows = [
             {
                 "id": notification.id,
@@ -74,7 +76,7 @@ class NotificationGateway:
             .returning(NotificationORM.id)
         )
         inserted = await self.session.scalars(stmt)
-        return len(inserted.all())
+        return {NotificationId(id_) for id_ in inserted}
 
     async def get(
         self, notification_id: NotificationId, *, lock: bool = True

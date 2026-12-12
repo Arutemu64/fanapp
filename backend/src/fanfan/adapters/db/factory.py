@@ -9,6 +9,8 @@ from fanfan.adapters.db.config import DatabaseConfig
 
 
 def create_engine(config: DatabaseConfig) -> AsyncEngine:
+    args = config.build_connect_args()
+    args["options"] += " -c search_path=public,jobstore"
     return create_async_engine(
         url=config.build_connection_str(),
         echo=config.echo,
@@ -16,7 +18,7 @@ def create_engine(config: DatabaseConfig) -> AsyncEngine:
         pool_size=config.pool_size,
         max_overflow=config.max_overflow,
         pool_recycle=config.pool_recycle,
-        connect_args=config.build_connect_args(),
+        connect_args=args,
     )
 
 

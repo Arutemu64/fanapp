@@ -8,16 +8,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from fanfan.adapters.api.cosplay2.config import Cosplay2Config
 from fanfan.adapters.api.ticketscloud.config import TCloudConfig
 from fanfan.adapters.captcha.config import AltchaConfig
+from fanfan.adapters.config.scheduler import SchedulerConfig
 from fanfan.adapters.db.config import DatabaseConfig
 from fanfan.adapters.debug.config import DebugConfig
 from fanfan.adapters.mail.config import MailConfig
-from fanfan.adapters.nats.config import NatsConfig
 from fanfan.adapters.push.config import PushConfig
 from fanfan.adapters.tgbot.config import TelegramConfig
 from fanfan.adapters.vk.config import VkConfig
 from fanfan.application.interactors.notifications.delivery import NotificationConfig
-from fanfan.application.interactors.outbox import OutboxConfig
-from fanfan.presentation.faststream.schedules.config import SchedulerConfig
 from fanfan.presentation.web.config import WebConfig
 from fanfan.presentation.web.festengine.config import FestEngineConfig
 
@@ -42,7 +40,6 @@ class EnvConfig(BaseSettings):
     timezone: TimeZoneName = TimeZoneName("Europe/Moscow")
 
     db: DatabaseConfig
-    nats: NatsConfig
     mail: MailConfig | None = None
 
     bot: TelegramConfig
@@ -60,8 +57,6 @@ class EnvConfig(BaseSettings):
     altcha: AltchaConfig | None = None
 
     scheduler: SchedulerConfig = SchedulerConfig()
-
-    outbox: OutboxConfig = OutboxConfig()
 
     notification: NotificationConfig = NotificationConfig()
 

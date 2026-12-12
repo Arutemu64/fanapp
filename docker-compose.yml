@@ -42,8 +42,6 @@ services:
     depends_on:
       migration:
         condition: service_completed_successfully
-      nats:
-        condition: service_healthy
     volumes:
       - ./secrets:/app/secrets:ro
     env_file:
@@ -53,7 +51,6 @@ services:
       DB__APPLICATION_NAME: "fanfan-api"
       DB__POOL_SIZE: "10"
       DB__MAX_OVERFLOW: "10"
-      NATS__HOST: "nats"
       UVICORN_HOST: "0.0.0.0"
       UVICORN_PORT: "8000"
       UVICORN_FORWARDED_ALLOW_IPS: "*"
@@ -84,8 +81,6 @@ services:
     depends_on:
       migration:
         condition: service_completed_successfully
-      nats:
-        condition: service_healthy
     volumes:
       - ./secrets:/app/secrets:ro
     env_file:
@@ -95,10 +90,15 @@ services:
       DB__APPLICATION_NAME: "fanfan-worker"
       DB__POOL_SIZE: "5"
       DB__MAX_OVERFLOW: "10"
-      NATS__HOST: "nats"
       PUSH__PRIVATE_KEY_PATH: "/app/secrets/private_key.pem"
       PUSH__PUBLIC_KEY_PATH: "/app/secrets/public_key.pem"
-    command: ["faststream", "run", "--factory", "fanfan.main.worker:create_app"]
+    command: ["worker"]
+    healthcheck:
+      test: ["CMD", "python", "-m", "fanfan.main.worker_health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     stop_grace_period: 20s
     restart: unless-stopped
     init: true
@@ -120,7 +120,6 @@ services:
       - .env
     environment:
       DB__HOST: "db"
-      NATS__HOST: "nats"
     depends_on:
       db:
         condition: service_healthy
@@ -177,33 +176,6 @@ services:
     networks:
       - backend-network
 
-  nats:
-    image: nats:2.15-alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
-    volumes:
-      - nats-data:/data
-    configs:
-      - source: nats-conf
-        target: /etc/nats/nats.conf
-    command: "-c /etc/nats/nats.conf -m 8222 --user ${NATS__USER} --pass ${NATS__PASSWORD}"
-    ports:
-      - "127.0.0.1:4222:4222"
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 96M
-    environment:
-      GOMEMLIMIT: "86MiB"
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
-      interval: 5s
-      timeout: 5s
-      retries: 3
-    profiles: ["core"]
-    networks:
-      - backend-network
-
   pgbackup:
     image: prodrigestivill/postgres-backup-local:18-alpine@sha256:5519b121b9f3058dc6f116927f8131a6f67951542dbf2cdacfd193f42daaa7a3
     depends_on:
@@ -240,25 +212,12 @@ services:
     networks:
       - backend-network
 
-configs:
-  nats-conf:
-    content: |
-      jetstream {
-        store_dir: "/data"
-
-        sync_interval: "10s"
-
-        max_memory_store: 16MB
-        max_file_store: 1GB
-      }
-
 secrets:
   sentry_auth_token:
     environment: DEBUG__SENTRY_AUTH_TOKEN
 
 volumes:
   db-data: {}
-  nats-data: {}
 
 networks:
   frontend-network:

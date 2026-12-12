@@ -5,7 +5,6 @@ import pytest
 from dishka import AsyncContainer
 
 from fanfan.adapters.db.gateways.mailings import MailingGateway
-from fanfan.adapters.db.gateways.outbox import OutboxGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.commands.notifications import ProcessBroadcastCommand
 from fanfan.application.interactors.notifications.mailings import (
@@ -18,7 +17,8 @@ from fanfan.core.models.mailing import Mailing
 from fanfan.core.models.user import User
 from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.user import UserRole
-from tests.integration.conftest import as_outbox, make_broadcaster
+from tests.fixtures.jobs import QueuedJobs
+from tests.integration.conftest import as_jobs, make_broadcaster
 
 
 def _broadcast(body: str, roles: list[UserRole]) -> SendBroadcastInput:
@@ -34,7 +34,7 @@ pytestmark = [
 async def test_send_broadcast_creates_mailing_and_enqueues_event(
     dishka_request: AsyncContainer,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(SendBroadcast)
@@ -51,9 +51,7 @@ async def test_send_broadcast_creates_mailing_and_enqueues_event(
     assert mailing.body == "Всем привет!"
     assert mailing.roles == roles
 
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
         ProcessBroadcastCommand(
             mailing_id=result.mailing_id, body="Всем привет!", roles=roles
         )
@@ -64,7 +62,7 @@ async def test_send_broadcast_without_permission_raises_access_denied(
     dishka_request: AsyncContainer,
     visitor: User,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(SendBroadcast)
@@ -74,13 +72,13 @@ async def test_send_broadcast_without_permission_raises_access_denied(
         await interactor(_broadcast("Нельзя", [UserRole.VISITOR]))
 
     await uow.rollback()
-    assert [(m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)] == []
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == []
 
 
 async def test_send_broadcast_replay_returns_the_mailing_without_resending(
     dishka_request: AsyncContainer,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(SendBroadcast)
@@ -92,9 +90,7 @@ async def test_send_broadcast_replay_returns_the_mailing_without_resending(
     second = await interactor(data)
 
     assert second.mailing_id == first.mailing_id == data.mailing_id
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
         ProcessBroadcastCommand(
             mailing_id=first.mailing_id, body="Всем привет!", roles=[UserRole.VISITOR]
         )
@@ -119,7 +115,7 @@ async def test_send_broadcast_with_a_taken_id_raises_already_exists(
 async def test_overlapping_send_loses_the_insert_race_with_already_exists(
     dishka_request: AsyncContainer,
     login: Callable[[User], None],
-    outbox: OutboxGateway,
+    jobs: QueuedJobs,
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(SendBroadcast)
@@ -135,9 +131,7 @@ async def test_overlapping_send_loses_the_insert_race_with_already_exists(
         await mailing_gateway.add(racer)
 
     await uow.rollback()
-    assert [
-        (m.subject, m.payload) for m in await outbox.fetch_unpublished(1000)
-    ] == as_outbox(
+    assert [(m.subject, m.payload) for m in await jobs.pending(1000)] == as_jobs(
         ProcessBroadcastCommand(
             mailing_id=first.mailing_id, body="Всем привет!", roles=[UserRole.VISITOR]
         )

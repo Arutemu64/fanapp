@@ -1,11 +1,11 @@
 from .app_settings import AppSettingsORM
 from .base import BaseORM
+from .delivery import DeliveryORM
 from .expiring import AuthCodeORM, AuthSessionORM, CooldownORM, RateLimitORM
 from .feedback import FeedbackORM
 from .mailing import MailingORM
 from .nomination import NominationORM
 from .notification import NotificationORM
-from .outbox import OutboxEventORM
 from .participant import ParticipantORM
 from .permission import UserPermissionORM
 from .push_subscription import PushSubscriptionORM
@@ -27,11 +27,11 @@ __all__ = [
     "AuthSessionORM",
     "BaseORM",
     "CooldownORM",
+    "DeliveryORM",
     "FeedbackORM",
     "MailingORM",
     "NominationORM",
     "NotificationORM",
-    "OutboxEventORM",
     "ParticipantORM",
     "PushSubscriptionORM",
     "QuestAwardORM",

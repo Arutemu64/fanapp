@@ -17,7 +17,6 @@ from fanfan.core.models.user import User
 from fanfan.core.vo.ids import MailingId
 from fanfan.core.vo.notification import MailingStatus, NotificationType
 from fanfan.core.vo.user import UserId, Username, UserRole
-from tests.fakes.event_broker import FakeEventBroker
 from tests.integration.notifications.delivered import delivered_notifications
 
 pytestmark = [
@@ -108,7 +107,6 @@ async def test_process_broadcast_with_no_recipients_finishes_immediately(
     """
     interactor = await dishka_request.get(ProcessBroadcast)
     mailing_gateway = await dishka_request.get(MailingGateway)
-    broker = await dishka_request.get(FakeEventBroker)
     login(visitor)
 
     mailing = Mailing.create(by_user_id=visitor.id)
@@ -125,7 +123,7 @@ async def test_process_broadcast_with_no_recipients_finishes_immediately(
     assert stored is not None
     assert stored.total_count == 0
     assert stored.status is MailingStatus.FINISHED
-    assert broker.published_events == []
+    assert await delivered_notifications(dishka_request) == []
 
 
 async def test_process_broadcast_missing_mailing_raises_not_found(
@@ -135,7 +133,6 @@ async def test_process_broadcast_missing_mailing_raises_not_found(
     uow: UnitOfWork,
 ) -> None:
     interactor = await dishka_request.get(ProcessBroadcast)
-    broker = await dishka_request.get(FakeEventBroker)
     login(visitor)
 
     await _add_users(dishka_request, uow, count=1, role=UserRole.VOLUNTEER)
@@ -149,7 +146,7 @@ async def test_process_broadcast_missing_mailing_raises_not_found(
             )
         )
 
-    assert broker.published_events == []
+    assert await delivered_notifications(dishka_request) == []
 
 
 async def test_process_broadcast_rerun_yields_identical_notification_ids(
@@ -167,7 +164,6 @@ async def test_process_broadcast_rerun_yields_identical_notification_ids(
     """
     interactor = await dishka_request.get(ProcessBroadcast)
     mailing_gateway = await dishka_request.get(MailingGateway)
-    broker = await dishka_request.get(FakeEventBroker)
     login(visitor)
 
     await _add_users(dishka_request, uow, count=3, role=UserRole.VOLUNTEER)
@@ -181,7 +177,6 @@ async def test_process_broadcast_rerun_yields_identical_notification_ids(
     await interactor(run_input)
     first_ids = {n.id for n in await delivered_notifications(dishka_request)}
 
-    broker.published_events.clear()
     await interactor(run_input)
     second_ids = {n.id for n in await delivered_notifications(dishka_request)}
 
