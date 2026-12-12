@@ -1,13 +1,11 @@
-from fanfan.adapters.config.parsers import get_config
+from fanfan.adapters.config.models import EnvConfig
 from fanfan.adapters.debug.logging import setup_logging
 from fanfan.adapters.debug.telemetry import setup_telemetry
 from fanfan.common.version import APP_BUILD
 from fanfan.presentation.web.exceptions import is_expected_error
 
 
-def init(service_name: str) -> None:
-    config = get_config()
-
+def init(service_name: str, config: EnvConfig) -> None:
     setup_logging(
         level=config.debug.logging_level,
         json_logs=config.debug.json_logs,

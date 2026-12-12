@@ -12,10 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from fanfan.adapters.db.config import DatabaseConfig
 from fanfan.adapters.db.gateways.notifications import NotificationGateway
-from fanfan.adapters.db.models.delivery import DeliveryORM
 from fanfan.application.dto.realtime import SSEEventName, SSEMessage
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
-from fanfan.core.vo.notification import NotificationId
 from fanfan.core.vo.sync import SyncRunStatus, SyncSource
 from fanfan.core.vo.user import UserId
 
@@ -124,15 +122,9 @@ class PostgresRealtimeGateway(RealtimeGateway):
             if not self.clients:
                 return
             async with self.pool() as session:
-                ids = await session.scalars(
-                    select(DeliveryORM.notification_id).where(
-                        DeliveryORM.batch_id == signal.batch_id,
-                        DeliveryORM.channel == "telegram",
-                    )
-                )
                 notifications = await NotificationGateway(
                     session
-                ).read_realtime_notifications([NotificationId(i) for i in ids])
+                ).read_realtime_notifications(signal.batch_id)
             for item in notifications:
                 if clients := self.clients.get(item.user_id):
                     self._emit(

@@ -3,7 +3,7 @@ from collections.abc import AsyncIterable
 import httpx2
 from dishka import Provider, Scope, provide
 
-from fanfan.adapters.api.base import DEFAULT_TIMEOUT
+from fanfan.adapters.api import DEFAULT_TIMEOUT
 from fanfan.adapters.api.ticketscloud.client import TCloudClient
 from fanfan.adapters.api.ticketscloud.config import TCloudConfig
 from fanfan.adapters.api.ticketscloud.exceptions import NoTCloudConfigProvided

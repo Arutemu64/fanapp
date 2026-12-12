@@ -1,16 +1,20 @@
 import sys
 from contextlib import suppress
+from functools import partial
 
 import uvicorn
 
 from fanfan.adapters.config.parsers import get_config
+from fanfan.presentation.web.factory import create_app
 
 
 def main() -> None:
     config = get_config()
     with suppress(KeyboardInterrupt):
         uvicorn.run(
-            "fanfan.presentation.web.factory:create_app",
+            "fanfan.presentation.web.factory:create_app"
+            if config.debug.enabled
+            else partial(create_app, config),
             factory=True,
             reload=config.debug.enabled,
             host=config.web.host,

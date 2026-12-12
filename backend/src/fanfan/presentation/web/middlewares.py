@@ -29,8 +29,6 @@ _REQUEST_ID_HEADER = "X-Request-ID"
 
 _REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
-_MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024
-
 
 def _append_session_cookie(
     headers: MutableHeaders, session_id: str, web_config: WebConfig
@@ -175,41 +173,28 @@ class NoStoreCacheControlMiddleware:
         await self.app(scope, receive, send_with_cache_control)
 
 
-class LimitRequestBodySizeMiddleware:
-    """Reject a body that declares itself oversized, before anything reads it.
+class RejectOversizedContentLength:
+    """Preserve problem JSON before Starlette sends its plain-text 413.
 
-    Defence-in-depth that travels with the app (see `SecurityHeadersMiddleware`):
-    the normal hard backstop against a hostile multi-hundred-MB upload is the
-    reverse proxy's own `request_body` cap (Caddyfile.example), documented as
-    required for the schedule-import endpoint. A deployment that skips or
-    misconfigures that proxy setting would otherwise let FastAPI spool the
-    whole body into memory before any route or exception handler runs — this
-    catches that case from a `Content-Length` a client sent honestly. A
-    chunked body with no `Content-Length` still reaches the route unbounded;
-    the proxy cap remains the only defence against that.
+    FastAPI enforces the actual byte limit on the router, including chunked bodies.
     """
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, limit: int) -> None:
         self.app = app
+        self.limit = limit
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-
-        content_length = Headers(scope=scope).get("content-length")
-        if content_length is not None:
+        if scope["type"] == "http":
             try:
-                declared_size = int(content_length)
+                size = int(Headers(scope=scope).get("content-length", "0"))
             except ValueError:
-                declared_size = None
-            if declared_size is not None and declared_size > _MAX_REQUEST_BODY_BYTES:
+                size = 0
+            if size > self.limit:
                 response = problem_response(
                     HTTPStatus.REQUEST_ENTITY_TOO_LARGE, HTTP_ERROR_CODE
                 )
                 await response(scope, receive, send)
                 return
-
         await self.app(scope, receive, send)
 
 

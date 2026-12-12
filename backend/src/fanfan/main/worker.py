@@ -25,9 +25,9 @@ def create_app(db: DatabaseConfig, container: AsyncContainer) -> App:
 
 
 async def run() -> None:
-    init(service_name="worker")
     config = get_config()
-    container = create_system_container()
+    init("worker", config)
+    container = create_system_container(config)
     try:
         app = create_app(config.db, container)
         register_schedules(app, container, config.scheduler, config.timezone)

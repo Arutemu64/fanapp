@@ -7,6 +7,11 @@ from dishka import FromDishka
 from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Header, HTTPException, Request, status
 from pydantic import BaseModel
+from standardwebhooks.webhooks import (
+    EmptyWebhookSecretError,
+    Webhook,
+    WebhookVerificationError,
+)
 
 from fanfan.adapters.api.ticketscloud.config import TCloudConfig
 from fanfan.application.interactors.schedule_mgmt import (
@@ -18,7 +23,6 @@ from fanfan.application.interactors.tickets import (
 )
 from fanfan.presentation.web.festengine.config import FestEngineConfig
 from fanfan.presentation.web.festengine.events import FestEngineEvent, to_action_input
-from fanfan.presentation.web.festengine.signature import verify_signature
 from fanfan.presentation.web.responses import RATE_LIMIT_RESPONSES
 from fanfan.presentation.web.schemas.error import ProblemDetails
 
@@ -111,20 +115,27 @@ async def process_festengine_event(  # noqa: PLR0913, PLR0917
     webhook_signature: Annotated[str | None, Header()] = None,
 ) -> FestEngineWebhookResponse:
     secret = config.webhook_secret
-    # Starlette caches the body FastAPI parsed, so these are the signed bytes.
-    body = await request.body()
-    now = datetime.now(UTC)
-    if secret is None or not verify_signature(
-        secret.get_secret_value(),
-        msg_id=webhook_id,
-        timestamp=webhook_timestamp,
-        signature_header=webhook_signature,
-        body=body,
-        now=now,
+    if (
+        secret is None
+        or not webhook_id
+        or not webhook_timestamp
+        or not webhook_signature
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    headers = {
+        "webhook-id": webhook_id,
+        "webhook-timestamp": webhook_timestamp,
+        "webhook-signature": webhook_signature,
+    }
+    body = await request.body()
+    try:
+        # Keep the integer-second contract. The library also accepts floats.
+        int(webhook_timestamp)
+        Webhook(secret.get_secret_value()).verify(body, headers, json_parse=False)
+    except ValueError, EmptyWebhookSecretError, WebhookVerificationError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND) from None
 
-    if event.is_stale(now):
+    if event.is_stale(datetime.now(UTC)):
         return FestEngineWebhookResponse(status=FestEngineWebhookStatus.STALE)
     action_input = to_action_input(event)
     if action_input is None:
