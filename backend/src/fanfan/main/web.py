@@ -1,5 +1,6 @@
 import sys
 from contextlib import suppress
+from functools import partial
 
 import uvicorn
 
@@ -13,8 +14,8 @@ def main() -> None:
         uvicorn.run(
             "fanfan.presentation.web.factory:create_app"
             if config.debug.enabled
-            else create_app(config),
-            factory=config.debug.enabled,
+            else partial(create_app, config),
+            factory=True,
             reload=config.debug.enabled,
             host=config.web.host,
             port=config.web.port,
