@@ -205,7 +205,7 @@ services:
       - backend-network
 
   pgbackup:
-    image: prodrigestivill/postgres-backup-local:18-alpine@sha256:5519b121b9f3058dc6f116927f8131a6f67951542dbf2cdacfd193f42daaa7a3
+    image: prodrigestivill/postgres-backup-local:19-alpine@sha256:8307d188e229d32aa948927c53c0339f7a4fe807dd2f6003499b27493a525443
     depends_on:
       db:
         condition: service_healthy
