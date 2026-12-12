@@ -16,8 +16,17 @@ function request(response: Response) {
 }
 
 describe('SDK HTTP failures', () => {
-	beforeEach(() => watchApiResponses(new QueryClient(), vi.fn()));
-	afterEach(() => markReachable(true));
+	let stopWatching: () => void;
+
+	beforeEach(() => {
+		stopWatching = watchApiResponses(new QueryClient(), vi.fn());
+	});
+
+	afterEach(() => {
+		stopWatching();
+		vi.unstubAllGlobals();
+		markReachable(true);
+	});
 
 	it.each([403, 413, 429, 500])(
 		'keeps a permanent HTTP %i rejection out of offline retries',
@@ -27,6 +36,28 @@ describe('SDK HTTP failures', () => {
 			expect(error).toMatchObject({ status });
 			expect(gotNoApiAnswer(error)).toBe(false);
 			expect(isReachable()).toBe(true);
+		}
+	);
+
+	it.each([new TypeError('Failed to fetch'), new DOMException('Timed out', 'TimeoutError')])(
+		'keeps a 413 rejection when its body read fails with %s',
+		async (cause) => {
+			const body = new ReadableStream({
+				pull(controller) {
+					controller.error(cause);
+				}
+			});
+			const fetch = vi
+				.fn<typeof globalThis.fetch>()
+				.mockResolvedValue(new Response(body, { status: 413 }));
+			vi.stubGlobal('fetch', fetch);
+
+			const { error } = await client.get({ baseUrl: 'https://api.test', url: '/me' });
+			expect(error).toBeInstanceOf(HttpFailure);
+			expect(error).toMatchObject({ status: 413 });
+			expect(gotNoApiAnswer(error)).toBe(false);
+			expect(isReachable()).toBe(true);
+			expect(fetch).toHaveBeenCalledOnce();
 		}
 	);
 

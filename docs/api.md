@@ -164,7 +164,7 @@ An action that cannot finish inside the request returns **202** with the created
 
 ## Russian Localization & Error Handling
 
-The SDK error interceptor keeps coded problem bodies intact. Other HTTP failures become `HttpFailure` with the response status and no raw text. Only connection failures and uncoded 502/503/504 responses qualify for offline retries. A permanent rejection such as an HTML 413 ends the queued write.
+The SDK error interceptor keeps coded problem bodies intact. Other HTTP failures become `HttpFailure` with the response status and no raw text. Only connection failures and uncoded 502/503/504 responses qualify for offline retries. A permanent rejection such as an HTML 413 ends the queued write even if the body read times out or the connection drops after the headers arrive.
 
 Give a failure a new public code when the client needs distinct wording, behavior or recovery. Reuse validation parameters for different limits. Keep unexpected implementation failures behind `INTERNAL_ERROR`. Older cached clients use the calling screen's fallback for unknown codes.
 

@@ -59,11 +59,13 @@ export function watchBackgroundRefetchErrors(
 
 // Install before the first load. Restored writes can run before the layout mounts.
 function handleRequestError(error: unknown, response?: Response): unknown {
-	if (isConnectionFailure(error)) {
-		void probeReachability();
+	const interrupted = isConnectionFailure(error);
+	if (!response || response.ok) {
+		if (interrupted) void probeReachability();
 		return error;
 	}
-	if (!response || response.ok || error instanceof Error) return error;
+	// A dropped error body still leaves the HTTP status. Preserve unrelated errors and aborts.
+	if (error instanceof Error && !interrupted) return error;
 
 	const failure = getApiErrorCode(error) ? error : new HttpFailure(response.status);
 	markReachable(!gotNoApiAnswer(failure));
