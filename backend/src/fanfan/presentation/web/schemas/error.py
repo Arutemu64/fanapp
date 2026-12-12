@@ -28,6 +28,9 @@ class ProblemDetails(_ProblemDetails):
     """
 
     code: str
+    request_id: str | None = Field(
+        default=None, description="Log reference for an unexpected server error."
+    )
 
 
 ValidationContextValue = str | int | float | bool

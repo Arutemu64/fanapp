@@ -28,7 +28,11 @@
 {:else if view.kind === 'loading'}
 	{@render loading()}
 {:else if view.kind === 'error'}
-	<ErrorState variant="inline" error={{ message: view.message }} onRetry={view.retry} />
+	<ErrorState
+		variant="inline"
+		error={{ message: view.message, errorId: view.errorId }}
+		onRetry={view.retry}
+	/>
 {:else}
 	{@render ready(view)}
 {/if}

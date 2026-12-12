@@ -76,6 +76,7 @@ def test_unexpected_error_keeps_the_middleware_headers(client: TestClient) -> No
         "title": "Internal Server Error",
         "status": 500,
         "code": "INTERNAL_ERROR",
+        "request_id": response.headers["X-Request-ID"],
     }
     assert response.headers["X-Request-ID"]
     assert response.headers["Cache-Control"] == "no-store"
@@ -96,7 +97,9 @@ def test_unmarked_domain_exception_does_not_leak(
     client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.ERROR):
-        response = client.get("/unmarked")
+        response = client.get("/unmarked", headers={"X-Request-ID": "test-500"})
+
+    assert response.headers["X-Request-ID"] == "test-500"
 
     assert response.status_code == 500
     assert response.json() == {
@@ -104,6 +107,7 @@ def test_unmarked_domain_exception_does_not_leak(
         "title": "Internal Server Error",
         "status": 500,
         "code": "INTERNAL_ERROR",
+        "request_id": response.headers["X-Request-ID"],
     }
     assert any(r.levelno == logging.ERROR for r in caplog.records)
 

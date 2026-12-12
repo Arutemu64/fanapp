@@ -250,6 +250,22 @@ describe('throwApiError', () => {
 		});
 	});
 
+	it('carries the server log reference to the error screen', () => {
+		expect(thrown({ code: 'INTERNAL_ERROR', status: 500, request_id: 'server-42' })).toMatchObject({
+			status: 500,
+			body: { message: 'Не удалось загрузить', errorId: 'server-42' }
+		});
+	});
+
+	it.each([
+		{ code: 'INTERNAL_ERROR' },
+		{ code: 'INTERNAL_ERROR', request_id: 'bad id' },
+		{ code: 'INTERNAL_ERROR', request_id: 'x'.repeat(129) },
+		{ code: 'TICKET_NOT_FOUND', request_id: 'server-42' }
+	])('omits missing, invalid and unrelated log references', (problem) => {
+		expect(thrown(problem)).toHaveProperty('body.errorId', undefined);
+	});
+
 	it('preserves a non-JSON rejection status without displaying proxy text', () => {
 		expect(thrown(new HttpFailure(413))).toMatchObject({
 			status: 413,

@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any, cast
 
+import structlog
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
@@ -107,7 +108,12 @@ def internal_error_response(exc: Exception) -> JSONResponse:
     """
     logger.error("Unhandled exception while handling request", exc_info=exc)
 
-    return problem_response(status.HTTP_500_INTERNAL_SERVER_ERROR, INTERNAL_ERROR_CODE)
+    request_id = structlog.contextvars.get_contextvars().get("request_id")
+    return problem_response(
+        status.HTTP_500_INTERNAL_SERVER_ERROR,
+        INTERNAL_ERROR_CODE,
+        {"request_id": request_id} if request_id else None,
+    )
 
 
 async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:

@@ -8135,6 +8135,18 @@
               "VOTING_DISABLED",
               "VOTING_TICKET_REQUIRED"
             ]
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id",
+            "description": "Log reference for an unexpected server error."
           }
         },
         "additionalProperties": true,
