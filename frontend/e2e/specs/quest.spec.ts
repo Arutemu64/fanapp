@@ -49,17 +49,24 @@ test.describe('quest', { tag: '@critical' }, () => {
 		await expect(page.locator('li[aria-current="true"]')).toContainText('@ЛунныйЛис07');
 	});
 
-	test('a failed score load shows its retry on the badge tab', async ({ page, api }) => {
+	test('a failed score load shows its reference and retry on the badge tab', async ({
+		page,
+		api
+	}) => {
+		const requestId = 'a'.repeat(128);
 		api.use({
 			...questConfig(),
 			...loggedInAs(),
-			'GET /quest': json({ detail: 'Ошибка' }, 500),
+			'GET /quest': problem('INTERNAL_ERROR', 500, { request_id: requestId }),
 			'GET /quest/history': json(QUEST_HISTORY)
 		});
 
 		await page.goto('/profile/quest');
 		const badge = page.getByRole('tabpanel', { name: 'Бейдж' });
 		await expect(badge.getByRole('img', { name: 'QR-код игрока @ЛунныйЛис07' })).toBeVisible();
+		const reference = badge.getByText(requestId, { exact: true });
+		await reference.scrollIntoViewIfNeeded();
+		await expect(reference).toBeInViewport({ ratio: 1 });
 		await expect(badge.getByRole('button', { name: 'Попробовать снова' })).toBeVisible();
 	});
 

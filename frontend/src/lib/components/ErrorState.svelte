@@ -103,7 +103,7 @@
 
 			{#if errorId}
 				<p class="-mt-4 mb-6 text-xs text-muted-foreground">
-					{m.error_state_code_label()} <span class="font-mono select-all">{errorId}</span>
+					{m.error_state_code_label()} <span class="font-mono break-all select-all">{errorId}</span>
 				</p>
 			{/if}
 

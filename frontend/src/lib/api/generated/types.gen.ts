@@ -1091,6 +1091,12 @@ export type ProblemDetails = {
 		| 'VOTE_NOT_FOUND'
 		| 'VOTING_DISABLED'
 		| 'VOTING_TICKET_REQUIRED';
+	/**
+	 * Request Id
+	 *
+	 * Log reference for an unexpected server error.
+	 */
+	request_id?: string | null;
 	[key: string]: unknown;
 };
 

@@ -338,13 +338,20 @@ export function getApiErrorDetail(error: unknown): string | null {
 	return null;
 }
 
+export function getApiErrorId(error: unknown): string | undefined {
+	const problem = getApiProblem(error);
+	if (problem?.code !== 'INTERNAL_ERROR') return undefined;
+	const id = problem.request_id;
+	return typeof id === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(id) ? id : undefined;
+}
+
 export function throwApiError(apiError: unknown, fallback: string): never {
 	const message = getApiErrorDetail(apiError) ?? fallback;
 	const problem = getApiProblem(apiError);
 	return kitError(
 		problemStatus(apiError instanceof HttpFailure ? apiError : problem),
 		message,
-		problem ? { code: problem.code } : {}
+		problem ? { code: problem.code, errorId: getApiErrorId(problem) } : {}
 	);
 }
 

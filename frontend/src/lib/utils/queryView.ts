@@ -1,4 +1,4 @@
-import { getApiErrorDetail, isConnectionFailure } from '#lib/api/errors.js';
+import { getApiErrorDetail, getApiErrorId, isConnectionFailure } from '#lib/api/errors.js';
 
 export type QueryPolicy = 'cached' | 'live';
 
@@ -12,7 +12,7 @@ export interface ReadyView<T> {
 export type QueryView<T> =
 	| { kind: 'offline' }
 	| { kind: 'loading' }
-	| { kind: 'error'; message: string; retry: () => void }
+	| { kind: 'error'; message: string; errorId?: string; retry: () => void }
 	| ReadyView<T>;
 
 export interface QuerySnapshot<T> {
@@ -50,6 +50,7 @@ export function queryView<T>(
 			return {
 				kind: 'error',
 				message: getApiErrorDetail(query.error) ?? errorMessage,
+				errorId: getApiErrorId(query.error),
 				retry: () => void query.refetch()
 			};
 		}

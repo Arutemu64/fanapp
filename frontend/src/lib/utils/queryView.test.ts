@@ -70,6 +70,16 @@ describe('queryView', () => {
 		expect(kindOf(query, policy, reachable)).toBe(expected);
 	});
 
+	it('passes the server reference to inline errors', () => {
+		const error = { code: 'INTERNAL_ERROR', status: 500, request_id: 'server-42' };
+		const view = queryView(snapshot({ isError: true, error }), {
+			policy: 'cached',
+			reachable: true,
+			errorMessage: FALLBACK
+		});
+		expect(view).toMatchObject({ kind: 'error', message: FALLBACK, errorId: 'server-42' });
+	});
+
 	it('marks a cached copy stale offline or after a failed refetch', () => {
 		const options = { policy: 'cached', errorMessage: FALLBACK } as const;
 		const fresh = queryView(snapshot({ data: 'x', dataUpdatedAt: 42 }), {
