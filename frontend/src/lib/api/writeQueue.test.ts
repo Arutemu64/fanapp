@@ -1,6 +1,7 @@
 import { MutationObserver, onlineManager, QueryClient } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpFailure } from '#lib/api/transport.js';
 import { droppedConnectionError } from '#lib/testing/connection.js';
 
 import {
@@ -48,6 +49,14 @@ describe('write queue', () => {
 		queryClient.unmount();
 		onlineManager.setOnline(true);
 		vi.clearAllMocks();
+	});
+
+	it('stops after a proxy rejects a write', async () => {
+		const failure = new HttpFailure(413);
+		createSubscription.mockRejectedValueOnce(failure);
+		await expect(subscribeObserver(queryClient).mutate(SUBSCRIBE)).rejects.toBe(failure);
+		expect(createSubscription).toHaveBeenCalledTimes(1);
+		expect(pendingWrites(queryClient)).toHaveLength(0);
 	});
 
 	it('waits offline, is saved, and goes out when the connection returns', async () => {

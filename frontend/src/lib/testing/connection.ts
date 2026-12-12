@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import { fetchRecordingConnectionFailures } from '#lib/api/errors.js';
+import { fetchRecordingConnectionFailures } from '#lib/api/transport.js';
 
 export async function droppedConnectionError(): Promise<unknown> {
 	vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')));

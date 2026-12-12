@@ -11,11 +11,8 @@ import type { ResolvedRequestOptions } from '#lib/api/generated/client/index.js'
 import { getApiErrorCode, gotNoApiAnswer } from '#lib/api/errors.js';
 import { getCurrentUserQueryKey } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 import { client } from '#lib/api/generated/client.gen.js';
-import {
-	isBackendUnreachableStatus,
-	markReachable,
-	probeReachability
-} from '#lib/services/reachability.js';
+import { HttpFailure, isConnectionFailure } from '#lib/api/transport.js';
+import { markReachable, probeReachability } from '#lib/services/reachability.js';
 import { FIRST_PAINT_TIMEOUT_MS } from '#lib/utils/fetchTimeout.js';
 
 export function queryForLoad<TData, TError, TQueryKey extends QueryKey>(
@@ -60,13 +57,31 @@ export function watchBackgroundRefetchErrors(
 	});
 }
 
+// Install before the first load. Restored writes can run before the layout mounts.
+function handleRequestError(error: unknown, response?: Response): unknown {
+	if (isConnectionFailure(error)) {
+		void probeReachability();
+		return error;
+	}
+	if (!response || response.ok || error instanceof Error) return error;
+
+	const failure = getApiErrorCode(error) ? error : new HttpFailure(response.status);
+	markReachable(!gotNoApiAnswer(failure));
+	return failure;
+}
+
+const errorId = client.interceptors.error.use(handleRequestError);
+if (import.meta.hot) {
+	import.meta.hot.dispose(() => client.interceptors.error.eject(errorId));
+}
+
 export function watchApiResponses(
 	queryClient: QueryClient,
 	onSessionExpired: () => void
 ): () => void {
 	const responseId = client.interceptors.response.use(
 		(response: Response, _request: Request, options: ResolvedRequestOptions) => {
-			markReachable(!isBackendUnreachableStatus(response.status));
+			if (response.ok) markReachable(true);
 
 			if (response.status !== 401) return response;
 			if (CREDENTIAL_CHECK_PATHS.has(options.url)) return response;
@@ -82,15 +97,5 @@ export function watchApiResponses(
 		}
 	);
 
-	const errorId = client.interceptors.error.use((error: unknown, response?: Response) => {
-		if (!response) {
-			void probeReachability();
-		}
-		return error;
-	});
-
-	return () => {
-		client.interceptors.response.eject(responseId);
-		client.interceptors.error.eject(errorId);
-	};
+	return () => client.interceptors.response.eject(responseId);
 }

@@ -8,7 +8,10 @@ import type {
 } from '#lib/api/generated/index.js';
 
 import { m } from '#lib/paraglide/messages.js';
-import { anySignal, timeoutSignal } from '#lib/utils/fetchTimeout.js';
+
+import { HttpFailure, isConnectionFailure } from './transport';
+
+export { gotNoApiAnswer, isConnectionFailure } from './transport';
 
 type ApiErrorCode = ProblemDetails['code'];
 
@@ -296,55 +299,13 @@ const _GENERIC_FALLBACK_CODES = [
 	'SUBSCRIPTION_NOT_FOUND'
 ] as const satisfies readonly ApiErrorCode[];
 
-const connectionFailures = new WeakSet<object>();
-
-function recordConnectionFailure(error: unknown): never {
-	if (error instanceof TypeError) {
-		connectionFailures.add(error);
-	}
-	throw error;
-}
-
-const BODY_READS = ['text', 'json', 'arrayBuffer', 'blob', 'formData'] as const;
-
-function recordBodyReadFailures(response: Response): Response {
-	for (const method of BODY_READS) {
-		const read = response[method].bind(response);
-		response[method] = () => {
-			if (response.bodyUsed) return read();
-			return read().catch(recordConnectionFailure);
-		};
-	}
-	return response;
-}
-
-const REQUEST_TIMEOUT_MS = 15_000;
-
-export function fetchRecordingConnectionFailures(
-	input: RequestInfo | URL,
-	init?: RequestInit
-): Promise<Response> {
-	const callerSignal = input instanceof Request ? input.signal : init?.signal;
-	const deadline = timeoutSignal(REQUEST_TIMEOUT_MS);
-	const signal = callerSignal ? anySignal([callerSignal, deadline]) : deadline;
-	return globalThis
-		.fetch(input, { ...init, signal })
-		.then(recordBodyReadFailures, recordConnectionFailure);
-}
-
-export function isConnectionFailure(error: unknown): boolean {
-	if (error instanceof TypeError) {
-		return connectionFailures.has(error);
-	}
-	return error instanceof DOMException && error.name === 'TimeoutError';
-}
-
-export function gotNoApiAnswer(error: unknown): boolean {
-	return isConnectionFailure(error) || typeof error === 'string';
-}
-
 export function isUnexpectedRequestError(error: unknown): boolean {
-	if (gotNoApiAnswer(error) || getApiProblem(error) || error instanceof CancelledError) {
+	if (
+		error instanceof HttpFailure ||
+		isConnectionFailure(error) ||
+		getApiProblem(error) ||
+		error instanceof CancelledError
+	) {
 		return false;
 	}
 	return !(error instanceof DOMException && error.name === 'AbortError');
@@ -361,7 +322,7 @@ export function getApiErrorDetail(error: unknown): string | null {
 	}
 
 	const simple = (ERROR_MESSAGES as Record<string, (() => string) | undefined>)[problem.code];
-	if (simple) {
+	if (Object.hasOwn(ERROR_MESSAGES, problem.code) && simple) {
 		return simple();
 	}
 
@@ -380,10 +341,14 @@ export function getApiErrorDetail(error: unknown): string | null {
 export function throwApiError(apiError: unknown, fallback: string): never {
 	const message = getApiErrorDetail(apiError) ?? fallback;
 	const problem = getApiProblem(apiError);
-	return kitError(problemStatus(problem), message, problem ? { code: problem.code } : {});
+	return kitError(
+		problemStatus(apiError instanceof HttpFailure ? apiError : problem),
+		message,
+		problem ? { code: problem.code } : {}
+	);
 }
 
-function problemStatus(problem: ApiProblem | null): number {
+function problemStatus(problem: ApiProblem | HttpFailure | null): number {
 	const status = problem?.status;
 	if (typeof status === 'number' && status >= 400 && status <= 599) {
 		return status;
