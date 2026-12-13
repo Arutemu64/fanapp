@@ -10,8 +10,16 @@ import {
 	QUERY_CACHE_BUSTER
 } from '#lib/api/offlineQueries.js';
 import { createIdbPersister } from '#lib/api/queryPersister.js';
-import { registerQueuedWrites, shouldPersistMutation } from '#lib/api/writeQueue.js';
-import { settleIdentityForBoot } from '#lib/services/identity.js';
+import {
+	dropQueuedWrites,
+	registerQueuedWrites,
+	shouldPersistMutation
+} from '#lib/api/writeQueue.js';
+import {
+	currentUserOptions,
+	isLogoutPending,
+	settleIdentityForBoot
+} from '#lib/services/identity.js';
 
 import type { LayoutLoad } from './$types';
 
@@ -42,9 +50,10 @@ export const load: LayoutLoad = async () => {
 	}
 	registerQueuedWrites(queryClient);
 
+	const persister = createIdbPersister();
 	const [, restored] = persistQueryClient({
 		queryClient,
-		persister: createIdbPersister(),
+		persister,
 		maxAge: CACHE_MAX_AGE_MS,
 		buster: QUERY_CACHE_BUSTER,
 		dehydrateOptions: {
@@ -55,6 +64,9 @@ export const load: LayoutLoad = async () => {
 	});
 	await restored;
 
+	if (isLogoutPending() || !queryClient.getQueryData(currentUserOptions().queryKey)) {
+		dropQueuedWrites(queryClient);
+	}
 	const identityReady = settleIdentityForBoot(queryClient);
-	return { queryClient, identityReady };
+	return { queryClient, identityReady, flushCache: persister.flush };
 };

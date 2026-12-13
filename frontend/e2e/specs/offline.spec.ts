@@ -182,7 +182,44 @@ test.describe('offline', { tag: '@critical' }, () => {
 		await page.getByRole('button', { name: 'Повторить' }).click();
 
 		await expect(page.getByText('Спасибо, сообщение отправлено')).toBeVisible();
-		expect(sent).toEqual([{ text: 'Карта зала очень помогла' }]);
+		expect(sent).toEqual([
+			{
+				feedback_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
+				text: 'Карта зала очень помогла'
+			}
+		]);
+	});
+
+	test('replays interrupted feedback with the original ID and account after reload', async ({
+		page,
+		api
+	}) => {
+		const owner = '01890000-0000-7000-8000-000000000022';
+		const attempts: unknown[] = [];
+		let reconnect = false;
+		api.use({
+			...loggedInAs({ id: owner }),
+			'POST /feedback': (route) => {
+				const request = route.request();
+				attempts.push({
+					body: request.postDataJSON() as unknown,
+					owner: request.headers()['x-expected-user-id']
+				});
+				if (!reconnect) return route.abort();
+				return json({ feedback_id: 'feedback-1' }, 201);
+			}
+		});
+		await page.goto('/feedback');
+		await page.getByRole('textbox', { name: 'Твоё сообщение' }).fill('Спасибо');
+		await page.getByRole('button', { name: 'Отправить сообщение' }).click();
+		await expect.poll(() => attempts.length).toBeGreaterThan(0);
+		const first = attempts[0];
+		expect(first).toEqual({ owner, body: { text: 'Спасибо', feedback_id: expect.any(String) } });
+		const beforeReload = attempts.length;
+		await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+		reconnect = true;
+		await page.reload();
+		await expect.poll(() => attempts.slice(beforeReload)).toEqual([first]);
 	});
 
 	test('an online-only switch explains itself offline instead of saving', async ({ page, api }) => {
@@ -236,9 +273,16 @@ test.describe('offline', { tag: '@critical' }, () => {
 		page,
 		api
 	}) => {
-		api.use({ ...loggedInAs(), 'POST /auth/logout': json({}) });
-		await page.goto('/notifications');
-		await expect(page.getByRole('heading', { name: 'Уведомления' })).toBeVisible();
+		api.use({ ...loggedInAs(), 'POST /auth/logout': json({}), 'POST /feedback': json({}, 201) });
+		await page.goto('/feedback');
+		const field = page.getByRole('textbox', { name: 'Твоё сообщение' });
+		await expect(field).toBeVisible();
+		api.use({ 'GET /debug/health': (route) => route.abort() });
+		await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+		await expect(page.getByRole('status').getByText('Нет связи с сервером')).toBeAttached();
+		await field.fill('Спасибо');
+		await page.getByRole('button', { name: 'Отправить сообщение' }).click();
+		await expect(page.getByText('Отправим, когда появится связь')).toBeVisible();
 
 		await expect
 			.poll(() =>
@@ -256,11 +300,13 @@ test.describe('offline', { tag: '@critical' }, () => {
 						})
 				)
 			)
-			.toContain('getCurrentUser');
+			.toContain('submitFeedback');
 
 		await page.evaluate(() => localStorage.setItem('fanfan:pending-logout', '1'));
-		await page.reload();
-
+		api.use({ 'GET /debug/health': json({ status: 'healthy' }) });
+		await page.goto('/notifications');
 		await expect(page).toHaveURL(/\/login\?next=%2Fnotifications$/);
+		await expect.poll(() => api.countCalls('POST /auth/logout')).toBeGreaterThan(0);
+		expect(api.countCalls('POST /feedback')).toBe(0);
 	});
 });

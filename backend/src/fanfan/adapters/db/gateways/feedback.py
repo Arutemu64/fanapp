@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -7,6 +8,7 @@ from fanfan.adapters.db.pagination import rows_after
 from fanfan.adapters.db.user_ref import parse_user_ref
 from fanfan.application.dto.feedback import FeedbackDTO
 from fanfan.application.dto.page import CursorPagination
+from fanfan.core.exceptions.feedback import FeedbackAlreadyExists
 from fanfan.core.vo.ids import FeedbackId
 from fanfan.core.vo.user import UserId
 
@@ -25,8 +27,18 @@ class FeedbackGateway:
         self.session = session
 
     async def add(self, *, feedback_id: FeedbackId, user_id: UserId, text: str) -> None:
-        self.session.add(FeedbackORM(id=feedback_id, user_id=user_id, text=text))
-        await self.session.flush()
+        inserted = await self.session.scalar(
+            pg_insert(FeedbackORM)
+            .values(id=feedback_id, user_id=user_id, text=text)
+            .on_conflict_do_nothing(index_elements=["id"])
+            .returning(FeedbackORM.id)
+        )
+        if inserted is not None:
+            return
+
+        existing = await self.session.get(FeedbackORM, feedback_id)
+        if existing is None or existing.user_id != user_id or existing.text != text:
+            raise FeedbackAlreadyExists
 
     async def read_list_feedback(
         self, pagination: CursorPagination

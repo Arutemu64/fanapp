@@ -12,6 +12,7 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
+	import { uuidv7 } from '#lib/utils/uuidv7.js';
 
 	const toastService = getToastService();
 
@@ -55,7 +56,7 @@
 		}
 
 		feedbackMutation.mutate(
-			{ body: { text: feedbackText.trim() } },
+			{ body: { feedback_id: uuidv7(), text: feedbackText.trim() } },
 			{
 				onSuccess: () => {
 					toastService.add(m.feedback_sent(), 'success');

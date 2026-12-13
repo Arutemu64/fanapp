@@ -1,6 +1,8 @@
 import logging
+from typing import Annotated
 
 from pydantic import BaseModel, Field
+from pydantic.types import UuidVersion
 
 from fanfan.adapters.db.gateways.feedback import FeedbackGateway
 from fanfan.adapters.db.uow import UnitOfWork
@@ -48,6 +50,10 @@ class ListFeedback:
 
 
 class SubmitFeedbackInput(InputModel):
+    feedback_id: Annotated[FeedbackId, UuidVersion(7)] = Field(
+        default_factory=generate_feedback_id,
+        description="Reuse this UUIDv7 for all attempts to send one message.",
+    )
     text: str = Field(min_length=1, max_length=2000)
 
 
@@ -71,7 +77,7 @@ class SubmitFeedback:
         data: SubmitFeedbackInput,
     ) -> SubmitFeedbackOutput:
         current_user = await self.current_user_provider.require_user()
-        feedback_id = generate_feedback_id()
+        feedback_id = data.feedback_id
         await self.feedback_gateway.add(
             feedback_id=feedback_id, user_id=current_user.id, text=data.text
         )

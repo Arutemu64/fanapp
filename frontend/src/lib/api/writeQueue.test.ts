@@ -1,7 +1,10 @@
 import { MutationObserver, onlineManager, QueryClient } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { CurrentUserDto } from '#lib/api/generated/index.js';
+
 import { HttpFailure } from '#lib/api/transport.js';
+import { currentUserOptions } from '#lib/services/identity.js';
 import { droppedConnectionError } from '#lib/testing/connection.js';
 
 import {
@@ -40,6 +43,7 @@ describe('write queue', () => {
 
 	beforeEach(() => {
 		queryClient = new QueryClient({ defaultOptions: { mutations: { networkMode: 'always' } } });
+		queryClient.setQueryData(currentUserOptions().queryKey, { id: 'one' } as CurrentUserDto);
 		registerQueuedWrites(queryClient);
 		queryClient.mount();
 		createSubscription.mockResolvedValue({ data: { subscription_id: 'sub-1' } });
@@ -49,6 +53,33 @@ describe('write queue', () => {
 		queryClient.unmount();
 		onlineManager.setOnline(true);
 		vi.clearAllMocks();
+	});
+
+	it('retains a retry in storage and stops it when the session ends', async () => {
+		createSubscription.mockRejectedValueOnce(await droppedConnectionError());
+		vi.useFakeTimers();
+		try {
+			const result = subscribeObserver(queryClient)
+				.mutate(SUBSCRIBE)
+				.catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(0);
+			const [waiting] = pendingWrites(queryClient);
+			expect.soft(waiting && shouldPersistMutation(waiting)).toBe(true);
+			dropQueuedWrites(queryClient);
+			await vi.advanceTimersByTimeAsync(1000);
+			await result;
+			expect(createSubscription).toHaveBeenCalledOnce();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('drops waiting writes on a direct account switch', async () => {
+		onlineManager.setOnline(false);
+		void subscribeObserver(queryClient).mutate(SUBSCRIBE);
+		await vi.waitFor(() => expect(pendingWrites(queryClient)).toHaveLength(1));
+		queryClient.setQueryData(currentUserOptions().queryKey, { id: 'two' } as CurrentUserDto);
+		expect(pendingWrites(queryClient)).toHaveLength(0);
 	});
 
 	it('stops after a proxy rejects a write', async () => {

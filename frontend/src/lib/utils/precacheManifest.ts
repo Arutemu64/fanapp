@@ -32,3 +32,11 @@ export function buildPrecacheManifest(output: BuildOutput): PrecacheEntry[] {
 
 	return entries;
 }
+
+export function immutableImagePaths(immutable: BuildOutput['immutable']): Set<string> {
+	return new Set(
+		immutable
+			.filter(({ path }) => /\.(avif|webp|png|jpe?g)$/.test(path))
+			.map(({ path }) => `/${path}`)
+	);
+}
