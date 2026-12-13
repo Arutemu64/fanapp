@@ -1,7 +1,7 @@
 # Deployment
 
 The server runs the **prebuilt** GHCR images instead of building from source —
-see [`docker-compose.prod.yml`](../docker-compose.prod.yml). Only the
+see [`deploy/compose.prod.yaml`](../deploy/compose.prod.yaml). Only the
 application _build_ moves to CI; the runtime config stays on the host. To test
 the exact same images locally first, build them from your working tree with
 `just run-prod` (no registry needed).
@@ -41,7 +41,7 @@ From a fork, five things need to change:
    selecting the `main` branch, or push to `main`. Both images publish and
    update `latest` only after all required checks pass.
 4. **Image names.** The `image:` lines in
-   [`docker-compose.prod.yml`](../docker-compose.prod.yml) name
+   [`deploy/compose.prod.yaml`](../deploy/compose.prod.yaml) name
    `ghcr.io/arutemu64/…`; point them at your fork's packages.
 5. **Timezone**, if your event is not in `Europe/Moscow`. It is one logical
    value split across two consumers: the backend reads `TIMEZONE` at runtime (no
@@ -62,11 +62,11 @@ Cosplay2 — is runtime config in `.env` and needs no rebuild.
 Cloning the repo is the simplest way to get all of it, but only three things are
 read at runtime:
 
-| Path                                             | Why                                                                                                                           |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `docker-compose.yml` + `docker-compose.prod.yml` | Service definitions; `just deploy` passes both. The `migration` service reads the `alembic.ini` baked into the backend image. |
-| `.env`                                           | All runtime config. Start from `.env.example`.                                                                                |
-| `secrets/`                                       | VAPID PEM keys, mounted read-only. Ships empty — the keys are yours.                                                          |
+| Path                                        | Why                                                                                                                           |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yaml` + `deploy/compose.prod.yaml` | Service definitions; `just deploy` passes both. The `migration` service reads the `alembic.ini` baked into the backend image. |
+| `.env`                                      | All runtime config. Start from `.env.example`.                                                                                |
+| `secrets/`                                  | VAPID PEM keys, mounted read-only. Ships empty — the keys are yours.                                                          |
 
 `backups/` is created by `just deploy` (see [Backups and restore](#backups-and-restore)).
 
@@ -81,12 +81,22 @@ chmod 600 secrets/private_key.pem
 sudo chown 999:999 secrets/*.pem
 ```
 
-Then uncomment `COMPOSE_FILE` and `COMPOSE_PROFILES` in the server's `.env`.
+Uncomment these lines in the server's `.env`. On an existing server, update
+`COMPOSE_FILE` before running Compose with the new file layout.
+
+```dotenv
+COMPOSE_FILE=compose.yaml:deploy/compose.prod.yaml
+COMPOSE_PROFILES=core,ops
+```
+
+Keep `compose.yaml` at the repository root. [Compose resolves relative paths](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)
+in both files from the first file's directory.
+
 Compose reads both from the project `.env`
 ([Compose pre-defined variables](https://docs.docker.com/compose/how-tos/environment-variables/envvars/)),
 so every bare `docker compose` command on the server — `pull`, `up`, `run`,
 `exec`, `logs` — targets the deployed stack without repeating
-`-f docker-compose.yml -f docker-compose.prod.yml --profile core --profile ops`.
+`-f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops`.
 The commands below assume it. Leave them commented on a dev machine: there a bare
 `docker compose` would drive the prod overlay.
 
@@ -334,7 +344,7 @@ Two layers watch health, and they catch different failures — keep both:
 
 Set up **two** monitors so an alert names which half is down — the frontend is
 deliberately decoupled from the API (see the `depends_on` note in
-[`docker-compose.yml`](../docker-compose.yml)), so the SPA keeps serving while the
+[`compose.yaml`](../compose.yaml)), so the SPA keeps serving while the
 backend is down:
 
 | Monitor | URL                                 | Green means                                                       |
@@ -372,7 +382,7 @@ collect profiles while a trace is active.
 ## Backups and restore
 
 The `pgbackup` service (`ops` profile, in
-[`docker-compose.yml`](../docker-compose.yml)) runs
+[`compose.yaml`](../compose.yaml)) runs
 [`prodrigestivill/postgres-backup-local`](https://github.com/prodrigestivill/docker-postgres-backup-local),
 pinned to the same Postgres major as `db` — `pg_dump` refuses to dump a server
 newer than itself, so the two image tags **must** move together on every major
@@ -382,7 +392,7 @@ restored with `pg_restore`, which can load the whole database or pick single
 tables out of it
 ([pg_dump docs](https://www.postgresql.org/docs/19/app-pgdump.html)).
 
-The dumps land in `backups/` next to `docker-compose.yml` on the host (a bind
+The dumps land in `backups/` next to `compose.yaml` on the host (a bind
 mount; `just deploy` and `just run-prod` keep it owner-only):
 
 | Folder             | Holds                                                     |
@@ -494,7 +504,7 @@ target host — a **1-vCPU / 2 GB** VPS — and documented inline where they are
 The shape of it:
 
 - **Resource limits** (`deploy.resources.limits` in
-  [`docker-compose.yml`](../docker-compose.yml)) are sized so the steady-state
+  [`compose.yaml`](../compose.yaml)) are sized so the steady-state
   memory total of the long-running services (`core` + `ops` profiles) is 1184 MiB.
   The one-shot `migration` limit applies only while it runs at deploy.
   A `cpus` limit may never exceed the host's core count or the container fails to
@@ -520,7 +530,7 @@ If you move to a larger host, the levers to raise in order are: the vCPU count
 ## Reverse proxy (Caddy): HTTPS and HTTP testing
 
 The app is meant to run behind a reverse proxy that puts the frontend and the API
-on **one origin**: [`Caddyfile.example`](../Caddyfile.example) routes `/api*` to
+on **one origin**: [`deploy/Caddyfile.example`](../deploy/Caddyfile.example) routes `/api*` to
 the backend and everything else to the SvelteKit frontend. Because the API is
 same-origin, the browser never makes a cross-origin request, so **no CORS config
 is needed**.
@@ -532,12 +542,12 @@ domain-agnostic — the same build (and the prebuilt GHCR image) works on any
 domain with no rebuild (see [frontend.md](frontend.md)).
 
 `just run-prod` exposes the apps on `127.0.0.1:3000` (frontend) and
-`127.0.0.1:8000` (API); run Caddy with `Caddyfile.example` in front to reach them
+`127.0.0.1:8000` (API); run Caddy with `deploy/Caddyfile.example` in front to reach them
 on a single origin (e.g. `http://localhost`).
 
 ### Compression, and the SSE exception
 
-`Caddyfile.example` enables `encode zstd gzip`. The win is the API: `GET
+`deploy/Caddyfile.example` enables `encode zstd gzip`. The win is the API: `GET
 /schedule/` is unpaginated and runs to ~90 KiB, and every client refetches it on
 each `schedule_updated` event, so compressing it takes ~88% off the heaviest
 traffic on a venue's wifi. The frontend container serves its static assets
@@ -579,7 +589,7 @@ the browser reaches the site:
 | `WEB__CORS_ALLOW_ORIGINS`   | unset (same-origin)                              | unset (same-origin)             |
 | `Strict-Transport-Security` | add to the site block (see below)                | omit — HSTS needs HTTPS         |
 
-`Caddyfile.example` already stamps the OWASP hardening headers
+`deploy/Caddyfile.example` already stamps the OWASP hardening headers
 (`X-Content-Type-Options`, anti-framing, `Referrer-Policy`) on every response,
 and the backend sets the same set itself so the API stays hardened behind any
 proxy. HSTS is the one that is deployment-mode-specific: a browser only honours
@@ -603,7 +613,7 @@ trailing slash, no path).
 
 ### Caddy as its own container (shared `proxy` network)
 
-[`Caddyfile.example`](../Caddyfile.example) and the sections above assume Caddy
+[`deploy/Caddyfile.example`](../deploy/Caddyfile.example) and the sections above assume Caddy
 runs **on the host**, where its `reverse_proxy` targets (`127.0.0.1:3000` /
 `:8000`) hit the loopback-published Compose ports directly. If instead you run a
 **single global Caddy container** that fronts several independent stacks on the
@@ -614,7 +624,7 @@ ports are bound to `127.0.0.1` only, a different interface (republishing them on
 `0.0.0.0` to reach them would expose the frontend and API to the internet).
 
 The fix is a shared Docker network. The **prod overlay**
-([`docker-compose.prod.yml`](../docker-compose.prod.yml)) joins `frontend` and
+([`deploy/compose.prod.yaml`](../deploy/compose.prod.yaml)) joins `frontend` and
 `api` to an `external` network named `proxy` — the community-standard name for a
 proxy-to-many-stacks network — so the proxy reaches them over Docker DNS instead
 of the host. It lives in the overlay, not the base file, so local `run-dev` and
@@ -631,7 +641,7 @@ Then point the proxy at the **project-prefixed aliases**, not the bare service
 names:
 
 ```caddy
-# Keep the request_body cap from Caddyfile.example here too — it is what
+# Keep the request_body cap from deploy/Caddyfile.example here too — it is what
 # sheds an oversized unauthenticated upload before it reaches FastAPI.
 handle_path /api* {
 	request_body {

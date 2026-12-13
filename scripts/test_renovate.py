@@ -9,7 +9,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def patterns_for(dependency: str) -> list[re.Pattern[str]]:
-    config = json.loads((REPO_ROOT / "renovate.jsonc").read_text())
+    config = json.loads((REPO_ROOT / ".github/renovate.jsonc").read_text())
     manager = next(
         manager
         for manager in config["customManagers"]
@@ -24,7 +24,7 @@ def patterns_for(dependency: str) -> list[re.Pattern[str]]:
 
 class RenovateExtractionTests(unittest.TestCase):
     def test_postgres_literals_capture_the_same_tag_and_digest_as_compose(self) -> None:
-        compose = (REPO_ROOT / "docker-compose.yml").read_text()
+        compose = (REPO_ROOT / "compose.yaml").read_text()
         image = re.search(r"image: postgres:(\S+)", compose).group(1)
         for path in (
             "backend/scripts/generate_migration.py",
@@ -43,6 +43,14 @@ class RenovateExtractionTests(unittest.TestCase):
         match = patterns_for("postgres")[0].search('"postgres:18.6-alpine"')
         self.assertEqual(match["currentValue"], "18.6-alpine")
         self.assertIsNone(match["currentDigest"])
+
+    def test_svelte_mcp_pins_are_extractable(self) -> None:
+        pattern = patterns_for("@sveltejs/mcp")[0]
+        for path in (".mcp.json", ".vscode/mcp.json", ".codex/config.toml"):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    len(pattern.findall((REPO_ROOT / path).read_text())), 1
+                )
 
     def test_gitleaks_ci_literal_remains_extractable(self) -> None:
         workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text()

@@ -4,7 +4,7 @@ enabled = false
 
 [mcp_servers.svelte]
 command = "npx"
-args = ["-y", "@sveltejs/mcp"]
+args = ["-y", "@sveltejs/mcp@0.1.31"]
 env_vars = ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"]
 startup_timeout_sec = 30
 

@@ -238,7 +238,8 @@ export default defineConfig(
 			'eslint.tailwind.js',
 			'openapi-ts.config.ts',
 			'playwright.config.ts',
-			'playwright.gallery.config.ts'
+			'playwright.gallery.config.ts',
+			'prettier.config.js'
 		],
 		extends: [ts.configs.disableTypeChecked]
 	},

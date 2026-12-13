@@ -13,7 +13,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@sveltejs/mcp"
+        "@sveltejs/mcp@0.1.31"
       ]
     }
   }
