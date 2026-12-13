@@ -12,12 +12,12 @@ setup: backend-install frontend-install bootstrap
 [arg("build", long, value="true")]
 [group("development")]
 dev build="false":
-    docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile core up {{ if build == "true" { "--build" } else { "" } }} --watch
+    docker compose -f compose.yaml -f deploy/compose.dev.yaml --profile core up {{ if build == "true" { "--build" } else { "" } }} --watch
 
 # Run after `just dev` starts, in another terminal. Seeds an empty local database.
 [group("development")]
 demo:
-    docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile core exec api cli demo seed
+    docker compose -f compose.yaml -f deploy/compose.dev.yaml --profile core exec api cli demo seed
 
 [group("development")]
 bootstrap:
@@ -94,11 +94,11 @@ renovate-check:
     set -euo pipefail
     renovate_version="$(python3 -c 'import tomllib; print(tomllib.load(open(".github/renovate/mise.toml", "rb"))["tools"]["npm:renovate"])')"
     renovate_node="$(python3 -c 'import tomllib; print(tomllib.load(open(".github/renovate/mise.toml", "rb"))["tools"]["node"])')"
-    npm exec --yes --package="node@$renovate_node" -- npm exec --yes --package="renovate@$renovate_version" -- renovate-config-validator --strict --no-global renovate.jsonc
+    npm exec --yes --package="node@$renovate_node" -- npm exec --yes --package="renovate@$renovate_version" -- renovate-config-validator --strict --no-global .github/renovate.jsonc
 
 [group("checks")]
 root-lint: check-toolchain
-    frontend/node_modules/.bin/prettier --check "**/*.{md,yml,yaml}"
+    frontend/node_modules/.bin/prettier --check "**/*.{md,yml,yaml}" "!frontend/**"
 
 [group("checks")]
 dockerfile-lint:
@@ -131,7 +131,7 @@ frontend-format:
 
 [group("formatting")]
 root-format:
-    frontend/node_modules/.bin/prettier --write "**/*.{md,yml,yaml}"
+    frontend/node_modules/.bin/prettier --write "**/*.{md,yml,yaml}" "!frontend/**"
 
 # Run backend unit tests without Docker.
 [group("tests")]
@@ -235,13 +235,13 @@ frontend-build:
 [arg("no_build", long="no-build", value="true")]
 [group("operations")]
 run-prod no_build="false": _backups-dir
-    APP_VERSION="$(cd backend && uv version --short)" docker compose -f docker-compose.yml --profile core --profile ops up {{ if no_build == "true" { "--no-build" } else { "--build" } }}
+    APP_VERSION="$(cd backend && uv version --short)" docker compose -f compose.yaml --profile core --profile ops up {{ if no_build == "true" { "--no-build" } else { "--build" } }}
 
 # Pull published images and restart the deployed stack.
 [group("operations")]
 deploy: _backups-dir
-    docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile core --profile ops pull
-    docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile core --profile ops up -d --wait --wait-timeout 300 --remove-orphans
+    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops pull
+    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops up -d --wait --wait-timeout 300 --remove-orphans
 
 _backups-dir:
     mkdir -p backups

@@ -39,4 +39,4 @@ build/
 
 .DS_Store
 Thumbs.db
-/.cocoindex_code/
+/.codegraph/

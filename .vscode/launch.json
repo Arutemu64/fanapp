@@ -13,6 +13,21 @@
 			},
 			"envFile": "${workspaceFolder}/.env",
 			"console": "integratedTerminal",
+			"justMyCode": true,
+			"subProcess": true
+		},
+		{
+			"name": "Backend: Worker",
+			"type": "debugpy",
+			"request": "launch",
+			"module": "fanfan.main.worker",
+			"cwd": "${workspaceFolder}/backend",
+			"python": "${workspaceFolder}/backend/.venv/bin/python",
+			"windows": {
+				"python": "${workspaceFolder}/backend/.venv/Scripts/python.exe"
+			},
+			"envFile": "${workspaceFolder}/.env",
+			"console": "integratedTerminal",
 			"justMyCode": true
 		},
 		{
@@ -21,6 +36,13 @@
 			"request": "launch",
 			"command": "pnpm dev",
 			"cwd": "${workspaceFolder}/frontend"
+		},
+		{
+			"name": "Frontend: Chrome (running dev server)",
+			"type": "chrome",
+			"request": "launch",
+			"url": "http://localhost:3000",
+			"webRoot": "${workspaceFolder}/frontend"
 		}
 	],
 	"compounds": [
@@ -29,7 +51,8 @@
 			"configurations": [
 				"Backend: FastAPI (fanfan.main.web)",
 				"Frontend: SvelteKit (pnpm dev)"
-			]
+			],
+			"stopAll": true
 		}
 	]
 }

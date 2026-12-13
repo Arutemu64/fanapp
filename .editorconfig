@@ -8,6 +8,7 @@ trim_trailing_whitespace = true
 
 [*.{js,mjs,cjs,ts,mts,cts,svelte,css,html,json,jsonc}]
 indent_style = tab
+indent_size = tab
 tab_width = 2
 
 [*.py]
@@ -27,5 +28,10 @@ indent_size = 4
 indent_style = space
 indent_size = 2
 
-[*.md]
-trim_trailing_whitespace = false
+[justfile]
+indent_style = space
+indent_size = 4
+
+[Dockerfile]
+indent_style = space
+indent_size = 4

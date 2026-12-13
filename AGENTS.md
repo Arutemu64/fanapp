@@ -83,6 +83,6 @@ Update docs in the same change as the code.
 
 - A new pattern goes in the matching `docs/*.md`. A path or command those docs name gets updated there.
 - An expensive-to-reverse decision (new dependency, deployment change) gets a new ADR in [docs/adr/](docs/adr/README.md).
-- A version pinned in several places is bumped everywhere, and `renovate.jsonc` covers it ([docs/dependencies.md](docs/dependencies.md)).
+- A version pinned in several places is bumped everywhere, and `.github/renovate.jsonc` covers it ([docs/dependencies.md](docs/dependencies.md)).
 - Tool config goes in `backend/pyproject.toml` unless the tool can't read it, the config reads better alone (`backend/ruff.toml`), or it must be readable outside the package (`.editorconfig`, `mise.toml`). Config sits at the layer it governs.
 - **Commit & PR titles.** We squash-merge, so the PR title becomes the commit on `main`. Use Conventional Commits; [`pr-title.yml`](.github/workflows/pr-title.yml) holds the allowed types and scopes. Write a lowercase imperative subject of about 70 characters that names the change and its effect ("feat(voting): make voting honestly offline-only"). The body holds only facts the diff can't show. Fill [`.github/pull_request_template.md`](.github/pull_request_template.md) by hand when you open a PR from the CLI. Refresh the title and description when a PR gains commits.
