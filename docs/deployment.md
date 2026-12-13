@@ -140,6 +140,9 @@ notification keyboard" and drops the message.
 
 ## Deploying
 
+**Existing PostgreSQL 18 installations** need the [one-time upgrade](#upgrading-from-postgresql-18-to-19)
+before running `just deploy`. Fresh installations can deploy directly.
+
 ```sh
 just deploy                   # pull, then up -d --wait --remove-orphans
 # or, with COMPOSE_FILE / COMPOSE_PROFILES set and no `just` on the server:
@@ -157,6 +160,51 @@ The one-shot `migration` container exiting 0 does not trip it, because the app
 services gate on it with `service_completed_successfully`. `just deploy` caps the
 wait at 300s, which covers `pgbackup`'s on-start dump. `--remove-orphans` stops
 containers of services the Compose files no longer define.
+
+### Upgrading from PostgreSQL 18 to 19
+
+Use [dump and restore](https://www.postgresql.org/docs/19/upgrading.html) for
+this single-database setup. Rehearse on an isolated host first. Allow space for
+both clusters and the dump. Record the current Compose project name, release,
+image digests and environment for rollback. Keep the same database credentials.
+If you created extra roles or tablespaces, recreate them before restoring.
+
+1. With the **18** configuration still active, block traffic and stop all
+   writers, including external jobs. Run each step only after the previous one
+   succeeds. Use a new dump filename for each attempt.
+
+   ```sh
+   docker compose stop frontend api worker migration pgbackup
+   umask 077
+   docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -Z zstd' > backups/pre-19.dump
+   docker compose exec -T db pg_restore --list < backups/pre-19.dump > /dev/null
+   ```
+
+2. Copy the dump off-host, verify its checksum and record key table counts.
+   Run `docker compose down` **without `-v`** to retain the 18 volume.
+   Install the new Compose files. Set `COMPOSE_PROJECT_NAME` in the server's
+   `.env` to an unused name such as `fanfan-pg19`. Keep that name for future
+   deployments. This gives 19 a fresh project-scoped volume. Check for shell
+   overrides with `docker compose config | head -1`. Confirm that
+   `docker volume ls` shows no existing volume for the new project.
+
+3. Start only the new database and restore before running app migrations.
+
+   ```sh
+   docker compose pull
+   docker compose up -d --wait db
+   docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --single-transaction --exit-on-error' < backups/pre-19.dump
+   docker compose exec -T db sh -c 'vacuumdb -U "$POSTGRES_USER" -d "$POSTGRES_DB" --analyze-in-stages'
+   ```
+
+4. Compare row counts, inspect pending jobs and check the Alembic revision.
+   Once ready to accept writes, run `just deploy`, check the API and
+   [verify a new backup](#verify-a-backup-periodically) before reopening traffic.
+
+For rollback before any new writes, stop the 19 project with `docker compose down`
+without `-v`. Restore the old files, image pins and project name, then start the
+18 stack on its retained volume. Once workers or clients write to 19, reconcile
+those changes before switching back. A plain revert can lose data.
 
 ### Worker and queue
 
@@ -332,7 +380,7 @@ bump. It takes a logical dump of the whole database every 6h plus one on start,
 in `pg_dump`'s custom format (`-Fc`, zstd-compressed, `.dump`). Custom format is
 restored with `pg_restore`, which can load the whole database or pick single
 tables out of it
-([pg_dump docs](https://www.postgresql.org/docs/18/app-pgdump.html)).
+([pg_dump docs](https://www.postgresql.org/docs/19/app-pgdump.html)).
 
 The dumps land in `backups/` next to `docker-compose.yml` on the host (a bind
 mount; `just deploy` and `just run-prod` keep it owner-only):

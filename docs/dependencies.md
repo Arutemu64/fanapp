@@ -139,6 +139,14 @@ GitHub Actions and pre-commit hooks automerge minor/patch updates after 14 days.
 Shared hadolint and gitleaks groups use 14 days at every pin site. Major runtime,
 framework and image updates require review.
 
+**PostgreSQL major upgrades** wait for [Dependency Dashboard approval](https://docs.renovatebot.com/key-concepts/dashboard/#require-approval-for-major-updates)
+before Renovate opens a branch for either the server or the backup image.
+Approve the update when you can plan the [data migration](https://www.postgresql.org/docs/current/upgrading.html).
+The images can clear the cooldown on different days. Check that the PR updates
+the server in Compose and both Python files, and that the backup image matches
+the new major. CI rejects mismatches. Rehearse a restore on the new version
+before upgrading production.
+
 **uv is the timestamp exception.** GHCR supplies no release timestamp, so the
 whole uv group has `minimumReleaseAge: null` and `automerge: false`. A uniform
 policy allows native tag/digest updates without holding its other pins at a
