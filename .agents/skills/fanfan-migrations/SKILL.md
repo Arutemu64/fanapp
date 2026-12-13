@@ -13,7 +13,7 @@ paths:
 | Command                             | Use                                                                                                                 |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `just backend-generate <name>`      | Autogenerate against the running app DB                                                                             |
-| `just backend-generate-auto <name>` | Autogenerate against a throwaway Postgres 18 when the app database is unavailable. Requires Docker.                 |
+| `just backend-generate-auto <name>` | Autogenerate against a throwaway Postgres when the app database is unavailable. Requires Docker.                    |
 | `just backend-migrate`              | Apply (`alembic upgrade head`)                                                                                      |
 | `just backend-check-migrations`     | Fail if ORM models drift from migrations, or any `downgrade()` fails a base→head upgrade/downgrade/upgrade stairway |
 
