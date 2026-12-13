@@ -28,11 +28,6 @@ const HEARTBEAT_TIMEOUT_MS = 45000;
 const STALE_ON_RESUME_MS = 30000;
 const HIDDEN_PAUSE_GRACE_MS = 60000;
 
-interface RegisteredListener {
-	handler: unknown;
-	wrapper: EventListener;
-}
-
 export class EventsClient {
 	#source: EventSource | null = null;
 	#reconnectAttempts = 0;
@@ -48,8 +43,16 @@ export class EventsClient {
 	#failureReported = false;
 	readonly #unsubscribeReachable: () => void;
 
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- listener bookkeeping, never rendered
-	readonly #listeners = new Map<string, RegisteredListener[]>();
+	/* eslint-disable svelte/prefer-svelte-reactivity -- subscriptions never render */
+	readonly #listeners: { [K in SSEEventName]: Set<SSEHandler<K>> } = {
+		connection_established: new Set(),
+		schedule_updated: new Set(),
+		config_updated: new Set(),
+		sync_run_updated: new Set(),
+		notification_created: new Set(),
+		ping: new Set()
+	};
+	/* eslint-enable svelte/prefer-svelte-reactivity */
 
 	constructor(queryClient: QueryClient) {
 		this.#queryClient = queryClient;
@@ -62,37 +65,11 @@ export class EventsClient {
 	}
 
 	on<K extends SSEEventName>(event: K, handler: SSEHandler<K>) {
-		let handlers = this.#listeners.get(event);
-		if (!handlers) {
-			handlers = [];
-			this.#listeners.set(event, handlers);
-		}
-		if (handlers.some((registered) => registered.handler === handler)) return;
-
-		const wrapper: EventListener = (domEvent) => {
-			const data = readEventPayload(event, domEvent);
-			if (data !== INVALID_PAYLOAD) handler(data);
-		};
-
-		handlers.push({ handler, wrapper });
-		this.#source?.addEventListener(event, wrapper);
+		this.#listeners[event].add(handler);
 	}
 
 	off<K extends SSEEventName>(event: K, handler: SSEHandler<K>) {
-		const handlers = this.#listeners.get(event);
-		if (!handlers) return;
-
-		const registered = handlers.find((entry) => entry.handler === handler);
-		if (!registered) return;
-
-		this.#source?.removeEventListener(event, registered.wrapper);
-		const nextHandlers = handlers.filter((entry) => entry !== registered);
-
-		if (nextHandlers.length === 0) {
-			this.#listeners.delete(event);
-		} else {
-			this.#listeners.set(event, nextHandlers);
-		}
+		this.#listeners[event].delete(handler);
 	}
 
 	restart() {
@@ -129,20 +106,37 @@ export class EventsClient {
 			if (this.#source === source) this.#armWatchdog(HANDSHAKE_TIMEOUT_MS, 'handshake_timeout');
 		};
 		source.onerror = () => {
-			if (this.#source === source) this.#dropAndRetry('transport_error');
+			if (this.#source !== source) return;
+			// A browser retry reuses this source. Bound it just like a fresh dial.
+			if (source.readyState !== EventSource.CONNECTING || !this.#handshakeReceived) {
+				this.#dropAndRetry('transport_error');
+				return;
+			}
+			this.#handshakeReceived = false;
+			this.#needsCatchUp = true;
+			this.#armWatchdog(DIAL_TIMEOUT_MS, 'dial_timeout');
+			void probeReachability();
 		};
 
-		source.addEventListener('connection_established', this.#handleHandshake);
-
 		for (const event of ALL_SSE_EVENTS) {
-			source.addEventListener(event, this.#handleAnyEvent);
+			source.addEventListener(event, (message) => {
+				if (source === this.#source) this.#receive(event, message);
+			});
 		}
+	}
 
-		for (const [event, handlers] of this.#listeners) {
-			for (const { wrapper } of handlers) {
-				source.addEventListener(event, wrapper);
-			}
-		}
+	#receive(event: SSEEventName, message: Event) {
+		const data = readEventPayload(event, message);
+		if (data === INVALID_PAYLOAD) return;
+		if (event === 'connection_established') this.#handleHandshake();
+		if (!this.#handshakeReceived) return;
+		this.#lastEventAt = Date.now();
+		this.#armWatchdog(HEARTBEAT_TIMEOUT_MS, 'heartbeat_silence');
+		this.#dispatch(event, data);
+	}
+
+	#dispatch<K extends SSEEventName>(event: K, data: Parameters<SSEHandler<K>>[0]) {
+		this.#listeners[event].forEach((handler) => handler(data));
 	}
 
 	#resume() {
@@ -195,9 +189,8 @@ export class EventsClient {
 		if (isReachable() && this.#dialTimerId !== null && this.#reconnectAttempts > 0) this.#resume();
 	};
 
-	readonly #handleHandshake = (event: Event) => {
+	#handleHandshake() {
 		if (this.#handshakeReceived) return;
-		if (readEventPayload('connection_established', event) === INVALID_PAYLOAD) return;
 		this.#handshakeReceived = true;
 		markReachable(true);
 		this.#reconnectAttempts = 0;
@@ -212,13 +205,7 @@ export class EventsClient {
 			this.#needsCatchUp = false;
 			void this.#queryClient.invalidateQueries();
 		}
-	};
-
-	readonly #handleAnyEvent = () => {
-		if (!this.#handshakeReceived) return;
-		this.#lastEventAt = Date.now();
-		this.#armWatchdog(HEARTBEAT_TIMEOUT_MS, 'heartbeat_silence');
-	};
+	}
 
 	#armWatchdog(timeoutMs: number, reason: string) {
 		this.#clearWatchdog();
@@ -266,12 +253,7 @@ export class EventsClient {
 
 	#closeSource() {
 		this.#clearWatchdog();
-		if (!this.#source) return;
-		this.#source.removeEventListener('connection_established', this.#handleHandshake);
-		for (const event of ALL_SSE_EVENTS) {
-			this.#source.removeEventListener(event, this.#handleAnyEvent);
-		}
-		this.#source.close();
+		this.#source?.close();
 		this.#source = null;
 	}
 

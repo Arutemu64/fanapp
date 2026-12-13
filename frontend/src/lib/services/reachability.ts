@@ -1,5 +1,6 @@
 import { PUBLIC_API_URL } from '$app/env/public';
 import { createSubscriber } from 'svelte/reactivity';
+import { online } from 'svelte/reactivity/window';
 
 import { timeoutSignal } from '#lib/utils/fetchTimeout.js';
 
@@ -37,23 +38,13 @@ export function onReachableChange(listener: () => void): () => void {
 
 const subscribeReachable = createSubscriber((update) => onReachableChange(update));
 
-const subscribeDeviceOnline = createSubscriber((update) => {
-	window.addEventListener('online', update);
-	window.addEventListener('offline', update);
-	return () => {
-		window.removeEventListener('online', update);
-		window.removeEventListener('offline', update);
-	};
-});
-
 export const reachability = {
 	get current(): boolean {
 		subscribeReachable();
 		return reachable;
 	},
 	get deviceOnline(): boolean {
-		subscribeDeviceOnline();
-		return navigator.onLine;
+		return online.current ?? true;
 	}
 };
 

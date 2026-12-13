@@ -23,7 +23,6 @@ import {
 	createPushSubscription,
 	createSubscription,
 	createTicketBatch,
-	debug,
 	deletePushSubscription,
 	deleteSubscription,
 	drawVotingContestWinner,
@@ -134,9 +133,6 @@ import type {
 	CreateTicketBatchData,
 	CreateTicketBatchError,
 	CreateTicketBatchResponse,
-	DebugData,
-	DebugError,
-	DebugResponse,
 	DeletePushSubscriptionData,
 	DeletePushSubscriptionError,
 	DeletePushSubscriptionResponse,
@@ -372,25 +368,6 @@ const createQueryKey = <TOptions extends Options>(
 	}
 	return [params];
 };
-
-export const debugQueryKey = (options?: Options<DebugData>) => createQueryKey('debug', options);
-
-/**
- * Debug
- */
-export const debugOptions = (options?: Options<DebugData>) =>
-	queryOptions<DebugResponse, DebugError, DebugResponse, ReturnType<typeof debugQueryKey>>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await debug({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: debugQueryKey(options)
-	});
 
 export const healthCheckQueryKey = (options?: Options<HealthCheckData>) =>
 	createQueryKey('healthCheck', options);

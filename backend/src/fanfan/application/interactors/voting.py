@@ -13,7 +13,7 @@ from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.input import InputModel
 from fanfan.application.dto.nomination import NominationVotingDTO
 from fanfan.application.dto.participant import ParticipantFullDTO
-from fanfan.application.dto.realtime import SSEEventName, SSEMessage
+from fanfan.application.dto.realtime import SSEEventName
 from fanfan.application.dto.user import UserBaseDTO
 from fanfan.application.dto.voting import VotingDashboardNominationDTO
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
@@ -419,4 +419,4 @@ class SetVotingTimeRange:
             extra={"actor_id": str(current_user.id)},
         )
 
-        await self.realtime.publish(SSEMessage(SSEEventName.CONFIG_UPDATED))
+        await self.realtime.invalidate(SSEEventName.CONFIG_UPDATED)

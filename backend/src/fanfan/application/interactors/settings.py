@@ -7,7 +7,7 @@ from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
 from fanfan.adapters.db.gateways.users import UserGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.input import InputModel
-from fanfan.application.dto.realtime import SSEEventName, SSEMessage
+from fanfan.application.dto.realtime import SSEEventName
 from fanfan.application.dto.settings import AppSettingsDTO, PublicConfigDTO
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
 from fanfan.application.services.current_user import CurrentUserProvider
@@ -152,4 +152,4 @@ class UpdateSettings:
         )
 
         if public_config_changed:
-            await self.realtime.publish(SSEMessage(SSEEventName.CONFIG_UPDATED))
+            await self.realtime.invalidate(SSEEventName.CONFIG_UPDATED)

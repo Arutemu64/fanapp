@@ -2,7 +2,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncGenerator, AsyncIterator
-from typing import Literal, override
+from typing import override
 from uuid import UUID
 
 import psycopg
@@ -12,9 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from fanfan.adapters.db.config import DatabaseConfig
 from fanfan.adapters.db.gateways.notifications import NotificationGateway
-from fanfan.application.dto.realtime import SSEEventName, SSEMessage
+from fanfan.application.dto.realtime import Invalidation, SSEEventName, SSEMessage
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
-from fanfan.core.vo.sync import SyncRunStatus, SyncSource
 from fanfan.core.vo.user import UserId
 
 logger = logging.getLogger(__name__)
@@ -29,16 +28,10 @@ class _Batch(_Signal):
 
 
 class _Invalidate(_Signal):
-    event: Literal[SSEEventName.SCHEDULE_UPDATED, SSEEventName.CONFIG_UPDATED]
+    event: Invalidation
 
 
-class _Sync(_Signal):
-    event: Literal[SSEEventName.SYNC_RUN_UPDATED]
-    source: SyncSource
-    status: SyncRunStatus
-
-
-_signals = TypeAdapter(_Batch | _Invalidate | _Sync)
+_signals = TypeAdapter(_Batch | _Invalidate)
 type _Queue = asyncio.Queue[SSEMessage | None]
 
 
@@ -55,19 +48,9 @@ class PostgresRealtimeGateway(RealtimeGateway):
         self.listener: asyncio.Task[None] | None = None
 
     @override
-    async def publish(self, message: SSEMessage, user_id: UserId | None = None) -> None:
-        if user_id is not None:
-            msg = "Private notifications must be staged in a delivery batch"
-            raise ValueError(msg)
+    async def invalidate(self, event: Invalidation) -> None:
         try:
-            if message.event_name == SSEEventName.SYNC_RUN_UPDATED:
-                signal = _Sync(
-                    event=SSEEventName.SYNC_RUN_UPDATED,
-                    source=SyncSource(message.data["source"]),
-                    status=SyncRunStatus(message.data["status"]),
-                )
-            else:
-                signal = _Invalidate.model_validate({"event": message.event_name})
+            signal = _Invalidate(event=event)
             async with self.pool.begin() as session:
                 await session.execute(
                     select(func.pg_notify("fanfan_live", signal.model_dump_json()))
@@ -135,9 +118,7 @@ class PostgresRealtimeGateway(RealtimeGateway):
                         ),
                     )
             return
-        message = SSEMessage(
-            signal.event, signal.model_dump(mode="json", exclude={"event"})
-        )
+        message = SSEMessage(signal.event)
         for clients in self.clients.values():
             self._emit(clients, message)
 

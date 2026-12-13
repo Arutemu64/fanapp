@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ClipboardCopy from '@lucide/svelte/icons/clipboard-copy';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+	import { v7 as uuidv7 } from 'uuid';
 
 	import type { UserRole } from '#lib/api/generated/index.js';
 
@@ -21,7 +22,6 @@
 	import { getToastService } from '#lib/services/toasts.svelte.js';
 	import { offlineWriteGate } from '#lib/utils/offlineAction.js';
 	import { getRoleLabel } from '#lib/utils/users.js';
-	import { uuidv7 } from '#lib/utils/uuidv7.js';
 
 	const toastService = getToastService();
 	const queryClient = useQueryClient();

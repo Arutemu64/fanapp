@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-	import { onDestroy, onMount } from 'svelte';
+	import { onMount } from 'svelte';
 
 	import { getApiErrorCode, gotNoApiAnswer } from '#lib/api/errors.js';
 	import {
@@ -17,8 +17,8 @@
 	import Username from '#lib/components/Username.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { isReachable } from '#lib/services/reachability.js';
+	import { useSearchInput } from '#lib/services/searchInput.svelte.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
-	import { createDebounce } from '#lib/utils/debounce.js';
 	import { parseQuestCode } from '#lib/utils/questCode.js';
 
 	import type { AwardTarget } from '../awardTarget.js';
@@ -34,15 +34,18 @@
 	const queryClient = useQueryClient();
 
 	const QUEST_FORMATS = ['QRCode'] as const;
-	const SEARCH_DEBOUNCE_MS = 300;
 
 	let scanButton = $state<HTMLButtonElement | null>(null);
 	let scannerOpen = $state(false);
 	let lookingUp = $state(false);
-	let searchValue = $state('');
+
 	let searchTerm = $state('');
-	const searchWrite = createDebounce(SEARCH_DEBOUNCE_MS);
-	onDestroy(searchWrite.cancel);
+	const searchInput = useSearchInput(
+		() => searchTerm,
+		(value) => {
+			searchTerm = value.trim();
+		}
+	);
 
 	const searchQuery = createQuery(() => ({
 		...findQuestPlayersOptions({ query: { q: searchTerm } }),
@@ -68,10 +71,6 @@
 			scanButton?.focus();
 		}
 	});
-
-	function handleSearchInput() {
-		searchWrite.schedule(() => (searchTerm = searchValue.trim()));
-	}
 
 	function handleDetect(text: string) {
 		void handleScanned(text);
@@ -132,13 +131,13 @@
 		<Input
 			id="quest-player-search"
 			type="search"
-			bind:value={searchValue}
+			bind:value={searchInput.value}
 			placeholder={m.quest_tool_search_placeholder()}
 			autocomplete="off"
 			autocapitalize="off"
 			spellcheck={false}
 			enterkeyhint="search"
-			oninput={handleSearchInput}
+			oninput={searchInput.input}
 		/>
 	</Field.Field>
 

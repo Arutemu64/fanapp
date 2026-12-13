@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 
 class SSEEventName(StrEnum):
@@ -18,6 +18,13 @@ class SSEEventName(StrEnum):
     NOTIFICATION_CREATED = "notification_created"
     SYNC_RUN_UPDATED = "sync_run_updated"
     CONFIG_UPDATED = "config_updated"
+
+
+type Invalidation = Literal[
+    SSEEventName.SCHEDULE_UPDATED,
+    SSEEventName.CONFIG_UPDATED,
+    SSEEventName.SYNC_RUN_UPDATED,
+]
 
 
 @dataclass(slots=True, frozen=True)

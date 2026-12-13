@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { createInfiniteQuery, keepPreviousData } from '@tanstack/svelte-query';
-	import { onDestroy } from 'svelte';
 
 	import type { ListTicketsData } from '#lib/api/generated/index.js';
 
@@ -14,7 +13,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { reachability } from '#lib/services/reachability.js';
-	import { createDebounce } from '#lib/utils/debounce.js';
+	import { useSearchInput } from '#lib/services/searchInput.svelte.js';
 	import { queryView } from '#lib/utils/queryView.js';
 	import { getRoleLabel } from '#lib/utils/users.js';
 
@@ -28,7 +27,6 @@
 
 	const TICKETS_PAGE_SIZE = 20;
 
-	let searchValue = $state('');
 	let search = $state('');
 
 	const ticketsQuery = createInfiniteQuery(() => {
@@ -54,29 +52,23 @@
 		})
 	);
 
-	const searchWrite = createDebounce(300);
-	onDestroy(searchWrite.cancel);
-
-	function onSearchInput() {
-		searchWrite.schedule(() => (search = searchValue.trim()));
-	}
-
-	function clearSearch() {
-		searchWrite.cancel();
-		searchValue = '';
-		search = '';
-	}
+	const searchInput = useSearchInput(
+		() => search,
+		(value) => {
+			search = value.trim();
+		}
+	);
 
 	let listElement = $state<HTMLElement | null>(null);
 </script>
 
 <div class="flex flex-col gap-3">
 	<SearchInput
-		bind:value={searchValue}
+		bind:value={searchInput.value}
 		label={m.tickets_search_label()}
 		placeholder={m.tickets_search_placeholder()}
-		oninput={onSearchInput}
-		onclear={clearSearch}
+		oninput={searchInput.input}
+		onclear={searchInput.clear}
 	/>
 
 	<p class="min-h-4 text-xs text-muted-foreground" aria-live="polite" role="status">
