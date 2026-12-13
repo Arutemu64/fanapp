@@ -257,8 +257,7 @@ overdue deliveries every minute. See [ADR-0053](adr/0053-transactional-postgres-
 ## Realtime (SSE)
 
 One dedicated PostgreSQL listener per API process receives `fanfan_live` signals.
-`adapters/db/realtime.py` accepts only typed invalidations, sync source/status
-pairs and notification batch IDs. The server reads private content and recipient
+`adapters/db/realtime.py` accepts only typed invalidations and notification batch IDs. The server reads private content and recipient
 IDs from PostgreSQL. Never put a body, credentials or user ID in a signal.
 A missed update is recoverable from the regular API.
 

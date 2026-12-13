@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from fanfan.adapters.db.gateways.sync_runs import SyncRunGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.adapters.db.worker_lock import WorkerLock
-from fanfan.application.dto.realtime import SSEEventName, SSEMessage
+from fanfan.application.dto.realtime import SSEEventName
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
 from fanfan.core.exceptions.sync import SyncAlreadyRunning
 from fanfan.core.models.sync_run import SyncRun
@@ -137,9 +137,7 @@ class SyncRunTracker:
                 )
 
         run.mark_running(datetime.now(UTC))
-        await self.sync_run_gateway.save(run)
-        await self.uow.commit()
-        await self._publish(run)
+        await self._persist(run)
         return run
 
     async def finish(self, run: SyncRun, result: str) -> None:
@@ -164,12 +162,4 @@ class SyncRunTracker:
     async def _persist(self, run: SyncRun) -> None:
         await self.sync_run_gateway.save(run)
         await self.uow.commit()
-        await self._publish(run)
-
-    async def _publish(self, run: SyncRun) -> None:
-        await self.realtime.publish(
-            SSEMessage(
-                event_name=SSEEventName.SYNC_RUN_UPDATED,
-                data={"source": run.source.value, "status": run.status.value},
-            )
-        )
+        await self.realtime.invalidate(SSEEventName.SYNC_RUN_UPDATED)

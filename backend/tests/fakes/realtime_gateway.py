@@ -2,7 +2,7 @@ from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from typing import override
 
-from fanfan.application.dto.realtime import SSEMessage
+from fanfan.application.dto.realtime import Invalidation, SSEMessage
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
 from fanfan.core.vo.user import UserId
 
@@ -18,8 +18,8 @@ class FakeRealtimeGateway(RealtimeGateway):
         self.published: list[tuple[UserId | None, SSEMessage]] = []
 
     @override
-    async def publish(self, message: SSEMessage, user_id: UserId | None = None) -> None:
-        self.published.append((user_id, message))
+    async def invalidate(self, event: Invalidation) -> None:
+        self.published.append((None, SSEMessage(event)))
 
     @override
     @asynccontextmanager

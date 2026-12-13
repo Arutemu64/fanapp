@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+	import { v7 as uuidv7 } from 'uuid';
 
 	import type { UserRole } from '#lib/api/generated/index.js';
 
@@ -19,7 +20,6 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
 	import { offlineWriteGate } from '#lib/utils/offlineAction.js';
-	import { uuidv7 } from '#lib/utils/uuidv7.js';
 
 	import BroadcastHistory from './components/BroadcastHistory.svelte';
 

@@ -54,9 +54,6 @@ import type {
 	CreateTicketBatchData,
 	CreateTicketBatchErrors,
 	CreateTicketBatchResponses,
-	DebugData,
-	DebugErrors,
-	DebugResponses,
 	DeletePushSubscriptionData,
 	DeletePushSubscriptionErrors,
 	DeletePushSubscriptionResponses,
@@ -274,17 +271,6 @@ export type Options<
 	 */
 	meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
-
-/**
- * Debug
- */
-export const debug = <ThrowOnError extends boolean = false>(
-	options?: Options<DebugData, ThrowOnError>
-): RequestResult<DebugResponses, DebugErrors, ThrowOnError> =>
-	(options?.client ?? client).get<DebugResponses, DebugErrors, ThrowOnError>({
-		url: '/debug',
-		...options
-	});
 
 /**
  * Health Check

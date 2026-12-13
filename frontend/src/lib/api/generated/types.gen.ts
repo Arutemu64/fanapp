@@ -259,26 +259,6 @@ export type CurrentUserDto = {
 };
 
 /**
- * DebugOutput
- */
-export type DebugOutput = {
-	/**
-	 * Url
-	 */
-	url: string;
-	/**
-	 * Scheme
-	 */
-	scheme: string;
-	/**
-	 * Headers
-	 */
-	headers: {
-		[key: string]: string;
-	};
-};
-
-/**
  * DeletePushSubscriptionInput
  */
 export type DeletePushSubscriptionInput = {
@@ -2069,31 +2049,6 @@ export type SseEventName =
 	| 'notification_created'
 	| 'sync_run_updated'
 	| 'config_updated';
-
-export type DebugData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/debug';
-};
-
-export type DebugErrors = {
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type DebugError = DebugErrors[keyof DebugErrors];
-
-export type DebugResponses = {
-	/**
-	 * Successful Response
-	 */
-	200: DebugOutput;
-};
-
-export type DebugResponse = DebugResponses[keyof DebugResponses];
 
 export type HealthCheckData = {
 	body?: never;

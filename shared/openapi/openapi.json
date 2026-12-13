@@ -10,37 +10,6 @@
     "version": "2.1.0"
   },
   "paths": {
-    "/debug": {
-      "get": {
-        "tags": [
-          "Debug"
-        ],
-        "summary": "Debug",
-        "operationId": "debug",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DebugOutput"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/debug/health": {
       "get": {
         "tags": [
@@ -6742,32 +6711,6 @@
           "social_identities"
         ],
         "title": "CurrentUserDTO"
-      },
-      "DebugOutput": {
-        "properties": {
-          "url": {
-            "type": "string",
-            "title": "Url"
-          },
-          "scheme": {
-            "type": "string",
-            "title": "Scheme"
-          },
-          "headers": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Headers"
-          }
-        },
-        "type": "object",
-        "required": [
-          "url",
-          "scheme",
-          "headers"
-        ],
-        "title": "DebugOutput"
       },
       "DeletePushSubscriptionInput": {
         "properties": {

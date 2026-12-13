@@ -98,12 +98,14 @@ async def test_worker_and_private_realtime(
         uow.enqueue(command)
         await uow.commit()
         await app.run_worker_async(wait=False, install_signal_handlers=False)
-        await gateway.publish(SSEMessage(SSEEventName.CONFIG_UPDATED))
+        await gateway.invalidate(SSEEventName.CONFIG_UPDATED)
         message = await anext(private)
         assert message.event_name == SSEEventName.NOTIFICATION_CREATED
         assert message.data["id"] == str(command.notification.id)
         assert message.data["body"] == "private"
         assert (await anext(public)).event_name == SSEEventName.CONFIG_UPDATED
+        await gateway.invalidate(SSEEventName.SYNC_RUN_UPDATED)
+        assert await anext(public) == SSEMessage(SSEEventName.SYNC_RUN_UPDATED)
         assert sorted(await uow.session.scalars(select(DeliveryORM.status))) == [
             "accepted",
             "skipped",
@@ -294,7 +296,7 @@ async def test_overflow_closes_only_the_slow_stream(
         gateway.subscribe() as fast,
     ):
         for _ in range(65):
-            await gateway.publish(signal)
+            await gateway.invalidate(SSEEventName.SCHEDULE_UPDATED)
             assert await anext(fast) == signal
         assert await anext(slow, None) is None
 
@@ -317,14 +319,14 @@ async def test_old_stream_cleanup_preserves_a_reconnected_stream(
         async with gateway.subscribe(visitor.id) as other:
             # Overflow both queues before either stream cleans up.
             for _ in range(65):
-                await gateway.publish(signal)
+                await gateway.invalidate(SSEEventName.SCHEDULE_UPDATED)
                 assert await anext(observer) == signal
             assert await anext(other, None) is None
             assert await anext(old, None) is None
 
         async with gateway.subscribe(visitor.id) as replacement:
             await delayed_cleanup.aclose()
-            await gateway.publish(signal)
+            await gateway.invalidate(SSEEventName.SCHEDULE_UPDATED)
             assert await anext(observer) == signal
             async with asyncio.timeout(2):
                 assert await anext(replacement) == signal

@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { afterNavigate, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import BellRing from '@lucide/svelte/icons/bell-ring';
 	import X from '@lucide/svelte/icons/x';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { onDestroy, tick, untrack } from 'svelte';
+	import { tick } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 
 	import type {
@@ -31,7 +31,7 @@
 	import { trackEvent } from '#lib/services/analytics.js';
 	import { currentUserOptions } from '#lib/services/identity.js';
 	import { reachability } from '#lib/services/reachability.js';
-	import { createDebounce } from '#lib/utils/debounce.js';
+	import { useSearchInput } from '#lib/services/searchInput.svelte.js';
 	import { queryView } from '#lib/utils/queryView.js';
 	import {
 		blockTitleByEventId,
@@ -56,8 +56,6 @@
 		filterScheduleGroups,
 		type ScheduleBlockGroup
 	} from './scheduleGrouping';
-
-	const SEARCH_WRITE_DELAY_MS = 300;
 
 	let showNotificationsDialog = $state(false);
 
@@ -92,7 +90,12 @@
 	let filters = $derived(parseScheduleFilters(page.url.searchParams));
 	let showOnlySubscribed = $derived(filters.onlySubscribed);
 
-	let searchQuery = $state(untrack(() => filters.search));
+	const searchInput = useSearchInput(
+		() => filters.search,
+		(search) => {
+			void applyFilters({ ...filters, search });
+		}
+	);
 
 	// Counts turning a filter on, not each pause in typing.
 	function trackFilterChange(next: ScheduleFilters) {
@@ -110,30 +113,14 @@
 		});
 	}
 
-	const searchWrite = createDebounce(SEARCH_WRITE_DELAY_MS);
-	onDestroy(searchWrite.cancel);
-
-	function writeSearchSoon() {
-		searchWrite.schedule(() => {
-			void applyFilters({ ...filters, search: searchQuery });
-		});
-	}
-
-	afterNavigate(() => {
-		if (searchWrite.pending) return;
-		if (filters.search !== searchQuery.trim()) {
-			searchQuery = filters.search;
-		}
-	});
-
 	function getScope() {
 		return showOnlySubscribed ? 'subscribed' : 'all';
 	}
 
 	function setScope(value: string) {
 		if (value === '') return;
-		searchWrite.cancel();
-		void applyFilters({ search: searchQuery, onlySubscribed: value === 'subscribed' });
+		searchInput.cancel();
+		void applyFilters({ search: searchInput.value, onlySubscribed: value === 'subscribed' });
 	}
 
 	let currentEvent = $derived(schedule.find((event) => event.is_current) ?? null);
@@ -150,7 +137,7 @@
 
 	let filtered: ScheduleEventWithSubscription[] = $derived(
 		searchIndex
-			.filter(searchQuery)
+			.filter(searchInput.value)
 			.filter((event) => !showOnlySubscribed || event.user_subscription !== null)
 	);
 
@@ -167,11 +154,11 @@
 			: m.results_shown_of({ count: filtered.length, total: schedule.length })
 	);
 
-	let hasActiveFilters = $derived(showOnlySubscribed || searchQuery.trim().length > 0);
+	let hasActiveFilters = $derived(showOnlySubscribed || searchInput.value.trim().length > 0);
 
 	function resetFilters() {
-		searchWrite.cancel();
-		searchQuery = '';
+		searchInput.cancel();
+		searchInput.value = '';
 		return applyFilters({ search: '', onlySubscribed: false });
 	}
 
@@ -222,12 +209,12 @@
 
 			<div class="flex flex-col gap-3">
 				<SearchInput
-					bind:value={searchQuery}
+					bind:value={searchInput.value}
 					name="schedule_search"
 					label={m.schedule_search_label()}
 					placeholder={m.schedule_search_placeholder()}
-					oninput={writeSearchSoon}
-					onclear={writeSearchSoon}
+					oninput={searchInput.input}
+					onclear={searchInput.clear}
 				/>
 
 				<div class="flex items-center justify-between gap-3">

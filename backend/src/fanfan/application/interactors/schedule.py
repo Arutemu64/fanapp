@@ -9,7 +9,7 @@ from fanfan.adapters.db.gateways.app_settings import AppSettingsGateway
 from fanfan.adapters.db.gateways.schedule_entries import ScheduleEntryGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.input import InputModel
-from fanfan.application.dto.realtime import SSEEventName, SSEMessage
+from fanfan.application.dto.realtime import SSEEventName
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
 from fanfan.application.services.current_user import CurrentUserProvider
 from fanfan.application.services.permissions import PermissionService
@@ -55,7 +55,7 @@ class PublishScheduleUpdated:
         self.realtime = realtime
 
     async def __call__(self) -> None:
-        await self.realtime.publish(SSEMessage(SSEEventName.SCHEDULE_UPDATED))
+        await self.realtime.invalidate(SSEEventName.SCHEDULE_UPDATED)
 
 
 ORDER_INIT = 100.0
@@ -276,4 +276,4 @@ class UpdateScheduleSettings:
         )
 
         if changeover_changed:
-            await self.realtime.publish(SSEMessage(SSEEventName.CONFIG_UPDATED))
+            await self.realtime.invalidate(SSEEventName.CONFIG_UPDATED)

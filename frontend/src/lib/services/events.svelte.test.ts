@@ -18,9 +18,11 @@ vi.mock(import('./reachability'), async (importOriginal) => ({
 }));
 
 class FakeEventSource extends EventTarget {
+	static readonly CONNECTING = 0;
 	static instances: FakeEventSource[] = [];
 	onopen: (() => void) | null = null;
 	onerror: (() => void) | null = null;
+	readyState = 2;
 	closed = false;
 
 	constructor(
@@ -179,15 +181,15 @@ describe('EventsClient', () => {
 		const events = start();
 		const handler = vi.fn();
 		const removedHandler = vi.fn();
-		const payload = { source: 'cosplay', status: 'completed' };
+		const payload = {};
 		events.on('sync_run_updated', handler);
 		events.on('sync_run_updated', handler);
 		events.on('sync_run_updated', removedHandler);
 		const source = currentSource();
 		source.establish();
 		source.emit('sync_run_updated', payload);
-		expect(handler).toHaveBeenCalledExactlyOnceWith(payload);
-		expect(removedHandler).toHaveBeenCalledExactlyOnceWith(payload);
+		expect(handler).toHaveBeenCalledExactlyOnceWith(undefined);
+		expect(removedHandler).toHaveBeenCalledExactlyOnceWith(undefined);
 
 		events.off('sync_run_updated', removedHandler);
 		source.onerror?.();
@@ -201,6 +203,32 @@ describe('EventsClient', () => {
 		events.off('sync_run_updated', handler);
 		replacement.emit('sync_run_updated', payload);
 		expect(handler).toHaveBeenCalledTimes(2);
+	});
+
+	it('lets the browser reconnect and catches up once after the new handshake', () => {
+		const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+		start();
+		const source = currentSource();
+		source.establish();
+		source.readyState = 0;
+		source.onerror?.();
+		vi.advanceTimersByTime(3000);
+		expect(source.closed).toBe(false);
+		expect(FakeEventSource.instances).toHaveLength(1);
+		source.establish();
+		source.handshake();
+		expect(invalidate).toHaveBeenCalledOnce();
+	});
+
+	it('replaces a stalled native reconnect', () => {
+		start();
+		const source = currentSource();
+		source.establish();
+		source.readyState = 0;
+		source.onerror?.();
+		vi.advanceTimersByTime(15500);
+		expect(source.closed).toBe(true);
+		expect(FakeEventSource.instances).toHaveLength(2);
 	});
 
 	it('closes a dial that never opens and retries after a jittered delay', () => {

@@ -6,11 +6,6 @@ interface EventsHandshakePayload {
 	connection_id: string;
 }
 
-interface SyncRunUpdatedPayload {
-	source: string;
-	status: string;
-}
-
 // Match the OpenAPI event names in both directions.
 type EventPayloads<
 	T extends Record<SseEventName, unknown> & Record<Exclude<keyof T, SseEventName>, never>
@@ -20,7 +15,7 @@ type SSEEventMap = EventPayloads<{
 	connection_established: EventsHandshakePayload;
 	schedule_updated: undefined;
 	notification_created: NotificationDto;
-	sync_run_updated: SyncRunUpdatedPayload;
+	sync_run_updated: undefined;
 	config_updated: undefined;
 	ping: undefined;
 }>;
@@ -83,13 +78,6 @@ function readHandshake(value: unknown): EventsHandshakePayload | typeof INVALID_
 	return { server_time, authenticated, connection_id };
 }
 
-function readSyncRun(value: unknown): SyncRunUpdatedPayload | typeof INVALID_PAYLOAD {
-	if (!isRecord(value)) return INVALID_PAYLOAD;
-	const { source, status } = value;
-	if (typeof source !== 'string' || typeof status !== 'string') return INVALID_PAYLOAD;
-	return { source, status };
-}
-
 function readSignal(value: unknown): undefined | typeof INVALID_PAYLOAD {
 	if (value === undefined || isRecord(value)) return undefined;
 	return INVALID_PAYLOAD;
@@ -101,7 +89,7 @@ const PAYLOAD_READERS: {
 	connection_established: readHandshake,
 	schedule_updated: readSignal,
 	notification_created: readNotification,
-	sync_run_updated: readSyncRun,
+	sync_run_updated: readSignal,
 	config_updated: readSignal,
 	ping: readSignal
 };

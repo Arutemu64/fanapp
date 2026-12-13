@@ -2,6 +2,7 @@
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { tick } from 'svelte';
+	import { v7 as uuidv7 } from 'uuid';
 
 	import { getApiErrorCode, getApiErrorDetail, getApiFieldError } from '#lib/api/errors.js';
 	import { listQuestAwardsQueryKey } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
@@ -16,7 +17,6 @@
 	import Username from '#lib/components/Username.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
-	import { uuidv7 } from '#lib/utils/uuidv7.js';
 
 	import { type AwardTarget, isUnverified } from '../awardTarget.js';
 

@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { beforeNavigate, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { createInfiniteQuery, keepPreviousData } from '@tanstack/svelte-query';
-	import { onDestroy, untrack } from 'svelte';
 
 	import type { ListUsersData } from '#lib/api/generated/index.js';
 
@@ -19,7 +18,7 @@
 	import { USER_ROLES, USERS_PAGE_SIZE } from '#lib/constants/users.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { reachability } from '#lib/services/reachability.js';
-	import { createDebounce } from '#lib/utils/debounce.js';
+	import { useSearchInput } from '#lib/services/searchInput.svelte.js';
 	import { queryView } from '#lib/utils/queryView.js';
 	import { getRoleLabel } from '#lib/utils/users.js';
 
@@ -32,7 +31,12 @@
 		filters.search !== '' || filters.role !== null || filters.hasTicket !== null
 	);
 
-	let searchValue = $state(untrack(() => filters.search));
+	const searchInput = useSearchInput(
+		() => filters.search,
+		(search) => {
+			applyFilters({ ...filters, search });
+		}
+	);
 
 	const usersQuery = createInfiniteQuery(() => {
 		const query: NonNullable<ListUsersData['query']> = { limit: USERS_PAGE_SIZE };
@@ -65,25 +69,9 @@
 		});
 	}
 
-	const searchWrite = createDebounce(300);
-	onDestroy(searchWrite.cancel);
-	beforeNavigate(({ to }) => {
-		if (to?.route.id !== page.route.id) searchWrite.cancel();
-	});
-
-	function onSearchInput(value: string) {
-		searchWrite.schedule(() => applyFilters({ ...filters, search: value }));
-	}
-
-	function clearSearch() {
-		searchWrite.cancel();
-		searchValue = '';
-		applyFilters({ ...filters, search: '' });
-	}
-
 	function resetFilters() {
-		searchWrite.cancel();
-		searchValue = '';
+		searchInput.cancel();
+		searchInput.value = '';
 		applyFilters({ search: '', role: null, hasTicket: null });
 	}
 
@@ -128,11 +116,11 @@
 
 	<div class="flex flex-col gap-3">
 		<SearchInput
-			bind:value={searchValue}
+			bind:value={searchInput.value}
 			label={m.users_search_label()}
 			placeholder={m.users_search_placeholder()}
-			oninput={() => onSearchInput(searchValue)}
-			onclear={clearSearch}
+			oninput={searchInput.input}
+			onclear={searchInput.clear}
 		/>
 
 		<div class="grid grid-cols-2 gap-2">
