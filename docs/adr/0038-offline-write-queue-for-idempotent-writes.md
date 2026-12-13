@@ -31,12 +31,12 @@ the first attempt may land and lose its answer.
 We will queue four writes, using TanStack Query's paused mutations, and keep
 every other write online-only.
 
-| Write       | Why a resend is safe                                                                                                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Quest award | client-generated `award_id` ([ADR-0034](0034-client-generated-ids-for-unkeyed-creates.md)): a replay returns the original award |
-| Subscribe   | one subscription per user and act: `SUBSCRIPTION_ALREADY_EXISTS` on a replay counts as done                                     |
-| Unsubscribe | one target: `SUBSCRIPTION_NOT_FOUND` on a replay counts as done                                                                 |
-| Feedback    | not idempotent; a duplicate message is cheap for its reader                                                                     |
+| Write       | Why a resend is safe                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Quest award | client-generated `award_id` ([ADR-0034](0034-client-generated-ids-for-unkeyed-creates.md)): a replay returns the original award      |
+| Subscribe   | one subscription per user and act: `SUBSCRIPTION_ALREADY_EXISTS` on a replay counts as done                                          |
+| Unsubscribe | one target: `SUBSCRIPTION_NOT_FOUND` on a replay counts as done                                                                      |
+| Feedback    | client-generated `feedback_id` ([ADR-0034](0034-client-generated-ids-for-unkeyed-creates.md)) ties the replay to the author and text |
 
 - **Defaults per mutation key** (`registerQueuedWrites`, `#lib/api/writeQueue.ts`),
   set before the persisted cache is restored: `networkMode: 'online'`, `retry`
@@ -44,8 +44,8 @@ every other write online-only.
   A write restored after a restart carries only its key and variables, so it
   needs these defaults
   ([TanStack, persisting offline mutations](https://tanstack.com/query/latest/docs/framework/react/guides/mutations)).
-- **Persisted with the queries.** Paused queued writes are dehydrated into the
-  same IndexedDB entry; the root layout calls `resumePausedMutations()` after
+- **Persisted with the queries.** Pending writes, including attempts in flight, share the
+  IndexedDB entry. Restore interrupted attempts as paused. The root layout calls `resumePausedMutations()` after
   the restore.
 - **Hand-off.** When a write pauses, the screen says it will go out later and
   detaches (`handOffWhenQueued`); one watcher in the root layout reports the
@@ -64,10 +64,10 @@ every other write online-only.
 - A queued write can fail long after it was made (an invalid player ID, a quest
   switched off). The failure is a toast that names the action, with no form
   left to fix it in.
-- Feedback can arrive twice when a response is lost. Making it idempotent would
-  need a client ID on `SubmitFeedbackInput`; not worth it for a duplicate message.
-- A write in flight when the app is killed is not saved (only paused ones are),
-  and a write logged out of while offline is dropped.
+- The server still accepts older feedback requests without an ID. Only requests
+  with a stable ID can be deduplicated.
+- Keep a write through retries until success, a permanent rejection or logout.
+  An interrupted attempt can reach the server again after a restart.
 - A write survives a deploy, since the cache's buster is bumped by hand only on
   a breaking change to saved data (docs/offline.md "Cache buster"). A bump
   discards waiting writes with the rest of the cache, which is also what keeps a

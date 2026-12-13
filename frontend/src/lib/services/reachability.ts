@@ -55,7 +55,11 @@ async function pingHealth(): Promise<boolean> {
 			cache: 'no-store',
 			signal: timeoutSignal(PROBE_TIMEOUT_MS)
 		});
-		return !isBackendUnreachableStatus(response.status);
+		if (!response.ok) return false;
+		const body: unknown = await response.json();
+		return (
+			typeof body === 'object' && body !== null && 'status' in body && body.status === 'healthy'
+		);
 	} catch {
 		return false;
 	}

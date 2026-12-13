@@ -4463,6 +4463,16 @@
               }
             }
           },
+          "409": {
+            "description": "The feedback ID belongs to another submission.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Unexpected error.",
             "content": {
@@ -8014,6 +8024,7 @@
               "EMAIL_CODE_REQUEST_TOO_FAST",
               "EMAIL_DELIVERY_FAILED",
               "EVENT_NOT_FOUND",
+              "FEEDBACK_ALREADY_EXISTS",
               "HTTP_ERROR",
               "INCORRECT_PASSWORD",
               "INTERNAL_ERROR",
@@ -8750,6 +8761,12 @@
       },
       "SubmitFeedbackInput": {
         "properties": {
+          "feedback_id": {
+            "type": "string",
+            "format": "uuid7",
+            "title": "Feedback Id",
+            "description": "Reuse this UUIDv7 for all attempts to send one message."
+          },
           "text": {
             "type": "string",
             "maxLength": 2000,

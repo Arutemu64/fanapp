@@ -2,11 +2,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
+from fanfan.adapters.db.constraints import translate_integrity_error
 from fanfan.adapters.db.models import FeedbackORM
 from fanfan.adapters.db.pagination import rows_after
 from fanfan.adapters.db.user_ref import parse_user_ref
 from fanfan.application.dto.feedback import FeedbackDTO
 from fanfan.application.dto.page import CursorPagination
+from fanfan.core.exceptions.feedback import FeedbackAlreadyExists
 from fanfan.core.vo.ids import FeedbackId
 from fanfan.core.vo.user import UserId
 
@@ -25,8 +27,24 @@ class FeedbackGateway:
         self.session = session
 
     async def add(self, *, feedback_id: FeedbackId, user_id: UserId, text: str) -> None:
-        self.session.add(FeedbackORM(id=feedback_id, user_id=user_id, text=text))
-        await self.session.flush()
+        # Roll back only the insert so a duplicate can be checked in this transaction.
+        try:
+            async with self.session.begin_nested():
+                with translate_integrity_error({"pk_feedback": FeedbackAlreadyExists}):
+                    self.session.add(
+                        FeedbackORM(id=feedback_id, user_id=user_id, text=text)
+                    )
+                    await self.session.flush()
+        except FeedbackAlreadyExists:
+            replay = await self.session.scalar(
+                select(FeedbackORM.id).where(
+                    FeedbackORM.id == feedback_id,
+                    FeedbackORM.user_id == user_id,
+                    FeedbackORM.text == text,
+                )
+            )
+            if replay is None:
+                raise
 
     async def read_list_feedback(
         self, pagination: CursorPagination

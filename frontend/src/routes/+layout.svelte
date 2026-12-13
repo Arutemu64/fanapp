@@ -45,7 +45,10 @@
 	let { children, data }: LayoutProps = $props();
 
 	// svelte-ignore state_referenced_locally
-	const { queryClient } = data;
+	const { queryClient, flushCache } = data;
+	function flushWhenHidden() {
+		if (document.visibilityState === 'hidden') flushCache();
+	}
 
 	const eventsClient = setEventsClient(queryClient);
 	const session = setSession({
@@ -191,7 +194,7 @@
 	});
 </script>
 
-<svelte:document ontouchstart={() => {}} />
+<svelte:document onvisibilitychange={flushWhenHidden} ontouchstart={() => {}} />
 
 <svelte:head>
 	<title>{m.app_name()}</title>

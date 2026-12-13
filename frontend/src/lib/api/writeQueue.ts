@@ -1,4 +1,10 @@
-import type { Mutation, QueryClient } from '@tanstack/svelte-query';
+import {
+	CancelledError,
+	hashKey,
+	type Mutation,
+	type MutationFunction,
+	type QueryClient
+} from '@tanstack/svelte-query';
 
 import { getApiErrorCode, gotNoApiAnswer } from '#lib/api/errors.js';
 import {
@@ -15,6 +21,7 @@ import {
 	type Options
 } from '#lib/api/generated/index.js';
 import { trackEvent } from '#lib/services/analytics.js';
+import { currentUserOptions, isLogoutPending } from '#lib/services/identity.js';
 
 export const QUEUED_WRITES = {
 	subscribe: ['createSubscription'],
@@ -32,6 +39,29 @@ const KIND_BY_KEY = new Map<string, QueuedWriteKind>(
 export function queuedWriteKind(mutation: Mutation): QueuedWriteKind | null {
 	const [key] = mutation.options.mutationKey ?? [];
 	return typeof key === 'string' ? (KIND_BY_KEY.get(key) ?? null) : null;
+}
+
+function owner(client: QueryClient) {
+	return client.getQueryData(currentUserOptions().queryKey)?.id;
+}
+
+// Removing a TanStack mutation does not cancel a retry already sleeping in backoff.
+function guarded<TData, TVariables extends object>(
+	send: MutationFunction<TData, TVariables> | undefined
+): MutationFunction<TData, TVariables> {
+	return (variables, context) => {
+		const { client, mutationKey } = context;
+		const userId = owner(client);
+		const pending = client.getMutationCache().find({
+			mutationKey,
+			status: 'pending',
+			predicate: (mutation) => mutation.state.variables === variables
+		});
+		if (!send || !pending || !userId || isLogoutPending()) {
+			throw new CancelledError({ silent: true });
+		}
+		return send({ ...variables, headers: { 'X-Expected-User-Id': userId } }, context);
+	};
 }
 
 async function subscribe(variables: Options<CreateSubscriptionData>) {
@@ -60,7 +90,7 @@ function subscriptionScope(eventId: string) {
 export function queuedSubscribeOptions(eventId: string) {
 	return {
 		mutationKey: QUEUED_WRITES.subscribe,
-		mutationFn: subscribe,
+		mutationFn: guarded(subscribe),
 		scope: subscriptionScope(eventId)
 	};
 }
@@ -68,20 +98,34 @@ export function queuedSubscribeOptions(eventId: string) {
 export function queuedUnsubscribeOptions(eventId: string) {
 	return {
 		mutationKey: QUEUED_WRITES.unsubscribe,
-		mutationFn: unsubscribe,
+		mutationFn: guarded(unsubscribe),
 		scope: subscriptionScope(eventId)
 	};
 }
 
 export function queuedAwardOptions() {
-	return { ...awardQuestPointsMutation(), mutationKey: QUEUED_WRITES.award };
+	return {
+		mutationFn: guarded(awardQuestPointsMutation().mutationFn),
+		mutationKey: QUEUED_WRITES.award
+	};
 }
 
 export function queuedFeedbackOptions() {
-	return { ...submitFeedbackMutation(), mutationKey: QUEUED_WRITES.feedback };
+	return {
+		mutationFn: guarded(submitFeedbackMutation().mutationFn),
+		mutationKey: QUEUED_WRITES.feedback
+	};
 }
 
 export function registerQueuedWrites(queryClient: QueryClient): void {
+	const identityHash = hashKey(currentUserOptions().queryKey);
+	let previousOwner = owner(queryClient);
+	queryClient.getQueryCache().subscribe(({ query }) => {
+		if (query.queryHash !== identityHash) return;
+		const nextOwner = owner(queryClient);
+		if (previousOwner && previousOwner !== nextOwner) dropQueuedWrites(queryClient);
+		previousOwner = nextOwner;
+	});
 	const queued = {
 		networkMode: 'online',
 		retry: (_failureCount: number, error: unknown) => gotNoApiAnswer(error)
@@ -92,7 +136,7 @@ export function registerQueuedWrites(queryClient: QueryClient): void {
 	// Defaults also run for writes replayed after a reload, so the events are tracked here.
 	queryClient.setMutationDefaults(QUEUED_WRITES.subscribe, {
 		...queued,
-		mutationFn: subscribe,
+		mutationFn: guarded(subscribe),
 		onSuccess: () => {
 			trackEvent('event-subscribe');
 			return refreshSubscriptions();
@@ -100,7 +144,7 @@ export function registerQueuedWrites(queryClient: QueryClient): void {
 	});
 	queryClient.setMutationDefaults(QUEUED_WRITES.unsubscribe, {
 		...queued,
-		mutationFn: unsubscribe,
+		mutationFn: guarded(unsubscribe),
 		onSuccess: () => {
 			trackEvent('event-unsubscribe');
 			return refreshSubscriptions();
@@ -119,7 +163,11 @@ export function registerQueuedWrites(queryClient: QueryClient): void {
 }
 
 export function shouldPersistMutation(mutation: Mutation): boolean {
-	return mutation.state.isPaused && queuedWriteKind(mutation) !== null;
+	return mutation.state.status === 'pending' && queuedWriteKind(mutation) !== null;
+}
+
+export function isWaitingWrite(mutation: Mutation): boolean {
+	return mutation.state.isPaused && shouldPersistMutation(mutation);
 }
 
 export function dropQueuedWrites(queryClient: QueryClient): void {
@@ -156,12 +204,16 @@ export function watchQueuedWrites(
 	const waited = new WeakSet<Mutation>();
 
 	function noteIfWaiting(mutation: Mutation) {
-		if (shouldPersistMutation(mutation)) waited.add(mutation);
+		if (isWaitingWrite(mutation)) waited.add(mutation);
 	}
 
 	for (const mutation of mutationCache.getAll()) noteIfWaiting(mutation);
 
 	return mutationCache.subscribe((event) => {
+		if (event.type === 'removed') {
+			waited.delete(event.mutation as Mutation);
+			return;
+		}
 		if (event.type !== 'added' && event.type !== 'updated') return;
 		const mutation = event.mutation as Mutation;
 		noteIfWaiting(mutation);
