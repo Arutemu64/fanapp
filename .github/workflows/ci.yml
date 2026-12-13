@@ -246,7 +246,11 @@ jobs:
         run: pnpm generate-api:check
 
   frontend-e2e:
-    name: Frontend (e2e)
+    name: Frontend (e2e, ${{ matrix.browser }})
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     container: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true'
@@ -277,16 +281,17 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Type check the e2e suite
+        if: matrix.browser == 'chromium'
         run: pnpm e2e:typecheck
 
       - name: Run E2E tests
-        run: pnpm e2e
+        run: pnpm e2e --project='*-${{ matrix.browser }}'
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: frontend/playwright-report/
           retention-days: 7
 

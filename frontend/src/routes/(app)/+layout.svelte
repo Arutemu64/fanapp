@@ -98,16 +98,22 @@
 		lastScrollTop = top;
 	}
 
+	let enteredBeforeIdentity = false;
 	beforeNavigate((navigation) => {
 		if (navigation.shallow) return;
 		const from = navigation.from?.url.pathname;
 		if (from && TAB_ROOTS.has(from)) {
+			// Resolving /me replaces the initial tab memory even if the public page stayed open.
+			if (enteredBeforeIdentity && userId) {
+				tabMemory.lastSearches[from] = navigation.from?.url.search ?? '';
+			}
 			tabMemory.scrollTops[from] = window.scrollY;
 		}
 	});
 
 	afterNavigate((navigation) => {
 		if (navigation.shallow) return;
+		enteredBeforeIdentity = userQuery.data === undefined;
 		const to = navigation.to?.url.pathname ?? '';
 		if (TAB_ROOTS.has(to)) {
 			tabMemory.lastSearches[to] = navigation.to?.url.search ?? '';

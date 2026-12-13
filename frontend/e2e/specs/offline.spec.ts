@@ -8,8 +8,9 @@ import type {
 import { expect, test } from '../fixtures';
 import { json, problem } from '../mocks/api';
 import { loggedInAs } from '../mocks/personas';
+import { savedCache } from '../support/cache';
 
-test.describe('installed app shell', () => {
+test.describe('installed app shell', { tag: '@webkit' }, () => {
 	test.use({ serviceWorkers: 'allow' });
 
 	test('opens the map from the installed service worker while offline', async ({
@@ -28,7 +29,7 @@ test.describe('installed app shell', () => {
 	});
 });
 
-test.describe('offline', { tag: '@critical' }, () => {
+test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 	test('voting shows the online-only state when the network is down', async ({ page, api }) => {
 		api.use({
 			'GET /voting/status': (route) => route.abort(),
@@ -162,7 +163,7 @@ test.describe('offline', { tag: '@critical' }, () => {
 		expect(ids[3]).not.toBe(ids[2]);
 	});
 
-	test('feedback written offline waits in the queue and goes out on reconnect', async ({
+	test('feedback written offline survives reopening the app and goes out once on reconnect', async ({
 		page,
 		api
 	}) => {
@@ -174,21 +175,11 @@ test.describe('offline', { tag: '@critical' }, () => {
 				return json({ feedback_id: 'feedback-1' }, 201);
 			}
 		});
-		const warmedUp = Promise.all(
-			['/notifications', '/schedule/subscriptions'].map((path) =>
-				page.waitForResponse((response) => new URL(response.url()).pathname.endsWith(path))
-			)
-		);
 		await page.goto('/feedback');
 		const field = page.getByRole('textbox', { name: 'Твоё сообщение' });
 		await expect(field).toBeVisible();
-		await warmedUp;
-
-		api.use({
-			'GET /debug/health': (route) => route.abort(),
-			'POST /feedback': (route) => route.abort()
-		});
-		await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+		await expect.poll(() => savedCache(page)).toContain('listUserNotifications');
+		await api.goOffline(page);
 		await expect(page.getByRole('status').getByText('Нет связи с сервером')).toBeAttached();
 
 		await field.fill('Карта зала очень помогла');
@@ -199,18 +190,16 @@ test.describe('offline', { tag: '@critical' }, () => {
 		});
 		await expect(field).toHaveValue('');
 		await expect(page.getByRole('status').getByText('1 действие ждёт отправки')).toBeAttached();
-		expect(sent).toEqual([]);
+		await expect.poll(() => savedCache(page)).toContain('Карта зала очень помогла');
+		// Stop the old page's recovery probe before restoring the network.
+		await page.goto('about:blank');
+		expect(api.countCalls('POST /feedback')).toBe(0);
 
-		api.use({
-			'GET /debug/health': json({ status: 'healthy' }),
-			'POST /feedback': (route) => {
-				sent.push(route.request().postDataJSON());
-				return json({ feedback_id: 'feedback-1' }, 201);
-			}
-		});
-		await page.getByRole('button', { name: 'Повторить' }).click();
+		api.reconnect();
+		await page.goto('/feedback');
 
 		await expect(page.getByText('Спасибо, сообщение отправлено')).toBeVisible();
+		expect(api.countCalls('POST /feedback')).toBe(1);
 		expect(sent).toEqual([
 			{
 				feedback_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
@@ -306,33 +295,17 @@ test.describe('offline', { tag: '@critical' }, () => {
 		await page.goto('/feedback');
 		const field = page.getByRole('textbox', { name: 'Твоё сообщение' });
 		await expect(field).toBeVisible();
-		api.use({ 'GET /debug/health': (route) => route.abort() });
-		await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+		await expect.poll(() => savedCache(page)).toContain('listUserNotifications');
+		await api.goOffline(page);
 		await expect(page.getByRole('status').getByText('Нет связи с сервером')).toBeAttached();
 		await field.fill('Спасибо');
 		await page.getByRole('button', { name: 'Отправить сообщение' }).click();
 		await expect(page.getByText('Отправим, когда появится связь')).toBeVisible();
 
-		await expect
-			.poll(() =>
-				page.evaluate(
-					() =>
-						new Promise<string>((resolve) => {
-							const open = indexedDB.open('keyval-store');
-							open.onsuccess = () => {
-								const read = open.result
-									.transaction('keyval')
-									.objectStore('keyval')
-									.get('fanfan-query-cache');
-								read.onsuccess = () => resolve(JSON.stringify(read.result ?? ''));
-							};
-						})
-				)
-			)
-			.toContain('submitFeedback');
+		await expect.poll(() => savedCache(page)).toContain('submitFeedback');
 
 		await page.evaluate(() => localStorage.setItem('fanfan:pending-logout', '1'));
-		api.use({ 'GET /debug/health': json({ status: 'healthy' }) });
+		api.reconnect();
 		await page.goto('/notifications');
 		await expect(page).toHaveURL(/\/login\?next=%2Fnotifications$/);
 		await expect.poll(() => api.countCalls('POST /auth/logout')).toBeGreaterThan(0);

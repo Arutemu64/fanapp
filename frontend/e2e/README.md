@@ -154,6 +154,14 @@ await page.goto('/voting');
 await expect(page.getByText('Раздел доступен только онлайн')).toBeVisible();
 ```
 
+For queued writes, wait for the initial data in `savedCache(page)` before
+calling `await api.goOffline(page)`. WebKit can report network completion
+before the app processes the response. A late successful read can bring the
+app back online. The mock records and aborts
+all matched requests, including background reads that could restore reachability.
+Assert zero write attempts before calling `api.reconnect()`, then check
+the request count and payload after recovery.
+
 The installed app shell test enables the service worker, loads Home, and waits
 for the worker to control the page. It then calls `context.setOffline(true)`
 and opens the map through a fresh document navigation. API requests can still
@@ -232,6 +240,22 @@ pnpm e2e --grep-invert @a11y           # everything but the a11y scans
 ```
 
 ### Devices
+
+On pull requests, every test runs on mobile Chromium. Use these tags to
+cover risks specific to other projects. Tags on a suite apply to every test
+in it.
+
+- `@desktop` adds a wide layout, pointer or keyboard check. The desktop
+  project also includes `@smoke` and `@a11y` in its four matching spec files.
+- `@webkit` adds an iPhone check. Use it for browser behavior such as focus,
+  back navigation, offline storage, file pickers and critical journeys such
+  as signing in and casting a vote. Keep API-only variations on mobile Chromium.
+
+To inspect the PR selection locally with both browsers installed, run
+`GITHUB_EVENT_NAME=pull_request pnpm e2e --list`. CI uploads separate
+`playwright-report-chromium` and `playwright-report-webkit` artifacts.
+
+Local runs, pushes to main, release tags and manual CI runs use the full matrix.
 
 Every spec runs on `mobile-chromium` (Pixel 7). The `desktop-chromium` project
 runs the smoke, native-feel, notifications and accessibility specs to exercise

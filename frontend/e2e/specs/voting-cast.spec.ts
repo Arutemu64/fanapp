@@ -37,7 +37,7 @@ function nomination(voted: boolean): GetVotingNominationOutput {
 	};
 }
 
-test.describe('voting — casting a ballot', { tag: '@critical' }, () => {
+test.describe('voting — casting a ballot', { tag: ['@critical', '@webkit'] }, () => {
 	test('holds the counted vote until the refetch lands', async ({ page, api }) => {
 		const refetch = Promise.withResolvers<undefined>();
 		let voted = false;
@@ -77,7 +77,7 @@ test.describe('voting — casting a ballot', { tag: '@critical' }, () => {
 	});
 });
 
-test.describe('voting — taking a vote back', { tag: '@critical' }, () => {
+test.describe('voting — taking a vote back', { tag: ['@critical', '@webkit'] }, () => {
 	const OTHER_ID = '01890000-0000-7000-8000-0000000000c2';
 
 	function votedNomination(voted: boolean): GetVotingNominationOutput {

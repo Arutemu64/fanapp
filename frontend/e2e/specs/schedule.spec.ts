@@ -25,7 +25,7 @@ function scheduleWithEvents(eventCount: number): ScheduleDto['entries'] {
 
 const schedule = scheduleWithEvents(2);
 
-test.describe('schedule', { tag: '@critical' }, () => {
+test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 	test('shows the program while identity is loading and adds staff controls once it arrives', async ({
 		page,
 		api

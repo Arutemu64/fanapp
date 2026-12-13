@@ -29,7 +29,7 @@ const NOMINATION: NominationVotingDto = {
 	user_vote: null
 };
 
-test.describe('voting', { tag: '@critical' }, () => {
+test.describe('voting', { tag: ['@critical', '@webkit'] }, () => {
 	test('shows the closed banner when voting is disabled', async ({ page, api }) => {
 		api.use({
 			'GET /voting/status': json(CLOSED),

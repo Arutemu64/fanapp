@@ -1,4 +1,4 @@
-import type { BrowserContext, Route } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
 
 import { STATUS_CODES } from 'node:http';
 
@@ -55,6 +55,8 @@ export function problem(
 }
 
 export class ApiMock {
+	// Browser offline mode still lets Playwright fulfil intercepted requests.
+	#offline = false;
 	readonly unmatched: string[] = [];
 	readonly calls: string[] = [];
 	readonly #handlers: Handlers;
@@ -75,6 +77,15 @@ export class ApiMock {
 		return this.calls.filter((call) => call === key).length;
 	}
 
+	async goOffline(page: Page): Promise<void> {
+		this.#offline = true;
+		await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+	}
+
+	reconnect(): void {
+		this.#offline = false;
+	}
+
 	async install(): Promise<void> {
 		await this.context.route('**/api/**', async (route) => {
 			const request = route.request();
@@ -89,6 +100,7 @@ export class ApiMock {
 				return route.fulfill(problem('HTTP_ERROR', 404, { unmocked: key }));
 			}
 
+			if (this.#offline) return route.abort();
 			const response = typeof handler === 'function' ? await handler(route) : handler;
 			if (response === undefined) return;
 			return route.fulfill({

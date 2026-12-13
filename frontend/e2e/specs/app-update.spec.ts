@@ -38,7 +38,7 @@ async function stageWaitingUpdate(page: Page, { emitControllerChange = true } = 
 const waitForUpdateApplied = (page: Page) =>
 	page.waitForFunction(() => sessionStorage.getItem('e2e:update-applied') === '1');
 
-test.describe('app update', () => {
+test.describe('app update', { tag: '@webkit' }, () => {
 	test('marks the Profile tab and offers the update on the hub', async ({ page }) => {
 		await stageWaitingUpdate(page);
 		await page.goto('/profile');

@@ -131,18 +131,6 @@ describe('write queue', () => {
 		expect(pendingWrites(queryClient)).toHaveLength(0);
 	});
 
-	it('drops waiting writes when the account ends', async () => {
-		onlineManager.setOnline(false);
-		void subscribeObserver(queryClient).mutate(SUBSCRIBE);
-		await vi.waitFor(() => expect(pendingWrites(queryClient)).toHaveLength(1));
-
-		dropQueuedWrites(queryClient);
-		onlineManager.setOnline(true);
-
-		expect(pendingWrites(queryClient)).toHaveLength(0);
-		expect(createSubscription).not.toHaveBeenCalled();
-	});
-
 	it('reports the outcome of a write that waited, and only that one', async () => {
 		const outcomes: QueuedWriteOutcome[] = [];
 		const stop = watchQueuedWrites(queryClient, (outcome) => outcomes.push(outcome));

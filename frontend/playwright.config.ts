@@ -1,6 +1,7 @@
 import { defineConfig, devices, webkit } from '@playwright/test';
 import { existsSync } from 'node:fs';
 
+const pullRequest = process.env.GITHUB_EVENT_NAME === 'pull_request';
 const PORT = 4173;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
@@ -15,7 +16,7 @@ export default defineConfig({
 	fullyParallel: true,
 	workers: process.env.CI ? 2 : undefined,
 	forbidOnly: !!process.env.CI,
-	retries: process.env.CI ? 2 : 0,
+	retries: process.env.CI ? 1 : 0,
 	reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
 	use: {
 		baseURL: BASE_URL,
@@ -42,6 +43,7 @@ export default defineConfig({
 		},
 		{
 			name: 'desktop-chromium',
+			grep: pullRequest ? /@desktop|@a11y|@smoke/ : undefined,
 			testMatch: '**/{accessibility,native-feel,notifications,smoke}.spec.ts',
 			use: { ...devices['Desktop Chrome'] }
 		},
@@ -49,6 +51,7 @@ export default defineConfig({
 			? [
 					{
 						name: 'mobile-webkit',
+						grep: pullRequest ? /@webkit/ : undefined,
 						use: { ...devices['iPhone 14'] },
 						testIgnore: 'scanner.spec.ts'
 					}
