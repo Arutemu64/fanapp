@@ -1,8 +1,8 @@
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
+from fanfan.adapters.db.constraints import translate_integrity_error
 from fanfan.adapters.db.models import FeedbackORM
 from fanfan.adapters.db.pagination import rows_after
 from fanfan.adapters.db.user_ref import parse_user_ref
@@ -27,18 +27,24 @@ class FeedbackGateway:
         self.session = session
 
     async def add(self, *, feedback_id: FeedbackId, user_id: UserId, text: str) -> None:
-        inserted = await self.session.scalar(
-            pg_insert(FeedbackORM)
-            .values(id=feedback_id, user_id=user_id, text=text)
-            .on_conflict_do_nothing(index_elements=["id"])
-            .returning(FeedbackORM.id)
-        )
-        if inserted is not None:
-            return
-
-        existing = await self.session.get(FeedbackORM, feedback_id)
-        if existing is None or existing.user_id != user_id or existing.text != text:
-            raise FeedbackAlreadyExists
+        # Roll back only the insert so a duplicate can be checked in this transaction.
+        try:
+            async with self.session.begin_nested():
+                with translate_integrity_error({"pk_feedback": FeedbackAlreadyExists}):
+                    self.session.add(
+                        FeedbackORM(id=feedback_id, user_id=user_id, text=text)
+                    )
+                    await self.session.flush()
+        except FeedbackAlreadyExists:
+            replay = await self.session.scalar(
+                select(FeedbackORM.id).where(
+                    FeedbackORM.id == feedback_id,
+                    FeedbackORM.user_id == user_id,
+                    FeedbackORM.text == text,
+                )
+            )
+            if replay is None:
+                raise
 
     async def read_list_feedback(
         self, pagination: CursorPagination

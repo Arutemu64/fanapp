@@ -10,7 +10,7 @@ from fanfan.application.interactors.feedback import (
     SubmitFeedback,
     SubmitFeedbackInput,
 )
-from fanfan.core.exceptions.base import Conflict
+from fanfan.core.exceptions.feedback import FeedbackAlreadyExists
 from fanfan.core.models.user import User
 from fanfan.core.vo.ids import generate_feedback_id
 
@@ -29,11 +29,11 @@ async def test_feedback_replay_requires_same_author_and_text(
     original = await submit(data)
     assert original.feedback_id == data.feedback_id
     assert await submit(data) == original
-    with pytest.raises(Conflict):
+    with pytest.raises(FeedbackAlreadyExists):
         await submit(data.model_copy(update={"text": "Другой текст"}))
 
     login(feedback_reader)
-    with pytest.raises(Conflict):
+    with pytest.raises(FeedbackAlreadyExists):
         await submit(data)
     read = await dishka_request.get(ListFeedback)
     result = await read(ListFeedbackInput(pagination=CursorPagination(limit=10)))

@@ -6,7 +6,7 @@ import type {
 } from '../../src/lib/api/generated/types.gen';
 
 import { expect, test } from '../fixtures';
-import { json } from '../mocks/api';
+import { json, problem } from '../mocks/api';
 import { loggedInAs } from '../mocks/personas';
 
 test.describe('installed app shell', () => {
@@ -131,6 +131,35 @@ test.describe('offline', { tag: '@critical' }, () => {
 		await expect(page.getByRole('status').getByText('Обновляем…')).toBeAttached();
 		release();
 		await expect(page.getByRole('status').getByText('Связь восстановлена')).toBeAttached();
+	});
+
+	test('manual feedback retries reuse the ID until conflict or success', async ({ page, api }) => {
+		const ids: string[] = [];
+		api.use({
+			...loggedInAs(),
+			'POST /feedback': (route) => {
+				const body = route.request().postDataJSON() as { feedback_id: string };
+				ids.push(body.feedback_id);
+				if (ids.length === 1) return problem('INTERNAL_ERROR', 500);
+				if (ids.length === 2) return problem('FEEDBACK_ALREADY_EXISTS', 409);
+				return json({ feedback_id: body.feedback_id }, 201);
+			}
+		});
+		await page.goto('/feedback');
+		const field = page.getByRole('textbox', { name: 'Твоё сообщение' });
+		const send = page.getByRole('button', { name: 'Отправить сообщение' });
+		await field.fill('Спасибо');
+		await send.click();
+		await send.click();
+		await send.click();
+		await expect(field).toHaveValue('');
+		await field.fill('Спасибо');
+		await send.click();
+		await expect(field).toHaveValue('');
+		expect(ids).toHaveLength(4);
+		expect(ids[1]).toBe(ids[0]);
+		expect(ids[2]).not.toBe(ids[1]);
+		expect(ids[3]).not.toBe(ids[2]);
 	});
 
 	test('feedback written offline waits in the queue and goes out on reconnect', async ({

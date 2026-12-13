@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { createMutation } from '@tanstack/svelte-query';
+	import { v7 as uuidv7 } from 'uuid';
 
-	import { getApiErrorDetail, getApiFieldError } from '#lib/api/errors.js';
+	import { getApiErrorCode, getApiErrorDetail, getApiFieldError } from '#lib/api/errors.js';
 	import { handOffWhenQueued } from '#lib/api/queuedWrite.svelte.js';
 	import { queuedFeedbackOptions } from '#lib/api/writeQueue.js';
 	import FormError from '#lib/components/FormError.svelte';
@@ -12,12 +13,12 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
-	import { uuidv7 } from '#lib/utils/uuidv7.js';
 
 	const toastService = getToastService();
 
 	const MAX_LENGTH = 2000;
 
+	let feedbackId = uuidv7();
 	let feedbackText = $state('');
 
 	let feedbackError = $state('');
@@ -26,9 +27,14 @@
 	const feedbackMutation = createMutation(() => queuedFeedbackOptions());
 	handOffWhenQueued(feedbackMutation, () => {
 		toastService.add(m.feedback_queued(), 'info');
+		resetForm();
+	});
+
+	function resetForm() {
+		feedbackId = uuidv7();
 		feedbackText = '';
 		feedbackError = '';
-	});
+	}
 
 	let charsLeft = $derived(MAX_LENGTH - feedbackText.length);
 
@@ -56,14 +62,14 @@
 		}
 
 		feedbackMutation.mutate(
-			{ body: { feedback_id: uuidv7(), text: feedbackText.trim() } },
+			{ body: { feedback_id: feedbackId, text: feedbackText.trim() } },
 			{
 				onSuccess: () => {
 					toastService.add(m.feedback_sent(), 'success');
-					feedbackText = '';
-					feedbackError = '';
+					resetForm();
 				},
 				onError: (error) => {
+					if (getApiErrorCode(error) === 'FEEDBACK_ALREADY_EXISTS') feedbackId = uuidv7();
 					const textError = getApiFieldError(error, 'text');
 					if (textError) {
 						feedbackError = textError;
