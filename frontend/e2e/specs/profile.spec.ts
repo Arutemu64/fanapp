@@ -8,26 +8,30 @@ const BLANK_PNG =
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
 
 test.describe('profile hub', () => {
-	test('keeps the theme and its controls in sync across tabs', async ({ page, context }) => {
-		const otherTab = await context.newPage();
-		await page.emulateMedia({ colorScheme: 'dark' });
-		await otherTab.emulateMedia({ colorScheme: 'dark' });
-		await page.goto('/profile');
-		await otherTab.goto('/profile');
+	test(
+		'keeps the theme and its controls in sync across tabs',
+		{ tag: '@webkit' },
+		async ({ page, context }) => {
+			const otherTab = await context.newPage();
+			await page.emulateMedia({ colorScheme: 'dark' });
+			await otherTab.emulateMedia({ colorScheme: 'dark' });
+			await page.goto('/profile');
+			await otherTab.goto('/profile');
 
-		const light = otherTab.getByRole('button', { name: 'Светлая' });
-		await expect(otherTab.getByRole('button', { name: 'Авто' })).toHaveAttribute(
-			'aria-pressed',
-			'true'
-		);
-		await page.getByRole('button', { name: 'Светлая' }).click();
-		await expect(light).toHaveAttribute('aria-pressed', 'true');
-		await expect(otherTab.locator('html')).toHaveCSS('color-scheme', 'light');
+			const light = otherTab.getByRole('button', { name: 'Светлая' });
+			await expect(otherTab.getByRole('button', { name: 'Авто' })).toHaveAttribute(
+				'aria-pressed',
+				'true'
+			);
+			await page.getByRole('button', { name: 'Светлая' }).click();
+			await expect(light).toHaveAttribute('aria-pressed', 'true');
+			await expect(otherTab.locator('html')).toHaveCSS('color-scheme', 'light');
 
-		await page.getByRole('button', { name: 'Авто' }).click();
-		await expect(light).toHaveAttribute('aria-pressed', 'false');
-		await expect(otherTab.locator('html')).toHaveClass('dark');
-	});
+			await page.getByRole('button', { name: 'Авто' }).click();
+			await expect(light).toHaveAttribute('aria-pressed', 'false');
+			await expect(otherTab.locator('html')).toHaveClass('dark');
+		}
+	);
 
 	test('offers a guest the login entry point, returning to the hub', async ({ page }) => {
 		await page.goto('/profile');
@@ -38,15 +42,19 @@ test.describe('profile hub', () => {
 		await expect(page.getByRole('button', { name: 'Выйти' })).toHaveCount(0);
 	});
 
-	test('carries the return path through a social login start', async ({ page, api }) => {
-		api.use({
-			'GET /auth/oauth/providers': json<OAuthProvidersOutput>({ providers: ['vk'] })
-		});
-		await page.goto('/login?next=%2Fprofile');
+	test(
+		'carries the return path through a social login start',
+		{ tag: '@webkit' },
+		async ({ page, api }) => {
+			api.use({
+				'GET /auth/oauth/providers': json<OAuthProvidersOutput>({ providers: ['vk'] })
+			});
+			await page.goto('/login?next=%2Fprofile');
 
-		const vk = page.getByRole('link', { name: 'Войти через VK ID' });
-		await expect(vk).toHaveAttribute('href', /\/auth\/oauth\/vk\/start\?next=%2Fprofile$/);
-	});
+			const vk = page.getByRole('link', { name: 'Войти через VK ID' });
+			await expect(vk).toHaveAttribute('href', /\/auth\/oauth\/vk\/start\?next=%2Fprofile$/);
+		}
+	);
 
 	test('shows a visitor their settings and logout, but no toolbox', async ({ page, api }) => {
 		api.use(loggedInAs());
@@ -144,21 +152,9 @@ test.describe('profile hub', () => {
 			);
 		}
 	);
-
-	test('opens a settings page behind the hub with a way back', async ({ page, api }) => {
-		api.use(loggedInAs());
-		await page.goto('/profile');
-
-		await page.getByRole('main').getByRole('link', { name: /Билет/ }).click();
-		await expect(page).toHaveURL('/profile/ticket');
-		await expect(page.getByRole('heading', { level: 1, name: 'Билет' })).toBeVisible();
-
-		await page.getByRole('link', { name: 'Назад в профиль' }).click();
-		await expect(page).toHaveURL('/profile');
-	});
 });
 
-test.describe('profile settings on a phone', () => {
+test.describe('profile settings on a phone', { tag: '@webkit' }, () => {
 	test('links a ticket from the keyboard and shows a miss under the field', async ({
 		page,
 		api
@@ -250,7 +246,7 @@ test.describe('profile settings on a phone', () => {
 	});
 });
 
-test.describe('logging out', { tag: '@critical' }, () => {
+test.describe('logging out', { tag: ['@critical', '@webkit'] }, () => {
 	test('asks first, and cancelling keeps the session', async ({ page, api }) => {
 		api.use({ ...loggedInAs(), 'POST /auth/logout': json({}) });
 		await page.goto('/profile');

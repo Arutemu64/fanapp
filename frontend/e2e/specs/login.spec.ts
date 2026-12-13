@@ -26,7 +26,7 @@ async function openEmailStep(page: Page, url = '/login') {
 	return page.getByLabel('Почта');
 }
 
-test.describe('email login', { tag: '@critical' }, () => {
+test.describe('email login', { tag: ['@critical', '@webkit'] }, () => {
 	test('returns to the protected destination after a successful email code', async ({
 		page,
 		api
@@ -239,7 +239,7 @@ test.describe('email login', { tag: '@critical' }, () => {
 	});
 });
 
-test('password login offers the code as the way out', async ({ page }) => {
+test('password login offers the code as the way out', { tag: '@webkit' }, async ({ page }) => {
 	const email = await openEmailStep(page);
 	await email.fill('ann@example.com');
 	await page.getByRole('button', { name: 'Войти с паролем' }).click();

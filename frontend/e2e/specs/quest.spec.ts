@@ -10,6 +10,7 @@ import type {
 
 import { expect, json, loggedInAs, problem, test } from '../fixtures';
 import { QUEST, QUEST_AWARDS, QUEST_HISTORY, questConfig, questPlayer } from '../mocks/quest';
+import { savedCache } from '../support/cache';
 
 const QUEST_QR = readFileSync(new URL('../media/quest-qr.png', import.meta.url));
 const SCANNED_PLAYER: QuestPlayerDto = { ...questPlayer(0, 240), number: 482913 };
@@ -26,7 +27,7 @@ async function scanQuestCode(page: Page) {
 const volunteer = () =>
 	loggedInAs({ role: 'volunteer', username: 'ЛовкийСтраж12', permissions: ['quest:award'] });
 
-test.describe('quest', { tag: '@critical' }, () => {
+test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 	test('a player sees their score, code and place', async ({ page, api }) => {
 		api.use({
 			...questConfig(),
@@ -39,9 +40,11 @@ test.describe('quest', { tag: '@critical' }, () => {
 		await expect(page.getByRole('link', { name: /Квест/ })).toContainText('35 баллов');
 
 		await page.getByRole('link', { name: /Квест/ }).click();
-		await expect(page.locator('dl')).toContainText(/Баллы\s*35/);
-		await expect(page.locator('dl')).toContainText(/Место\s*23/);
-		await expect(page.getByRole('img', { name: 'QR-код игрока @ЛунныйЛис07' })).toBeVisible();
+		await expect(page).toHaveURL('/profile/quest');
+		const badge = page.getByRole('tabpanel', { name: 'Бейдж' });
+		await expect(badge.getByRole('img', { name: 'QR-код игрока @ЛунныйЛис07' })).toBeVisible();
+		await expect(badge).toContainText(/Баллы\s*35/);
+		await expect(badge).toContainText(/Место\s*23/);
 
 		await page.getByRole('tab', { name: 'Лидеры' }).click();
 		await expect(page.getByRole('img', { name: 'QR-код игрока @ЛунныйЛис07' })).toHaveCount(0);
@@ -65,8 +68,11 @@ test.describe('quest', { tag: '@critical' }, () => {
 		const badge = page.getByRole('tabpanel', { name: 'Бейдж' });
 		await expect(badge.getByRole('img', { name: 'QR-код игрока @ЛунныйЛис07' })).toBeVisible();
 		const reference = badge.getByText(requestId, { exact: true });
-		await reference.scrollIntoViewIfNeeded();
-		await expect(reference).toBeInViewport({ ratio: 1 });
+		// A background refetch can replace the error panel during the scroll.
+		await expect(async () => {
+			await reference.scrollIntoViewIfNeeded({ timeout: 1000 });
+			await expect(reference).toBeInViewport({ ratio: 1, timeout: 1000 });
+		}).toPass({ timeout: 5000 });
 		await expect(badge.getByRole('button', { name: 'Попробовать снова' })).toBeVisible();
 	});
 
@@ -181,23 +187,19 @@ test.describe('quest', { tag: '@critical' }, () => {
 		api.use({
 			...questConfig(),
 			...volunteer(),
-			'GET /quest/awards': json(QUEST_AWARDS)
+			'GET /quest/awards': json(QUEST_AWARDS),
+			'GET /quest/players/482913': json(SCANNED_PLAYER),
+			'POST /quest/awards': (route) => {
+				const body = route.request().postDataJSON() as AwardQuestPointsInput;
+				sent.push(body);
+				return json({ award_id: body.award_id }, 201);
+			}
 		});
-		const warmedUp = Promise.all(
-			['/quest', '/quest/history'].map((path) =>
-				page.waitForResponse((response) => new URL(response.url()).pathname.endsWith(path))
-			)
-		);
 		await page.goto('/tools/quest');
 		await expect(page.getByRole('button', { name: 'Сканировать код игрока' })).toBeVisible();
-		await warmedUp;
-
-		api.use({
-			'GET /debug/health': (route) => route.abort(),
-			'GET /quest/players/482913': (route) => route.abort(),
-			'POST /quest/awards': (route) => route.abort()
-		});
-		await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+		await expect(page.getByText('Нашла все пасхалки на карте')).toBeVisible();
+		await expect.poll(() => savedCache(page)).toContain('Косплей-фотозона');
+		await api.goOffline(page);
 		await expect(page.getByRole('status').getByText('Нет связи с сервером')).toBeAttached();
 
 		await scanQuestCode(page);
@@ -209,17 +211,12 @@ test.describe('quest', { tag: '@critical' }, () => {
 			timeout: 10_000
 		});
 
-		api.use({
-			'GET /debug/health': json({ status: 'healthy' }),
-			'POST /quest/awards': (route) => {
-				const body = route.request().postDataJSON() as AwardQuestPointsInput;
-				sent.push(body);
-				return json({ award_id: body.award_id }, 201);
-			}
-		});
+		expect(api.countCalls('POST /quest/awards')).toBe(0);
+		api.reconnect();
 		await page.getByRole('button', { name: 'Повторить' }).click();
 
 		await expect(page.getByText('Отложенные баллы начислены')).toBeVisible();
+		expect(api.countCalls('POST /quest/awards')).toBe(1);
 		expect(sent).toMatchObject([{ user_number: 482913, amount: 15, message: 'Викторина' }]);
 	});
 

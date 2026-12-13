@@ -465,11 +465,17 @@ frontend-e2e-install-webkit` once (also in a web session), then `just frontend-e
 includes it. CI includes WebKit in its image and always runs it, so a missing browser there fails
 the job instead of silently dropping the project.
 
-**Required in CI.** `ci.yml` runs `frontend-e2e` on frontend PR changes and on
-all main pushes, release tags, and manual runs. `CI success` waits for this job,
-so browser failures block merging and publishing. It uses two workers. Desktop Chromium covers the shell, responsive layout,
-notifications and accessibility. Mobile Chromium and WebKit run the broader journeys.
-Run it locally when useful; CI remains the required gate.
+**Required in CI.** On frontend PRs, pushes to main, release tags and manual
+runs, `ci.yml` runs Chromium and WebKit in parallel. Each job builds the app,
+uses two workers, retries failures once and uploads its own report. Both jobs
+must pass for `CI success`.
+
+Every frontend PR runs all mobile Chromium tests. Desktop Chromium covers
+the shell, responsive layout, the notification bell and accessibility. Mobile
+WebKit covers selected browser interactions and critical journeys. Pushes to
+main, release tags and manual runs run the full device matrix. See the
+[device selection guide](../frontend/e2e/README.md#devices) for tags and
+local commands.
 
 Backend CI uses `uv sync --locked` and `uv run --locked` so stale lockfiles fail
 without being rewritten ([uv lockfile semantics](https://docs.astral.sh/uv/concepts/projects/sync/)).

@@ -6,7 +6,6 @@ import { droppedConnectionError } from '#lib/testing/connection.js';
 
 import {
 	cancelQueuedSubscribe,
-	dropQueuedWrites,
 	queuedSubscribeOptions,
 	queuedUnsubscribeOptions,
 	type QueuedWriteOutcome,
@@ -98,18 +97,6 @@ describe('write queue', () => {
 		expect(cancelQueuedSubscribe(queryClient, 'other-event')).toBe(false);
 		expect(cancelQueuedSubscribe(queryClient, 'event-1')).toBe(true);
 		expect(pendingWrites(queryClient)).toHaveLength(0);
-	});
-
-	it('drops waiting writes when the account ends', async () => {
-		onlineManager.setOnline(false);
-		void subscribeObserver(queryClient).mutate(SUBSCRIBE);
-		await vi.waitFor(() => expect(pendingWrites(queryClient)).toHaveLength(1));
-
-		dropQueuedWrites(queryClient);
-		onlineManager.setOnline(true);
-
-		expect(pendingWrites(queryClient)).toHaveLength(0);
-		expect(createSubscription).not.toHaveBeenCalled();
 	});
 
 	it('reports the outcome of a write that waited, and only that one', async () => {

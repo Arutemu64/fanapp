@@ -7,7 +7,7 @@ const UNAVAILABLE_ENTRY = { status: 503, headers: { 'cache-control': 'no-store' 
 const ENTRY_LOAD_ERROR =
 	/Failed to load resource.*503|dynamically imported module|Importing a module script failed/i;
 
-test.describe('app boot', { tag: ['@smoke', '@critical'] }, () => {
+test.describe('app boot', { tag: ['@smoke', '@critical', '@webkit'] }, () => {
 	test('renders the home shell for a logged-out visitor', async ({ page }) => {
 		await page.goto('/');
 
@@ -42,7 +42,7 @@ test.describe('app boot', { tag: ['@smoke', '@critical'] }, () => {
 	});
 });
 
-test.describe('session check recovery', { tag: '@critical' }, () => {
+test.describe('session check recovery', { tag: ['@critical', '@webkit'] }, () => {
 	test('retries the protected destination after a session check fails on a reachable server', async ({
 		page,
 		api
@@ -85,7 +85,7 @@ test.describe('session check recovery', { tag: '@critical' }, () => {
 	});
 });
 
-test.describe('boot recovery', () => {
+test.describe('boot recovery', { tag: '@webkit' }, () => {
 	test('reloads once when the entry module is temporarily unavailable', async ({
 		page,
 		consoleErrors

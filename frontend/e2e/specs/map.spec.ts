@@ -14,35 +14,37 @@ test.describe('map', () => {
 		await expect(row).toHaveAttribute('aria-pressed', 'false');
 	});
 
-	test('tapping a zone lights every zone with its number, and tapping again clears it', async ({
-		page
-	}) => {
-		await page.goto('/map');
-		await expect(page.getByRole('img', { name: 'Карта 1 этажа' })).toBeVisible();
+	test(
+		'tapping a zone lights every zone with its number, and tapping again clears it',
+		{ tag: '@webkit' },
+		async ({ page }) => {
+			await page.goto('/map');
+			await expect(page.getByRole('img', { name: 'Карта 1 этажа' })).toBeVisible();
 
-		await page.getByRole('radio', { name: '2 и 3 этажи' }).click();
-		const plan = page.getByRole('img', { name: 'Карта 2 и 3 этажа' });
-		await expect(plan).toBeVisible();
-		await expect(page.getByRole('button', { name: /Just Dance/ })).toBeVisible();
-		await expect(page.getByRole('button', { name: /Женский туалет/ })).toHaveCount(0);
+			await page.getByRole('radio', { name: '2 и 3 этажи' }).click();
+			const plan = page.getByRole('img', { name: 'Карта 2 и 3 этажа' });
+			await expect(plan).toBeVisible();
+			await expect(page.getByRole('button', { name: /Just Dance/ })).toBeVisible();
+			await expect(page.getByRole('button', { name: /Женский туалет/ })).toHaveCount(0);
 
-		const photoZones = plan.locator('[data-point="7"]');
-		await expect(photoZones).toHaveCount(4);
+			const photoZones = plan.locator('[data-point="7"]');
+			await expect(photoZones).toHaveCount(4);
 
-		await photoZones.first().click();
+			await photoZones.first().click();
 
-		await expect(plan.locator('[data-selected]')).toHaveCount(4);
-		await expect(plan.locator('[data-point="7"][data-selected]')).toHaveCount(4);
-		await expect(plan.locator('[data-point="8"]')).toHaveCSS('opacity', '1');
-		await expect(page.getByRole('status').filter({ hasText: 'Фотозона' })).toBeVisible();
-		await expect(page.getByRole('button', { name: /Фотозона/ })).toHaveAttribute(
-			'aria-pressed',
-			'true'
-		);
+			await expect(plan.locator('[data-selected]')).toHaveCount(4);
+			await expect(plan.locator('[data-point="7"][data-selected]')).toHaveCount(4);
+			await expect(plan.locator('[data-point="8"]')).toHaveCSS('opacity', '1');
+			await expect(page.getByRole('status').filter({ hasText: 'Фотозона' })).toBeVisible();
+			await expect(page.getByRole('button', { name: /Фотозона/ })).toHaveAttribute(
+				'aria-pressed',
+				'true'
+			);
 
-		await photoZones.last().click();
-		await expect(plan.locator('[data-selected]')).toHaveCount(0);
-	});
+			await photoZones.last().click();
+			await expect(plan.locator('[data-selected]')).toHaveCount(0);
+		}
+	);
 
 	test('a search finds a place on the other floor and switches the plan there', async ({
 		page
@@ -65,21 +67,23 @@ test.describe('map', () => {
 		await expect(page.getByRole('status').filter({ hasText: 'Мужской туалет' })).toBeVisible();
 	});
 
-	test('a link opens the plan on the place it names, and picks keep the address in step', async ({
-		page
-	}) => {
-		await page.goto('/map?floor=floor-2-3&place=7');
+	test(
+		'a link opens the plan on the place it names, and picks keep the address in step',
+		{ tag: '@webkit' },
+		async ({ page }) => {
+			await page.goto('/map?floor=floor-2-3&place=7');
 
-		await expect(page.getByRole('radio', { name: '2 и 3 этажи' })).toBeChecked();
-		const photoZone = page.getByRole('button', { name: /Фотозона/ });
-		await expect(photoZone).toHaveAttribute('aria-pressed', 'true');
+			await expect(page.getByRole('radio', { name: '2 и 3 этажи' })).toBeChecked();
+			const photoZone = page.getByRole('button', { name: /Фотозона/ });
+			await expect(photoZone).toHaveAttribute('aria-pressed', 'true');
 
-		await photoZone.click();
-		await expect(page).toHaveURL('/map?floor=floor-2-3');
+			await photoZone.click();
+			await expect(page).toHaveURL('/map?floor=floor-2-3');
 
-		await page.getByRole('radio', { name: '1 этаж' }).click();
-		await expect(page).toHaveURL('/map');
-	});
+			await page.getByRole('radio', { name: '1 этаж' }).click();
+			await expect(page).toHaveURL('/map');
+		}
+	);
 
 	test('a search with no match says so, and clearing it brings the list back', async ({ page }) => {
 		await page.goto('/map');

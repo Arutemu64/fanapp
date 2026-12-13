@@ -23,18 +23,29 @@ test.describe('notifications', { tag: '@critical' }, () => {
 		api.use({
 			'GET /notifications': json<ListUserNotificationsOutput>({
 				next_cursor: null,
-				notifications: [UNREAD]
+				notifications: [
+					UNREAD,
+					{
+						...UNREAD,
+						id: '01890000-0000-7000-8000-0000000000e2',
+						title: 'Уже прочитано',
+						body: 'Вчерашний анонс',
+						seen_at: UNREAD.created_at
+					}
+				]
 			}),
 			'POST /notifications/mark-read': json({})
 		});
 
+		const marked = page.waitForRequest('**/notifications/mark-read');
 		await page.goto('/notifications');
 
 		const item = page.getByRole('listitem').filter({ hasText: 'Скоро твоё событие' });
 		await expect(item).toBeVisible();
 		await expect(page.getByText(UNREAD.body)).toBeVisible();
 
-		await expect.poll(() => api.countCalls('POST /notifications/mark-read')).toBe(1);
+		expect((await marked).postDataJSON()).toEqual({ notification_ids: [UNREAD.id] });
+		expect(api.countCalls('POST /notifications/mark-read')).toBe(1);
 
 		await expect(item.getByRole('link', { name: 'Новое: Скоро твоё событие' })).toBeVisible();
 		await expect(page.getByText('Новых: 1')).toBeVisible();
@@ -66,38 +77,39 @@ test.describe('notifications', { tag: '@critical' }, () => {
 		expect(api.countCalls('POST /notifications/mark-all-read')).toBe(1);
 	});
 
-	test('returns to login with the current destination when the session expires', async ({
-		page,
-		api
-	}) => {
-		const destination = '/notifications?from=profile';
-		const expired = problem('USER_NOT_AUTHENTICATED', 401);
-		api.use({
-			...loggedInAs(),
-			'GET /notifications': json<ListUserNotificationsOutput>({
-				next_cursor: null,
-				notifications: [{ ...UNREAD, seen_at: UNREAD.created_at }]
-			}),
-			'GET /notifications/unread-count': json<UnreadNotificationsCountOutput>({ count: 30 }),
-			'POST /notifications/mark-all-read': () => {
-				api.use({ 'GET /me': expired });
-				return expired;
-			}
-		});
-		await page.goto(destination);
+	test(
+		'returns to login with the current destination when the session expires',
+		{ tag: '@webkit' },
+		async ({ page, api }) => {
+			const destination = '/notifications?from=profile';
+			const expired = problem('USER_NOT_AUTHENTICATED', 401);
+			api.use({
+				...loggedInAs(),
+				'GET /notifications': json<ListUserNotificationsOutput>({
+					next_cursor: null,
+					notifications: [{ ...UNREAD, seen_at: UNREAD.created_at }]
+				}),
+				'GET /notifications/unread-count': json<UnreadNotificationsCountOutput>({ count: 30 }),
+				'POST /notifications/mark-all-read': () => {
+					api.use({ 'GET /me': expired });
+					return expired;
+				}
+			});
+			await page.goto(destination);
 
-		const markAll = page.getByRole('button', { name: 'Прочитать все' });
-		await expect(markAll).toBeVisible();
-		await Promise.all([
-			page.waitForResponse(
-				(response) => new URL(response.url()).pathname === '/api/me' && response.status() === 401
-			),
-			markAll.click()
-		]);
+			const markAll = page.getByRole('button', { name: 'Прочитать все' });
+			await expect(markAll).toBeVisible();
+			await Promise.all([
+				page.waitForResponse(
+					(response) => new URL(response.url()).pathname === '/api/me' && response.status() === 401
+				),
+				markAll.click()
+			]);
 
-		await expect(page).toHaveURL(`/login?next=${encodeURIComponent(destination)}`);
-		await expect(page.getByRole('button', { name: 'Войти по почте' })).toBeVisible();
-	});
+			await expect(page).toHaveURL(`/login?next=${encodeURIComponent(destination)}`);
+			await expect(page.getByRole('button', { name: 'Войти по почте' })).toBeVisible();
+		}
+	);
 
 	test('does not link an organizer mailing back to the feed it sits in', async ({ page, api }) => {
 		api.use(loggedInAs());
@@ -126,17 +138,21 @@ test.describe('notifications', { tag: '@critical' }, () => {
 		await expect(item.getByRole('link', { name: 'Схема' })).toBeVisible();
 	});
 
-	test('the bell opens the feed on every screen size', async ({ page, api }) => {
-		api.use(loggedInAs());
-		api.use({
-			'GET /notifications/unread-count': json<UnreadNotificationsCountOutput>({ count: 3 })
-		});
+	test(
+		'the bell opens the feed on every screen size',
+		{ tag: ['@desktop', '@webkit'] },
+		async ({ page, api }) => {
+			api.use(loggedInAs());
+			api.use({
+				'GET /notifications/unread-count': json<UnreadNotificationsCountOutput>({ count: 3 })
+			});
 
-		await page.goto('/');
-		await page.getByRole('link', { name: 'Открыть уведомления, непрочитанных: 3' }).click();
+			await page.goto('/');
+			await page.getByRole('link', { name: 'Открыть уведомления, непрочитанных: 3' }).click();
 
-		await expect(page).toHaveURL(/\/notifications$/);
-	});
+			await expect(page).toHaveURL(/\/notifications$/);
+		}
+	);
 
 	test('pages by cursor and refetches later pages from the fresh first page', async ({
 		page,
