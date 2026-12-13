@@ -21,8 +21,9 @@ older revisions intact.
 | Node       | `mise.toml`               | Frontend Dockerfile; CI uses `node-version-file: mise.toml`                            |
 | pnpm       | `mise.toml`               | Frontend `packageManager`, read by CI and Docker                                       |
 | uv         | `mise.toml`               | Backend `[tool.uv] required-version` and Dockerfile; CI reads `backend/pyproject.toml` |
+| Svelte MCP | `.mcp.json`               | `.codex/config.toml` and `.vscode/mcp.json`                                            |
 | Playwright | `frontend/package.json`   | The `frontend-e2e` job uses the image matching `@playwright/test`                      |
-| Postgres   | `docker-compose.yml`      | Migration generator and integration fixture, including the digest                      |
+| Postgres   | `compose.yaml`            | Migration generator and integration fixture, including the digest                      |
 | hadolint   | `mise.toml`               | Pre-commit hook; CI downloads the mise version with checksum verification              |
 | gitleaks   | `.pre-commit-config.yaml` | CI `GITLEAKS_VERSION`                                                                  |
 
@@ -34,7 +35,7 @@ Renovate updates the backend file through its pyenv manager.
 Node runtime live together in `.github/renovate/mise.toml`. Renovate 45 supports
 Node `^24.22.3 || ^26.13.1`. The CI validator step and `just renovate-check` use
 the pinned Node 24 runtime. When upgrading the validator, check its upstream
-`package.json` and update the allowed Node range in `renovate.jsonc`.
+`package.json` and update the allowed Node range in `.github/renovate.jsonc`.
 [Renovate 45 release notes](https://github.com/renovatebot/renovate/releases/tag/45.0.0#minimum-node-versions-48424)
 
 `requires-python` sets the supported Python minor (`>=3.15`) and stays fixed
@@ -138,6 +139,14 @@ explains when a PR can show a lockfile error.
 GitHub Actions and pre-commit hooks automerge minor/patch updates after 14 days.
 Shared hadolint and gitleaks groups use 14 days at every pin site. Major runtime,
 framework and image updates require review.
+
+**PostgreSQL major upgrades** wait for [Dependency Dashboard approval](https://docs.renovatebot.com/key-concepts/dashboard/#require-approval-for-major-updates)
+before Renovate opens a branch for either the server or the backup image.
+Approve the update when you can plan the [data migration](https://www.postgresql.org/docs/current/upgrading.html).
+The images can clear the cooldown on different days. Check that the PR updates
+the server in Compose and both Python files, and that the backup image matches
+the new major. CI rejects mismatches. Rehearse a restore on the new version
+before upgrading production.
 
 **uv is the timestamp exception.** GHCR supplies no release timestamp, so the
 whole uv group has `minimumReleaseAge: null` and `automerge: false`. A uniform

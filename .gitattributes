@@ -13,3 +13,7 @@
 *.eot binary
 *.pdf binary
 *.xlsx binary
+
+# Collapse vendored skill updates in GitHub diffs. Keep local skills visible.
+.agents/skills/** linguist-vendored
+.agents/skills/fanfan-*/** -linguist-vendored

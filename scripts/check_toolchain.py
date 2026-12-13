@@ -25,7 +25,7 @@ class PinSite:
 
 
 POSTGRES_SOURCE = PinSite(
-    "postgres", "docker-compose.yml", r"(?m)^\s+image: postgres:([^\s]+)"
+    "postgres", "compose.yaml", r"(?m)^\s+image: postgres:([^\s]+)"
 )
 GITLEAKS_SOURCE = PinSite(
     "gitleaks",
@@ -33,7 +33,13 @@ GITLEAKS_SOURCE = PinSite(
     r"repo: https://github.com/gitleaks/gitleaks\s+rev: v?([^\s]+)",
 )
 
+MCP_PATTERN = r'@sveltejs/mcp@([^"]+)"'
+MCP_SOURCE = PinSite("@sveltejs/mcp", ".mcp.json", MCP_PATTERN)
+
 SITES = (
+    MCP_SOURCE,
+    PinSite("@sveltejs/mcp", ".codex/config.toml", MCP_PATTERN),
+    PinSite("@sveltejs/mcp", ".vscode/mcp.json", MCP_PATTERN),
     PinSite(
         "node",
         "frontend/Dockerfile",
@@ -54,9 +60,7 @@ SITES = (
     PinSite(
         "postgres", "backend/tests/fixtures/db_provider.py", r'postgres:([^"\s]+)"'
     ),
-    PinSite(
-        "postgres-backup-local", "docker-compose.yml", r"postgres-backup-local:([^\s]+)"
-    ),
+    PinSite("postgres-backup-local", "compose.yaml", r"postgres-backup-local:([^\s]+)"),
     PinSite(
         "hadolint",
         ".pre-commit-config.yaml",
@@ -111,7 +115,7 @@ def normalize(tool: str, value: str) -> str:
 
 
 def source_versions(root: Path) -> dict[str, str]:
-    versions = {}
+    versions = {"@sveltejs/mcp": read_matches(root, MCP_SOURCE)[0]}
     for tool in ("node", "pnpm", "uv", "hadolint"):
         versions[tool] = normalize(tool, read_version(root, "mise.toml", "tools", tool))
     versions["playwright"] = normalize(

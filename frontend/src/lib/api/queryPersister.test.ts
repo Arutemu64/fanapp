@@ -69,6 +69,65 @@ describe('createIdbPersister', () => {
 		store.clear();
 	});
 
+	it('does not undo a removal when a delayed save fires', async () => {
+		const persister = createIdbPersister();
+		await persister.persistClient(client(1));
+		await persister.removeClient();
+		vi.advanceTimersByTime(1000);
+		expect(await persister.restoreClient()).toBeUndefined();
+	});
+
+	it('saves account cleanup without waiting for the query timer', async () => {
+		const persister = createIdbPersister();
+		const signedIn = client(1);
+		const [identity] = signedIn.clientState.queries;
+		if (!identity) throw new Error('Missing fixture');
+		identity.queryKey = [{ _id: 'getCurrentUser' }];
+		identity.state.data = { id: 'one' };
+		await persister.persistClient(signedIn);
+		persister.flush();
+		const guest = structuredClone(signedIn);
+		const [user] = guest.clientState.queries;
+		if (!user) throw new Error('Missing fixture');
+		user.state.data = null;
+		await persister.persistClient(guest);
+		expect(await persister.restoreClient()).toEqual(guest);
+	});
+
+	it('flushes a pending query snapshot immediately', async () => {
+		const persister = createIdbPersister();
+		await persister.persistClient(client(1));
+		persister.flush();
+		expect(await persister.restoreClient()).toEqual(client(1));
+		vi.advanceTimersByTime(1000);
+		expect(set).toHaveBeenCalledOnce();
+	});
+
+	it('saves an active write immediately and restores it paused', async () => {
+		const persister = createIdbPersister();
+		const snapshot = client(1);
+		snapshot.clientState.mutations.push({
+			mutationKey: ['submitFeedback'],
+			state: {
+				context: undefined,
+				data: undefined,
+				error: null,
+				failureCount: 0,
+				failureReason: null,
+				isPaused: false,
+				status: 'pending',
+				variables: { body: { text: 'test' } },
+				submittedAt: 1
+			}
+		});
+		await persister.persistClient(snapshot);
+		const restored = await persister.restoreClient();
+		expect(restored?.clientState.mutations[0]?.state.isPaused).toBe(true);
+		expect(snapshot.clientState.mutations[0]?.state.isPaused).toBe(false);
+		await persister.persistClient(client(2));
+		expect(await persister.restoreClient()).toEqual(client(2));
+	});
+
 	it('writes a burst of saves once, with the latest client', async () => {
 		const persister = createIdbPersister();
 

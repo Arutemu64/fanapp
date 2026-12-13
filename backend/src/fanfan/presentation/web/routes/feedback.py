@@ -14,6 +14,7 @@ from fanfan.application.interactors.feedback import (
     SubmitFeedbackOutput,
 )
 from fanfan.presentation.web.responses import AUTH_RESPONSES
+from fanfan.presentation.web.schemas.error import ProblemDetails
 from fanfan.presentation.web.schemas.page import PageCursorQuery
 from fanfan.presentation.web.security import session_security
 
@@ -31,6 +32,10 @@ feedback_router = APIRouter(
     summary="Submit app feedback",
     description="Submits free-text feedback about the app from the current user.",
     responses={
+        409: {
+            "model": ProblemDetails,
+            "description": "The feedback ID belongs to another submission.",
+        },
         201: {"description": "Feedback submitted successfully."},
     },
 )

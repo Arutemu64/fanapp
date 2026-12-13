@@ -6,7 +6,7 @@ async function loadReachability() {
 }
 
 function healthResponse(status = 200): Response {
-	return new Response(null, { status });
+	return Response.json({ status: 'healthy' }, { status });
 }
 
 beforeEach(() => {
@@ -70,13 +70,15 @@ describe('probeReachability', () => {
 		expect(isReachable()).toBe(false);
 	});
 
-	it('counts any other status as reachable, even a 500', async () => {
-		vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(healthResponse(500)));
-		const { isReachable, markReachable, probeReachability } = await loadReachability();
-		markReachable(false);
-
-		await expect(probeReachability()).resolves.toBe(true);
-		expect(isReachable()).toBe(true);
+	it.each([
+		new Response('<html>Wi-Fi</html>'),
+		Response.json({ status: 'unhealthy' }),
+		healthResponse(500)
+	])('rejects an invalid health response %#', async (response) => {
+		vi.stubGlobal('navigator', { onLine: false });
+		vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(response));
+		const { probeReachability } = await loadReachability();
+		await expect(probeReachability()).resolves.toBe(false);
 	});
 
 	it('lets a response that repeats "reachable" cancel a pending offline verdict', async () => {

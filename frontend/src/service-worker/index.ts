@@ -13,7 +13,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 
 import { m } from '#lib/paraglide/messages.js';
-import { buildPrecacheManifest } from '#lib/utils/precacheManifest.js';
+import { buildPrecacheManifest, immutableImagePaths } from '#lib/utils/precacheManifest.js';
 
 const FALLBACK_PAGE = '200.html';
 
@@ -52,8 +52,12 @@ if (!dev) {
 		})
 	);
 
+	const imagePaths = immutableImagePaths(immutable);
 	registerRoute(
-		({ url, request }) => url.origin === self.location.origin && request.destination === 'image',
+		({ url, request }) =>
+			url.origin === self.location.origin &&
+			request.destination === 'image' &&
+			imagePaths.has(url.pathname),
 		new CacheFirst({
 			cacheName: 'image-variants',
 			plugins: [

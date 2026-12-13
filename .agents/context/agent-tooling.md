@@ -4,7 +4,7 @@ How the agent setup in this repo works. `AGENTS.md` holds the rules; this file h
 
 ## Svelte AI tooling
 
-Codex loads the Svelte MCP server from [`.codex/config.toml`](../../.codex/config.toml) in a trusted checkout. Keep its command in sync with `.mcp.json` and `.vscode/mcp.json`. The Svelte skills are shared under `.agents/skills/`. [Svelte AI tooling](https://svelte.dev/docs/ai/overview)
+Codex loads the Svelte MCP server from [`.codex/config.toml`](../../.codex/config.toml) in a trusted checkout. Renovate updates the Svelte MCP pin in `.mcp.json`, `.codex/config.toml` and `.vscode/mcp.json` together. Run `just check-toolchain` after manual changes. The Svelte skills are shared under `.agents/skills/`. [Svelte AI tooling](https://svelte.dev/docs/ai/overview)
 
 The Codex server uses the environment's HTTP proxy settings to fetch Svelte documentation. [Node.js proxy settings](https://nodejs.org/learn/http/enterprise-network-configuration)
 
@@ -20,7 +20,7 @@ For a host dev server, the project Codex config starts `svelte-devtools` with th
 
 ```sh
 codex mcp add svelte-devtools-docker -- docker compose \
-  -f docker-compose.yml -f docker-compose.dev.yml --profile core \
+  -f compose.yaml -f deploy/compose.dev.yaml --profile core \
   exec -T frontend pnpm exec vite-devtools-svelte mcp
 ```
 

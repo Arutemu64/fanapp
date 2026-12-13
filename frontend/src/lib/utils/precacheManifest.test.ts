@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPrecacheManifest } from './precacheManifest';
+import { buildPrecacheManifest, immutableImagePaths } from './precacheManifest';
 
 const VERSION = '1791429';
 
@@ -84,4 +84,14 @@ describe('buildPrecacheManifest', () => {
 			{ url: '200.html', revision: VERSION }
 		]);
 	});
+});
+
+it('only allows built image variants in the runtime image cache', () => {
+	const paths = immutableImagePaths([
+		{ path: '_app/immutable/assets/map.hash.avif' },
+		{ path: '_app/immutable/app.js' }
+	]);
+	expect(paths.has('/_app/immutable/assets/map.hash.avif')).toBe(true);
+	expect(paths.has('/api/avatar.png')).toBe(false);
+	expect(paths.has('/_app/immutable/app.js')).toBe(false);
 });

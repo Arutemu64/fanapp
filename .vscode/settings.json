@@ -1,19 +1,23 @@
 {
-	"editor.formatOnSave": true,
+	"eslint.workingDirectories": ["./frontend"],
+	"eslint.validate": ["javascript", "typescript", "svelte"],
 
-	"[svelte]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
-	"[typescript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
-	"[javascript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
-	"[css]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
-	"[html]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
-	"[json]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
-	"[jsonc]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+	"[svelte]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
+	"[typescript]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
+	"[javascript]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
+	"[css]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
+	"[html]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
+	"[json]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
+	"[markdown]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
+	"[yaml]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
+	"[jsonc]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
 
 	"[python]": {
+		"editor.formatOnSave": true,
 		"editor.defaultFormatter": "charliermarsh.ruff",
 		"editor.codeActionsOnSave": {
-			"source.fixAll": "explicit",
-			"source.organizeImports": "explicit"
+			"source.fixAll.ruff": "explicit",
+			"source.organizeImports.ruff": "explicit"
 		}
 	},
 
@@ -26,7 +30,17 @@
 
 	"js/ts.tsdk.path": "frontend/node_modules/typescript/lib",
 
+	"search.exclude": {
+		".agents/skills/modern-web-guidance/**": true,
+		".agents/skills/ui-ux-pro-max/**": true
+	},
+
 	"files.exclude": {
+		".codegraph": true,
+		"frontend/build": true,
+		"frontend/.eslintcache": true,
+		"**/.import_linter_cache": true,
+		"**/.pytest_cache": true,
 		"**/node_modules": true,
 		"**/__pycache__": true,
 		"**/.venv": true,
@@ -36,6 +50,8 @@
 	},
 
 	"files.watcherExclude": {
+		"**/.codegraph/**": true,
+		"**/.import_linter_cache/**": true,
 		"**/node_modules/**": true,
 		"**/.venv/**": true,
 		"**/.svelte-kit/**": true,

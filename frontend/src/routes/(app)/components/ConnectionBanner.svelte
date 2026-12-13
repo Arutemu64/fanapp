@@ -5,7 +5,7 @@
 	import { untrack } from 'svelte';
 	import { slide } from 'svelte/transition';
 
-	import { shouldPersistMutation } from '#lib/api/writeQueue.js';
+	import { isWaitingWrite } from '#lib/api/writeQueue.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -30,7 +30,7 @@
 	const fetchingOnScreen = useIsFetching({ type: 'active' });
 
 	const queuedWrites = useMutationState({
-		filters: { predicate: shouldPersistMutation }
+		filters: { predicate: isWaitingWrite }
 	});
 	let queuedLabel = $derived(
 		phase === 'offline' && queuedWrites.length > 0

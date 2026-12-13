@@ -12,6 +12,9 @@ from check_toolchain import check
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PIN_FILES = (
+    ".mcp.json",
+    ".vscode/mcp.json",
+    ".codex/config.toml",
     "mise.toml",
     ".github/renovate/mise.toml",
     ".python-version",
@@ -22,7 +25,7 @@ PIN_FILES = (
     "backend/tests/fixtures/db_provider.py",
     "frontend/package.json",
     "frontend/Dockerfile",
-    "docker-compose.yml",
+    "compose.yaml",
     ".pre-commit-config.yaml",
     ".github/workflows/ci.yml",
 )
@@ -46,6 +49,10 @@ class ToolchainTests(unittest.TestCase):
 
     def test_repository_pins_agree(self) -> None:
         self.assertEqual(check(self.root), [])
+
+    def test_editor_mcp_must_match_project_pin(self) -> None:
+        self.replace(".vscode/mcp.json", "@sveltejs/mcp@", "@sveltejs/mcp@9")
+        self.assertTrue(any(".vscode/mcp.json" in error for error in check(self.root)))
 
     def test_playwright_image_must_match_the_runner(self) -> None:
         package = json.loads((self.root / "frontend/package.json").read_text())
@@ -157,10 +164,10 @@ class ToolchainTests(unittest.TestCase):
         )
 
     def test_backup_image_must_follow_the_postgres_major(self) -> None:
-        compose = (self.root / "docker-compose.yml").read_text()
+        compose = (self.root / "compose.yaml").read_text()
         major = re.search(r"postgres-backup-local:(\d+)-", compose).group(1)
         self.replace(
-            "docker-compose.yml",
+            "compose.yaml",
             f"postgres-backup-local:{major}-",
             f"postgres-backup-local:{int(major) - 1}-",
         )

@@ -1008,6 +1008,7 @@ export type ProblemDetails = {
 		| 'EMAIL_CODE_REQUEST_TOO_FAST'
 		| 'EMAIL_DELIVERY_FAILED'
 		| 'EVENT_NOT_FOUND'
+		| 'FEEDBACK_ALREADY_EXISTS'
 		| 'HTTP_ERROR'
 		| 'INCORRECT_PASSWORD'
 		| 'INTERNAL_ERROR'
@@ -1474,6 +1475,12 @@ export type SocialProvider = 'telegram' | 'vk';
  * SubmitFeedbackInput
  */
 export type SubmitFeedbackInput = {
+	/**
+	 * Feedback Id
+	 *
+	 * Reuse this UUIDv7 for all attempts to send one message.
+	 */
+	feedback_id?: string;
 	/**
 	 * Text
 	 */
@@ -4475,6 +4482,10 @@ export type SubmitFeedbackErrors = {
 	 * Access denied.
 	 */
 	403: ProblemDetails;
+	/**
+	 * The feedback ID belongs to another submission.
+	 */
+	409: ProblemDetails;
 	/**
 	 * Request validation error.
 	 */

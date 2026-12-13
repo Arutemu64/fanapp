@@ -43,7 +43,7 @@ and preserves existing configured values. With no SMTP configured, email login
 codes appear in the API logs. Run this to read the logs from another terminal.
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.dev.yml \
+docker compose -f compose.yaml -f deploy/compose.dev.yaml \
   --profile core logs api
 ```
 
@@ -56,6 +56,31 @@ When changing the frontend port, update `WEB__PUBLIC_URL` and `PUBLIC_SITE_URL`
 to match. See the [deployment guide](docs/deployment.md) for production
 configuration and the [backend guide](docs/backend.md#anti-corruption-layers-vendor-sync)
 for external data sync.
+
+## Editor setup
+
+Open the repository root and run `just setup` to install the local tools.
+In VS Code, install the workspace recommendations and select the Python
+interpreter in `backend/.venv`. For TypeScript, open a `.ts` file and choose
+**TypeScript: Select TypeScript Version** → **Use Workspace Version**.
+
+In any editor, enable [EditorConfig](https://editorconfig.org/) and use these settings.
+
+- Run [Ruff](https://docs.astral.sh/ruff/editors/setup/) for Python formatting,
+  linting and imports. Use [ty](https://docs.astral.sh/ty/editors/) for type
+  checking. Point test discovery at `backend/tests` with `backend/` as the working directory.
+- Run [ESLint](https://github.com/microsoft/vscode-eslint#settings-options)
+  from `frontend/` for JavaScript, TypeScript and Svelte. Use the local
+  [Prettier](https://github.com/prettier/prettier-vscode#configuration) in
+  `frontend/node_modules` and let it resolve configuration per file.
+  Run `just root-lint` for Markdown and YAML outside the frontend.
+
+For VS Code debugging, first [start the backing services and migrate](#run-app-processes-on-the-host).
+Launch **Dev: Backend + Frontend** to start both processes together.
+Start **Backend: Worker** separately for background jobs. Once Vite is ready,
+launch **Frontend: Chrome (running dev server)** for browser breakpoints.
+The browser defaults to `http://localhost:3000`. Adjust the launch URL if
+you changed the frontend port.
 
 ## Finding and maintaining commands
 

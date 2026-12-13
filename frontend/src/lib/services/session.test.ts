@@ -166,7 +166,9 @@ it.each(['logOut', 'expired'] as const)(
 
 		onlineManager.setOnline(false);
 		try {
-			void feedback.mutate({ body: { text: 'Спасибо' } });
+			void feedback.mutate({
+				body: { feedback_id: '01890000-0000-7000-8000-000000000022', text: 'Спасибо' }
+			});
 			await vi.waitFor(() => expect(feedback.getCurrentResult().isPaused).toBe(true));
 			await session[end](vi.fn());
 			const nextUser: CurrentUserDto = { ...USER, id: '2' };

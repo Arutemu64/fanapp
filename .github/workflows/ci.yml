@@ -55,6 +55,7 @@ jobs:
               - 'scripts/**'
               - '.github/workflows/ci.yml'
             frontend:
+              - '.editorconfig'
               - 'frontend/**'
               - 'shared/**'
               - '.github/workflows/ci.yml'
@@ -62,6 +63,7 @@ jobs:
               - '**/*.md'
               - '**/*.yml'
               - '**/*.yaml'
+              - '.editorconfig'
               - '.prettierrc'
               - '.prettierignore'
               - 'justfile'
@@ -73,7 +75,7 @@ jobs:
               - 'mise.toml'
               - '.github/workflows/ci.yml'
             renovate:
-              - 'renovate.jsonc'
+              - '.github/renovate.jsonc'
               - '.github/renovate/**'
               - 'scripts/**'
               - '.github/workflows/ci.yml'
@@ -108,7 +110,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.renovate == 'true'
         run: |
           renovate_version="$(python3 -c 'import tomllib; print(tomllib.load(open(".github/renovate/mise.toml", "rb"))["tools"]["npm:renovate"])')"
-          npm exec --yes --package="renovate@$renovate_version" -- renovate-config-validator --strict --no-global renovate.jsonc
+          npm exec --yes --package="renovate@$renovate_version" -- renovate-config-validator --strict --no-global .github/renovate.jsonc
 
   backend:
     name: Backend (lint, types, tests)
@@ -338,7 +340,7 @@ jobs:
         run: just --fmt --check
 
       - name: Check formatting (prettier)
-        run: frontend/node_modules/.bin/prettier --check "**/*.{md,yml,yaml}"
+        run: just root-lint
 
   dockerfiles:
     name: Dockerfiles (hadolint)

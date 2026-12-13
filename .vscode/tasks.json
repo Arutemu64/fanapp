@@ -2,6 +2,13 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
+			"label": "setup: project",
+			"type": "shell",
+			"command": "just setup",
+			"group": "build",
+			"problemMatcher": []
+		},
+		{
 			"label": "bootstrap: .env + secrets",
 			"type": "shell",
 			"command": "just bootstrap",
@@ -29,6 +36,13 @@
 			"problemMatcher": []
 		},
 		{
+			"label": "dev: worker",
+			"type": "shell",
+			"command": "just backend-worker",
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
 			"label": "dev: frontend",
 			"type": "shell",
 			"command": "just frontend-dev",
@@ -36,14 +50,14 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "lint: backend (fix)",
+			"label": "check: backend",
 			"type": "shell",
-			"command": "just backend-lint",
+			"command": "just backend-check",
 			"group": "test",
 			"problemMatcher": []
 		},
 		{
-			"label": "lint: frontend (fix)",
+			"label": "lint: frontend",
 			"type": "shell",
 			"command": "just frontend-lint",
 			"group": "test",
@@ -57,16 +71,35 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "check: frontend (svelte-check)",
+			"label": "check: frontend",
 			"type": "shell",
 			"command": "just frontend-check",
 			"group": "test",
 			"problemMatcher": []
 		},
 		{
-			"label": "test: backend",
+			"label": "fix: backend",
+			"type": "shell",
+			"command": "just backend-fix",
+			"problemMatcher": []
+		},
+		{
+			"label": "format: frontend",
+			"type": "shell",
+			"command": "just frontend-format",
+			"problemMatcher": []
+		},
+		{
+			"label": "test: backend unit",
 			"type": "shell",
 			"command": "just backend-test",
+			"group": "test",
+			"problemMatcher": []
+		},
+		{
+			"label": "test: backend integration",
+			"type": "shell",
+			"command": "just backend-test-integration",
 			"group": "test",
 			"problemMatcher": []
 		},
@@ -80,7 +113,7 @@
 		{
 			"label": "docker: run dev",
 			"type": "shell",
-			"command": "just run-dev",
+			"command": "just dev",
 			"isBackground": true,
 			"problemMatcher": []
 		},
@@ -88,6 +121,13 @@
 			"label": "migrate: backend",
 			"type": "shell",
 			"command": "just backend-migrate",
+			"problemMatcher": []
+		},
+		{
+			"label": "lint: root",
+			"type": "shell",
+			"command": "just root-lint",
+			"group": "test",
 			"problemMatcher": []
 		}
 	]

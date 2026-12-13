@@ -1,6 +1,18 @@
-# Repo-root Prettier covers Markdown and YAML outside frontend/ (`just root-lint`).
-# frontend/ has its own config and check (`just frontend-lint`).
-frontend/
+# VS Code reads this file from the workspace root, even for frontend sources.
+# Keep generated and static paths aligned with frontend/.prettierignore.
+frontend/pnpm-lock.yaml
+frontend/static/
+frontend/.svelte-kit/
+frontend/build/
+frontend/playwright-report/
+frontend/test-results/
+frontend/blob-report/
+frontend/src/lib/paraglide/
+frontend/src/lib/api/generated/
+frontend/project.inlang/*
+!frontend/project.inlang/settings.json
+shared/openapi/openapi.json
+skills-lock.json
 
 # Vendored skills, pinned in skills-lock.json. Reformatting them fights upstream updates.
 .agents/skills/*
