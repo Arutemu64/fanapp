@@ -1,7 +1,7 @@
 import type { CurrentUserDto } from '#lib/api/generated/index.js';
 import type { DevicePushState } from '#lib/services/pushDevice.svelte.js';
 
-import { hasMessengerNotifications } from '#lib/utils/users.js';
+import { hasMessengerNotifications, type NotificationChannels } from '#lib/utils/users.js';
 
 export type ReadyStepKey = 'account' | 'install' | 'notifications' | 'subscribe' | 'ticket';
 
@@ -48,10 +48,13 @@ function getDeviceSteps(input: ReadyStepsInput): ReadyStepKey[] {
 
 export function getNotificationsOn(
 	user: CurrentUserDto | null,
-	devicePush: DevicePushState
+	devicePush: DevicePushState,
+	channels: NotificationChannels | undefined
 ): boolean | null {
-	if (user && hasMessengerNotifications(user)) return true;
+	if (user && hasMessengerNotifications(user, channels)) return true;
 	if (devicePush === 'on') return true;
-	if (devicePush === 'off') return false;
-	return null;
+	if (!channels || devicePush !== 'off') return null;
+	const available =
+		Boolean(channels.vapid_public_key) || channels.telegram_enabled || channels.vk_enabled;
+	return available ? false : null;
 }

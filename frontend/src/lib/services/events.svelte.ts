@@ -1,9 +1,9 @@
 import type { QueryClient } from '@tanstack/svelte-query';
 
-import { PUBLIC_API_URL } from '$app/env/public';
 import * as Sentry from '@sentry/sveltekit';
 import { createContext } from 'svelte';
 
+import { API_BASE_URL } from '#lib/constants/api.js';
 import {
 	isReachable,
 	markReachable,
@@ -96,7 +96,7 @@ export class EventsClient {
 
 		if (this.#pausedForVisibility || !navigator.onLine) return;
 
-		const source = new EventSource(`${PUBLIC_API_URL}/events`, { withCredentials: true });
+		const source = new EventSource(`${API_BASE_URL}/events`, { withCredentials: true });
 		this.#source = source;
 		this.#lastEventAt = Date.now();
 		this.#handshakeReceived = false;

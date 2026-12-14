@@ -17,6 +17,19 @@ class AppSettingsDTO(BaseModel):
     quest_cancel_window_minutes: int = Field(ge=0)
 
 
+class PublicNotificationsDTO(BaseModel):
+    vapid_public_key: str | None
+    telegram_enabled: bool
+    telegram_bot_username: str | None
+    vk_enabled: bool
+    vk_group_id: int | None
+
+
+class PublicDeploymentDTO(BaseModel):
+    timezone: str
+    notifications: PublicNotificationsDTO
+
+
 class PublicConfigDTO(BaseModel):
     """Public, unauthenticated projection of AppSettings served at GET /config.
 
@@ -37,3 +50,4 @@ class PublicConfigDTO(BaseModel):
     quest_enabled: bool
     quest_max_award: int
     schedule_changeover_seconds: int
+    deployment: PublicDeploymentDTO

@@ -1116,6 +1116,44 @@ export type PublicConfigDto = {
 	 * Schedule Changeover Seconds
 	 */
 	schedule_changeover_seconds: number;
+	deployment: PublicDeploymentDto;
+};
+
+/**
+ * PublicDeploymentDTO
+ */
+export type PublicDeploymentDto = {
+	/**
+	 * Timezone
+	 */
+	timezone: string;
+	notifications: PublicNotificationsDto;
+};
+
+/**
+ * PublicNotificationsDTO
+ */
+export type PublicNotificationsDto = {
+	/**
+	 * Vapid Public Key
+	 */
+	vapid_public_key: string | null;
+	/**
+	 * Telegram Enabled
+	 */
+	telegram_enabled: boolean;
+	/**
+	 * Telegram Bot Username
+	 */
+	telegram_bot_username: string | null;
+	/**
+	 * Vk Enabled
+	 */
+	vk_enabled: boolean;
+	/**
+	 * Vk Group Id
+	 */
+	vk_group_id: number | null;
 };
 
 /**

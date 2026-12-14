@@ -1,5 +1,7 @@
 set default-list
 
+dev_compose := 'docker compose --env-file "${ENV_FILE:-.env}" -f compose.yaml -f deploy/compose.dev.yaml --profile core'
+
 # Compatibility names; use dev and backend-check in new documentation.
 alias run-dev := dev
 alias backend-lint := backend-check
@@ -12,16 +14,23 @@ setup: backend-install frontend-install bootstrap
 [arg("build", long, value="true")]
 [group("development")]
 dev build="false":
-    docker compose -f compose.yaml -f deploy/compose.dev.yaml --profile core up {{ if build == "true" { "--build" } else { "" } }} --watch
+    {{ dev_compose }} up {{ if build == "true" { "--build" } else { "" } }} --watch
 
 # Run after `just dev` starts, in another terminal. Seeds an empty local database.
 [group("development")]
 demo:
-    docker compose -f compose.yaml -f deploy/compose.dev.yaml --profile core exec api cli demo seed
+    {{ dev_compose }} exec api cli demo seed
 
 [group("development")]
 bootstrap:
     cd backend && uv run --locked python scripts/bootstrap.py
+
+# Check configuration without changing files or starting services.
+[group("development")]
+doctor: check-toolchain
+    uv run --project backend --locked python -m fanfan.main.doctor
+    {{ dev_compose }} config --quiet
+    docker info --format 'Docker engine available'
 
 [group("development")]
 run-infra:
@@ -240,7 +249,10 @@ run-prod no_build="false": _backups-dir
 # Pull published images and restart the deployed stack.
 [group("operations")]
 deploy: _backups-dir
+    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops config --quiet
+    docker network inspect proxy >/dev/null
     docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops pull
+    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops run --rm --no-deps -T api python -m fanfan.main.doctor --production
     docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops up -d --wait --wait-timeout 300 --remove-orphans
 
 _backups-dir:

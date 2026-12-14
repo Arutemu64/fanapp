@@ -7,7 +7,6 @@ import type { NotificationDto } from '#lib/api/generated/index.js';
 import { EventsClient } from './events.svelte';
 import { isReachable, markReachable, probeReachability } from './reachability';
 
-vi.mock('$app/env/public', () => ({ PUBLIC_API_URL: '/api' }));
 vi.mock('@sentry/sveltekit', () => ({
 	addBreadcrumb: vi.fn(),
 	captureMessage: vi.fn()

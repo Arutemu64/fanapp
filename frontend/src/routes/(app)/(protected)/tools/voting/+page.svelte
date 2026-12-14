@@ -7,6 +7,7 @@
 
 	import type { PageProps } from './$types';
 
+	import EventTimeEditor from '../components/EventTimeEditor.svelte';
 	import NominationSwitches from './components/NominationSwitches.svelte';
 	import PrizeDraw from './components/PrizeDraw.svelte';
 	import VotingPeriod from './components/VotingPeriod.svelte';
@@ -23,7 +24,12 @@
 <SectionIntro description={m.voting_admin_description()} />
 
 <div class="mx-auto flex w-full max-w-2xl flex-col gap-5">
-	<VotingPeriod startsAt={data.dashboard.voting_starts_at} endsAt={data.dashboard.voting_ends_at} />
+	<EventTimeEditor>
+		<VotingPeriod
+			startsAt={data.dashboard.voting_starts_at}
+			endsAt={data.dashboard.voting_ends_at}
+		/>
+	</EventTimeEditor>
 	<PrizeDraw {dashboard} />
 	<NominationSwitches nominations={dashboard.nominations} />
 </div>

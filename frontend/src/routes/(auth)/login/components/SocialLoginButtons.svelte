@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { PUBLIC_API_URL } from '$app/env/public';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { onDestroy } from 'svelte';
@@ -9,6 +8,7 @@
 	import { listOauthProvidersOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import { API_BASE_URL } from '#lib/constants/api.js';
 	import { ALL_SOCIAL_PROVIDERS, SOCIAL_PROVIDER_PRESENTATION } from '#lib/data/socialProviders.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { trackEvent } from '#lib/services/analytics.js';
@@ -31,7 +31,7 @@
 	let nextPath = $derived(sanitizeNextPath(page.url.searchParams.get(LOGIN_NEXT_PARAM)));
 
 	function providerStartUrl(provider: SocialProvider): string {
-		const url = `${PUBLIC_API_URL}/auth/oauth/${provider}/start`;
+		const url = `${API_BASE_URL}/auth/oauth/${provider}/start`;
 		if (!nextPath) return url;
 
 		const query = new URLSearchParams({ [LOGIN_NEXT_PARAM]: nextPath });

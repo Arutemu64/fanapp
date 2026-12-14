@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { m } from '#lib/paraglide/messages.js';
 
+import { setEventTimeZone } from './eventZone.svelte';
 import {
+	eventDayKey,
 	formatDayHeading,
 	formatDuration,
 	formatEventNumber,
@@ -162,4 +164,29 @@ describe('previousDayKey', () => {
 	it('is pure date arithmetic, so a DST switch cannot skip a day', () => {
 		expect(previousDayKey('2026-03-30')).toBe('2026-03-29');
 	});
+});
+
+describe('deployment timezone', () => {
+	it('updates existing formatters and converts local inputs across midnight', () => {
+		const instant = '2027-01-01T18:30:00.000Z';
+		expect(formatFestivalTime(instant)).toBe('21:30');
+		setEventTimeZone('Asia/Tokyo');
+		expect(formatFestivalTime(instant)).toBe('03:30');
+		expect(eventDayKey(instant)).toBe('2027-01-02');
+		expect(toEventDateTimeLocal(instant)).toBe('2027-01-02T03:30');
+		expect(fromEventDateTimeLocal('2027-01-02T03:30')).toBe(instant);
+		setEventTimeZone(undefined);
+		expect(formatFestivalTime(instant)).toBe('21:30');
+	});
+});
+
+it('rejects gaps and folds and uses the right offset near a clock change', () => {
+	setEventTimeZone('America/New_York');
+	try {
+		expect(fromEventDateTimeLocal('2027-03-14T03:30')).toBe('2027-03-14T07:30:00.000Z');
+		expect(() => fromEventDateTimeLocal('2027-03-14T02:30')).toThrow(RangeError);
+		expect(() => fromEventDateTimeLocal('2027-11-07T01:30')).toThrow(RangeError);
+	} finally {
+		setEventTimeZone(undefined);
+	}
 });

@@ -7,6 +7,8 @@ services:
         aliases: [fanapp-frontend]
 
   api:
+    environment:
+      APP_ENV: prod
     image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:-latest}
     build: !reset null
     networks:
@@ -14,6 +16,8 @@ services:
         aliases: [fanapp-api]
 
   worker:
+    environment:
+      APP_ENV: prod
     image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:-latest}
     build: !reset null
 

@@ -81,7 +81,10 @@ run, so fix the call site. Ignore a third-party warning only with a narrow
 `ignore::` entry there, commented with why it cannot be fixed here.
 
 Integration tests need Docker available (testcontainers spins up a real
-PostgreSQL). They cannot run in environments without a Docker daemon.
+PostgreSQL). The Compose configuration tests also need Docker Compose v2 with
+`!override` support. They render both overlays with disposable credentials and
+check service isolation without starting the stack. Bootstrap and doctor unit
+tests use temporary directories and leave the checkout's secrets untouched.
 
 ### Coverage
 

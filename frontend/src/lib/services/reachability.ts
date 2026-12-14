@@ -1,10 +1,10 @@
-import { PUBLIC_API_URL } from '$app/env/public';
 import { createSubscriber } from 'svelte/reactivity';
 import { online } from 'svelte/reactivity/window';
 
+import { API_BASE_URL } from '#lib/constants/api.js';
 import { timeoutSignal } from '#lib/utils/fetchTimeout.js';
 
-const HEALTH_URL = `${PUBLIC_API_URL}/debug/health`;
+const HEALTH_URL = `${API_BASE_URL}/debug/health`;
 const PROBE_TIMEOUT_MS = 3000;
 
 const OFFLINE_CONFIRM_WINDOW_MS = 5000;

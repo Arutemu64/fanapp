@@ -15,6 +15,17 @@ import { json, problem } from './api';
 const DAY_MS = 86_400_000;
 const now = Date.now();
 
+export const deployment = {
+	timezone: 'Europe/Moscow',
+	notifications: {
+		vapid_public_key: null,
+		vk_enabled: true,
+		vk_group_id: 42,
+		telegram_enabled: true,
+		telegram_bot_username: 'festival_bot'
+	}
+};
+
 export const baselineHandlers: Handlers = {
 	'GET /debug/health': json<HealthCheckOutput>({ status: 'healthy' }),
 	'GET /config': json<PublicConfigDto>({
@@ -22,7 +33,8 @@ export const baselineHandlers: Handlers = {
 		festival_ends_at: new Date(now + 3 * DAY_MS).toISOString(),
 		quest_enabled: false,
 		quest_max_award: 100,
-		schedule_changeover_seconds: 30
+		schedule_changeover_seconds: 30,
+		deployment
 	}),
 	'GET /me': problem('USER_NOT_AUTHENTICATED', 401),
 	'GET /schedule': json<ScheduleDto>({ current_event_id: null, entries: [] }),

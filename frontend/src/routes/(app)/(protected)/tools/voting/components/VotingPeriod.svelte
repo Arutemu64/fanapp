@@ -12,7 +12,12 @@
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
-	import { fromEventDateTimeLocal, toEventDateTimeLocal } from '#lib/utils/formatters.js';
+	import { eventTimeZone } from '#lib/utils/eventZone.svelte.js';
+	import {
+		fromEventDateTimeLocal,
+		isEventLocalTime,
+		toEventDateTimeLocal
+	} from '#lib/utils/formatters.js';
 
 	import ToolSection from '../../components/ToolSection.svelte';
 
@@ -43,6 +48,13 @@
 	}
 
 	function handleSave() {
+		if (
+			(votingStart && !isEventLocalTime(votingStart)) ||
+			(votingEnd && !isEventLocalTime(votingEnd))
+		) {
+			toastService.add(m.event_time_invalid(), 'error');
+			return;
+		}
 		timeRangeMutation.mutate(
 			{
 				body: {
@@ -66,7 +78,7 @@
 
 <ToolSection title={m.voting_period_title()}>
 	<p class="text-sm leading-5 text-muted-foreground">
-		{m.voting_period_hint()}
+		{m.voting_period_hint({ zone: eventTimeZone() ?? '' })}
 	</p>
 
 	<Field.FieldGroup class="grid gap-4 sm:grid-cols-2">

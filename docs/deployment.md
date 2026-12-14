@@ -15,7 +15,6 @@ repository and publish images from your fork instead.
 Two things make them deployment-specific. The frontend is a static SPA, so its
 `PUBLIC_*` values are inlined into the bundle at build time (see
 [frontend.md](frontend.md)) from this repository's Actions variables:
-`PUBLIC_VAPID_KEY` must match the private VAPID PEM held by _our_ backend, and
 `PUBLIC_SENTRY_DSN` points at our error-reporting project. And both
 images ship the festival branding, which the [README's license
 section](../README.md#license) excludes from the MIT grant.
@@ -29,9 +28,7 @@ From a fork, five things need to change:
    [frontend.md](frontend.md) §2 lists the icon format constraints the swaps must
    respect (maskable safe-zone padding, the transparent push badge, the
    `dark:invert` logo).
-2. **Actions variables.** Set your own `PUBLIC_VAPID_KEY` (the public half of the
-   keypair `just bootstrap` generates into `secrets/`), plus the
-   `PUBLIC_SENTRY_*` values if you use Sentry and the `PUBLIC_UMAMI_*` values if you use Umami. Leave a variable unset to disable its feature. Set
+2. **Actions variables.** Set the `PUBLIC_SENTRY_*` values if you use Sentry and the `PUBLIC_UMAMI_*` values if you use Umami. Leave a variable unset to disable its feature. Set
    `PUBLIC_SITE_URL` to your public origin (no trailing slash) so the social
    share preview's `og:image`/`og:url` are absolute — Telegram and other
    crawlers drop relative image URLs (see [frontend.md](frontend.md) §2). Left
@@ -43,19 +40,30 @@ From a fork, five things need to change:
 4. **Image names.** The `image:` lines in
    [`deploy/compose.prod.yaml`](../deploy/compose.prod.yaml) name
    `ghcr.io/arutemu64/…`; point them at your fork's packages.
-5. **Timezone**, if your event is not in `Europe/Moscow`. It is one logical
-   value split across two consumers: the backend reads `TIMEZONE` at runtime (no
-   rebuild), while the frontend bakes in `PUBLIC_TIMEZONE` at build time (a
-   rebuild, like the other `PUBLIC_*`). Set both to the same IANA zone — the app
-   shows every time on the venue clock, the same for every attendee regardless of
-   their device, so this is a single event timezone, not a per-user setting.
+5. **Runtime settings.** Set `TIMEZONE` to the venue’s IANA timezone (default
+   `Europe/Moscow`). Set `BOT__USERNAME` without `@` for the Telegram link and
+   `VK__GROUP_ID` for VK. Recreate the backend services after changes. Clients
+   refresh the public values on startup and reconnect.
 
-`PUBLIC_API_URL` is deliberately not on that list — it defaults to the relative
-`/api`, which is what keeps the bundle domain-agnostic (see [Reverse proxy
-(Caddy)](#reverse-proxy-caddy-https-and-http-testing) below).
+When upgrading, deploy the API first. Move any overrides from `PUBLIC_TIMEZONE`,
+`PUBLIC_TELEGRAM_BOT_USERNAME` and `PUBLIC_VK_GROUP_ID` to the server settings
+above. Remove those old names, `PUBLIC_VAPID_KEY` and `PUBLIC_API_URL` from
+local files and CI. The SPA always uses same-origin `/api`. Proxy that path
+to your backend, even if it runs on another host.
 
 Everything else — database, Telegram (login + notifier), SMTP, TicketsCloud,
 Cosplay2 — is runtime config in `.env` and needs no rebuild.
+
+## Backend startup checks
+
+The production overlay forces `APP_ENV=prod` for both API and worker. Set
+`APP_ENV=prod` in the server file for host commands too. Before restarting the API, worker or CLI, check the following values in the server's environment.
+
+- Set `WEB__PUBLIC_URL` to an HTTPS URL and leave `WEB__COOKIE_SECURE` at its secure production default or set it to `True`. Leave `DEBUG__ENABLED` unset or set it to `False`.
+- Use a random `WEB__SECRET_KEY` of at least 32 characters. `just bootstrap` generates one for the template placeholder. Keep an existing strong key stable.
+- Configure all five `MAIL__*` values shown in [the template](../.env.example) for a STARTTLS server. Staging also requires SMTP. Only `APP_ENV=dev` can omit SMTP and log email bodies containing login codes.
+- Set `PUSH__SUBSCRIBER` to a real contact email. Match `PUBLIC_SITE_URL` to the backend origin and the CI build. Preflight cannot inspect values baked into a published SPA.
+- Use ports from 1 through 65535 and positive session lifetimes, touch thresholds and mail timeouts. Database timeouts accept zero to keep the PostgreSQL default.
 
 ## What the server needs on disk
 
@@ -74,12 +82,25 @@ read at runtime:
 
 ```sh
 docker login ghcr.io          # use a read-only PAT / deploy token, not a password
-cp .env.example .env          # fill in placeholders (see the README's Getting started)
+just bootstrap               # fresh checkout only, then configure the server values above
 # Put the VAPID keys in secrets/ and make them readable by the container user
 # (backend runs as uid 999):
-chmod 600 secrets/private_key.pem
+chmod 600 .env secrets/*.pem
+chmod 711 secrets
 sudo chown 999:999 secrets/*.pem
 ```
+
+A server using only published images can receive a prepared `.env` and `secrets/`
+from a trusted machine over a secure channel. Keep the existing credentials and
+database project name when upgrading. Run bootstrap before handing ownership to
+the container user.
+
+The static frontend receives no runtime environment in production. Its dev
+server receives only public values and development options. The migration
+container receives database settings only. Compose maps the same database
+credentials into each consumer so a shell override applies consistently.
+[Compose interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
+requires the database user, name and password before startup.
 
 Uncomment these lines in the server's `.env`. On an existing server, update
 `COMPOSE_FILE` before running Compose with the new file layout.
@@ -101,14 +122,16 @@ The commands below assume it. Leave them commented on a dev machine: there a bar
 `docker compose` would drive the prod overlay.
 
 Generate the VAPID keys with `just bootstrap` (or `just backend-generate-vapid`)
-on any machine and copy the PEMs across; `PUBLIC_VAPID_KEY` in `.env` must match
-the public PEM.
+on any machine and copy the PEMs across. The API checks the pair and exposes
+only the public key. If either PEM is unreadable or they disagree, new push
+enrollment is disabled. Preserve the pair across releases so existing devices
+can keep their subscriptions.
 
 ### Telegram login: register the URLs with BotFather
 
-First enable the provider: add `telegram` to `WEB__ENABLED_OAUTH_PROVIDERS` (it
-defaults to `["vk"]`, because `oauth.telegram.org` is unreachable from some hosts
-— notably Russian ones — so a configured bot is not enough on its own). The login
+Add `telegram` to `WEB__ENABLED_OAUTH_PROVIDERS`. The list defaults to
+`[]`. Set it to `["vk"]` explicitly if your installation relied on the
+old VK default. Login needs the corresponding client ID and secret. The login
 screen reads the enabled list from `/api/auth/oauth/providers`, and the start
 routes reject a provider left off it.
 
@@ -154,13 +177,24 @@ notification keyboard" and drops the message.
 before running `just deploy`. Fresh installations can deploy directly.
 
 ```sh
-just deploy                   # pull, then up -d --wait --remove-orphans
+just deploy                   # validate, pull, check the target image, then start
 # or, with COMPOSE_FILE / COMPOSE_PROFILES set and no `just` on the server:
 mkdir -p backups && chmod 700 backups
-docker compose pull && docker compose up -d --wait --remove-orphans
+docker compose config --quiet &&
+  docker network inspect proxy >/dev/null &&
+  docker compose pull &&
+  docker compose run --rm --no-deps -T api python -m fanfan.main.doctor --production &&
+  docker compose up -d --wait --wait-timeout 300 --remove-orphans
 ```
 
-This pulls the images and restarts, building nothing on the host. Migrations run
+The preflight runs in a disposable API container as the image user with the
+actual read-only key mount. It validates configuration and key access without
+starting dependencies or connecting to SMTP or the database. A failure stops the
+recipe before migrations and service replacement. The external `proxy` network
+must already exist. Images predating the doctor module need the corresponding
+older deployment recipe when rolling back.
+
+Migrations run
 automatically via the `migration` service before the API starts.
 
 `--wait` blocks until every service is running or healthy and exits non-zero if
@@ -536,7 +570,7 @@ same-origin, the browser never makes a cross-origin request, so **no CORS config
 is needed**.
 
 The frontend is a static SPA (`adapter-static`, no SSR) served by NGINX, and it
-calls the API with a **relative base** (`PUBLIC_API_URL=/api`, the default),
+calls the API with a **relative base** (`/api`),
 which resolves against whatever origin serves the app. That keeps the bundle
 domain-agnostic — the same build (and the prebuilt GHCR image) works on any
 domain with no rebuild (see [frontend.md](frontend.md)).
@@ -582,9 +616,10 @@ the browser reaches the site:
 
 | `.env` / Caddy              | HTTPS (production)                               | HTTP (local / insecure testing) |
 | --------------------------- | ------------------------------------------------ | ------------------------------- |
+| `APP_ENV`                   | `prod`                                           | `dev`                           |
 | Caddy site block            | your domain, e.g. `example.com { … }` (auto-TLS) | `:80 { … }` (as shipped)        |
 | `WEB__PUBLIC_URL`           | `https://example.com/`                           | `http://localhost/`             |
-| `PUBLIC_API_URL`            | `/api` (relative — domain-agnostic)              | `/api`                          |
+| SPA API path                | `/api`                                           | `/api`                          |
 | `WEB__COOKIE_SECURE`        | `True`                                           | `False`                         |
 | `WEB__CORS_ALLOW_ORIGINS`   | unset (same-origin)                              | unset (same-origin)             |
 | `Strict-Transport-Security` | add to the site block (see below)                | omit — HSTS needs HTTPS         |
@@ -602,14 +637,6 @@ never sent over HTTP, which would otherwise break login (including the Telegram
 OAuth callback, whose state cookie follows the same flag). When you switch a host
 between HTTP and HTTPS, clear its cookies first, or stale `Secure` cookies look
 like an auth bug.
-
-### Split-origin (optional)
-
-To serve the API on a _different_ origin than the site, set `PUBLIC_API_URL` to
-that absolute URL (e.g. `https://api.example.com`) — this requires a rebuild,
-since `PUBLIC_API_URL` is baked into the bundle at build time — and set
-`WEB__CORS_ALLOW_ORIGINS` to the public app origin exactly (scheme + host, no
-trailing slash, no path).
 
 ### Caddy as its own container (shared `proxy` network)
 

@@ -49,7 +49,7 @@ function fakeBackend(overrides: Partial<PushBackend> = {}): PushBackend {
 }
 
 function device(browser: PushBrowser, backend = fakeBackend(), vapidKey = 'key') {
-	return new PushDevice({ browser, backend, vapidKey });
+	return new PushDevice({ browser, backend, vapidKey: () => vapidKey });
 }
 
 beforeEach(() => {
@@ -240,4 +240,14 @@ describe('PushDevice.toggle (disable)', () => {
 		expect(await push.toggle()).toBe('disabled');
 		expect(sub.unsubscribe).toHaveBeenCalled();
 	});
+});
+
+it('uses the key loaded after the device was constructed', async () => {
+	let key: string | null = null;
+	const browser = fakeBrowser();
+	const push = new PushDevice({ browser, backend: fakeBackend(), vapidKey: () => key });
+	expect(await push.toggle()).toBe('unavailable');
+	key = 'current';
+	expect(await push.toggle()).toBe('enabled');
+	expect(browser.subscribe).toHaveBeenCalledWith('current');
 });

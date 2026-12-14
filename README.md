@@ -19,11 +19,12 @@ Run these from the repository root.
 
 ```sh
 just setup
+just doctor
 just dev
 ```
 
 `just setup` installs the locked dependencies and prepares local configuration and
-keys. `just dev` starts the frontend, API, worker, and Postgres with hot
+keys. `just doctor` checks the configuration, key pair, Compose file and Docker engine. `just dev` starts the frontend, API, worker, and Postgres with hot
 reload and applies database migrations.
 
 When the stack is ready, load sample programme and voting data in a second terminal.
@@ -80,7 +81,7 @@ and try the production configuration locally.
 
 Fork the repository, replace the festival branding, and publish your own
 images. The published FAN FAN images include this festival's branding and
-frontend configuration, including its Web Push public key and error-reporting
+frontend configuration, including its error-reporting
 DSN. Follow the [deployment steps for a fork](docs/deployment.md#reusing-this-for-another-event).
 
 ## Contributing

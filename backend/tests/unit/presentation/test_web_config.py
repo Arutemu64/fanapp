@@ -32,8 +32,8 @@ def _config(
     )
 
 
-def test_oauth_providers_default_to_vk_only() -> None:
-    assert _config().enabled_oauth_providers == [SocialProvider.VK]
+def test_oauth_providers_default_to_disabled() -> None:
+    assert _config().enabled_oauth_providers == []
 
 
 def test_oauth_providers_preserve_configured_order() -> None:

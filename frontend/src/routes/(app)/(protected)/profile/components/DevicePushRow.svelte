@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { PUBLIC_VAPID_KEY } from '$app/env/public';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { onMount } from 'svelte';
 
@@ -17,6 +16,7 @@
 	import { getToastService } from '#lib/services/toasts.svelte.js';
 	import { offlineWriteGate } from '#lib/utils/offlineAction.js';
 
+	let { vapidKey }: { vapidKey?: string | null } = $props();
 	const queryClient = useQueryClient();
 	const pwa = getPwaService();
 	const toastService = getToastService();
@@ -51,7 +51,7 @@
 	});
 
 	const pushDevice = new PushDevice({
-		vapidKey: PUBLIC_VAPID_KEY,
+		vapidKey: () => vapidKey,
 		backend: {
 			async isRegistered(endpoint) {
 				const { data } = await checkPushSubscription({ body: { endpoint } });
@@ -99,7 +99,9 @@
 	title={m.push_this_device_title()}
 	description={m.push_this_device_description()}
 	checked={pushDevice.state === 'on'}
-	disabled={pushDevice.isBusy || pushDevice.state === 'unsupported'}
+	disabled={pushDevice.isBusy ||
+		pushDevice.state === 'unsupported' ||
+		(!vapidKey && pushDevice.state !== 'on')}
 	blocked={offlineGate.blocked}
 	onCheckedChange={offlineGate.guard(() => {
 		void toggleSubscription();
@@ -109,6 +111,8 @@
 		<p class="mt-2 text-sm leading-relaxed text-muted-foreground">
 			{m.push_open_in_browser()}
 		</p>
+	{:else if !vapidKey && pushDevice.state !== 'on'}
+		<p class="mt-2 text-sm text-muted-foreground">{m.push_status_unavailable()}</p>
 	{:else if pushDevice.state === 'blocked'}
 		<p class="mt-2 text-sm leading-relaxed text-destructive">{blockedHint}</p>
 	{/if}

@@ -2,12 +2,24 @@ from datetime import UTC, datetime
 
 import pytest
 
+from fanfan.application.dto.settings import PublicDeploymentDTO, PublicNotificationsDTO
 from fanfan.application.interactors.settings import (
     project_public_config,
 )
 from fanfan.core.models.app_settings import AppSettings
 
 pytestmark = pytest.mark.unit
+
+DEPLOYMENT = PublicDeploymentDTO(
+    timezone="Asia/Tokyo",
+    notifications=PublicNotificationsDTO(
+        vapid_public_key=None,
+        telegram_enabled=False,
+        telegram_bot_username=None,
+        vk_enabled=False,
+        vk_group_id=None,
+    ),
+)
 
 
 def test_projects_public_fields_from_settings() -> None:
@@ -22,8 +34,9 @@ def test_projects_public_fields_from_settings() -> None:
         festival_ends_at=end,
     )
 
-    result = project_public_config(settings)
+    result = project_public_config(settings, DEPLOYMENT)
 
+    assert result.deployment == DEPLOYMENT
     assert result.festival_starts_at == start
     assert result.festival_ends_at == end
     assert not hasattr(result, "limits")
@@ -35,7 +48,7 @@ def test_projects_the_quest_switch() -> None:
     settings = AppSettings()
     settings.update_quest(enabled=True)
 
-    result = project_public_config(settings)
+    result = project_public_config(settings, DEPLOYMENT)
 
     assert result.quest_enabled is True
 
@@ -44,6 +57,6 @@ def test_projects_the_changeover() -> None:
     settings = AppSettings()
     settings.update_schedule(changeover_seconds=45)
 
-    result = project_public_config(settings)
+    result = project_public_config(settings, DEPLOYMENT)
 
     assert result.schedule_changeover_seconds == 45

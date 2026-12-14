@@ -38,8 +38,29 @@ set to `localhost`.
 
 ### Local configuration
 
-`just bootstrap` prepares `.env` from [`.env.example`](.env.example) when missing
-and preserves existing configured values. With no SMTP configured, email login
+Run `just setup` once. It installs locked dependencies and runs `just bootstrap`.
+Bootstrap creates a private `.env` from [the template](.env.example), fills the
+three secret placeholders and generates Web Push keys. Rerunning preserves the
+credentials and restores a missing public key from the private PEM. If the private
+key is lost or the keys disagree, restore the original pair from backup. The
+standalone generator also refuses to overwrite a key. Restore missing database
+and signing credentials from backup before rerunning bootstrap on an existing installation.
+
+For an alternate file, export `ENV_FILE` with its absolute path before running
+`just doctor`, `just dev` or `just demo`. Keep the key pair in `secrets/`.
+
+Run `just doctor` before `just dev`. It validates local configuration, compares the
+frontend URL with the backend, verifies the Web Push key pair, checks toolchain pins,
+renders the development Compose model and checks Docker. It reports unknown
+variable names and occupied ports without printing credentials. A running
+development stack can already own these ports. Remove obsolete `NATS__*` entries
+from old files. Omitted scheduler entries use the backend defaults.
+
+On native Linux the container runs as UID 999. If the host owns the keys,
+verify that UID 999 can traverse the mounted directory and read both PEMs before
+testing push delivery. Keep the private key out of version control.
+
+With no SMTP configured, email login
 codes appear in the API logs. Run this to read the logs from another terminal.
 
 ```sh
@@ -51,7 +72,7 @@ Fresh configuration sets `WEB__ENABLED_OAUTH_PROVIDERS=[]`. Use the same setting
 if an older `.env` shows an unconfigured social login button. Enable providers
 only after supplying real credentials.
 
-If the default ports are taken, set `FRONTEND_PORT` or `API_PORT` in `.env`.
+If the default ports are taken, set `FRONTEND_PORT` or `API_PORT` in `.env` for Docker. Host API runs use `WEB__PORT`.
 When changing the frontend port, update `WEB__PUBLIC_URL` and `PUBLIC_SITE_URL`
 to match. See the [deployment guide](docs/deployment.md) for production
 configuration and the [backend guide](docs/backend.md#anti-corruption-layers-vendor-sync)

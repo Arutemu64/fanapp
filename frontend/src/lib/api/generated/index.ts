@@ -433,6 +433,8 @@ export type {
 	ProcessTcloudOrderResponse,
 	ProcessTcloudOrderResponses,
 	PublicConfigDto,
+	PublicDeploymentDto,
+	PublicNotificationsDto,
 	QuestAwardItemDto,
 	QuestHistoryItemDto,
 	QuestPlayerDto,

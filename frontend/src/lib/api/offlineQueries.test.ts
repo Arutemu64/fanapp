@@ -5,7 +5,7 @@ import { currentUserOptions } from '#lib/services/identity.js';
 
 import { notificationsFeedOptions, warmOfflineCache } from './offlineQueries';
 
-vi.mock('$app/env/public', () => ({ PUBLIC_API_URL: 'https://api.test' }));
+vi.mock('#lib/constants/api.js', () => ({ API_BASE_URL: 'https://api.test' }));
 vi.mock('#lib/services/reachability.js', () => ({ isReachable: () => true }));
 
 function stubApi(feedGate: Promise<unknown> = Promise.resolve()) {

@@ -1,7 +1,10 @@
 import type { PersistedClient, Persister } from '@tanstack/svelte-query-persist-client';
 
 import * as Sentry from '@sentry/sveltekit';
+import { hashKey } from '@tanstack/svelte-query';
 import { del, get, set } from 'idb-keyval';
+
+import { API_BASE_URL } from '#lib/constants/api.js';
 
 export const QUERY_CACHE_KEY = 'fanfan-query-cache';
 
@@ -29,6 +32,27 @@ function fingerprint({ buster, clientState }: PersistedClient) {
 }
 
 const EMPTY = { queries: '', count: 0, queue: '[]', guest: false };
+
+function isLegacyApiKey(params: unknown): params is { baseUrl: string } {
+	if (typeof params !== 'object' || params === null || !('baseUrl' in params)) return false;
+	if (typeof params.baseUrl !== 'string' || params.baseUrl === API_BASE_URL) return false;
+	try {
+		const url = new URL(params.baseUrl);
+		return url.href.replace(/\/$/, '') === location.origin + API_BASE_URL;
+	} catch {
+		return false;
+	}
+}
+
+// Generated query keys include the API base. Restore the owner before boot checks the queue.
+function migrateApiBase(client: PersistedClient) {
+	for (const query of client.clientState.queries) {
+		const [params, ...rest] = query.queryKey;
+		if (!isLegacyApiKey(params)) continue;
+		query.queryKey = [{ ...params, baseUrl: API_BASE_URL }, ...rest];
+		query.queryHash = hashKey(query.queryKey);
+	}
+}
 
 function prepareReplay(client: PersistedClient) {
 	for (const { state } of client.clientState.mutations) {
@@ -73,6 +97,7 @@ export function createIdbPersister(): Persister & { flush: () => void } {
 			const saved = await get<PersistedClient>(QUERY_CACHE_KEY);
 			if (saved) {
 				previous = fingerprint(saved);
+				migrateApiBase(saved);
 				prepareReplay(saved);
 			}
 			return saved;

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { PUBLIC_API_URL } from '$app/env/public';
 	import Mail from '@lucide/svelte/icons/mail';
 	import Shield from '@lucide/svelte/icons/shield';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
@@ -13,6 +12,7 @@
 	import MenuGroup from '#lib/components/MenuGroup.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Item from '#lib/components/ui/item/index.js';
+	import { API_BASE_URL } from '#lib/constants/api.js';
 	import { SOCIAL_PROVIDER_PRESENTATION } from '#lib/data/socialProviders.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
@@ -119,7 +119,7 @@
 			<SocialConnectionRow
 				label={meta.name}
 				connected={linkedProviders.includes(provider)}
-				connectHref={`${PUBLIC_API_URL}/me/connections/${provider}`}
+				connectHref={`${API_BASE_URL}/me/connections/${provider}`}
 				unlinkPrompt={m.social_unlink_confirm({ name: meta.name })}
 				hasEmail={Boolean(user.email)}
 				onUnlink={() => unlinkProvider(provider)}

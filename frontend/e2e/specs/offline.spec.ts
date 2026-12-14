@@ -7,6 +7,7 @@ import type {
 
 import { expect, test } from '../fixtures';
 import { json, problem } from '../mocks/api';
+import { deployment } from '../mocks/defaults';
 import { loggedInAs } from '../mocks/personas';
 import { savedCache } from '../support/cache';
 
@@ -30,6 +31,25 @@ test.describe('installed app shell', { tag: '@webkit' }, () => {
 });
 
 test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
+	test('restores venue time on an offline reload', async ({ page, api }) => {
+		api.use({
+			'GET /config': json<PublicConfigDto>({
+				festival_starts_at: '2090-01-01T18:30:00Z',
+				festival_ends_at: '2090-01-02T18:30:00Z',
+				quest_enabled: false,
+				quest_max_award: 100,
+				schedule_changeover_seconds: 30,
+				deployment: { ...deployment, timezone: 'Asia/Tokyo' }
+			})
+		});
+		await page.goto('/');
+		await expect(page.getByText(/03:30/)).toBeVisible();
+		await expect.poll(() => savedCache(page)).toContain('Asia/Tokyo');
+		await api.goOffline(page);
+		await page.reload();
+		await expect(page.getByText(/03:30/)).toBeVisible();
+	});
+
 	test('voting shows the online-only state when the network is down', async ({ page, api }) => {
 		api.use({
 			'GET /voting/status': (route) => route.abort(),
@@ -67,6 +87,7 @@ test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 		const hour = 3_600_000;
 		api.use({
 			'GET /config': json<PublicConfigDto>({
+				deployment,
 				festival_starts_at: new Date(Date.now() - hour).toISOString(),
 				festival_ends_at: new Date(Date.now() + 24 * hour).toISOString(),
 				quest_enabled: false,

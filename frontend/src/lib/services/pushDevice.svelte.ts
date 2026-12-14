@@ -79,7 +79,7 @@ export async function unsubscribeDevicePush(browser: PushBrowser = browserPush):
 
 interface PushDeviceOptions {
 	backend: PushBackend;
-	vapidKey: string;
+	vapidKey: () => string | null | undefined;
 	browser?: PushBrowser;
 }
 
@@ -88,7 +88,7 @@ export class PushDevice {
 	isBusy = $state(true);
 
 	readonly #backend: PushBackend;
-	readonly #vapidKey: string;
+	readonly #vapidKey: () => string | null | undefined;
 	readonly #browser: PushBrowser;
 
 	constructor({ backend, vapidKey, browser = browserPush }: PushDeviceOptions) {
@@ -146,7 +146,8 @@ export class PushDevice {
 		this.isBusy = true;
 		let browserSubscribed = false;
 		try {
-			if (!this.#vapidKey) {
+			const key = this.#vapidKey();
+			if (!key) {
 				Sentry.captureMessage('Push subscribe blocked: missing VAPID key', {
 					level: 'warning',
 					tags: { push_outcome: 'no_vapid_key' }
@@ -157,7 +158,7 @@ export class PushDevice {
 			const refusal = await this.#ensurePermission();
 			if (refusal) return refusal;
 
-			const subscription = await this.#browser.subscribe(this.#vapidKey);
+			const subscription = await this.#browser.subscribe(key);
 			browserSubscribed = true;
 			return await this.#register(subscription);
 		} catch (error: unknown) {
