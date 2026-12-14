@@ -2,6 +2,7 @@ from dishka import Provider, Scope, provide
 from pydantic import HttpUrl, SecretStr
 from pydantic_extra_types.timezone_name import TimeZoneName
 
+from fanfan.application.dto.settings import PublicDeploymentDTO, PublicNotificationsDTO
 from fanfan.application.dto.sync import AvailableSyncSources
 from fanfan.core.vo.sync import SyncSource
 from fanfan.presentation.web.config import WebConfig
@@ -26,6 +27,19 @@ class TestConfigProvider(Provider):
             port=8000,
             public_url=HttpUrl("http://localhost:3000/"),
             secret_key=SecretStr("test-secret-key"),
+        )
+
+    @provide
+    def get_deployment(self) -> PublicDeploymentDTO:
+        return PublicDeploymentDTO(
+            timezone="Europe/Moscow",
+            notifications=PublicNotificationsDTO(
+                vapid_public_key=None,
+                telegram_enabled=False,
+                telegram_bot_username=None,
+                vk_enabled=False,
+                vk_group_id=None,
+            ),
         )
 
     @provide

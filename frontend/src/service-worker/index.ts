@@ -1,5 +1,4 @@
 import { dev, version } from '$app/env';
-import { PUBLIC_API_URL } from '$app/env/public';
 import { assets, immutable } from '$app/manifest';
 import { self } from '$app/service-worker';
 import { clientsClaim } from 'workbox-core';
@@ -12,12 +11,13 @@ import {
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 
+import { API_BASE_URL } from '#lib/constants/api.js';
 import { m } from '#lib/paraglide/messages.js';
 import { buildPrecacheManifest, immutableImagePaths } from '#lib/utils/precacheManifest.js';
 
 const FALLBACK_PAGE = '200.html';
 
-const API_URL = new URL(PUBLIC_API_URL, self.location.origin);
+const API_URL = new URL(API_BASE_URL, self.location.origin);
 const API_BASE_PATH = API_URL.pathname.replace(/\/+$/, '');
 
 const API_PATH_PATTERN = new RegExp(`^${API_BASE_PATH}(/|$)`);

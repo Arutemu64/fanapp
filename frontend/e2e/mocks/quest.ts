@@ -8,6 +8,7 @@ import type {
 import type { Handlers } from './api';
 
 import { json } from './api';
+import { deployment } from './defaults';
 
 const NAMES = [
 	'РыжийКот09',
@@ -121,6 +122,7 @@ export function questConfig(): Handlers {
 	const day = 24 * 60 * 60 * 1000;
 	return {
 		'GET /config': json<PublicConfigDto>({
+			deployment,
 			festival_starts_at: new Date(now - day).toISOString(),
 			festival_ends_at: new Date(now + day).toISOString(),
 			quest_enabled: true,

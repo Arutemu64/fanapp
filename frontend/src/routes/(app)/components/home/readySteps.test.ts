@@ -90,11 +90,23 @@ function member(overrides: Partial<CurrentUserDto> = {}): CurrentUserDto {
 	};
 }
 
+const channels = { telegram_enabled: true, vk_enabled: true, vapid_public_key: 'key' };
+
 describe('getNotificationsOn', () => {
+	it('skips the reminder when the server offers no notification channels', () => {
+		expect(
+			getNotificationsOn(member(), 'off', {
+				telegram_enabled: false,
+				vk_enabled: false,
+				vapid_public_key: null
+			})
+		).toBeNull();
+	});
+
 	it('follows the device push state when no messenger is linked', () => {
-		expect(getNotificationsOn(member(), 'on')).toBe(true);
-		expect(getNotificationsOn(member(), 'off')).toBe(false);
-		expect(getNotificationsOn(member(), 'unknown')).toBeNull();
+		expect(getNotificationsOn(member(), 'on', channels)).toBe(true);
+		expect(getNotificationsOn(member(), 'off', channels)).toBe(false);
+		expect(getNotificationsOn(member(), 'unknown', channels)).toBeNull();
 	});
 
 	it('counts a linked messenger with notifications on, whatever the device says', () => {
@@ -102,7 +114,7 @@ describe('getNotificationsOn', () => {
 			social_identities: [{ provider: 'telegram' }]
 		});
 
-		expect(getNotificationsOn(telegram, 'off')).toBe(true);
+		expect(getNotificationsOn(telegram, 'off', channels)).toBe(true);
 	});
 
 	it('ignores a linked messenger whose notifications are off', () => {
@@ -115,6 +127,6 @@ describe('getNotificationsOn', () => {
 			}
 		});
 
-		expect(getNotificationsOn(vkMuted, 'off')).toBe(false);
+		expect(getNotificationsOn(vkMuted, 'off', channels)).toBe(false);
 	});
 });

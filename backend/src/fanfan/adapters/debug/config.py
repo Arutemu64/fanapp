@@ -5,7 +5,6 @@ from pydantic import BaseModel, Field
 
 class DebugConfig(BaseModel):
     enabled: bool = False
-    test_mode: bool = False
 
     logging_level: int = logging.INFO
     json_logs: bool = True

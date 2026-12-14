@@ -1,14 +1,15 @@
 <script lang="ts">
-	import { PUBLIC_TELEGRAM_BOT_USERNAME, PUBLIC_VK_GROUP_ID } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
-	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
 	import type { CurrentUserDto, UpdateUserSettingsInput } from '#lib/api/generated/index.js';
 	import type { MessageTagProps } from '#lib/types/markup.js';
 
+	import { getDeployment } from '#lib/api/deployment.js';
 	import {
 		getCurrentUserQueryKey,
+		getPublicConfigOptions,
 		sendTestNotificationMutation,
 		updateCurrentUserSettingsMutation
 	} from '#lib/api/generated/@tanstack/svelte-query.gen.js';
@@ -61,10 +62,14 @@
 		hasVkAccount ? m.vk_notifications_on_description() : m.vk_notifications_connect_first()
 	);
 	let showVkModal = $state(false);
-	const vkGroupUrl = PUBLIC_VK_GROUP_ID ? `https://vk.ru/write-${PUBLIC_VK_GROUP_ID}` : null;
-	const telegramBotUrl = PUBLIC_TELEGRAM_BOT_USERNAME
-		? `https://t.me/${PUBLIC_TELEGRAM_BOT_USERNAME}`
-		: null;
+	const config = createQuery(() => getPublicConfigOptions());
+	let channels = $derived(getDeployment(config.data)?.notifications);
+	let vkGroupUrl = $derived(
+		channels?.vk_group_id == null ? null : `https://vk.ru/write-${channels.vk_group_id}`
+	);
+	let telegramBotUrl = $derived(
+		channels?.telegram_bot_username ? `https://t.me/${channels.telegram_bot_username}` : null
+	);
 
 	function updateSettings(nextSettings: Partial<UpdateUserSettingsInput>, rollback: () => void) {
 		settingsMutation.mutate(
@@ -121,9 +126,9 @@
 
 	<SettingsSection title={m.push_channels_title()}>
 		<MenuGroup class="divide-y divide-border">
-			<DevicePushRow />
+			<DevicePushRow vapidKey={channels?.vapid_public_key} />
 
-			{#if hasTelegramAccount}
+			{#if hasTelegramAccount && channels?.telegram_enabled}
 				<SwitchRow
 					id="telegram-notifications"
 					title={getSocialProviderLabel('telegram')}
@@ -135,33 +140,35 @@
 				/>
 			{/if}
 
-			<SwitchRow
-				id="vk-notifications"
-				title={m.social_vk()}
-				description={vkDescription}
-				checked={receiveVk}
-				disabled={settingsMutation.isPending || !hasVkAccount}
-				blocked={offlineGate.blocked}
-				onCheckedChange={offlineGate.guard(toggleReceiveVk)}
-			>
-				<div class="flex flex-wrap gap-x-4">
-					{#if !hasVkAccount}
-						<a
-							href={resolve('profile/account')}
+			{#if channels?.vk_enabled}
+				<SwitchRow
+					id="vk-notifications"
+					title={m.social_vk()}
+					description={vkDescription}
+					checked={receiveVk}
+					disabled={settingsMutation.isPending || !hasVkAccount}
+					blocked={offlineGate.blocked}
+					onCheckedChange={offlineGate.guard(toggleReceiveVk)}
+				>
+					<div class="flex flex-wrap gap-x-4">
+						{#if !hasVkAccount}
+							<a
+								href={resolve('profile/account')}
+								class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
+							>
+								{m.vk_connect()}
+							</a>
+						{/if}
+						<button
+							type="button"
 							class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
+							onclick={() => (showVkModal = true)}
 						>
-							{m.vk_connect()}
-						</a>
-					{/if}
-					<button
-						type="button"
-						class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
-						onclick={() => (showVkModal = true)}
-					>
-						{m.vk_how_it_works()}
-					</button>
-				</div>
-			</SwitchRow>
+							{m.vk_how_it_works()}
+						</button>
+					</div>
+				</SwitchRow>
+			{/if}
 		</MenuGroup>
 	</SettingsSection>
 
@@ -186,47 +193,51 @@
 	</div>
 </div>
 
-<MessengerNotificationsDialog
-	bind:open={showVkModal}
-	title={m.vk_modal_title()}
-	intro={m.vk_modal_intro()}
-	chatUrl={vkGroupUrl}
-	chatLabel={m.vk_modal_open_community()}
-	canCheck={hasVkAccount}
-	enable={() => enableVkNotifications({ throwOnError: true })}
-	enabledMessage={m.vk_enabled()}
->
-	{#snippet steps()}
-		{#if !hasVkAccount}
-			<li>
-				<ParaglideMessage message={m.vk_modal_step_connect}>
-					{#snippet link({ children }: MessageTagProps)}
-						<a href={resolve('profile/account')} class="font-medium text-primary hover:underline">
-							{@render children?.()}
-						</a>
-					{/snippet}
-				</ParaglideMessage>
-			</li>
-		{/if}
-		<li>{m.vk_modal_step_allow()}</li>
-		{#if hasVkAccount}
-			<li>{m.vk_modal_step_check()}</li>
-		{/if}
-	{/snippet}
-</MessengerNotificationsDialog>
+{#if channels?.vk_enabled}
+	<MessengerNotificationsDialog
+		bind:open={showVkModal}
+		title={m.vk_modal_title()}
+		intro={m.vk_modal_intro()}
+		chatUrl={vkGroupUrl}
+		chatLabel={m.vk_modal_open_community()}
+		canCheck={hasVkAccount}
+		enable={() => enableVkNotifications({ throwOnError: true })}
+		enabledMessage={m.vk_enabled()}
+	>
+		{#snippet steps()}
+			{#if !hasVkAccount}
+				<li>
+					<ParaglideMessage message={m.vk_modal_step_connect}>
+						{#snippet link({ children }: MessageTagProps)}
+							<a href={resolve('profile/account')} class="font-medium text-primary hover:underline">
+								{@render children?.()}
+							</a>
+						{/snippet}
+					</ParaglideMessage>
+				</li>
+			{/if}
+			<li>{m.vk_modal_step_allow()}</li>
+			{#if hasVkAccount}
+				<li>{m.vk_modal_step_check()}</li>
+			{/if}
+		{/snippet}
+	</MessengerNotificationsDialog>
+{/if}
 
-<MessengerNotificationsDialog
-	bind:open={showTelegramModal}
-	title={m.telegram_modal_title()}
-	intro={m.telegram_modal_intro()}
-	chatUrl={telegramBotUrl}
-	chatLabel={m.telegram_modal_open_bot()}
-	canCheck={hasTelegramAccount}
-	enable={() => enableTelegramNotifications({ throwOnError: true })}
-	enabledMessage={m.telegram_enabled()}
->
-	{#snippet steps()}
-		<li>{m.telegram_modal_step_unblock()}</li>
-		<li>{m.telegram_modal_step_check()}</li>
-	{/snippet}
-</MessengerNotificationsDialog>
+{#if channels?.telegram_enabled}
+	<MessengerNotificationsDialog
+		bind:open={showTelegramModal}
+		title={m.telegram_modal_title()}
+		intro={m.telegram_modal_intro()}
+		chatUrl={telegramBotUrl}
+		chatLabel={m.telegram_modal_open_bot()}
+		canCheck={hasTelegramAccount}
+		enable={() => enableTelegramNotifications({ throwOnError: true })}
+		enabledMessage={m.telegram_enabled()}
+	>
+		{#snippet steps()}
+			<li>{m.telegram_modal_step_unblock()}</li>
+			<li>{m.telegram_modal_step_check()}</li>
+		{/snippet}
+	</MessengerNotificationsDialog>
+{/if}

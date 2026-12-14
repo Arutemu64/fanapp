@@ -23,6 +23,13 @@ demo:
 bootstrap:
     cd backend && uv run --locked python scripts/bootstrap.py
 
+# Check configuration without changing files or starting services.
+[group("development")]
+doctor: check-toolchain
+    cd backend && uv run --locked python -m fanfan.main.doctor
+    docker compose -f compose.yaml -f deploy/compose.dev.yaml --profile core config --quiet
+    docker info --format 'Docker engine available'
+
 [group("development")]
 run-infra:
     docker compose up -d db
@@ -240,7 +247,10 @@ run-prod no_build="false": _backups-dir
 # Pull published images and restart the deployed stack.
 [group("operations")]
 deploy: _backups-dir
+    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops config --quiet
+    docker network inspect proxy >/dev/null
     docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops pull
+    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops run --rm --no-deps -T api python -m fanfan.main.doctor --production
     docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops up -d --wait --wait-timeout 300 --remove-orphans
 
 _backups-dir:

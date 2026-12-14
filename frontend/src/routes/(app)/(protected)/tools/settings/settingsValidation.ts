@@ -1,5 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
-
+import { isEventLocalTime } from '#lib/utils/formatters.js';
 export const QUEST_MAX_AWARD_LIMIT = 10_000;
 export const QUEST_CANCEL_WINDOW_LIMIT = 1440;
 
@@ -11,6 +11,7 @@ export function checkFestivalStart(start: string): string {
 	if (!start) {
 		return m.settings_validation_start();
 	}
+	if (!isEventLocalTime(start)) return m.event_time_invalid();
 	return '';
 }
 
@@ -18,6 +19,7 @@ export function checkFestivalEnd(start: string, end: string): string {
 	if (!end) {
 		return m.settings_validation_end();
 	}
+	if (!isEventLocalTime(end)) return m.event_time_invalid();
 	if (start && end <= start) {
 		return m.error_invalid_festival_time_range();
 	}

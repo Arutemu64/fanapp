@@ -1,4 +1,7 @@
+from croniter import croniter
 from pydantic import BaseModel, field_validator
+
+CRON_FIELDS = 5
 
 
 class SchedulerConfig(BaseModel):
@@ -19,4 +22,9 @@ class SchedulerConfig(BaseModel):
     def _blank_disables(cls, value: str | None) -> str | None:
         if value is not None and not value.strip():
             return None
+        if value is not None and (
+            len(value.split()) != CRON_FIELDS or not croniter.is_valid(value)
+        ):
+            msg = "Expected a five-field cron expression"
+            raise ValueError(msg)
         return value

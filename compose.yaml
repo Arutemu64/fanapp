@@ -1,3 +1,11 @@
+x-database: &database
+  DB__HOST: db
+  DB__URL:
+  DB__PORT: "5432"
+  DB__USER: ${DB__USER:?Set DB__USER in .env}
+  DB__NAME: ${DB__NAME:?Set DB__NAME in .env}
+  DB__PASSWORD: ${DB__PASSWORD:?Run just bootstrap or restore DB__PASSWORD}
+
 services:
   frontend:
     image: fanapp-frontend-prod
@@ -5,25 +13,18 @@ services:
       context: ./frontend
       target: prod
       args:
-        PUBLIC_API_URL: ${PUBLIC_API_URL}
-        PUBLIC_SITE_URL: ${PUBLIC_SITE_URL}
-        PUBLIC_TIMEZONE: ${PUBLIC_TIMEZONE}
-        PUBLIC_VAPID_KEY: ${PUBLIC_VAPID_KEY}
-        PUBLIC_SENTRY_DSN: ${PUBLIC_SENTRY_DSN}
-        PUBLIC_SENTRY_ENVIRONMENT: ${PUBLIC_SENTRY_ENVIRONMENT}
-        PUBLIC_SENTRY_TRACES_SAMPLE_RATE: ${PUBLIC_SENTRY_TRACES_SAMPLE_RATE}
-        PUBLIC_UMAMI_SCRIPT_URL: ${PUBLIC_UMAMI_SCRIPT_URL}
-        PUBLIC_UMAMI_WEBSITE_ID: ${PUBLIC_UMAMI_WEBSITE_ID}
-        PUBLIC_VK_GROUP_ID: ${PUBLIC_VK_GROUP_ID}
-        PUBLIC_TELEGRAM_BOT_USERNAME: ${PUBLIC_TELEGRAM_BOT_USERNAME}
+        PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
+        PUBLIC_SENTRY_DSN: ${PUBLIC_SENTRY_DSN:-}
+        PUBLIC_SENTRY_ENVIRONMENT: ${PUBLIC_SENTRY_ENVIRONMENT:-}
+        PUBLIC_SENTRY_TRACES_SAMPLE_RATE: ${PUBLIC_SENTRY_TRACES_SAMPLE_RATE:-}
+        PUBLIC_UMAMI_SCRIPT_URL: ${PUBLIC_UMAMI_SCRIPT_URL:-}
+        PUBLIC_UMAMI_WEBSITE_ID: ${PUBLIC_UMAMI_WEBSITE_ID:-}
         APP_VERSION: ${APP_VERSION:-}
-        SENTRY_URL: ${SENTRY_URL}
-        SENTRY_ORG: ${SENTRY_ORG}
-        SENTRY_PROJECT: ${SENTRY_PROJECT}
+        SENTRY_URL: ${SENTRY_URL:-}
+        SENTRY_ORG: ${SENTRY_ORG:-}
+        SENTRY_PROJECT: ${SENTRY_PROJECT:-}
       secrets:
         - sentry_auth_token
-    env_file:
-      - .env
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
     restart: unless-stopped
@@ -47,7 +48,8 @@ services:
     env_file:
       - .env
     environment:
-      DB__HOST: "db"
+      <<: *database
+      DEBUG__SENTRY_AUTH_TOKEN: ""
       DB__APPLICATION_NAME: "fanfan-api"
       DB__POOL_SIZE: "10"
       DB__MAX_OVERFLOW: "10"
@@ -86,7 +88,8 @@ services:
     env_file:
       - .env
     environment:
-      DB__HOST: "db"
+      <<: *database
+      DEBUG__SENTRY_AUTH_TOKEN: ""
       DB__APPLICATION_NAME: "fanfan-worker"
       DB__POOL_SIZE: "5"
       DB__MAX_OVERFLOW: "10"
@@ -116,10 +119,7 @@ services:
 
   migration:
     build: ./backend
-    env_file:
-      - .env
-    environment:
-      DB__HOST: "db"
+    environment: *database
     depends_on:
       db:
         condition: service_healthy

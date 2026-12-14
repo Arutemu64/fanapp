@@ -1,12 +1,19 @@
-from pydantic import BaseModel, PostgresDsn, SecretStr, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    NonNegativeInt,
+    PostgresDsn,
+    SecretStr,
+    model_validator,
+)
 from sqlalchemy.engine import make_url
 
 
 class DatabaseConfig(BaseModel):
     url: PostgresDsn | None = None
 
-    host: str | None = None
-    port: int | None = None
+    host: str | None = "localhost"
+    port: int | None = Field(default=5432, ge=1, le=65535)
     user: str | None = None
     password: SecretStr | None = None
     name: str | None = None
@@ -19,9 +26,9 @@ class DatabaseConfig(BaseModel):
     max_overflow: int = 10
     pool_recycle: int = 1800
 
-    statement_timeout: int = 30000
-    lock_timeout: int = 10000
-    idle_in_transaction_session_timeout: int = 60000
+    statement_timeout: NonNegativeInt = 30000
+    lock_timeout: NonNegativeInt = 10000
+    idle_in_transaction_session_timeout: NonNegativeInt = 60000
 
     application_name: str | None = None
 

@@ -198,6 +198,8 @@ async def oauth_callback(  # noqa: PLR0913, PLR0917
     authorize: FromDishka[AuthorizeSocialLogin],
     link: FromDishka[LinkSocialAccount],
 ) -> RedirectResponse:
+    if provider not in config.enabled_oauth_providers:
+        return build_login_redirect(OAUTH_ERROR_FAILED)
     client = create_oauth_client(oauth, provider)
 
     try:

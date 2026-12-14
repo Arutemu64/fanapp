@@ -16,6 +16,7 @@
 	import IconFastapi from '~icons/simple-icons/fastapi';
 	import IconSvelte from '~icons/simple-icons/svelte';
 
+	import { getDeployment } from '#lib/api/deployment.js';
 	import {
 		getPublicConfigOptions,
 		getQuestOptions
@@ -44,13 +45,18 @@
 	import { notificationsStatus } from './notificationsStatus';
 
 	const userQuery = createQuery(() => currentUserOptions());
+	const configQuery = createQuery(() => getPublicConfigOptions());
 	let user = $derived(userQuery.data ?? null);
 	let ticketStatus = $derived(
 		user?.ticket ? m.ticket_status_linked() : m.ticket_status_not_linked()
 	);
 
 	let devicePush = $state<DevicePushState>('unknown');
-	let notificationsValue = $derived(user ? notificationsStatus(devicePush, user) : undefined);
+	let notificationsValue = $derived(
+		user
+			? notificationsStatus(devicePush, user, getDeployment(configQuery.data)?.notifications)
+			: undefined
+	);
 
 	onMount(() => {
 		void getDevicePushState().then((state) => {
@@ -58,7 +64,6 @@
 		});
 	});
 
-	const configQuery = createQuery(() => getPublicConfigOptions());
 	let questEnabled = $derived((configQuery.data ?? FALLBACK_CONFIG).quest_enabled);
 	let showTools = $derived(
 		isStaff(user) && toolsFor(user, configQuery.data ?? FALLBACK_CONFIG).length > 0

@@ -2,7 +2,11 @@ import * as Sentry from '@sentry/sveltekit';
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/svelte-query';
 import { persistQueryClient } from '@tanstack/svelte-query-persist-client';
 
+import type { PublicConfigDto } from '#lib/api/generated/types.gen.js';
+
+import { getDeployment } from '#lib/api/deployment.js';
 import { gotNoApiAnswer, isUnexpectedRequestError } from '#lib/api/errors.js';
+import { getPublicConfigQueryKey } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 import {
 	CACHE_MAX_AGE_MS,
 	isOfflineQuery,
@@ -20,6 +24,7 @@ import {
 	isLogoutPending,
 	settleIdentityForBoot
 } from '#lib/services/identity.js';
+import { setEventTimeZone } from '#lib/utils/eventZone.svelte.js';
 
 import type { LayoutLoad } from './$types';
 
@@ -63,6 +68,9 @@ export const load: LayoutLoad = async () => {
 		}
 	});
 	await restored;
+	setEventTimeZone(
+		getDeployment(queryClient.getQueryData<PublicConfigDto>(getPublicConfigQueryKey()))?.timezone
+	);
 
 	if (isLogoutPending() || !queryClient.getQueryData(currentUserOptions().queryKey)) {
 		dropQueuedWrites(queryClient);

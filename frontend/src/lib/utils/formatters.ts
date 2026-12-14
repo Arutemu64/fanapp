@@ -1,11 +1,9 @@
-import { PUBLIC_TIMEZONE } from '$app/env/public';
-
 import { m } from '#lib/paraglide/messages.js';
+
+import { eventFormatter } from './eventZone.svelte.js';
 
 const SECONDS_IN_MINUTE = 60;
 const SECONDS_IN_HOUR = 60 * SECONDS_IN_MINUTE;
-
-const EVENT_TIME_ZONE = PUBLIC_TIMEZONE || 'Europe/Moscow';
 
 export function formatEventNumber(number: number | null | undefined): string | null {
 	if (number === null || number === undefined) return null;
@@ -33,63 +31,59 @@ export function formatDuration(seconds: number): string {
 	return parts.join(' ');
 }
 
-const FESTIVAL_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
+const festivalDateTimeFormatter = eventFormatter('ru-RU', {
 	day: 'numeric',
 	month: 'long',
 	year: 'numeric',
 	hour: '2-digit',
 	minute: '2-digit',
-	hourCycle: 'h23',
-	timeZone: EVENT_TIME_ZONE
+	hourCycle: 'h23'
 });
 
-const FESTIVAL_DATE_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
+const festivalDateFormatter = eventFormatter('ru-RU', {
 	weekday: 'long',
 	day: 'numeric',
 	month: 'long',
-	year: 'numeric',
-	timeZone: EVENT_TIME_ZONE
+	year: 'numeric'
 });
 
-const FESTIVAL_TIME_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
+const festivalTimeFormatter = eventFormatter('ru-RU', {
 	hour: '2-digit',
 	minute: '2-digit',
-	hourCycle: 'h23',
-	timeZone: EVENT_TIME_ZONE
+	hourCycle: 'h23'
 });
 
 export function formatFestivalDate(value: string | number | Date): string {
-	const parts = FESTIVAL_DATE_FORMATTER.formatToParts(new Date(value));
+	const parts = festivalDateFormatter().formatToParts(new Date(value));
 	const get = (type: Intl.DateTimeFormatPartTypes) =>
 		parts.find((part) => part.type === type)?.value ?? '';
 	return `${get('day')} ${get('month')} ${get('year')}, ${get('weekday')}`;
 }
 
 export function formatFestivalTime(value: string | number | Date): string {
-	return FESTIVAL_TIME_FORMATTER.format(new Date(value));
+	return festivalTimeFormatter().format(new Date(value));
 }
 
 export function formatFestivalDateTime(value: string | number | Date): string {
-	const parts = FESTIVAL_DATE_TIME_FORMATTER.formatToParts(new Date(value));
+	const parts = festivalDateTimeFormatter().formatToParts(new Date(value));
 	const get = (type: Intl.DateTimeFormatPartTypes) =>
 		parts.find((part) => part.type === type)?.value ?? '';
 	return `${get('day')} ${get('month')} ${get('year')}, ${get('hour')}:${get('minute')}`;
 }
 
-const EVENT_WALL_CLOCK_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+const eventWallClockFormatter = eventFormatter('en-CA', {
 	year: 'numeric',
 	month: '2-digit',
 	day: '2-digit',
 	hour: '2-digit',
 	minute: '2-digit',
 	second: '2-digit',
-	hourCycle: 'h23',
-	timeZone: EVENT_TIME_ZONE
+	hourCycle: 'h23'
 });
 
 function eventWallClockParts(date: Date): Record<string, string> {
 	const parts: Record<string, string> = {};
-	for (const part of EVENT_WALL_CLOCK_FORMATTER.formatToParts(date)) {
+	for (const part of eventWallClockFormatter().formatToParts(date)) {
 		parts[part.type] = part.value;
 	}
 	return parts;
@@ -113,19 +107,37 @@ export function toEventDateTimeLocal(iso: string): string {
 	return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
-export function fromEventDateTimeLocal(value: string): string {
-	const naiveUtc = new Date(`${value}:00Z`).getTime();
-	const offsetMs = eventZoneOffsetMinutes(new Date(naiveUtc)) * 60_000;
-	return new Date(naiveUtc - offsetMs).toISOString();
+const DAY_MS = 86_400_000;
+
+function localInstant(value: string): string | undefined {
+	const naive = Date.parse(`${value}Z`);
+	if (!Number.isFinite(naive)) return;
+	// Sample both sides of a clock change. A gap has no match and a fold has two.
+	const offsets = new Set(
+		[naive - DAY_MS, naive + DAY_MS].map((ms) => eventZoneOffsetMinutes(new Date(ms)))
+	);
+	const matches = [...offsets]
+		.map((offset) => new Date(naive - offset * 60_000).toISOString())
+		.filter((iso) => toEventDateTimeLocal(iso) === value.slice(0, 16));
+	return matches.length === 1 ? matches[0] : undefined;
 }
 
-const EVENT_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
+export function isEventLocalTime(value: string): boolean {
+	return localInstant(value) !== undefined;
+}
+
+export function fromEventDateTimeLocal(value: string): string {
+	const instant = localInstant(value);
+	if (!instant) throw new RangeError('Invalid or ambiguous venue time');
+	return instant;
+}
+
+const eventDateTimeFormatter = eventFormatter('ru-RU', {
 	day: '2-digit',
 	month: '2-digit',
 	year: 'numeric',
 	hour: '2-digit',
-	minute: '2-digit',
-	timeZone: EVENT_TIME_ZONE
+	minute: '2-digit'
 });
 
 export function formatRelativeTime(
@@ -149,60 +161,55 @@ export function formatRelativeTime(
 		return m.relative_hours_ago({ count: diffHours });
 	}
 
-	return EVENT_DATE_TIME_FORMATTER.format(date);
+	return eventDateTimeFormatter().format(date);
 }
 
-const EVENT_TIME_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
+const eventTimeFormatter = eventFormatter('ru-RU', {
 	hour: '2-digit',
-	minute: '2-digit',
-	timeZone: EVENT_TIME_ZONE
+	minute: '2-digit'
 });
 
-const EVENT_DAY_MONTH_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
+const eventDayMonthFormatter = eventFormatter('ru-RU', {
 	day: '2-digit',
-	month: '2-digit',
-	timeZone: EVENT_TIME_ZONE
+	month: '2-digit'
 });
 
-const EVENT_DAY_KEY_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+const eventDayKeyFormatter = eventFormatter('en-CA', {
 	year: 'numeric',
 	month: '2-digit',
-	day: '2-digit',
-	timeZone: EVENT_TIME_ZONE
+	day: '2-digit'
 });
 
 export function formatSyncedAt(timestamp: number): string {
 	const target = new Date(timestamp);
-	const time = EVENT_TIME_FORMATTER.format(target);
+	const time = eventTimeFormatter().format(target);
 
 	const now = new Date();
-	const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-	const targetDay = EVENT_DAY_KEY_FORMATTER.format(target);
+	const yesterday = previousDayKey(eventDayKey(now));
+	const targetDay = eventDayKeyFormatter().format(target);
 
-	if (targetDay === EVENT_DAY_KEY_FORMATTER.format(now)) {
+	if (targetDay === eventDayKeyFormatter().format(now)) {
 		return m.synced_today({ time });
 	}
-	if (targetDay === EVENT_DAY_KEY_FORMATTER.format(yesterday)) {
+	if (targetDay === yesterday) {
 		return m.synced_yesterday({ time });
 	}
-	return m.synced_on_date({ date: EVENT_DAY_MONTH_FORMATTER.format(target), time });
+	return m.synced_on_date({ date: eventDayMonthFormatter().format(target), time });
 }
 
-const EVENT_DAY_LONG_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
+const eventDayLongFormatter = eventFormatter('ru-RU', {
 	day: 'numeric',
-	month: 'long',
-	timeZone: EVENT_TIME_ZONE
+	month: 'long'
 });
 
-const EVENT_DAY_LONG_WITH_YEAR_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
+const eventDayLongWithYearFormatter = eventFormatter('ru-RU', {
 	day: 'numeric',
 	month: 'long',
-	year: 'numeric',
-	timeZone: EVENT_TIME_ZONE
+	year: 'numeric'
 });
 
 export function eventDayKey(value: string | number | Date): string {
-	return EVENT_DAY_KEY_FORMATTER.format(new Date(value));
+	return eventDayKeyFormatter().format(new Date(value));
 }
 
 export function previousDayKey(dayKey: string): string {
@@ -225,9 +232,11 @@ export function formatDayHeading(value: string | number | Date, now: number = Da
 
 	const sameYear = targetDay.slice(0, 4) === eventDayKey(now).slice(0, 4);
 	if (sameYear) {
-		return EVENT_DAY_LONG_FORMATTER.format(target);
+		return eventDayLongFormatter().format(target);
 	}
-	return EVENT_DAY_LONG_WITH_YEAR_FORMATTER.format(target).replace(/\s*г\.$/, '');
+	return eventDayLongWithYearFormatter()
+		.format(target)
+		.replace(/\s*г\.$/, '');
 }
 
 const UNTIL_ROUNDING_FROM_SECONDS = 10 * SECONDS_IN_MINUTE;

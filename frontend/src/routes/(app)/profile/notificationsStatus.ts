@@ -2,15 +2,16 @@ import type { CurrentUserDto } from '#lib/api/generated/index.js';
 import type { DevicePushState } from '#lib/services/pushDevice.svelte.js';
 
 import { m } from '#lib/paraglide/messages.js';
-import { hasMessengerNotifications } from '#lib/utils/users.js';
+import { hasMessengerNotifications, type NotificationChannels } from '#lib/utils/users.js';
 
 type ChannelOwner = Pick<CurrentUserDto, 'settings' | 'social_identities'>;
 
 export function notificationsStatus(
 	devicePush: DevicePushState,
-	user: ChannelOwner
+	user: ChannelOwner,
+	channels: NotificationChannels | undefined
 ): string | undefined {
-	if (devicePush === 'on' || hasMessengerNotifications(user)) {
+	if (devicePush === 'on' || hasMessengerNotifications(user, channels)) {
 		return m.notifications_status_on();
 	}
 	if (devicePush === 'unknown') {

@@ -16,17 +16,12 @@ permissions:
   pull-requests: read
 
 env:
-  PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
   PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
-  PUBLIC_TIMEZONE: ${{ vars.PUBLIC_TIMEZONE }}
-  PUBLIC_VAPID_KEY: ${{ vars.PUBLIC_VAPID_KEY }}
   PUBLIC_SENTRY_DSN: ${{ vars.PUBLIC_SENTRY_DSN }}
   PUBLIC_SENTRY_ENVIRONMENT: ${{ vars.PUBLIC_SENTRY_ENVIRONMENT }}
   PUBLIC_SENTRY_TRACES_SAMPLE_RATE: ${{ vars.PUBLIC_SENTRY_TRACES_SAMPLE_RATE }}
   PUBLIC_UMAMI_SCRIPT_URL: ${{ vars.PUBLIC_UMAMI_SCRIPT_URL }}
   PUBLIC_UMAMI_WEBSITE_ID: ${{ vars.PUBLIC_UMAMI_WEBSITE_ID }}
-  PUBLIC_VK_GROUP_ID: ${{ vars.PUBLIC_VK_GROUP_ID }}
-  PUBLIC_TELEGRAM_BOT_USERNAME: ${{ vars.PUBLIC_TELEGRAM_BOT_USERNAME }}
 
 jobs:
   changes:
@@ -50,11 +45,17 @@ jobs:
         with:
           filters: |
             backend:
+              - '.env.example'
+              - 'compose.yaml'
+              - 'deploy/compose.*.yaml'
               - 'backend/**'
               - 'shared/**'
               - 'scripts/**'
               - '.github/workflows/ci.yml'
             frontend:
+              - '.env.example'
+              - 'backend/src/fanfan/main/bootstrap.py'
+              - 'backend/scripts/bootstrap.py'
               - '.editorconfig'
               - 'frontend/**'
               - 'shared/**'
@@ -220,6 +221,18 @@ jobs:
         id: unit-tests
         if: ${{ !cancelled() }}
         run: pnpm test:coverage
+
+      - name: Install uv for clean bootstrap
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version-file: backend/pyproject.toml
+          enable-cache: false
+
+      - name: Build with fresh local defaults
+        run: |
+          unset PUBLIC_SITE_URL PUBLIC_SENTRY_DSN PUBLIC_SENTRY_ENVIRONMENT PUBLIC_SENTRY_TRACES_SAMPLE_RATE PUBLIC_UMAMI_SCRIPT_URL PUBLIC_UMAMI_WEBSITE_ID
+          (cd ../backend && uv run --locked --no-dev python scripts/bootstrap.py)
+          pnpm build
 
       - name: Frontend unit coverage summary
         if: ${{ !cancelled() && steps.unit-tests.outcome == 'success' }}
@@ -568,17 +581,12 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            ${{ matrix.name == 'frontend' && format('PUBLIC_API_URL={0}', vars.PUBLIC_API_URL) || '' }}
             ${{ matrix.name == 'frontend' && format('PUBLIC_SITE_URL={0}', vars.PUBLIC_SITE_URL) || '' }}
-            ${{ matrix.name == 'frontend' && format('PUBLIC_TIMEZONE={0}', vars.PUBLIC_TIMEZONE) || '' }}
-            ${{ matrix.name == 'frontend' && format('PUBLIC_VAPID_KEY={0}', vars.PUBLIC_VAPID_KEY) || '' }}
             ${{ matrix.name == 'frontend' && format('PUBLIC_SENTRY_DSN={0}', vars.PUBLIC_SENTRY_DSN) || '' }}
             ${{ matrix.name == 'frontend' && format('PUBLIC_SENTRY_ENVIRONMENT={0}', vars.PUBLIC_SENTRY_ENVIRONMENT) || '' }}
             ${{ matrix.name == 'frontend' && format('PUBLIC_SENTRY_TRACES_SAMPLE_RATE={0}', vars.PUBLIC_SENTRY_TRACES_SAMPLE_RATE) || '' }}
             ${{ matrix.name == 'frontend' && format('PUBLIC_UMAMI_SCRIPT_URL={0}', vars.PUBLIC_UMAMI_SCRIPT_URL) || '' }}
             ${{ matrix.name == 'frontend' && format('PUBLIC_UMAMI_WEBSITE_ID={0}', vars.PUBLIC_UMAMI_WEBSITE_ID) || '' }}
-            ${{ matrix.name == 'frontend' && format('PUBLIC_VK_GROUP_ID={0}', vars.PUBLIC_VK_GROUP_ID) || '' }}
-            ${{ matrix.name == 'frontend' && format('PUBLIC_TELEGRAM_BOT_USERNAME={0}', vars.PUBLIC_TELEGRAM_BOT_USERNAME) || '' }}
             ${{ matrix.name == 'frontend' && format('SENTRY_URL={0}', vars.SENTRY_URL) || '' }}
             ${{ matrix.name == 'frontend' && format('SENTRY_ORG={0}', vars.SENTRY_ORG) || '' }}
             ${{ matrix.name == 'frontend' && format('SENTRY_PROJECT={0}', vars.SENTRY_PROJECT) || '' }}

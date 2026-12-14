@@ -2,6 +2,7 @@
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { onMount } from 'svelte';
 
+	import { getDeployment } from '#lib/api/deployment.js';
 	import {
 		getPublicConfigOptions,
 		getPublicConfigQueryKey,
@@ -109,7 +110,11 @@
 			ticketAskedElsewhere,
 			hasProgramme,
 			hasSubscriptions,
-			notificationsOn: getNotificationsOn(user, devicePush),
+			notificationsOn: getNotificationsOn(
+				user,
+				devicePush,
+				getDeployment(configQuery.data)?.notifications
+			),
 			install,
 			installBeforeNotifications: pwa.pushRequiresInstall
 		});

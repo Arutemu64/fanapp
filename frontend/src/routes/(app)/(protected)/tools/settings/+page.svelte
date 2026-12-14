@@ -17,6 +17,7 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
+	import { eventTimeZone } from '#lib/utils/eventZone.svelte.js';
 	import { toEventDateTimeLocal } from '#lib/utils/formatters.js';
 	import { offlineWriteGate } from '#lib/utils/offlineAction.js';
 
@@ -222,7 +223,7 @@
 					<Field.FieldError>{festivalStartError}</Field.FieldError>
 				{:else}
 					<Field.FieldDescription>
-						{m.settings_start_hint()}
+						{m.settings_start_hint({ zone: eventTimeZone() ?? '' })}
 					</Field.FieldDescription>
 				{/if}
 			</Field.Field>

@@ -9,9 +9,11 @@
 
 	import type { NotificationDto } from '#lib/api/generated/index.js';
 
+	import { getDeployment } from '#lib/api/deployment.js';
 	import { getApiErrorDetail } from '#lib/api/errors.js';
 	import {
 		countUnreadNotificationsQueryKey,
+		getPublicConfigOptions,
 		getPublicConfigQueryKey,
 		getQuestQueryKey,
 		getScheduleQueryKey,
@@ -38,6 +40,7 @@
 	import { browserSessionRouter } from '#lib/services/sessionRouter.js';
 	import { getThemeService } from '#lib/services/theme.svelte.js';
 	import { setToastService } from '#lib/services/toasts.svelte.js';
+	import { setEventTimeZone } from '#lib/utils/eventZone.svelte.js';
 	import { registerServiceWorker } from '#lib/utils/serviceWorker.js';
 
 	import type { LayoutProps } from './$types';
@@ -90,6 +93,7 @@
 
 		const stopMonitor = startReachabilityMonitor({
 			onRecovered: () => {
+				void queryClient.invalidateQueries({ queryKey: getPublicConfigQueryKey() });
 				void flushPendingLogout();
 				void warmOfflineCache(queryClient);
 			}
@@ -167,6 +171,14 @@
 	function handleSyncRunUpdated() {
 		void queryClient.invalidateQueries({ queryKey: listSyncSourcesQueryKey() });
 	}
+
+	const publicConfig = createQuery(
+		() => ({ ...getPublicConfigOptions(), refetchOnMount: 'always', refetchOnReconnect: 'always' }),
+		() => queryClient
+	);
+	$effect.pre(() => {
+		setEventTimeZone(getDeployment(publicConfig.data)?.timezone);
+	});
 
 	const user = createQuery(
 		() => currentUserOptions(),

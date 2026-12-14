@@ -1,13 +1,13 @@
 from urllib.parse import urlencode, urlsplit
 
-from pydantic import BaseModel, HttpUrl, SecretStr, field_validator
+from pydantic import BaseModel, Field, HttpUrl, PositiveInt, SecretStr, field_validator
 
 from fanfan.core.vo.social_identity import SocialProvider
 
 
 class WebConfig(BaseModel):
-    host: str
-    port: int
+    host: str = "127.0.0.1"
+    port: int = Field(default=8000, ge=1, le=65535)
 
     public_url: HttpUrl
     secret_key: SecretStr
@@ -15,10 +15,10 @@ class WebConfig(BaseModel):
     cors_allow_origins: list[str] = []
 
     cookie_secure: bool = False
-    session_ttl_seconds: int = 60 * 60 * 24 * 30
-    session_touch_threshold_seconds: int = 60 * 60 * 6
+    session_ttl_seconds: PositiveInt = 60 * 60 * 24 * 30
+    session_touch_threshold_seconds: PositiveInt = 60 * 60 * 6
 
-    enabled_oauth_providers: list[SocialProvider] = [SocialProvider.VK]
+    enabled_oauth_providers: list[SocialProvider] = []
 
     @field_validator("enabled_oauth_providers", mode="after")
     @classmethod

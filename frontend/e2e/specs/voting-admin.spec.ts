@@ -35,6 +35,25 @@ function dashboard(nominations: VotingDashboardNominationDto[]): GetVotingDashbo
 }
 
 test.describe('organizer voting tool', () => {
+	test('keeps the voting period locked with a legacy config', async ({ page, api }) => {
+		api.use({
+			...organizer(),
+			'GET /voting/dashboard': json(dashboard([SOLO])),
+			'GET /config': json({
+				festival_starts_at: '2027-04-01T09:00:00Z',
+				festival_ends_at: '2027-04-01T19:00:00Z',
+				quest_enabled: false,
+				quest_max_award: 100,
+				schedule_changeover_seconds: 30
+			})
+		});
+		await page.goto('/tools/voting');
+
+		await expect(page.getByText(/Не удалось узнать часовой пояс фестиваля/)).toBeVisible();
+		await expect(page.locator('input[type="datetime-local"]')).toHaveCount(0);
+		await expect(page.getByRole('switch', { name: 'Косплей-соло' })).toBeEnabled();
+	});
+
 	test('switches a nomination into voting', async ({ page, api }) => {
 		let karaoke = KARAOKE;
 		const patches: UpdateNominationData['body'][] = [];

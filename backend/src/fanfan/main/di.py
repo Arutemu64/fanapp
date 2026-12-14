@@ -8,6 +8,7 @@ from fanfan.main.ioc.captcha import CaptchaProvider
 from fanfan.main.ioc.config import ConfigProvider
 from fanfan.main.ioc.cosplay2 import Cosplay2Provider
 from fanfan.main.ioc.db import DbProvider, GatewaysProvider
+from fanfan.main.ioc.disabled import DisabledTelegramProvider, DisabledVkProvider
 from fanfan.main.ioc.expiring import ExpiringStateProvider
 from fanfan.main.ioc.id_provider import SystemAuthProvider, WebAuthProvider
 from fanfan.main.ioc.in_process import InProcessProvider
@@ -22,7 +23,7 @@ from fanfan.main.ioc.telegram import TelegramProvider
 from fanfan.main.ioc.vk import VkProvider
 
 
-def get_common_providers() -> list[Provider]:
+def get_common_providers(config: EnvConfig) -> list[Provider]:
     return [
         ConfigProvider(),
         CaptchaProvider(),
@@ -30,7 +31,9 @@ def get_common_providers() -> list[Provider]:
         DbProvider(),
         InteractorsProvider(),
         InProcessProvider(),
-        TelegramProvider(),
+        TelegramProvider(config.bot)
+        if config.bot and config.bot.notifications_ready
+        else DisabledTelegramProvider(),
         ExpiringStateProvider(),
         TCloudProvider(),
         ServicesProvider(),
@@ -41,17 +44,19 @@ def get_common_providers() -> list[Provider]:
         PushProvider(),
         MailProvider(),
         OAuthProvider(),
-        VkProvider(),
+        VkProvider(config.vk)
+        if config.vk and config.vk.notifications_ready
+        else DisabledVkProvider(),
     ]
 
 
 def create_web_container(config: EnvConfig) -> AsyncContainer:
-    providers = get_common_providers()
+    providers = get_common_providers(config)
     providers += [FastapiProvider(), WebAuthProvider()]
     return make_async_container(*providers, context={EnvConfig: config})
 
 
 def create_system_container(config: EnvConfig) -> AsyncContainer:
-    providers = get_common_providers()
+    providers = get_common_providers(config)
     providers += [SystemAuthProvider()]
     return make_async_container(*providers, context={EnvConfig: config})

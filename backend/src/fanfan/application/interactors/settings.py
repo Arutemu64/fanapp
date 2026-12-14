@@ -8,7 +8,11 @@ from fanfan.adapters.db.gateways.users import UserGateway
 from fanfan.adapters.db.uow import UnitOfWork
 from fanfan.application.dto.input import InputModel
 from fanfan.application.dto.realtime import SSEEventName
-from fanfan.application.dto.settings import AppSettingsDTO, PublicConfigDTO
+from fanfan.application.dto.settings import (
+    AppSettingsDTO,
+    PublicConfigDTO,
+    PublicDeploymentDTO,
+)
 from fanfan.application.ports.realtime_gateway import RealtimeGateway
 from fanfan.application.services.current_user import CurrentUserProvider
 from fanfan.application.services.permissions import PermissionService
@@ -27,16 +31,22 @@ class GetPublicConfig:
     or offline PWA load there may be no session at all.
     """
 
-    def __init__(self, app_settings_gateway: AppSettingsGateway) -> None:
+    def __init__(
+        self, app_settings_gateway: AppSettingsGateway, deployment: PublicDeploymentDTO
+    ) -> None:
+        self.deployment = deployment
         self.app_settings_gateway = app_settings_gateway
 
     async def __call__(self) -> PublicConfigDTO:
         settings = await self.app_settings_gateway.get()
-        return project_public_config(settings)
+        return project_public_config(settings, self.deployment)
 
 
-def project_public_config(settings: AppSettings) -> PublicConfigDTO:
+def project_public_config(
+    settings: AppSettings, deployment: PublicDeploymentDTO
+) -> PublicConfigDTO:
     return PublicConfigDTO(
+        deployment=deployment,
         festival_starts_at=settings.festival_starts_at,
         festival_ends_at=settings.festival_ends_at,
         quest_enabled=settings.quest.enabled,
