@@ -19,10 +19,10 @@
 
 	let selection = $derived(parseMapSelection(page.url.searchParams));
 	let floorId = $derived(selection.floorId);
-	let selectedNumber = $derived(selection.placeNumber);
+	let selectedId = $derived(selection.placeId);
 
 	let map = $derived(maps.find((entry) => entry.id === floorId));
-	let selectedPoint = $derived(map?.points.find((point) => point.number === selectedNumber));
+	let selectedPoint = $derived(map?.points.find((point) => point.id === selectedId));
 
 	let planElement: HTMLDivElement | undefined = $state();
 
@@ -66,24 +66,16 @@
 
 	function setFloor(id: string) {
 		if (!id || id === floorId) return;
-		select({ floorId: id, placeNumber: null });
+		select({ floorId: id, placeId: null });
 	}
 
-	function togglePoint(number: number) {
-		select({ floorId, placeNumber: selectedNumber === number ? null : number });
+	function togglePoint(id: string) {
+		select({ floorId, placeId: selectedId === id ? null : id });
 	}
 
-	function selectFromPlan(number: number) {
-		if (selectedNumber !== number) trackEvent('map-place-select', { source: 'plan' });
-		togglePoint(number);
-	}
-
-	function selectPlace(place: Place) {
-		if (place.entry.id === floorId) {
-			togglePoint(place.point.number);
-			return;
-		}
-		select({ floorId: place.entry.id, placeNumber: place.point.number });
+	function selectFromPlan(id: string) {
+		if (selectedId !== id) trackEvent('map-place-select', { source: 'plan' });
+		togglePoint(id);
 	}
 
 	function floorLabel(place: Place): string | undefined {
@@ -93,9 +85,9 @@
 	}
 
 	function selectFromList(event: MouseEvent, place: Place) {
-		const deselects = place.entry.id === floorId && place.point.number === selectedNumber;
+		const deselects = place.point.id === selectedId;
 		if (!deselects) trackEvent('map-place-select', { source: 'list' });
-		selectPlace(place);
+		select({ floorId: place.entry.id, placeId: deselects ? null : place.point.id });
 		if (event.detail === 0) return;
 		planElement?.scrollIntoView({
 			block: 'nearest',
@@ -130,7 +122,7 @@
 				style:transition-duration="var(--sticky-top-duration, 0ms)"
 				style:transition-timing-function="var(--sticky-top-easing, ease-out)"
 			>
-				<FloorPlan {map} {selectedNumber} onSelect={selectFromPlan} />
+				<FloorPlan {map} {selectedId} onSelect={selectFromPlan} />
 
 				<p
 					role="status"
@@ -173,10 +165,8 @@
 				{#if listedPlaces.length > 0}
 					<MenuGroup>
 						<ol class="divide-y divide-border">
-							{#each listedPlaces as place (`${place.entry.id}-${place.point.number}`)}
-								{const isSelected = $derived(
-									place.entry.id === floorId && place.point.number === selectedNumber
-								)}
+							{#each listedPlaces as place (place.point.id)}
+								{const isSelected = $derived(place.point.id === selectedId)}
 								{const placeFloor = $derived(floorLabel(place))}
 								<li>
 									<button
