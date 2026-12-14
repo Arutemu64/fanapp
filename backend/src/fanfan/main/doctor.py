@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from pydantic_settings.exceptions import SettingsError
 
 from fanfan.adapters.config.models import EnvConfig, Environment
+from fanfan.adapters.config.parsers import resolve_env_file
 from fanfan.common.paths import REPO_ROOT
 from fanfan.main.bootstrap import GENERATED_SECRETS
 from fanfan.main.generate_vapid import derive_public_key, verify_public_key
@@ -92,14 +93,24 @@ def _check_keys(config: EnvConfig, root: Path) -> list[str]:
     return warnings
 
 
-def check_environment(root: Path, *, production: bool = False) -> list[str]:
-    path = root / ".env"
-    if not path.is_file() and not production:
+def _checked_env_file(root: Path, *, production: bool) -> Path | None:
+    path = resolve_env_file(root)
+    if path is not None and path.is_file():
+        return path
+    if os.getenv("ENV_FILE"):
+        msg = "ENV_FILE does not point to a readable file."
+        raise ValueError(msg)
+    if not production:
         msg = "Missing .env. Run just bootstrap."
         raise ValueError(msg)
-    file_values = dotenv_values(path) if path.is_file() else {}
+    return None
+
+
+def check_environment(root: Path, *, production: bool = False) -> list[str]:
+    path = _checked_env_file(root, production=production)
+    file_values = dotenv_values(path) if path is not None else {}
     values = {**file_values, **os.environ}
-    config = EnvConfig(_env_file=path if path.is_file() else None)
+    config = EnvConfig(_env_file=path)
     if production and config.env is not Environment.PROD:
         msg = "Deployment requires APP_ENV=prod"
         raise ValueError(msg)
@@ -110,11 +121,13 @@ def check_environment(root: Path, *, production: bool = False) -> list[str]:
 
     _check_public(config, values)
     report = _check_keys(config, root)
-    if not production:
+    if not production and path is not None:
         report.extend(_unknown_keys(root, config, set(file_values)))
         report.extend(_port_warnings(values))
         if os.name == "posix" and path.stat().st_mode & 0o077:
-            report.append("Warning: restrict .env permissions with chmod 600 .env")
+            report.append(
+                "Warning: restrict the selected env file permissions to mode 600"
+            )
     report.append(f"Configuration valid for {config.env}. VAPID keys match.")
     report.append("SMTP configured" if config.mail else "Development email in API logs")
     report.append(

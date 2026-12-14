@@ -46,6 +46,9 @@ key is lost or the keys disagree, restore the original pair from backup. The
 standalone generator also refuses to overwrite a key. Restore missing database
 and signing credentials from backup before rerunning bootstrap on an existing installation.
 
+For an alternate file, export `ENV_FILE` with its absolute path before running
+`just doctor`, `just dev` or `just demo`. Keep the key pair in `secrets/`.
+
 Run `just doctor` before `just dev`. It validates local configuration, compares the
 frontend URL with the backend, verifies the Web Push key pair, checks toolchain pins,
 renders the development Compose model and checks Docker. It reports unknown

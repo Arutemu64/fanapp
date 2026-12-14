@@ -12,16 +12,27 @@ from fanfan.common.paths import REPO_ROOT
 from fanfan.main.bootstrap import bootstrap
 
 
-@pytest.mark.parametrize("overlay", ["dev", "prod"])
-async def test_compose_service_environments(tmp_path: Path, overlay: str) -> None:
+@pytest.mark.parametrize(
+    ("overlay", "filename"),
+    [("dev", ".env"), ("dev", "alternate.env"), ("prod", ".env")],
+)
+async def test_compose_service_environments(
+    tmp_path: Path, overlay: str, filename: str
+) -> None:
     override = f"deploy/compose.{overlay}.yaml"
     (tmp_path / "deploy").mkdir()
     for name in (".env.example", "compose.yaml", override):
         copyfile(REPO_ROOT / name, tmp_path / name)
     bootstrap(tmp_path)
+    env = {"PATH": os.environ["PATH"], "DB__PASSWORD": "test-override"}
+    if filename != ".env":
+        (tmp_path / ".env").rename(tmp_path / filename)
+        env["ENV_FILE"] = filename
     process = await asyncio.create_subprocess_exec(
         "docker",
         "compose",
+        "--env-file",
+        filename,
         "-f",
         "compose.yaml",
         "-f",
@@ -33,7 +44,7 @@ async def test_compose_service_environments(tmp_path: Path, overlay: str) -> Non
         "config",
         "--format",
         "json",
-        env={"PATH": os.environ["PATH"], "DB__PASSWORD": "test-override"},
+        env=env,
         cwd=tmp_path,
         stdout=asyncio.subprocess.PIPE,
     )

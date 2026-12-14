@@ -40,6 +40,7 @@ services:
 
   api:
     read_only: false
+    env_file: !override ["${ENV_FILE:-.env}"]
     deploy:
       resources:
         limits:
@@ -59,6 +60,7 @@ services:
 
   worker:
     read_only: false
+    env_file: !override ["${ENV_FILE:-.env}"]
     deploy:
       resources:
         limits:

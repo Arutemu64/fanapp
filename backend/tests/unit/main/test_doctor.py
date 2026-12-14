@@ -64,3 +64,25 @@ def test_deployment_checks_injected_environment(local: Path) -> None:
     os.environ["DB__PASSWORD"] = "change-me-db-password"
     with pytest.raises(ValueError, match="DB__PASSWORD"):
         check_environment(local / "empty", production=True)
+
+
+def test_doctor_uses_selected_file_without_root_env(local: Path) -> None:
+    selected = (local / ".env").rename(local / "alternate.env")
+    os.environ["ENV_FILE"] = str(selected)
+    with selected.open("a") as env:
+        env.write("UNKNOWN_SETTING=hidden-marker\n")
+    report = "\n".join(check_environment(local))
+    assert "UNKNOWN_SETTING" in report
+    assert "hidden-marker" not in report
+
+
+def test_doctor_validates_selected_file_even_with_valid_root(local: Path) -> None:
+    selected = local / "alternate.env"
+    os.environ["ENV_FILE"] = str(selected)
+    with pytest.raises(ValueError, match="ENV_FILE"):
+        check_environment(local)
+    copyfile(local / ".env", selected)
+    with selected.open("a") as env:
+        env.write("DB__PORT=0\n")
+    with pytest.raises(ValueError, match=r"db\.port"):
+        check_environment(local)
