@@ -114,7 +114,7 @@ test('notifications', async ({ page, api }) => {
 });
 
 test('map', async ({ page }) => {
-	await page.goto('/map?place=1');
+	await page.goto('/map?place=main-entrance');
 	const plan = page.getByRole('img', { name: 'Карта 1 этажа' });
 	await expect(plan.locator('[data-point="1"][data-selected]')).toBeVisible();
 	await settle(page);

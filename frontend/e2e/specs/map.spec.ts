@@ -31,6 +31,7 @@ test.describe('map', () => {
 			await expect(photoZones).toHaveCount(4);
 
 			await photoZones.first().click();
+			await expect(page).toHaveURL('/map?place=photo-zone');
 
 			await expect(plan.locator('[data-selected]')).toHaveCount(4);
 			await expect(plan.locator('[data-point="7"][data-selected]')).toHaveCount(4);
@@ -71,7 +72,7 @@ test.describe('map', () => {
 		'a link opens the plan on the place it names, and picks keep the address in step',
 		{ tag: '@webkit' },
 		async ({ page }) => {
-			await page.goto('/map?floor=floor-2-3&place=7');
+			await page.goto('/map?place=photo-zone');
 
 			await expect(page.getByRole('radio', { name: '2 и 3 этажи' })).toBeChecked();
 			const photoZone = page.getByRole('button', { name: /Фотозона/ });

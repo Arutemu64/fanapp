@@ -5,11 +5,11 @@
 
 	interface Props {
 		map: (typeof maps)[number];
-		selectedNumber: number | null;
-		onSelect: (number: number) => void;
+		selectedId: string | null;
+		onSelect: (id: string) => void;
 	}
 
-	let { map, selectedNumber, onSelect }: Props = $props();
+	let { map, selectedId, onSelect }: Props = $props();
 	let plan = $derived(map.plan);
 </script>
 
@@ -80,12 +80,12 @@
 	{/each}
 
 	{#each plan.zones as zone, index (index)}
-		{const isSelected = $derived(zone.point === selectedNumber)}
+		{const isSelected = $derived(zone.id === selectedId)}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<g
-			data-point={zone.point}
+			data-point={zone.number}
 			data-selected={isSelected || undefined}
-			onclick={() => onSelect(zone.point)}
+			onclick={() => onSelect(zone.id)}
 			class="cursor-pointer"
 		>
 			<rect
@@ -108,7 +108,7 @@
 					isSelected ? 'fill-primary-foreground' : 'fill-foreground'
 				]}
 			>
-				{zone.point}
+				{zone.number}
 			</text>
 		</g>
 	{/each}
