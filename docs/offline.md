@@ -44,6 +44,8 @@ The app is an installable PWA: `static/manifest.json` (icons, standalone display
 
 ### Cache buster
 
+Before hydration, the persister rewrites absolute same-origin `/api` query keys and their hashes to the relative base. This keeps the saved identity available when startup checks ownership of queued writes. Other origins and paths remain isolated.
+
 `QUERY_CACHE_BUSTER` (`#lib/api/offlineQueries.ts`) is `persistQueryClient`'s `buster`: a saved cache whose buster differs is discarded whole on restore, queued writes included. TanStack's docs describe it for changes that "immediately invalidate any and all cached data" ([persistQueryClient, `buster`](https://tanstack.com/query/latest/docs/framework/react/plugins/persistQueryClient)), so it is bumped by hand for those, not tied to the build. Tied to the build `version`, every deploy would wipe the saved programme, and a build applied just before a mobile shutdown (the next link tap applies a waiting one, `AppUpdateService`) would leave the attendee with nothing offline.
 
 **Bump it in the same change as a breaking change to what is saved:**
