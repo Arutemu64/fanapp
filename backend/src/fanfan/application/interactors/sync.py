@@ -18,6 +18,7 @@ from fanfan.application.services.sync_run_tracker import (
     SYNC_FAILED_ERROR,
     SyncRunTracker,
 )
+from fanfan.core.exceptions.votes import VoteAlreadyExists
 from fanfan.core.models.sync_run import SyncRun
 from fanfan.core.vo.permission import Permission
 from fanfan.core.vo.sync import SyncRunId, SyncSource
@@ -57,6 +58,13 @@ class ExecuteCosplaySync:
 
         try:
             output = await self.sync_cosplay()
+        except VoteAlreadyExists:
+            await self.tracker.fail(
+                run,
+                "После переноса участника у одного зрителя было бы два голоса "
+                "в одной номинации. Проверь номинации в Cosplay2. Голоса сохранены.",
+            )
+            return
         except Exception:
             logger.exception("Cosplay2 sync failed", extra={"sync_run_id": str(run.id)})
             await self.tracker.fail(run, SYNC_FAILED_ERROR)

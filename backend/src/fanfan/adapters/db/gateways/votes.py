@@ -39,7 +39,7 @@ class VoteGateway:
         )
         with translate_integrity_error(
             {
-                "fk_votes_participant_id_participants": ParticipantNotFound,
+                "fk_votes_participant_nomination": ParticipantNotFound,
                 "uq_votes_user_id": VoteAlreadyExists,
                 "uq_votes_user_nomination": VoteAlreadyExists,
             }

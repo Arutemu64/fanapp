@@ -15,7 +15,12 @@ from fanfan.application.interactors.notifications.delivery import (
 )
 from fanfan.core.models.notification import NewNotification
 from fanfan.core.models.user import User
-from fanfan.core.vo.notification import NotificationType, generate_notification_id
+from fanfan.core.vo.notification import (
+    DeliveryChannel,
+    DeliveryStatus,
+    NotificationType,
+    generate_notification_id,
+)
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
 
@@ -50,7 +55,12 @@ async def test_replay_preserves_one_delivery_per_destination(
         ),
         {"id": item.id},
     )
-    assert rows.all() == ["push", "push", "telegram", "vk"]
+    assert rows.all() == [
+        DeliveryChannel.PUSH,
+        DeliveryChannel.PUSH,
+        DeliveryChannel.TELEGRAM,
+        DeliveryChannel.VK,
+    ]
     assert (
         await uow.session.scalar(
             text(
@@ -81,7 +91,7 @@ async def test_expired_lease_is_reclaimed_and_late_result_ignored(
     gateway = await dishka_request.get(DeliveryGateway)
     batch_id = await uow.session.scalar(select(DeliveryORM.batch_id).limit(1))
     assert batch_id is not None
-    command = DeliverBatchCommand(batch_id=batch_id, channel="telegram")
+    command = DeliverBatchCommand(batch_id=batch_id, channel=DeliveryChannel.TELEGRAM)
     (first,) = await gateway.claim(command, limit=1)
     await uow.commit()
     assert await gateway.claim(command, limit=1) == []
@@ -90,13 +100,13 @@ async def test_expired_lease_is_reclaimed_and_late_result_ignored(
     )
     (second,) = await gateway.claim(command, limit=1)
     await uow.commit()
-    await gateway.settle(second, "accepted")
-    await gateway.settle(first, "retry", retry_in=1)
+    await gateway.settle(second, DeliveryStatus.ACCEPTED)
+    await gateway.settle(first, DeliveryStatus.RETRY, retry_in=1)
     await uow.commit()
     assert await gateway.claim(command, limit=1) == []
     assert (
         await uow.session.scalar(
             select(DeliveryORM.status).where(DeliveryORM.id == first.id)
         )
-        == "accepted"
+        == DeliveryStatus.ACCEPTED
     )

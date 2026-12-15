@@ -117,7 +117,9 @@ class SyncRunGateway:
         stmt = (
             select(SyncRunORM)
             .ext(distinct_on(SyncRunORM.source))
-            .order_by(SyncRunORM.source, SyncRunORM.created_at.desc())
+            .order_by(
+                SyncRunORM.source, SyncRunORM.created_at.desc(), SyncRunORM.id.desc()
+            )
         )
         rows = await self.session.scalars(stmt)
         return {row.source: _parse_dto(row) for row in rows}

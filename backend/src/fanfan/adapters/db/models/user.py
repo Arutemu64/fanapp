@@ -46,16 +46,23 @@ class UserORM(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseORM):
 
     ticket: Mapped[TicketORM | None] = relationship(
         foreign_keys="TicketORM.used_by_user_id",
+        passive_deletes=True,
         lazy="raise",
     )
     permissions: Mapped[list[UserPermissionORM]] = relationship(
-        cascade="all, delete-orphan",
+        cascade="save-update, merge, delete, delete-orphan",
+        passive_deletes=True,
         lazy="raise",
     )
-    social_identities: Mapped[list[SocialIdentityORM]] = relationship(lazy="raise")
+    social_identities: Mapped[list[SocialIdentityORM]] = relationship(
+        cascade="save-update, merge, delete, delete-orphan",
+        passive_deletes=True,
+        lazy="raise",
+    )
 
     __table_args__ = (
         Index("ix_users_username_lower", func.lower(username), unique=True),
+        Index("ix_users_created_at_id", "created_at", "id"),
     )
 
     @override

@@ -97,3 +97,19 @@ class NotificationType(StrEnum):
             NotificationType.SCHEDULE_CHANGE,
             NotificationType.SCHEDULE_SUBSCRIPTION,
         }
+
+
+class DeliveryChannel(StrEnum):
+    TELEGRAM = "telegram"
+    VK = "vk"
+    PUSH = "push"
+
+
+class DeliveryStatus(StrEnum):
+    PENDING = "pending"
+    SENDING = "sending"
+    ACCEPTED = "accepted"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+    RETRY = "retry"
+    AMBIGUOUS = "ambiguous"

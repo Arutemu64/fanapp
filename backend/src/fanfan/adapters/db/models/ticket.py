@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import override
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from fanfan.adapters.db.models.base import BaseORM, str_enum_column
@@ -15,6 +15,7 @@ from fanfan.core.vo.user import UserRole
 class TicketORM(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseORM):
     __tablename__ = "tickets"
     __table_args__ = (
+        Index("ix_tickets_created_at_id", "created_at", "id"),
         UniqueConstraint(
             "ticketscloud_order_id",
             "ticketscloud_ticket_id",

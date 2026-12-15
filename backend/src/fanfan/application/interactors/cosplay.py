@@ -69,17 +69,7 @@ class SyncCosplay:
         external: ExternalParticipant,
         nominations_by_external_id: dict[int, Nomination],
     ) -> None:
-        nomination = nominations_by_external_id.get(external.nomination_external_id)
-        if nomination is None:
-            logger.error(
-                "Nomination not found for participant",
-                extra={
-                    "cosplay2_id": external.external_id,
-                    "nomination_external_id": external.nomination_external_id,
-                },
-            )
-            return
-
+        nomination = nominations_by_external_id[external.nomination_external_id]
         participant = await self.participant_gateway.get_by_cosplay2_id(
             cosplay2_id=external.external_id
         )
@@ -113,39 +103,40 @@ class SyncCosplay:
 
     async def __call__(self) -> SyncCosplayOutput:
         nominations = await self.source.fetch_nominations()
-        nomination_ids = {nomination.external_id for nomination in nominations}
-
-        if nominations:
-            stale_nomination_ids = (
-                set(await self.nomination_gateway.list_cosplay2_ids()) - nomination_ids
-            )
-            await self.nomination_gateway.delete_by_cosplay2_ids(
-                list(stale_nomination_ids)
-            )
-        else:
-            logger.warning("Cosplay2 returned no nominations, skipping cleanup")
-
-        nominations_by_external_id: dict[int, Nomination] = {}
-        for external in nominations:
-            nominations_by_external_id[
-                external.external_id
-            ] = await self._upsert_nomination(external)
-
         participants = await self.source.fetch_participants()
+        nomination_ids = {nomination.external_id for nomination in nominations}
         participant_ids = {participant.external_id for participant in participants}
-        for external in participants:
-            await self._upsert_participant(external, nominations_by_external_id)
+        if (
+            len(nomination_ids) != len(nominations)
+            or len(participant_ids) != len(participants)
+            or any(p.nomination_external_id not in nomination_ids for p in participants)
+        ):
+            msg = "Inconsistent Cosplay2 nomination or participant snapshot"
+            raise ValueError(msg)
 
-        if participants:
-            stale_participant_ids = (
-                set(await self.participant_gateway.list_cosplay2_ids())
-                - participant_ids
-            )
-            await self.participant_gateway.delete_by_cosplay2_ids(
-                list(stale_participant_ids)
-            )
-        else:
-            logger.warning("Cosplay2 returned no participants, skipping cleanup")
+        async with self.nomination_gateway.defer_import_uniqueness():
+            nominations_by_external_id: dict[int, Nomination] = {}
+            for external in nominations:
+                nominations_by_external_id[
+                    external.external_id
+                ] = await self._upsert_nomination(external)
+
+            for external in participants:
+                await self._upsert_participant(external, nominations_by_external_id)
+
+            if participants:
+                stale_participant_ids = (
+                    set(await self.participant_gateway.list_cosplay2_ids())
+                    - participant_ids
+                )
+                await self.participant_gateway.delete_by_cosplay2_ids(
+                    list(stale_participant_ids)
+                )
+            else:
+                logger.warning(
+                    "Cosplay2 returned no participants, skipping participant cleanup"
+                )
+            await self.nomination_gateway.delete_retired_empty(nomination_ids)
 
         await self.uow.commit()
         return SyncCosplayOutput(
