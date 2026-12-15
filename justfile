@@ -103,7 +103,7 @@ renovate-check:
     set -euo pipefail
     renovate_version="$(python3 -c 'import tomllib; print(tomllib.load(open(".github/renovate/mise.toml", "rb"))["tools"]["npm:renovate"])')"
     renovate_node="$(python3 -c 'import tomllib; print(tomllib.load(open(".github/renovate/mise.toml", "rb"))["tools"]["node"])')"
-    npm exec --yes --package="node@$renovate_node" -- npm exec --yes --package="renovate@$renovate_version" -- renovate-config-validator --strict --no-global .github/renovate.jsonc
+    npm exec --yes --package="node@$renovate_node" -- npm exec --yes --package="renovate@$renovate_version" -- bash .github/renovate/check.sh
 
 [group("checks")]
 root-lint: check-toolchain
