@@ -634,4 +634,4 @@ jobs:
           for service in frontend backend; do
             docker buildx imagetools inspect "ghcr.io/${GITHUB_REPOSITORY,,}-$service:$RELEASE_TAG" >/dev/null
           done
-          printf '## Production images\n\n`IMAGE_TAG=%s`\n' "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+          printf "## Production images\n\n\`IMAGE_TAG=%s\`\n" "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
