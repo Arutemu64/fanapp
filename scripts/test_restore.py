@@ -17,6 +17,7 @@ class RestoreTest(unittest.TestCase):
         docker.write_text("""#!/bin/sh
 echo "$*" >> calls
 case "$*" in
+    *pg_catalog.pg_tables*) echo "$TABLE" ;;
     *POSTGRES_DB*) cat > /dev/null; echo fanfan ;;
     *'psql '*postgres*) cat >> calls ;;
 esac
@@ -26,12 +27,12 @@ fi
 """)
         docker.chmod(0o700)
 
-    def invoke(self, mode="restore", fail="", answer="fanfan"):
+    def invoke(self, mode="restore", fail="", answer="fanfan", table="schedule"):
         script = Path(__file__).with_name("restore.sh").resolve()
         result = subprocess.run(
             ["sh", script, mode, self.dump],
             cwd=self.root,
-            env={"PATH": f"{self.root}:/usr/bin:/bin", "FAIL": fail},
+            env={"PATH": f"{self.root}:/usr/bin:/bin", "FAIL": fail, "TABLE": table},
             capture_output=True,
             text=True,
             input=answer + "\n",
@@ -61,6 +62,23 @@ fi
         self.assertIn("dropdb", calls)
         self.assertNotIn("compose stop", calls)
         self.assertNotIn("ALTER DATABASE", calls)
+
+    def test_legacy_schedule(self):
+        for mode in ("verify", "restore"):
+            with self.subTest(mode=mode):
+                result, calls = self.invoke(mode, table="schedule_events")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("FROM public.schedule_events", calls)
+                self.assertLess(
+                    calls.index("alembic_version"), calls.index("pg_tables")
+                )
+
+    def test_missing_or_ambiguous_schedule(self):
+        for table in ("", "schedule\nschedule_events"):
+            with self.subTest(table=table):
+                result, calls = self.invoke(table=table)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("compose stop", calls)
 
     def test_declined(self):
         result, calls = self.invoke(answer="other")

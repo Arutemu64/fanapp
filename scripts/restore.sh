@@ -30,10 +30,20 @@ db pg_restore --list < "$2" > /dev/null
 db createdb --template=template0 "$stage" < /dev/null
 echo "Restoring into $stage. If verification fails, inspect this database manually."
 db pg_restore --single-transaction --exit-on-error --dbname="$stage" < "$2"
-db psql -X -v ON_ERROR_STOP=1 --dbname="$stage" -c \
-    'SELECT (SELECT count(*) FROM public.users) AS users,
-            (SELECT count(*) FROM public.schedule) AS schedule,
-            (SELECT version_num FROM public.alembic_version) AS revision;' < /dev/null
+inspect_stage() {
+    db psql -X -v ON_ERROR_STOP=1 --dbname="$stage" "$@" < /dev/null
+}
+
+inspect_stage -c 'SELECT version_num AS revision FROM public.alembic_version;'
+# Migration d3e4f5a6b7c8 renamed the table. Inspect the dump before migrations run.
+schedule=$(inspect_stage -Atc "SELECT tablename FROM pg_catalog.pg_tables
+    WHERE schemaname = 'public' AND tablename IN ('schedule', 'schedule_events');")
+case "$schedule" in
+    schedule|schedule_events) ;;
+    *) fail "Expected exactly one schedule table in $stage." ;;
+esac
+inspect_stage -c "SELECT (SELECT count(*) FROM public.users) AS users,
+                         (SELECT count(*) FROM public.$schedule) AS schedule;"
 
 if [ "$1" = verify ]; then
     db dropdb "$stage"
