@@ -5,11 +5,8 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import {
-		type BarcodeFormat,
-		readBarcode,
-		readBarcodeFromImage
-	} from '#lib/utils/barcodeReader.js';
+	import { type CameraStatus, scanFromCamera } from '#lib/utils/barcodeCamera.js';
+	import { type BarcodeFormat, readBarcodeFromImage } from '#lib/utils/barcodeReader.js';
 
 	interface Props {
 		formats: readonly BarcodeFormat[];
@@ -18,19 +15,7 @@
 
 	let { formats, onDetect }: Props = $props();
 
-	type CameraStatus = 'starting' | 'scanning' | 'denied' | 'unavailable' | 'failed';
 	type ImageStatus = 'idle' | 'reading' | 'no-code' | 'unreadable';
-
-	const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
-		audio: false,
-		video: {
-			facingMode: { ideal: 'environment' },
-			width: { ideal: 1280 },
-			height: { ideal: 720 }
-		}
-	};
-
-	const SCAN_INTERVAL_MS = 150;
 
 	const CORNERS = [
 		'top-0 left-0 rounded-tl-lg border-t-4 border-l-4',
@@ -67,100 +52,16 @@
 		}
 	});
 
-	function statusForCameraError(error: unknown): CameraStatus {
-		if (!(error instanceof DOMException)) {
-			return 'failed';
-		}
-		switch (error.name) {
-			case 'NotAllowedError':
-			case 'SecurityError':
-				return 'denied';
-			case 'NotFoundError':
-			case 'OverconstrainedError':
-				return 'unavailable';
-			default:
-				return 'failed';
-		}
-	}
-
-	function captureFrame(
-		video: HTMLVideoElement,
-		canvas: HTMLCanvasElement,
-		context: CanvasRenderingContext2D
-	): ImageData {
-		const { videoWidth: width, videoHeight: height } = video;
-		canvas.width = width;
-		canvas.height = height;
-		context.drawImage(video, 0, 0, width, height);
-		return context.getImageData(0, 0, width, height);
-	}
-
-	function scanFromCamera(video: HTMLVideoElement) {
-		const teardown = new AbortController();
-		const isTornDown = () => teardown.signal.aborted;
-		let stream: MediaStream | undefined;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const canvas = document.createElement('canvas');
-		const context = canvas.getContext('2d', { willReadFrequently: true });
-
-		async function start() {
-			if (!('mediaDevices' in navigator) || context === null) {
-				cameraStatus = 'unavailable';
-				return;
+	function attachCamera(video: HTMLVideoElement) {
+		return scanFromCamera(
+			video,
+			() => formats,
+			(text) => onDetect(text),
+			(status) => {
+				cameraStatus = status;
 			}
-			try {
-				stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS);
-				if (isTornDown()) {
-					stopCamera();
-					return;
-				}
-				video.srcObject = stream;
-				await video.play();
-			} catch (error) {
-				cameraStatus = statusForCameraError(error);
-				stopCamera();
-				return;
-			}
-			cameraStatus = 'scanning';
-			void readFrame();
-		}
-
-		async function readFrame() {
-			if (isTornDown() || context === null) return;
-			if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-				let text: string | null;
-				try {
-					const frame = captureFrame(video, canvas, context);
-					text = await readBarcode(frame, formats);
-				} catch {
-					cameraStatus = 'failed';
-					stopCamera();
-					return;
-				}
-				if (isTornDown()) return;
-				if (text !== null && text !== '') {
-					onDetect(text);
-					return;
-				}
-			}
-			timer = setTimeout(() => void readFrame(), SCAN_INTERVAL_MS);
-		}
-
-		function stopCamera() {
-			stream?.getTracks().forEach((track) => track.stop());
-			stream = undefined;
-			video.srcObject = null;
-		}
-
-		void start();
-
-		return () => {
-			teardown.abort();
-			clearTimeout(timer);
-			stopCamera();
-		};
+		);
 	}
-
 	let destroyed = false;
 	onDestroy(() => {
 		destroyed = true;
@@ -193,7 +94,7 @@
 <div class="flex flex-col gap-3">
 	<div class="relative aspect-4/3 w-full overflow-hidden rounded-xl bg-muted">
 		<video
-			{@attach scanFromCamera}
+			{@attach attachCamera}
 			class={['size-full object-cover', cameraStatus !== 'scanning' && 'invisible']}
 			muted
 			playsinline

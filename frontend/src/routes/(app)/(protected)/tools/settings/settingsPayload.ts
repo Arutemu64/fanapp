@@ -2,7 +2,7 @@ import type { UpdateSettingsData } from '#lib/api/generated/index.js';
 
 import { fromEventDateTimeLocal } from '#lib/utils/formatters.js';
 
-interface SettingsDraft {
+export interface SettingsDraft {
 	festivalStart: string;
 	festivalEnd: string;
 	quest: {

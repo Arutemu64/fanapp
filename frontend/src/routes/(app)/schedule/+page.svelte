@@ -2,7 +2,6 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import BellRing from '@lucide/svelte/icons/bell-ring';
 	import X from '@lucide/svelte/icons/x';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { tick } from 'svelte';
@@ -22,10 +21,8 @@
 	import { useQueuedSubscriptionChanges } from '#lib/api/queuedWrite.svelte.js';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import QueryState from '#lib/components/QueryState.svelte';
-	import SearchInput from '#lib/components/SearchInput.svelte';
 	import StaleDataNotice from '#lib/components/StaleDataNotice.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import { FALLBACK_CONFIG } from '#lib/constants/festival.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { trackEvent } from '#lib/services/analytics.js';
@@ -44,18 +41,16 @@
 
 	import CurrentEventBar from './components/CurrentEventBar.svelte';
 	import EventCard from './components/EventCard.svelte';
+	import ScheduleBlockSection from './components/ScheduleBlockSection.svelte';
 	import ScheduleNotificationsDialog from './components/ScheduleNotificationsDialog.svelte';
 	import ScheduleSkeleton from './components/ScheduleSkeleton.svelte';
+	import ScheduleToolbar from './components/ScheduleToolbar.svelte';
 	import {
 		buildScheduleFiltersQuery,
 		parseScheduleFilters,
 		type ScheduleFilters
 	} from './scheduleFilters';
-	import {
-		buildScheduleGroups,
-		filterScheduleGroups,
-		type ScheduleBlockGroup
-	} from './scheduleGrouping';
+	import { buildScheduleGroups, filterScheduleGroups } from './scheduleGrouping';
 
 	let showNotificationsDialog = $state(false);
 
@@ -111,10 +106,6 @@
 			replace: true,
 			reset: false
 		});
-	}
-
-	function getScope() {
-		return showOnlySubscribed ? 'subscribed' : 'all';
 	}
 
 	function setScope(value: string) {
@@ -207,56 +198,21 @@
 				<StaleDataNotice message={m.schedule_cached_notice()} {cachedAt} />
 			{/if}
 
-			<div class="flex flex-col gap-3">
-				<SearchInput
-					bind:value={searchInput.value}
-					name="schedule_search"
-					label={m.schedule_search_label()}
-					placeholder={m.schedule_search_placeholder()}
-					oninput={searchInput.input}
-					onclear={searchInput.clear}
-				/>
-
-				<div class="flex items-center justify-between gap-3">
-					<ToggleGroup.Root
-						type="single"
-						variant="outline"
-						size="sm"
-						bind:value={getScope, setScope}
-						aria-label={m.schedule_filter_label()}
-					>
-						<ToggleGroup.Item value="all">{m.common_all()}</ToggleGroup.Item>
-						<ToggleGroup.Item value="subscribed">{m.schedule_my_subscriptions()}</ToggleGroup.Item>
-					</ToggleGroup.Root>
-
-					<div class="flex items-center gap-2">
-						<p
-							class={['text-xs text-muted-foreground', !hasActiveFilters && 'sr-only']}
-							aria-live="polite"
-							role="status"
-						>
-							{resultsSummary}
-						</p>
-						{#if user}
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								aria-label={m.schedule_notifications_button()}
-								onclick={() => (showNotificationsDialog = true)}
-							>
-								<BellRing class="size-5" />
-							</Button>
-						{/if}
-					</div>
-				</div>
-			</div>
+			<ScheduleToolbar
+				{searchInput}
+				{showOnlySubscribed}
+				onScopeChange={setScope}
+				{resultsSummary}
+				{hasActiveFilters}
+				onNotifications={user ? () => (showNotificationsDialog = true) : undefined}
+			/>
 
 			<div class="flex flex-col gap-6">
 				{#each groupedSchedule as node (node.key)}
 					{#if node.kind === 'interlude'}
 						{@render eventRow(node.event, true)}
 					{:else}
-						{@render blockSection(node)}
+						<ScheduleBlockSection block={node} {eventRow} />
 					{/if}
 				{:else}
 					{#if hasActiveFilters}
@@ -282,54 +238,6 @@
 {#if user && showNotificationsDialog}
 	<ScheduleNotificationsDialog bind:open={showNotificationsDialog} {user} />
 {/if}
-
-{#snippet blockSection(block: ScheduleBlockGroup)}
-	<section class="flex flex-col gap-2">
-		<div
-			class="sticky z-20 bg-background/95 backdrop-blur-sm transition-[top] motion-reduce:transition-none reduced-transparency:bg-background"
-			style:top="var(--sticky-top, 0px)"
-			style:transition-duration="var(--sticky-top-duration, 0ms)"
-			style:transition-timing-function="var(--sticky-top-easing, ease-out)"
-		>
-			<div class="flex min-h-11 items-center justify-between gap-3 px-1">
-				<h2 class="truncate font-sans text-section tracking-tight text-foreground">
-					{block.title}
-				</h2>
-				<span class="shrink-0 text-xs text-muted-foreground tabular-nums">
-					{block.eventCount}
-				</span>
-			</div>
-		</div>
-
-		{#each block.nominations as nomination (nomination.key)}
-			<div class="relative overflow-clip rounded-xl border border-border bg-card">
-				{#if nomination.title !== null}
-					<div
-						class="sticky z-10 rounded-t-xl border-b border-border bg-card/95 px-3 py-2 backdrop-blur-sm transition-[top] motion-reduce:transition-none"
-						style:top="calc(var(--sticky-top, 0px) + 2.75rem)"
-						style:transition-duration="var(--sticky-top-duration, 0ms)"
-						style:transition-timing-function="var(--sticky-top-easing, ease-out)"
-					>
-						<div class="flex items-center justify-between gap-3">
-							<h3 class="min-w-0 truncate text-sm font-semibold text-foreground">
-								{nomination.title}
-							</h3>
-							<span class="shrink-0 text-xs text-muted-foreground tabular-nums">
-								{nomination.events.length}
-							</span>
-						</div>
-					</div>
-				{/if}
-
-				<div class="divide-y divide-border">
-					{#each nomination.events as event (event.id)}
-						{@render eventRow(event)}
-					{/each}
-				</div>
-			</div>
-		{/each}
-	</section>
-{/snippet}
 
 {#snippet eventRow(event: ScheduleEventWithSubscription, interlude = false)}
 	<div

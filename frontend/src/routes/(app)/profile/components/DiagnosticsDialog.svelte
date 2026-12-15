@@ -2,35 +2,23 @@
 	import Copy from '@lucide/svelte/icons/copy';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Stethoscope from '@lucide/svelte/icons/stethoscope';
-	import { type QueryClient, useQueryClient } from '@tanstack/svelte-query';
+	import { useQueryClient } from '@tanstack/svelte-query';
 	import { del } from 'idb-keyval';
 	import { untrack } from 'svelte';
 
 	import type { CurrentUserDto } from '#lib/api/generated/index.js';
 
-	import { checkPushSubscription } from '#lib/api/generated/index.js';
 	import { QUERY_CACHE_KEY } from '#lib/api/queryPersister.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { browserPush } from '#lib/services/pushBrowser.js';
 	import { getPwaService } from '#lib/services/pwa.svelte.js';
 	import { reachability } from '#lib/services/reachability.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
-	import { FIRST_PAINT_TIMEOUT_MS, timeoutSignal } from '#lib/utils/fetchTimeout.js';
-	import { getRoleLabel } from '#lib/utils/users.js';
 
-	import {
-		buildSections,
-		CACHE_LABELS,
-		type CacheEntry,
-		type DiagnosticsSnapshot,
-		formatReport,
-		type PushDiagnostics,
-		type ServiceWorkerStatus,
-		type StorageDiagnostics
-	} from '../diagnostics.js';
+	import { collectDiagnostics } from '../collectDiagnostics.js';
+	import { buildSections, type DiagnosticsSnapshot, formatReport } from '../diagnostics.js';
 
 	interface Props {
 		open: boolean;
@@ -52,94 +40,22 @@
 	let isResetting = $state(false);
 
 	$effect(() => {
-		if (open) untrack(() => void refresh());
+		if (!open) return;
+		const account = user;
+		let cancelled = false;
+		const result = untrack(() =>
+			collectDiagnostics({ user: account, version, build, installed: pwa.isInstalled, queryClient })
+		);
+		void result.then((report) => {
+			if (cancelled) return;
+			capturedAt = Date.now();
+			snapshot = report;
+		});
+		return () => {
+			cancelled = true;
+			snapshot = null;
+		};
 	});
-
-	async function refresh() {
-		const [serviceWorker, push, storage] = await Promise.all([
-			readServiceWorker(),
-			readPush(),
-			readStorage()
-		]);
-		capturedAt = Date.now();
-		snapshot = {
-			version,
-			build,
-			account: user ? `@${user.username} · ${getRoleLabel(user.role)}` : null,
-			installed: pwa.isInstalled,
-			userAgent: navigator.userAgent,
-			serverReachable: reachability.current,
-			deviceOnline: reachability.deviceOnline,
-			serviceWorker,
-			push,
-			storage,
-			cache: readCache(queryClient)
-		};
-	}
-
-	async function readServiceWorker(): Promise<ServiceWorkerStatus> {
-		if (!('serviceWorker' in navigator)) return 'unsupported';
-		const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined);
-		if (!registration) return 'none';
-		if (registration.waiting) return 'update-waiting';
-		if (registration.active) return 'active';
-		return 'installing';
-	}
-
-	async function readPush(): Promise<PushDiagnostics> {
-		if (!browserPush.isSupported()) {
-			return {
-				permission: 'unsupported',
-				subscribed: false,
-				pushService: null,
-				serverRegistered: null
-			};
-		}
-		const subscription = await browserPush.getSubscription().catch(() => null);
-		let serverRegistered: boolean | null = null;
-		if (subscription && user && reachability.current) {
-			const { data } = await checkPushSubscription({
-				body: { endpoint: subscription.endpoint },
-				signal: timeoutSignal(FIRST_PAINT_TIMEOUT_MS)
-			});
-			serverRegistered = data?.subscribed ?? null;
-		}
-		return {
-			permission: browserPush.permission(),
-			subscribed: subscription !== null,
-			pushService: subscription ? new URL(subscription.endpoint).host : null,
-			serverRegistered
-		};
-	}
-
-	async function readStorage(): Promise<StorageDiagnostics> {
-		const storage = navigator.storage as Partial<StorageManager> | undefined;
-		const [estimate, persisted] = await Promise.all([
-			storage?.estimate?.().catch(() => undefined),
-			storage?.persisted?.().catch(() => undefined)
-		]);
-		return {
-			usageBytes: estimate?.usage ?? null,
-			quotaBytes: estimate?.quota ?? null,
-			persisted: persisted ?? null
-		};
-	}
-
-	function readCache(client: QueryClient): CacheEntry[] {
-		const newestById: Record<string, number> = {};
-		for (const query of client.getQueryCache().getAll()) {
-			const [{ _id }] = query.queryKey as [{ _id: string }];
-			if (!(_id in CACHE_LABELS) || query.state.data === undefined) continue;
-			const updatedAt = query.state.dataUpdatedAt;
-			newestById[_id] = Math.max(newestById[_id] ?? 0, updatedAt);
-		}
-		const entries: CacheEntry[] = [];
-		for (const [id, label] of Object.entries(CACHE_LABELS)) {
-			const updatedAt = newestById[id];
-			if (updatedAt !== undefined) entries.push({ label: label(), updatedAt });
-		}
-		return entries;
-	}
 
 	async function copyReport() {
 		if (!snapshot) return;
