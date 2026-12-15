@@ -52,7 +52,7 @@ The query renders the cached copy at once and refetches in the background (stale
 
 ### 2. Loads guard, prefetch, and only sometimes wait
 
-A `load` can guard the route, provide navbar data (`title`, `back`, `actions`), and start the page's fetch early. Public loads can prefetch as soon as the cache is restored. For example, `void queryClient.query(getScheduleOptions()).catch(() => {})` starts fetching on hover or tap when SvelteKit preloads the route. Set `visibleFor` on a navbar action to evaluate its visibility against the live user query. See the frontend guide for loads whose decisions require identity. [Access control](frontend.md#access-control-dont-duplicate-guards)
+A `load` can guard the route, provide navbar data (`title`, `back`, `actions`), and start the page's fetch early. Public loads can prefetch as soon as the cache is restored. For example, `void queryClient.query(getScheduleOptions()).catch(() => {})` starts fetching on hover or tap when SvelteKit preloads the route. Set `visibleFor` on a navbar action to evaluate its visibility against the live user query. See the frontend guide for loads whose decisions require identity. [Access control](frontend/state.md#access-control-dont-duplicate-guards)
 
 A load **awaits** a query when the page needs the result to render, such as the initial values for festival settings, a nomination title, or a staff card that maps a missing user to a 404. Use `queryForLoad(queryClient, options)` (`#lib/api`) for a single immediate attempt with a `TimeoutError` after `FIRST_PAINT_TIMEOUT_MS`. Use `throwApiError(apiError, fallback)` to turn a load failure into an error page.
 
@@ -92,7 +92,7 @@ A user-triggered write is a `createMutation` over the generated `…Mutation()` 
 <Button onclick={handleSubmit} disabled={subscribeMutation.isPending}>Подписаться</Button>
 ```
 
-- **Writes are online-only by default.** The root client sets `networkMode: 'always'`. Gate those controls with `offlineWriteGate` or `offlineUnavailable`. Only subscriptions, unsubscriptions, quest awards and feedback opt into TanStack's `online` mode and [offline replay](offline.md#write-queue).
+- **Writes are online-only by default.** The root client sets `networkMode: 'always'`. Gate those controls with `offlineWriteGate` or `offlineUnavailable`. Only subscriptions, unsubscriptions, quest awards and feedback opt into TanStack's `online` mode and [offline replay](offline/writes.md#write-queue).
 - **Queued writes send `X-Expected-User-Id`.** The session cookie authenticates the request. The optional header restricts it to the account that queued it. The web identity provider rejects a different signed-in user with 403.
 - **Feedback retries reuse one UUIDv7.** Send the same `feedback_id` and text on each attempt. The same author gets the original ID and 201. A different author or text gets 409 (`FEEDBACK_ALREADY_EXISTS`). Older requests without an ID still work, but the server assigns a new ID on each attempt. Deploy the API before the frontend because older servers reject unknown fields.
 - **Invalidation goes on the mutation; UI work goes on the call.** `createMutation`'s callbacks run even after the component unmounts. `mutate(vars, { onSuccess, onError })` callbacks are skipped once it has unmounted ([Mutations](https://tanstack.com/query/latest/docs/framework/react/guides/mutations)), so toasts, closing a dialog and form errors go there. A toast that must survive the refetch removing its own component goes on the mutation instead (`UserVoteNotice`, `ScheduleChangeCard`).

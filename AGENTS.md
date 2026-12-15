@@ -5,7 +5,7 @@ Companion web app for the "FAN FAN" Russian anime convention. Users are teens an
 ## Never
 
 - Keep `core/` pure. Application code may import the concrete collaborators allowed by `just backend-import-lint`. Use Protocol ports for external integrations and keep ORM, SQLAlchemy, and transports outside application code.
-- Never ship user-facing English. All copy is Russian and lives in `frontend/messages/ru.json` ([docs/frontend.md](docs/frontend.md) §6). Code comments and docstrings are English.
+- Never ship user-facing English. All copy is Russian and lives in `frontend/messages/ru.json` ([language and copy](docs/frontend/forms.md#6-language--copy)). Code comments and docstrings are English.
 - Never keep user-scoped state in a frontend module singleton unless `Session` resets it on every identity change. Modules outlive login and logout, so the next person on a shared phone would see the last account's data.
 - Never change an env var without updating `.env.example` in the same change. The backend ignores unknown keys, so drift fails silently.
 - Never write a migration that assumes an empty table. Add a column nullable, backfill it, then tighten. The `fanfan-migrations` skill has the procedure.
@@ -13,10 +13,10 @@ Companion web app for the "FAN FAN" Russian anime convention. Users are teens an
 
 ## Task guides
 
-Read the relevant guide and load the listed skills for the work at hand. Fanapp's rules take precedence.
+Find the task in the [documentation index](docs/README.md). Read the relevant section and load the listed skills for the work at hand. Fanapp's rules take precedence.
 
 - For **backend work**, use `fastapi` and `clean-ddd-hexagonal`. [Backend rules](docs/backend.md)
-- For **database work**, use `fanfan-migrations` for schema and database enum changes, `sqlalchemy-alembic-expert-best-practices-code-review` for ORM work, and `supabase-postgres-best-practices` for SQL. [Backend persistence](docs/backend.md)
+- For **database work**, use `fanfan-migrations` for schema and database enum changes, `sqlalchemy-alembic-expert-best-practices-code-review` for ORM work, and `supabase-postgres-best-practices` for SQL. [Backend persistence](docs/backend/persistence.md#persistence--transaction-management)
 - For **Svelte files**, load `svelte-code-writer` and `svelte-core-bestpractices` for `.svelte` and `.svelte.ts`. Run `svelte-autofixer` on each edited file. [Frontend guide](docs/frontend.md)
 - For **UI work**, use `shadcn-svelte` for components, `ui-ux-pro-max` for design and layout, and `mobile-native` for mobile interactions. Review UI with `antislop`, `antislop-ui`, and `antislop-human`. [Frontend guide](docs/frontend.md) · [Design direction](.agents/context/DESIGN.md)
 - For **Russian copy**, use `ux-copy` and `fanfan-russian-copy`. [Editorial policy](.agents/redpolitika.md) · [Product](.agents/context/PRODUCT.md)
@@ -26,7 +26,7 @@ Read the relevant guide and load the listed skills for the work at hand. Fanapp'
 - For **test audits**, use `test-audit` with Fanapp's validation guidance. [Test audits](.agents/context/agent-tooling.md#test-audits)
 - For **auth, user input, and webhooks**, use `security-and-hardening`. [Backend guide](docs/backend.md)
 - For **Docker and deployment**, use `docker-expert`. [Dependencies](docs/dependencies.md) · [Deployment](docs/deployment.md)
-- For **docs and ADRs**, use `documentation-writer`. [ADR index](docs/adr/README.md)
+- For **docs and ADRs**, use the local [`fanfan-documentation` skill](.agents/skills/fanfan-documentation/SKILL.md) instead of the vendored `documentation-writer`. [ADR index](docs/adr/README.md)
 - For **agent tooling**, use `writing-for-agents`. [Agent tooling guide](.agents/context/agent-tooling.md)
 
 ## Agent skills
@@ -49,14 +49,7 @@ Fanapp uses one root glossary and one ADR directory. [Domain docs](.agents/conte
 
 Run `just` at the repository root to list recipes. [Development setup](CONTRIBUTING.md#getting-started) · [Command maintenance](CONTRIBUTING.md#finding-and-maintaining-commands)
 
-Resolve failures in the relevant gate before calling work done.
-
-- Backend Python runs `just backend-check`.
-- Frontend work runs `just frontend-check`.
-- Dockerfile changes run `just dockerfile-lint`.
-- Markdown and YAML outside `frontend/` run `just root-lint`.
-
-Start bug fixes and changes with clear inputs and outputs with a failing test. Run the backend integration suite locally when it helps diagnose a problem. CI already runs it. [Testing guide](docs/testing.md)
+Use the [verification matrix](docs/testing.md#verification-matrix) for required checks, tests and infrastructure. Resolve failures in the relevant gate. Report checks you could not run.
 
 ## Code navigation
 
