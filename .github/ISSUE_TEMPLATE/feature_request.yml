@@ -1,51 +1,39 @@
 name: Feature / enhancement
-description: New capability, or work promoted from a code TODO that needs design or discussion.
+description: Suggest an improvement or discuss a larger change.
 title: "[Feature]: "
-labels: ["enhancement"]
+labels: ["enhancement", "needs-triage"]
 body:
-  - type: markdown
-    attributes:
-      value: |
-        Use this for a new feature, or when promoting a code `TODO` that has
-        outgrown a comment. Keep the marker in code until the work lands — see
-        the TODO/issue policy in `AGENTS.md`.
   - type: textarea
     id: problem
     attributes:
       label: Problem
-      description: What's missing or painful today, and who feels it.
+      description: Who is affected and what is difficult today?
     validations:
       required: true
   - type: textarea
-    id: why-issue
+    id: outcome
     attributes:
-      label: Why this needs an issue
-      description: >-
-        What makes it more than a self-contained TODO — is it cross-cutting,
-        or does it need a design decision or discussion?
+      label: Desired outcome
+      description: What should someone be able to do after this change?
     validations:
       required: true
   - type: textarea
-    id: open-questions
+    id: proposal
     attributes:
-      label: Open questions / proposed direction
-      description: Unknowns to resolve first, or a sketch of the approach if you have one.
-    validations:
-      required: false
+      label: Proposed solution
+      description: Describe an approach if you have one.
   - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria
-      description: How we'll know it's done. Include removing any TODOs it resolves.
-      placeholder: |
-        - [ ] …
-        - [ ] The TODO at path:line is removed
-    validations:
-      required: false
+      description: How can we verify that the change solves the problem?
   - type: textarea
-    id: out-of-scope
+    id: constraints
     attributes:
-      label: Out of scope
-      description: Anything deliberately excluded, so the scope doesn't creep.
-    validations:
-      required: false
+      label: Constraints or alternatives
+      description: Mention any limits, open questions or alternatives you considered.
+  - type: textarea
+    id: related
+    attributes:
+      label: Related issues or TODOs
+      description: Link existing discussions or include the file and line of a related TODO.

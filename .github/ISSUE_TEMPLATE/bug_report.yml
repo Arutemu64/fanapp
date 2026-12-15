@@ -1,13 +1,15 @@
 name: Bug report
 description: Something behaves incorrectly.
 title: "[Bug]: "
-labels: ["bug"]
+labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the report. Fill in what you can — the more precise the
-        repro, the faster it gets fixed.
+        **This report is public.** Remove personal details, ticket QR codes,
+        login codes and tokens from screenshots, logs and links.
+
+        [Report security vulnerabilities privately](https://github.com/Arutemu64/fanapp/security/advisories/new).
   - type: textarea
     id: what-happened
     attributes:
@@ -50,3 +52,13 @@ body:
       description: Only for frontend bugs — e.g. "iPhone 13, Safari" or "Chrome desktop".
     validations:
       required: false
+  - type: dropdown
+    id: app-mode
+    attributes:
+      label: How are you using the app?
+      options:
+        - Browser
+        - Installed PWA
+        - Telegram in-app browser
+        - Not applicable
+        - Not sure

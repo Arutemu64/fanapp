@@ -20,7 +20,7 @@ def str_enum_column(
     enum_cls: type[PyEnum],
     *,
     name: str,
-    length: int = 32,
+    length: int | None = 32,
     **kwargs: Any,
 ) -> MappedColumn[Any]:
     """Map a StrEnum to a VARCHAR column guarded by a CHECK constraint.

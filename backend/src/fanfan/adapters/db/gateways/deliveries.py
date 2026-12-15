@@ -8,11 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fanfan.adapters.db.models.delivery import DeliveryORM
 from fanfan.adapters.db.models.push_subscription import PushSubscriptionORM
-from fanfan.application.commands.notifications import (
-    DeliverBatchCommand,
-    DeliveryChannel,
-)
-from fanfan.core.vo.notification import NotificationId
+from fanfan.application.commands.notifications import DeliverBatchCommand
+from fanfan.core.vo.notification import DeliveryChannel, DeliveryStatus, NotificationId
 from fanfan.core.vo.user import UserId
 
 MAX_ATTEMPTS = 5
@@ -44,7 +41,7 @@ class DeliveryGateway:
         subscriptions: dict[UUID, list[UUID]] = {}
         for user_id, device_id in devices:
             subscriptions.setdefault(user_id, []).append(device_id)
-        channels: list[DeliveryChannel] = ["telegram", "vk"]
+        channels: list[DeliveryChannel] = [DeliveryChannel.TELEGRAM, DeliveryChannel.VK]
         rows = [
             {
                 "batch_id": batch_id,
@@ -56,12 +53,12 @@ class DeliveryGateway:
             for channel in channels
         ]
         if subscriptions:
-            channels.append("push")
+            channels.append(DeliveryChannel.PUSH)
             rows.extend(
                 {
                     "batch_id": batch_id,
                     "notification_id": notification_id,
-                    "channel": "push",
+                    "channel": DeliveryChannel.PUSH,
                     "destination_id": device,
                 }
                 for notification_id, user_id in recipients.items()
@@ -91,13 +88,13 @@ class DeliveryGateway:
         for row in await self.session.scalars(stmt):
             if row.attempts >= MAX_ATTEMPTS:
                 # The worker died during the last permitted send.
-                row.status = "ambiguous"
+                row.status = DeliveryStatus.AMBIGUOUS
                 row.due_at = None
                 row.lease = None
                 row.last_error = "LeaseExpired"
                 continue
             row.attempts += 1
-            row.status = "sending"
+            row.status = DeliveryStatus.SENDING
             lease = uuid7()
             row.lease = lease
             row.due_at = func.now() + DELIVERY_LEASE
@@ -115,7 +112,7 @@ class DeliveryGateway:
     async def settle(
         self,
         claim: Claim,
-        status: str,
+        status: DeliveryStatus,
         *,
         error: str | None = None,
         retry_in: int | None = None,

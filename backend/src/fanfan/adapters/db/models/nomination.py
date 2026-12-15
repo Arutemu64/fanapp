@@ -1,6 +1,6 @@
 from typing import override
 
-from sqlalchemy import func, select, text
+from sqlalchemy import UniqueConstraint, func, select, text
 from sqlalchemy.orm import (
     Mapped,
     MappedSQLExpression,
@@ -17,10 +17,14 @@ from fanfan.adapters.db.models.participant import ParticipantORM
 
 class NominationORM(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseORM):
     __tablename__ = "nominations"
+    __table_args__ = (
+        UniqueConstraint("code", deferrable=True),
+        UniqueConstraint("title", deferrable=True),
+    )
 
     cosplay2_id: Mapped[int] = mapped_column(unique=True, index=True)
-    code: Mapped[str] = mapped_column(unique=True)
-    title: Mapped[str] = mapped_column(unique=True)
+    code: Mapped[str]
+    title: Mapped[str]
     is_votable: Mapped[bool] = mapped_column(server_default=text("false"))
     works_url: Mapped[str | None] = mapped_column()
 

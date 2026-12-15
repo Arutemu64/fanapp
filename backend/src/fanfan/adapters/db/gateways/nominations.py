@@ -1,4 +1,7 @@
-from sqlalchemy import Select, and_, delete, func, select
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from sqlalchemy import Select, and_, delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -183,16 +186,28 @@ class NominationGateway:
         await self.session.merge(_from_model(nomination))
         await self.session.flush()
 
-    async def list_cosplay2_ids(self) -> list[int]:
-        stmt = select(NominationORM.cosplay2_id)
-        return list((await self.session.scalars(stmt)).all())
-
-    async def delete_by_cosplay2_ids(self, cosplay2_ids: list[int]) -> None:
-        if not cosplay2_ids:
-            return
-        await self.session.execute(
-            delete(NominationORM).where(NominationORM.cosplay2_id.in_(cosplay2_ids))
+    @asynccontextmanager
+    async def defer_import_uniqueness(self) -> AsyncGenerator[None]:
+        # A replacement may reuse a retired code, title or voting number.
+        # Check the final snapshot before commit, including inside a savepoint.
+        constraints = (
+            "SET CONSTRAINTS uq_nominations_code, uq_nominations_title, "
+            "uq_participants_nomination_id "
         )
+        await self.session.execute(text(constraints + "DEFERRED"))
+        yield
+        await self.session.execute(text(constraints + "IMMEDIATE"))
+
+    async def delete_retired_empty(self, active_ids: set[int]) -> None:
+        if active_ids:
+            await self.session.execute(
+                delete(NominationORM).where(
+                    NominationORM.cosplay2_id.not_in(active_ids),
+                    ~select(ParticipantORM.id)
+                    .where(ParticipantORM.nomination_id == NominationORM.id)
+                    .exists(),
+                )
+            )
 
     async def read_voting_dto(
         self, nomination_code: NominationCode, user_id: UserId | None = None

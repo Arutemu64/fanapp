@@ -88,9 +88,12 @@ incomplete update. Docker builds separately check that the images still build.
   regex could update its tag while retaining the old image digest.
 - [`renovate-config-validator --strict --no-global`](https://docs.renovatebot.com/config-validation/)
   runs on pull requests and main pushes when its config, isolated toolchain,
-  validation scripts or CI workflow change. Manual CI runs also validate it.
+  validation scripts, justfile or CI workflow change. Manual CI runs also validate it.
   Unrelated automatic builds and release tags skip the validator installation.
   Extraction tests ensure each custom manager still recognizes its declarations.
+  `just renovate-check` and CI also run `.github/renovate/policy.test.mjs` with
+  the pinned validator. The tests use Renovate’s internal preset resolver and
+  package rule matcher. Check those imports when upgrading Renovate.
   Change detection uses [paths-filter's push support](https://github.com/dorny/paths-filter/blob/v4.0.3/README.md#supported-workflows).
 
 All external base/service images are pinned to multi-platform OCI digests.
@@ -129,7 +132,7 @@ updates under **Pending Status Checks**. Checking a box there requests immediate
 PR creation and bypasses the cooldown. [Renovate's minimum release age guide](https://docs.renovatebot.com/key-concepts/minimum-release-age/)
 describes the filter and the dashboard override.
 
-Renovate opens security PRs before the cooldown elapses. pnpm applies its
+Renovate opens security PRs immediately and requires manual review. pnpm applies its
 seven-day cooldown during lockfile generation, and Renovate 45 leaves exceptions
 to reviewers.
 If pnpm blocks an urgent fix, review the release and add its exact `package@version`
@@ -138,7 +141,9 @@ the lockfile. Remove the exception after the release clears the cooldown.
 [Renovate's security-update behavior](https://docs.renovatebot.com/key-concepts/minimum-release-age/#what-happens-to-security-updates)
 explains when a PR can show a lockfile error.
 
-GitHub Actions and pre-commit hooks automerge minor/patch updates after 14 days.
+GitHub Actions, reusable workflows and pre-commit hooks qualify for minor and
+patch automerge after 14 days. Review action SHA changes that keep the same tag.
+Runner versions and workflow container and service images require review.
 Shared hadolint and gitleaks groups use 14 days at every pin site. Major runtime,
 framework and image updates require review.
 
@@ -162,7 +167,9 @@ review-only. See [Renovate's release-age limitations](https://docs.renovatebot.c
 
 ### Schedule
 
-Renovate opens ordinary update branches on Monday 00:00–05:59 Moscow time.
+Renovate opens ordinary update branches daily from 00:00 to 05:59 Moscow time.
+It opens up to two ordinary PRs per hour with at most ten open at once.
+Lockfile maintenance runs only during the Monday window.
 It can refresh existing branches throughout the week. Security updates retain
 Renovate's schedule bypass. Actions use commit SHAs with full `# vX.Y.Z`
 comments so release aging follows specific releases.
@@ -264,12 +271,12 @@ The commit SHA. This, not the release version, is what a deploy pins and what
 ties an error to an exact bundle: every build between two releases carries the
 same release number.
 
-| Where                     | How it gets there                                                       |
-| ------------------------- | ----------------------------------------------------------------------- |
-| Image tag (`sha-1a2b3c4`) | `type=sha` in the publish workflow; pinned via `IMAGE_TAG`              |
-| Backend Sentry release    | `APP_BUILD` build arg → `/app/BUILD_ID` file → `common/version.py`      |
-| Frontend Sentry release   | `APP_BUILD` build arg → source-map upload release (`vite.config.ts`)    |
-| Profile footer            | `APP_BUILD` build arg → `__APP_BUILD__` constant, baked into the bundle |
+| Where                                         | How it gets there                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------- |
+| Image tag (`sha-<commit>-<run-id>-<attempt>`) | CI summary after both images are verified. Required as `IMAGE_TAG` in production |
+| Backend Sentry release                        | `APP_BUILD` build arg → `/app/BUILD_ID` file → `common/version.py`               |
+| Frontend Sentry release                       | `APP_BUILD` build arg → source-map upload release (`vite.config.ts`)             |
+| Profile footer                                | `APP_BUILD` build arg → `__APP_BUILD__` constant, baked into the bundle          |
 
 All four come from the same `github.sha`, so one deploy is one release across
 both services. Sentry

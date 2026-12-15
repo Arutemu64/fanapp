@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Index, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from fanfan.adapters.db.models.base import BaseORM, str_enum_column
@@ -15,6 +15,7 @@ class SyncRunORM(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseORM):
 
     __tablename__ = "sync_runs"
     __table_args__ = (
+        CheckConstraint("finished_at >= started_at", name="valid_time_range"),
         Index(
             "uq_sync_runs_active",
             "source",

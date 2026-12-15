@@ -1,9 +1,10 @@
-from typing import ClassVar, Literal
+from typing import ClassVar
 from uuid import UUID
 
 from fanfan.application.commands.base import Command
 from fanfan.core.models.notification import NewNotification
 from fanfan.core.vo.ids import MailingId
+from fanfan.core.vo.notification import DeliveryChannel
 from fanfan.core.vo.user import UserRole
 
 
@@ -11,9 +12,6 @@ class CreateNotificationCommand(Command):
     subject: ClassVar[str] = "cmd.notifications.create"
 
     notification: NewNotification
-
-
-type DeliveryChannel = Literal["telegram", "vk", "push"]
 
 
 class DeliverBatchCommand(Command):

@@ -10,10 +10,7 @@ from fanfan.adapters.db.gateways.deliveries import (
     DeliveryGateway,
 )
 from fanfan.adapters.db.uow import UnitOfWork
-from fanfan.application.commands.notifications import (
-    DeliverBatchCommand,
-    DeliveryChannel,
-)
+from fanfan.application.commands.notifications import DeliverBatchCommand
 from fanfan.application.interactors.notifications.delivery import (
     SendNotification,
     SendNotificationInput,
@@ -29,6 +26,7 @@ from fanfan.core.exceptions.notifications import (
     UserNotReachable,
 )
 from fanfan.core.vo.ids import PushSubscriptionId
+from fanfan.core.vo.notification import DeliveryChannel, DeliveryStatus
 
 logger = logging.getLogger(__name__)
 
@@ -43,12 +41,12 @@ async def _send(scope: AsyncContainer, channel: DeliveryChannel, claim: Claim) -
     data = SendNotificationInput(
         notification_id=claim.notification_id,
         device_id=PushSubscriptionId(claim.destination_id)
-        if channel == "push"
+        if channel == DeliveryChannel.PUSH
         else None,
     )
-    if channel == "push":
+    if channel == DeliveryChannel.PUSH:
         await sender.send_notification_to_push(data)
-    elif channel == "telegram":
+    elif channel == DeliveryChannel.TELEGRAM:
         await sender.send_notification_to_telegram(data)
     else:
         await sender.send_notification_to_vk(data)
@@ -57,7 +55,7 @@ async def _send(scope: AsyncContainer, channel: DeliveryChannel, claim: Claim) -
 async def _deliver(
     container: AsyncContainer, channel: DeliveryChannel, claim: Claim
 ) -> None:
-    status = "accepted"
+    status = DeliveryStatus.ACCEPTED
     retry_in = None
     error = None
     try:
@@ -71,20 +69,20 @@ async def _deliver(
         MailingAlreadyCancelled,
         MailingNotFound,
     ) as exc:
-        status = "skipped"
+        status = DeliveryStatus.SKIPPED
         error = type(exc).__name__
     except NotificationChannelUnavailable as exc:
-        status = "failed"
+        status = DeliveryStatus.FAILED
         error = type(exc).__name__
     except NotificationRetryAfter as exc:
-        status = "failed"
+        status = DeliveryStatus.FAILED
         error = type(exc).__name__
         if claim.attempts < MAX_ATTEMPTS:
-            status = "retry"
+            status = DeliveryStatus.RETRY
             retry_in = max(2**claim.attempts, exc.retry_after)
     except Exception as exc:  # noqa: BLE001 - record unknown provider outcomes
         # The provider might have accepted a request before the connection died.
-        status = "ambiguous"
+        status = DeliveryStatus.AMBIGUOUS
         error = type(exc).__name__
         logger.warning(
             "Unknown delivery outcome",

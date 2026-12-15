@@ -35,8 +35,8 @@ From a fork, five things need to change:
    unset, links still work but unfurl without a preview image.
 3. **A build.** A variable change alone does not trigger a publish — run
    [`CI`](../.github/workflows/ci.yml) manually from the Actions tab afterwards,
-   selecting the `main` branch, or push to `main`. Both images publish and
-   update `latest` only after all required checks pass.
+   selecting the `main` branch, or push to `main`. Copy the verified
+   `IMAGE_TAG` from the successful run summary to the server’s `.env`.
 4. **Image names.** The `image:` lines in
    [`deploy/compose.prod.yaml`](../deploy/compose.prod.yaml) name
    `ghcr.io/arutemu64/…`; point them at your fork's packages.
@@ -109,6 +109,10 @@ Uncomment these lines in the server's `.env`. On an existing server, update
 COMPOSE_FILE=compose.yaml:deploy/compose.prod.yaml
 COMPOSE_PROFILES=core,ops
 ```
+
+Set [`IMAGE_TAG`](#pinning-a-build-and-rolling-back) in the same file before
+running any production Compose command. Existing servers that tracked
+`latest` must also switch to a verified tag. CI no longer updates `latest`.
 
 Keep `compose.yaml` at the repository root. [Compose resolves relative paths](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)
 in both files from the first file's directory.
@@ -347,17 +351,18 @@ a superuser still takes shell access.
 
 ### Pinning a build, and rolling back
 
-By default `just deploy` tracks the latest `main` build (the `latest` tag). Pin a
-specific build — which is also how you roll back — by setting `IMAGE_TAG` in
-`.env`, then deploying again:
+1. Open a successful CI run for the commit you want to deploy. Under
+   **Production images**, copy the complete `IMAGE_TAG=sha-<commit>-<run-id>-<attempt>`
+   line. CI prints it after checking both images in GHCR.
+2. Save the previous tag for rollback. Replace `IMAGE_TAG` in the server's
+   `.env` and clear any shell override with `unset IMAGE_TAG`.
+3. Run `docker compose config --images` and check that all Fanapp services
+   use the same tag. Run `just deploy`.
 
-```sh
-IMAGE_TAG=sha-1a2b3c4
-```
-
-After all CI checks pass, a push to `main` publishes a `sha-<short-sha>` tag,
-and a `v*` tag publishes that release. Past successful builds remain reachable
-by tag.
+For rollback, check that the database and settings still support the older
+build, then restore its tag and redeploy. Every attempt gets a separate tag so retries cannot
+overwrite a deployed pair. If publishing or verification fails, use **Re-run all
+jobs** to rebuild both images under the same new tag.
 
 ## Monitoring
 
@@ -693,12 +698,13 @@ depends on them.
 
 ## CI image publishing
 
-`.github/workflows/ci.yml` validates and publishes the same commit. Main pushes,
-`v*` tags, and manual runs execute all checks; publishing starts only after
-`CI success`, including browser tests. PRs build images for the affected applications and never publish.
+[`ci.yml`](../.github/workflows/ci.yml) builds images for affected applications on PRs.
 Backend integration tests render both Compose overlays with disposable credentials.
-Only the publishing job has `packages: write`. Main runs update `latest`; tags
-also produce version tags. Manual runs validate any selected ref. Only `main` and `v*` tags can publish.
+Main pushes, `v*` tags and manual runs run the full application suites. A manual
+run on another branch only validates it. Only the publish job has
+`packages: write`. It requires `CI success` and a main or `v*` ref.
+Version tags also produce SemVer aliases. Use the verified build tag for
+production because the two aliases can update independently.
 
 Both image jobs lowercase their registry cache references so CI reads the cache
 written by publishing. The images are rebuilt for publishing with production
