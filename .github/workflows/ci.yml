@@ -58,6 +58,7 @@ jobs:
             frontend:
               - 'mise.toml'
               - '.python-version'
+              - 'backend/.python-version'
               - '.env.example'
               - 'backend/src/fanfan/main/bootstrap.py'
               - 'backend/scripts/bootstrap.py'
