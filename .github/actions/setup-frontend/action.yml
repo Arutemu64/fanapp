@@ -1,0 +1,22 @@
+name: Set up frontend
+description: Install pinned pnpm, Node and frozen frontend dependencies
+runs:
+  using: composite
+  steps:
+    - name: Install pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        package_json_file: frontend/package.json
+
+    - name: Install Node
+      # zizmor: ignore[cache-poisoning] Test-only cache; publishing rebuilds in Docker without this cache.
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: mise.toml
+        cache: pnpm
+        cache-dependency-path: frontend/pnpm-lock.yaml
+
+    - name: Install dependencies
+      shell: bash
+      working-directory: frontend
+      run: pnpm install --frozen-lockfile

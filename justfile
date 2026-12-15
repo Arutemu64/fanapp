@@ -5,7 +5,6 @@ dev_compose := 'docker compose --env-file "${ENV_FILE:-.env}" -f compose.yaml -f
 # Compatibility names; use dev and backend-check in new documentation.
 alias run-dev := dev
 alias backend-lint := backend-check
-alias backend-setup-hooks := setup-hooks
 
 # Install project dependencies and create local configuration without replacing it.
 [group("development")]
@@ -107,7 +106,10 @@ renovate-check:
     npm exec --yes --package="node@$renovate_node" -- npm exec --yes --package="renovate@$renovate_version" -- bash .github/renovate/check.sh
 
 [group("checks")]
-root-lint: check-toolchain
+root-lint: check-toolchain root-prettier
+
+[group("checks")]
+root-prettier:
     frontend/node_modules/.bin/prettier --check "**/*.{md,yml,yaml}" "!frontend/**"
 
 [group("checks")]
@@ -192,7 +194,7 @@ frontend-e2e-install-webkit:
 frontend-generate-api: backend-generate-openapi
     cd frontend && pnpm generate-api
 
-# Regenerate the API client and fail on tracked changes.
+# Regenerate the API client and fail on changed or untracked output.
 [group("generation")]
 frontend-check-api:
     cd frontend && pnpm generate-api:check

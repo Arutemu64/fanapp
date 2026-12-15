@@ -17,9 +17,12 @@ CI checks both committed artifacts, because a stale one still compiles and would
 | Artifact                          | Generated from       | Checked by                                                                             |
 | --------------------------------- | -------------------- | -------------------------------------------------------------------------------------- |
 | `shared/openapi/openapi.json`     | the routers and DTOs | `backend/tests/unit/presentation/test_openapi_spec.py` (runs with `just backend-test`) |
-| `frontend/src/lib/api/generated/` | that spec            | `just frontend-check-api` (`pnpm generate-api:check`; its own CI job)                  |
+| `frontend/src/lib/api/generated/` | that spec            | `just frontend-check-api` (`pnpm generate-api:check`; frontend CI job)                 |
 
-`just frontend-generate-api` regenerates both and fixes either failure. The frontend check regenerates the client and then runs `git diff --exit-code` over `src/lib/api/generated/` — so a stale committed client (spec changed, client not regenerated) fails CI. Because the drift guard is a `git diff`, the generated files are **committed**, not gitignored.
+`just frontend-generate-api` regenerates both artifacts. Commit the generated client.
+The frontend check regenerates it and reports staged, unstaged and untracked
+files in `src/lib/api/generated/`. The [Node script](../frontend/scripts/check-api.mjs)
+calls Git directly so pnpm can use its default shell on Windows and Linux.
 
 **`info.version` is compared separately, against `pyproject.toml`.** It is the one field in the spec whose value comes from outside the repo: `APP_VERSION` reads the _installed_ distribution metadata, so a stale editable install (common right after a release bump, before `uv sync`) makes it disagree with `pyproject.toml` and would fail a whole-document comparison over a field that has not drifted. The spec test therefore renders with the version the committed file already carries — leaving every other byte compared — and a second test checks `info.version` against `pyproject.toml`. Both of that test's inputs are committed files, so it gives the same answer on a laptop, in CI, and in a cloud session.
 

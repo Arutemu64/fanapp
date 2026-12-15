@@ -35,20 +35,19 @@ repos:
         name: shared toolchain consistency
         entry: python3 scripts/check_toolchain.py
         language: system
-        stages: [pre-commit, pre-push]
         always_run: true
         pass_filenames: false
 
       - id: ruff-check
         name: ruff check
-        entry: uv run --locked --project backend ruff check --fix
+        entry: uv run --locked --project backend ruff check --fix --force-exclude
         language: system
         files: ^(backend/(src/fanfan|tests|scripts)|scripts)/
         types: [python]
 
       - id: ruff-format
         name: ruff format
-        entry: uv run --locked --project backend ruff format
+        entry: uv run --locked --project backend ruff format --force-exclude
         language: system
         files: ^(backend/(src/fanfan|tests|scripts)|scripts)/
         types: [python]
@@ -63,8 +62,8 @@ repos:
       - id: ty
         name: ty
         entry: uv run --locked --directory backend ty check
-        files: ^backend/
         language: system
+        files: ^backend/
         types: [python]
         pass_filenames: false
         stages: [pre-push]

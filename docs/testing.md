@@ -134,10 +134,8 @@ it in memory and compares:
 | `unit/adapters/test_schedule_parser.py::test_parses_the_downloadable_template` | `frontend/static/schedule-template.xlsx` vs. the parser's required columns | `just backend-generate-schedule-template` |
 | `integration/test_migrations.py::test_no_migration_drift`                      | the ORM models vs. the migrations (needs Docker)                           | `just backend-generate <name>`            |
 
-The second half of the API contract chain — the generated hey-api client
-(`frontend/src/lib/api/generated/`) vs. the spec — is checked by
-`just frontend-check-api` (regenerate + `git diff`) rather than a test, because
-it belongs to the frontend toolchain. See [api.md](api.md).
+`just frontend-check-api` regenerates the hey-api client from the spec and checks
+for changed or new files in `frontend/src/lib/api/generated/`. See [api.md](api.md).
 
 Adding a generated file that gets committed? Add its guard in the same change,
 and state the regeneration command in the failure message — the person who

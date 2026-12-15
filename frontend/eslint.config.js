@@ -239,7 +239,8 @@ export default defineConfig(
 			'openapi-ts.config.ts',
 			'playwright.config.ts',
 			'playwright.gallery.config.ts',
-			'prettier.config.js'
+			'prettier.config.js',
+			'scripts/check-api.mjs'
 		],
 		extends: [ts.configs.disableTypeChecked]
 	},

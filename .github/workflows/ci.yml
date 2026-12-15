@@ -30,8 +30,10 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
+      images: ${{ steps.images.outputs.names }}
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      api_tooling: ${{ steps.filter.outputs.api_tooling }}
       root: ${{ steps.filter.outputs.root }}
       dockerfiles: ${{ steps.filter.outputs.dockerfiles }}
       workflows: ${{ steps.filter.outputs.workflows }}
@@ -46,16 +48,19 @@ jobs:
         with:
           filters: |
             backend:
+              - '.pre-commit-config.yaml'
               - '.python-version'
               - 'mise.toml'
               - '.env.example'
               - 'compose.yaml'
               - 'deploy/compose.*.yaml'
               - 'backend/**'
+              - 'frontend/static/schedule-template.xlsx'
               - 'shared/**'
               - 'scripts/**'
               - '.github/workflows/ci.yml'
             frontend:
+              - '.github/actions/setup-frontend/**'
               - 'mise.toml'
               - '.python-version'
               - 'backend/.python-version'
@@ -66,6 +71,15 @@ jobs:
               - 'frontend/**'
               - 'shared/**'
               - '.github/workflows/ci.yml'
+            api_tooling:
+              - '.github/actions/setup-frontend/**'
+              - '.github/workflows/ci.yml'
+              - 'frontend/openapi-ts.config.ts'
+              - 'frontend/scripts/check-api.mjs'
+              - 'frontend/package.json'
+              - 'frontend/pnpm-workspace.yaml'
+              - 'justfile'
+              - 'mise.toml'
             root:
               - '**/*.md'
               - '**/*.yml'
@@ -75,7 +89,6 @@ jobs:
               - '.prettierignore'
               - 'justfile'
               - 'mise.toml'
-              - '.github/workflows/ci.yml'
             dockerfiles:
               - '**/Dockerfile'
               - '.hadolint.yaml'
@@ -89,8 +102,20 @@ jobs:
               - '.github/workflows/ci.yml'
             workflows:
               - '.github/actionlint.yaml'
+              - '.github/actions/**'
               - '.github/workflows/**'
               - '.pre-commit-config.yaml'
+
+      - name: Select images
+        id: images
+        env:
+          CHANGES: ${{ steps.filter.outputs.changes }}
+        run: |
+          names='["backend","frontend"]'
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            names=$(jq -c '[.[] | select(. == "backend" or . == "frontend")]' <<< "$CHANGES")
+          fi
+          echo "names=$names" >> "$GITHUB_OUTPUT"
 
   dependencies:
     name: Dependency configuration
@@ -148,6 +173,9 @@ jobs:
       - name: Install dependencies
         run: uv sync --all-groups --locked
 
+      - name: Validate Git hooks
+        run: uv run --locked prek validate-config ../.pre-commit-config.yaml
+
       - name: Ruff lint
         if: ${{ !cancelled() }}
         run: uv run --locked ruff check src/fanfan tests scripts ../scripts --respect-gitignore
@@ -201,21 +229,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: frontend/package.json
-
-      - name: Install Node
-        # zizmor: ignore[cache-poisoning] Test-only cache; publishing rebuilds in Docker without this cache.
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: mise.toml
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-frontend # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/ syntax.
 
       - name: Lint (prettier, eslint)
         if: ${{ !cancelled() }}
@@ -266,6 +280,25 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm generate-api:check
 
+  windows-api:
+    name: API client drift (Windows)
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.api_tooling == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-frontend # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/ syntax.
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: just
+          cache: false
+      - name: Check the client from Git Bash using pnpm's default Windows shell
+        shell: bash
+        run: just frontend-check-api
+
   frontend-e2e:
     name: Frontend (e2e, ${{ matrix.browser }})
     strategy:
@@ -285,21 +318,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: frontend/package.json
-
-      - name: Install Node
-        # zizmor: ignore[cache-poisoning] Test-only cache; publishing rebuilds in Docker without this cache.
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: mise.toml
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-frontend # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/ syntax.
 
       - name: Type check the e2e suite
         if: matrix.browser == 'chromium'
@@ -309,7 +328,7 @@ jobs:
         run: pnpm e2e --project='*-${{ matrix.browser }}'
 
       - name: Upload Playwright report
-        if: ${{ !cancelled() }}
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.browser }}
@@ -327,41 +346,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: ./.github/actions/setup-frontend # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/ syntax.
+
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
-          package_json_file: frontend/package.json
-
-      - name: Install Node
-        # zizmor: ignore[cache-poisoning] Test-only cache; publishing rebuilds in Docker without this cache.
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: mise.toml
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
-
-      - name: Install dependencies
-        working-directory: frontend
-        run: pnpm install --frozen-lockfile
-
-      - name: Install pinned Just
-        run: |
-          just_version="$(python3 -c 'import tomllib; print(tomllib.load(open("mise.toml", "rb"))["tools"]["just"])')"
-          just_archive="just-${just_version}-x86_64-unknown-linux-musl.tar.gz"
-          just_url="https://github.com/casey/just/releases/download/${just_version}"
-          just_dir="$(mktemp -d)"
-          cd "$just_dir"
-          curl --fail --silent --show-error --location "$just_url/$just_archive" --output "$just_archive"
-          curl --fail --silent --show-error --location "$just_url/SHA256SUMS" --output SHA256SUMS
-          sha256sum --check --ignore-missing SHA256SUMS
-          tar -xzf "$just_archive" just
-          echo "$just_dir" >> "$GITHUB_PATH"
+          install_args: just
+          cache: false
 
       - name: Check Just formatting and syntax
         run: just --fmt --check
 
       - name: Check formatting (prettier)
-        run: just root-lint
+        run: just root-prettier
 
   dockerfiles:
     name: Dockerfiles (hadolint)
@@ -374,18 +370,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install pinned Hadolint
-        run: |
-          hadolint_version="$(python3 -c 'import tomllib; print(tomllib.load(open("mise.toml", "rb"))["tools"]["hadolint"])')"
-          hadolint_url="https://github.com/hadolint/hadolint/releases/download/v${hadolint_version}"
-          hadolint_dir="$(mktemp -d)"
-          cd "$hadolint_dir"
-          curl --fail --silent --show-error --location "$hadolint_url/hadolint-linux-x86_64" --output hadolint-linux-x86_64
-          curl --fail --silent --show-error --location "$hadolint_url/checksums.sha256" --output checksums.sha256
-          sha256sum --check --ignore-missing checksums.sha256
-          chmod +x hadolint-linux-x86_64
-          mv hadolint-linux-x86_64 hadolint
-          echo "$hadolint_dir" >> "$GITHUB_PATH"
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: hadolint
+          cache: false
 
       - name: Lint Dockerfiles
         run: hadolint backend/Dockerfile frontend/Dockerfile
@@ -393,11 +381,7 @@ jobs:
   images:
     name: Images (${{ matrix.name }} build)
     needs: changes
-    if: |
-      github.event_name != 'pull_request' ||
-      needs.changes.outputs.backend == 'true' ||
-      needs.changes.outputs.frontend == 'true' ||
-      needs.changes.outputs.dockerfiles == 'true'
+    if: needs.changes.outputs.images != '[]'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -406,13 +390,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: backend
-            context: ./backend
-            target: ""
-          - name: frontend
-            context: ./frontend
-            target: prod
+        name: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -438,8 +416,8 @@ jobs:
       - name: Build ${{ matrix.name }} image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ${{ matrix.context }}
-          target: ${{ matrix.target }}
+          context: ./${{ matrix.name }}
+          target: ${{ matrix.name == 'frontend' && 'prod' || '' }}
           platforms: linux/amd64
           push: false
           cache-from: type=registry,ref=${{ steps.cache.outputs.ref }}
@@ -448,25 +426,16 @@ jobs:
     name: Secrets (gitleaks)
     runs-on: ubuntu-26.04
     timeout-minutes: 10
-    env:
-      GITLEAKS_VERSION: 8.30.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Install gitleaks
-        run: |
-          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
-          bin="$(mktemp -d)"
-          cd "$bin"
-          curl -fsSL "$url/$archive" -o "$archive"
-          curl -fsSL "$url/gitleaks_${GITLEAKS_VERSION}_checksums.txt" -o checksums.txt
-          sha256sum --check --ignore-missing checksums.txt
-          tar -xzf "$archive" gitleaks
-          echo "$bin" >> "$GITHUB_PATH"
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: gitleaks
+          cache: false
 
       - name: Scan for secrets
         env:
@@ -496,7 +465,7 @@ jobs:
       - name: Audit workflows (zizmor)
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
-          inputs: .github/workflows/ .pre-commit-config.yaml
+          inputs: .github/workflows/ .github/actions/ .pre-commit-config.yaml
           advanced-security: false
           annotations: true
           online-audits: false
@@ -511,6 +480,7 @@ jobs:
         backend,
         frontend,
         frontend-e2e,
+        windows-api,
         root,
         dockerfiles,
         images,
