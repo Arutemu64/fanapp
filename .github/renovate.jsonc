@@ -21,12 +21,17 @@
     ".agents/skills/**"
   ],
   "timezone": "Europe/Moscow",
-  "schedule": ["* 0-5 * * 1"],
+  "schedule": ["* 0-5 * * *"],
+  "prHourlyLimit": 2,
+  "prConcurrentLimit": 10,
   "labels": ["dependencies"],
   "rangeStrategy": "bump",
   "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
   "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "automerge": false
+  },
   "toolSettings": {
     "pnpmMinimumReleaseAgeExcludeSecurityUpdates": false
   },
@@ -94,13 +99,14 @@
       "minimumReleaseAge": "7 days"
     },
     {
-      "description": "Auto-merge GitHub Actions on minor/patch; majors still get a manual review PR. 'digest' and 'pin' ride along because helpers:pinGitHubActionDigestsToSemver re-pins by digest constantly, and pinning an action already in use to its current digest changes nothing.",
+      "description": "Review digest-only changes, runner versions and container images separately.",
       "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
+      "matchDepTypes": ["action", "workflow"],
+      "matchUpdateTypes": ["minor", "patch"],
       "automerge": true
     },
     {
-      "description": "Age automerged actions 14 days. Version-file inputs avoid duplicate runtime and package-manager pins.",
+      "description": "Age actions and reusable workflows for 14 days, including digest changes.",
       "matchManagers": ["github-actions"],
       "matchDepTypes": ["action", "workflow"],
       "minimumReleaseAge": "14 days"
