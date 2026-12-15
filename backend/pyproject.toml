@@ -55,7 +55,7 @@ dev = [
     "types-authlib>=1.9.6.20261122",
     "uv-sort>=0.8.0",
     "vulture>=2.16",
-    "xlsxwriter>=3.3.3",
+    "xlsxwriter>=3.3.5",
 ]
 
 [build-system]
