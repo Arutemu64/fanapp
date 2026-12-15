@@ -13,7 +13,9 @@ same app. The interface is in Russian.
 Install Docker with Compose and the tools pinned in [`mise.toml`](mise.toml) and
 [`.python-version`](.python-version). If you use [mise](https://mise.jdx.dev), run
 `mise install` for Python, Node.js, pnpm, uv, just, Hadolint, and Gitleaks. Install Docker separately.
-On Windows, run `just` from Git Bash or WSL.
+On Windows, run `just` from Git Bash or WSL. For a native Git for Windows
+checkout, enable Developer Mode and clone with `git clone -c core.symlinks=true`
+so Git creates the `.python-version` symlink. In WSL, clone into the Linux filesystem.
 
 Run these from the repository root.
 
