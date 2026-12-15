@@ -3,7 +3,6 @@
 	import Bell from '@lucide/svelte/icons/bell';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Download from '@lucide/svelte/icons/download';
-	import Heart from '@lucide/svelte/icons/heart';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import Palette from '@lucide/svelte/icons/palette';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
@@ -13,8 +12,6 @@
 	import Wrench from '@lucide/svelte/icons/wrench';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { onMount } from 'svelte';
-	import IconFastapi from '~icons/simple-icons/fastapi';
-	import IconSvelte from '~icons/simple-icons/svelte';
 
 	import { getDeployment } from '#lib/api/deployment.js';
 	import {
@@ -39,8 +36,8 @@
 	import { isStaff } from '#lib/utils/permissions.js';
 	import { getRoleLabel } from '#lib/utils/users.js';
 
-	import DiagnosticsDialog from './components/DiagnosticsDialog.svelte';
 	import LogoutButton from './components/LogoutButton.svelte';
+	import ProfileFooter from './components/ProfileFooter.svelte';
 	import ThemeToggle from './components/ThemeToggle.svelte';
 	import { notificationsStatus } from './notificationsStatus';
 
@@ -84,23 +81,6 @@
 	const appUpdate = getAppUpdateService();
 
 	const loginHref = resolve(`login?${LOGIN_NEXT_PARAM}=${encodeURIComponent('/profile')}`);
-
-	const appVersion = __APP_VERSION__;
-	const buildId = __APP_BUILD__.slice(0, 7);
-
-	const DIAGNOSTICS_TAPS = 5;
-	const DIAGNOSTICS_TAP_WINDOW_MS = 2000;
-	let versionTaps: number[] = [];
-	let diagnosticsOpen = $state(false);
-
-	function handleVersionTap() {
-		const now = Date.now();
-		versionTaps = [...versionTaps, now].filter((at) => now - at < DIAGNOSTICS_TAP_WINDOW_MS);
-		if (versionTaps.length >= DIAGNOSTICS_TAPS) {
-			versionTaps = [];
-			diagnosticsOpen = true;
-		}
-	}
 </script>
 
 <svelte:head>
@@ -231,37 +211,5 @@
 		{/if}
 	</div>
 
-	<footer class="mx-auto mt-auto max-w-2xl pt-6 text-center text-xs text-muted-foreground">
-		<p class="flex items-center justify-center gap-1">
-			{m.footer_powered_by()}
-			<IconSvelte class="inline size-3.5 text-[#FF3E00]" />
-			{m.footer_svelte_and()}
-			<IconFastapi class="inline size-3.5 text-[#009688]" />
-			FastAPI
-		</p>
-		<p class="flex items-center justify-center gap-1">
-			{m.footer_with_love()}
-			<a
-				href="https://arutemu64.com/"
-				target="_blank"
-				rel="noopener noreferrer"
-				class="inline-flex min-h-6 items-center underline hover:text-foreground"
-			>
-				Arutemu64
-			</a>
-			<Heart class="inline size-3.5 text-red-400" />
-		</p>
-		{#if appVersion}
-			<button
-				type="button"
-				class="inline-flex min-h-6 cursor-default items-center select-none"
-				onclick={handleVersionTap}
-			>
-				{m.footer_version({ version: appVersion })}
-				{#if buildId}· {buildId}{/if}
-			</button>
-		{/if}
-	</footer>
+	<ProfileFooter {user} />
 </div>
-
-<DiagnosticsDialog bind:open={diagnosticsOpen} {user} version={appVersion} build={__APP_BUILD__} />

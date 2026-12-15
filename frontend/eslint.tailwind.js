@@ -69,7 +69,10 @@ const restrictedClassExemptions = [
 		}
 	},
 	{
-		files: ['src/lib/data/socialProviders.ts', 'src/routes/(app)/profile/+page.svelte'],
+		files: [
+			'src/lib/data/socialProviders.ts',
+			'src/routes/(app)/profile/components/ProfileFooter.svelte'
+		],
 		rules: {
 			'better-tailwindcss/no-restricted-classes': [
 				'error',
