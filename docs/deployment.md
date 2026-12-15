@@ -695,9 +695,10 @@ depends on them.
 
 `.github/workflows/ci.yml` validates and publishes the same commit. Main pushes,
 `v*` tags, and manual runs execute all checks; publishing starts only after
-`CI success`, including browser tests. PRs use path filters and never publish.
+`CI success`, including browser tests. PRs build images for the affected applications and never publish.
+Backend integration tests render both Compose overlays with disposable credentials.
 Only the publishing job has `packages: write`. Main runs update `latest`; tags
-also produce version tags. Manual runs validate the selected ref before publishing.
+also produce version tags. Manual runs validate any selected ref. Only `main` and `v*` tags can publish.
 
 Both image jobs lowercase their registry cache references so CI reads the cache
 written by publishing. The images are rebuilt for publishing with production

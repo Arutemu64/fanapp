@@ -12,7 +12,7 @@ same app. The interface is in Russian.
 
 Install Docker with Compose and the tools pinned in [`mise.toml`](mise.toml) and
 [`.python-version`](.python-version). If you use [mise](https://mise.jdx.dev), run
-`mise install` for Python, Node.js, pnpm, uv, and just. Install Docker separately.
+`mise install` for Python, Node.js, pnpm, uv, just, Hadolint, and Gitleaks. Install Docker separately.
 On Windows, run `just` from Git Bash or WSL.
 
 Run these from the repository root.

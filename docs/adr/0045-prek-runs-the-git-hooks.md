@@ -22,7 +22,7 @@ with `repo: builtin` ([built-in hooks](https://prek.j178.dev/reference/built-in-
 ## Decision
 
 We will run the hooks with prek, pinned as a backend dev dependency
-(`backend/uv.lock`) and installed by `just backend-setup-hooks`
+(`backend/uv.lock`) and installed by `just setup-hooks`
 (`prek install --force`). The config stays `.pre-commit-config.yaml`, and the
 `pre-commit-hooks` entry becomes `repo: builtin`.
 
@@ -44,7 +44,7 @@ We will run the hooks with prek, pinned as a backend dev dependency
 - Builtin hook behaviour follows prek's ports, not upstream's code. Differences
   are documented per hook. check-yaml's tag handling is the one we rely on.
 - A clone that ran `pre-commit install` keeps working shims only after
-  `just backend-setup-hooks` is re-run.
+  `just setup-hooks` is re-run.
 - The config no longer runs under upstream pre-commit, which does not know
   `repo: builtin`.
 

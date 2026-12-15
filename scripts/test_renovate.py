@@ -52,12 +52,6 @@ class RenovateExtractionTests(unittest.TestCase):
                     len(pattern.findall((REPO_ROOT / path).read_text())), 1
                 )
 
-    def test_gitleaks_ci_literal_remains_extractable(self) -> None:
-        workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text()
-        matches = patterns_for("gitleaks/gitleaks")[0].findall(workflow)
-        self.assertEqual(len(matches), 1)
-        self.assertRegex(matches[0], r"^\d+\.\d+\.\d+$")
-
     def test_uv_required_version_remains_extractable(self) -> None:
         project = (REPO_ROOT / "backend/pyproject.toml").read_text()
         matches = patterns_for("uv")[0].findall(project)

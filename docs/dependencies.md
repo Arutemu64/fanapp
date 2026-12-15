@@ -24,14 +24,16 @@ older revisions intact.
 | Svelte MCP | `.mcp.json`               | `.codex/config.toml` and `.vscode/mcp.json`                                            |
 | Playwright | `frontend/package.json`   | The `frontend-e2e` job uses the image matching `@playwright/test`                      |
 | Postgres   | `compose.yaml`            | Migration generator and integration fixture, including the digest                      |
-| hadolint   | `mise.toml`               | Pre-commit hook; CI downloads the mise version with checksum verification              |
-| gitleaks   | `.pre-commit-config.yaml` | CI `GITLEAKS_VERSION`                                                                  |
+| hadolint   | `mise.toml`               | Pre-commit hook and CI via mise                                                        |
+| gitleaks   | `mise.toml`               | Pre-commit hook and CI via mise                                                        |
 
 The root `.python-version` symlink points to `backend/.python-version`. mise
 reads it through [native Python version-file discovery](https://mise.jdx.dev/lang/python.html#version-files).
 Renovate updates the backend file through its pyenv manager.
 
-`just` also has one pin in `mise.toml`, read by CI. Renovate's validator and its
+CI installs only the tool each job needs with [mise-action](https://github.com/jdx/mise-action)
+and its `install_args` option. Just, Hadolint and Gitleaks use the root `mise.toml`.
+Renovate's validator and its
 Node runtime live together in `.github/renovate/mise.toml`. Renovate 45 supports
 Node `^24.22.3 || ^26.13.1`. The CI validator step and `just renovate-check` use
 the pinned Node 24 runtime. When upgrading the validator, check its upstream
@@ -80,7 +82,7 @@ can see releases at different times. The required consistency check rejects an
 incomplete update. Docker builds separately check that the images still build.
 
 - Native managers handle mise, package manifests, workflows, hooks and images.
-- Custom regex managers cover Postgres literals, CI's gitleaks version and uv's
+- Custom regex managers cover Postgres literals, Svelte MCP pins and uv's
   `required-version`. Postgres extraction captures the tag and digest separately.
 - The native Docker manager owns the uv image's tag **and** digest. A release-only
   regex could update its tag while retaining the old image digest.

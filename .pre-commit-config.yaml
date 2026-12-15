@@ -1,12 +1,15 @@
 exclude: '^(\.agent|\.agents)/'
 
+default_stages: [pre-commit]
 default_install_hook_types: [pre-commit, pre-push]
 
 repos:
   - repo: builtin
     hooks:
       - id: trailing-whitespace
+        stages: [pre-commit]
       - id: end-of-file-fixer
+        stages: [pre-commit]
       - id: check-yaml
         args: [--disallow-unknown-tags, --allow-multiple-documents]
         exclude: '^(compose|deploy/compose\.(dev|prod))\.yaml$'
@@ -14,6 +17,7 @@ repos:
         name: check-yaml (compose)
         files: '^(compose|deploy/compose\.(dev|prod))\.yaml$'
       - id: check-added-large-files
+        stages: [pre-commit]
 
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
@@ -36,19 +40,17 @@ repos:
 
       - id: ruff-check
         name: ruff check
-        entry: uv run --locked --directory backend ruff check --fix src/fanfan tests scripts
+        entry: uv run --locked --project backend ruff check --fix --force-exclude
         language: system
-        files: ^backend/
+        files: ^(backend/(src/fanfan|tests|scripts)|scripts)/
         types: [python]
-        pass_filenames: false
 
       - id: ruff-format
         name: ruff format
-        entry: uv run --locked --directory backend ruff format src/fanfan tests scripts
+        entry: uv run --locked --project backend ruff format --force-exclude
         language: system
-        files: ^backend/
+        files: ^(backend/(src/fanfan|tests|scripts)|scripts)/
         types: [python]
-        pass_filenames: false
 
       - id: uv-sort
         name: uv-sort
@@ -61,6 +63,7 @@ repos:
         name: ty
         entry: uv run --locked --directory backend ty check
         language: system
+        files: ^backend/
         types: [python]
         pass_filenames: false
         stages: [pre-push]

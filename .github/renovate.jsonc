@@ -166,9 +166,9 @@
       "minimumReleaseAge": "14 days"
     },
     {
-      "description": "Shared pin (docs/dependencies.md): keep the gitleaks pin identical across the pre-commit hook (.pre-commit-config.yaml rev) and GITLEAKS_VERSION in the CI 'secrets' job. Both read the same .gitleaks.toml, so a version skew would let the local hook and CI disagree about what counts as a secret — the one drift this pair must never develop.",
+      "description": "Keep the gitleaks hook and mise version used by CI together.",
       "groupName": "gitleaks",
-      "matchPackageNames": ["gitleaks/gitleaks"],
+      "matchPackageNames": ["gitleaks", "gitleaks/gitleaks"],
       "minimumReleaseAge": "14 days"
     },
     {
@@ -229,16 +229,6 @@
       ],
       "depNameTemplate": "@sveltejs/mcp",
       "datasourceTemplate": "npm"
-    },
-    {
-      "description": "Shared pin (docs/dependencies.md): the gitleaks binary the CI 'secrets' job downloads, held in a single GITLEAKS_VERSION literal. The pre-commit manager already tracks the same tool through the `rev` in .pre-commit-config.yaml, but no built-in manager reads a version out of a workflow `env:` block, so without this the CI copy silently falls behind. extractVersion strips the tag's leading `v` because the download URL interpolates the bare version too. Feeds the 'gitleaks' group above.",
-      "customType": "regex",
-      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
-      "matchStrings": ["GITLEAKS_VERSION: (?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"],
-      "depNameTemplate": "gitleaks/gitleaks",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.*)$",
-      "versioningTemplate": "semver"
     },
     {
       "description": "Shared pin (docs/dependencies.md): Postgres image tag hard-coded as a Python string literal in the migration generator and the integration-test fixture (not visible to the docker-compose manager).",

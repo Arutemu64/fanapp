@@ -61,7 +61,7 @@ frontend-dev:
     cd frontend && pnpm dev
 
 [group("development")]
-backend-setup-hooks:
+setup-hooks:
     cd backend && uv run --locked prek install --force
 
 # Check backend formatting, lint, types and import boundaries; change no source files.
@@ -106,7 +106,10 @@ renovate-check:
     npm exec --yes --package="node@$renovate_node" -- npm exec --yes --package="renovate@$renovate_version" -- renovate-config-validator --strict --no-global .github/renovate.jsonc
 
 [group("checks")]
-root-lint: check-toolchain
+root-lint: check-toolchain root-prettier
+
+[group("checks")]
+root-prettier:
     frontend/node_modules/.bin/prettier --check "**/*.{md,yml,yaml}" "!frontend/**"
 
 [group("checks")]
@@ -191,7 +194,7 @@ frontend-e2e-install-webkit:
 frontend-generate-api: backend-generate-openapi
     cd frontend && pnpm generate-api
 
-# Regenerate the API client and fail on tracked changes.
+# Regenerate the API client and fail on changed or untracked output.
 [group("generation")]
 frontend-check-api:
     cd frontend && pnpm generate-api:check

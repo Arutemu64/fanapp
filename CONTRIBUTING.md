@@ -9,7 +9,9 @@ the guides under [`docs/`](docs/). **Where this file and `AGENTS.md` disagree,
 
 Follow the [README quickstart](README.md#getting-started) to install the tools and
 start the full stack in Docker. To install the optional Git hooks, run
-`just backend-setup-hooks`.
+`just setup-hooks`. Commit hooks lint staged files and check shared tool versions.
+Push hooks run ty for backend Python changes and `pnpm check` for frontend
+Svelte or TypeScript changes. CI runs the full checks for each affected area.
 
 For runtime Svelte inspection in the browser or through MCP, see
 [Svelte DevTools](.agents/context/agent-tooling.md#svelte-runtime-diagnostics).

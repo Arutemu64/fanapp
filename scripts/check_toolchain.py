@@ -27,12 +27,6 @@ class PinSite:
 POSTGRES_SOURCE = PinSite(
     "postgres", "compose.yaml", r"(?m)^\s+image: postgres:([^\s]+)"
 )
-GITLEAKS_SOURCE = PinSite(
-    "gitleaks",
-    ".pre-commit-config.yaml",
-    r"repo: https://github.com/gitleaks/gitleaks\s+rev: v?([^\s]+)",
-)
-
 MCP_PATTERN = r'@sveltejs/mcp@([^"]+)"'
 MCP_SOURCE = PinSite("@sveltejs/mcp", ".mcp.json", MCP_PATTERN)
 
@@ -66,9 +60,10 @@ SITES = (
         ".pre-commit-config.yaml",
         r"repo: https://github.com/hadolint/hadolint\s+rev: v?([^\s]+)",
     ),
-    GITLEAKS_SOURCE,
     PinSite(
-        "gitleaks", ".github/workflows/ci.yml", r"(?m)^\s+GITLEAKS_VERSION: ([^\s]+)"
+        "gitleaks",
+        ".pre-commit-config.yaml",
+        r"repo: https://github.com/gitleaks/gitleaks\s+rev: v?([^\s]+)",
     ),
 )
 
@@ -116,7 +111,7 @@ def normalize(tool: str, value: str) -> str:
 
 def source_versions(root: Path) -> dict[str, str]:
     versions = {"@sveltejs/mcp": read_matches(root, MCP_SOURCE)[0]}
-    for tool in ("node", "pnpm", "uv", "hadolint"):
+    for tool in ("node", "pnpm", "uv", "hadolint", "gitleaks"):
         versions[tool] = normalize(tool, read_version(root, "mise.toml", "tools", tool))
     versions["playwright"] = normalize(
         "playwright",
@@ -127,7 +122,6 @@ def source_versions(root: Path) -> dict[str, str]:
     postgres = read_matches(root, POSTGRES_SOURCE)[0]
     versions["postgres"] = postgres
     versions["postgres-backup-local"] = postgres.split(".", 1)[0]
-    versions["gitleaks"] = read_matches(root, GITLEAKS_SOURCE)[0]
     return versions
 
 
