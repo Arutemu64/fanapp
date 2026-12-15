@@ -79,7 +79,7 @@ only after supplying real credentials.
 If the default ports are taken, set `FRONTEND_PORT` or `API_PORT` in `.env` for Docker. Host API runs use `WEB__PORT`.
 When changing the frontend port, update `WEB__PUBLIC_URL` and `PUBLIC_SITE_URL`
 to match. See the [deployment guide](docs/deployment.md) for production
-configuration and the [backend guide](docs/backend.md#anti-corruption-layers-vendor-sync)
+configuration and the [backend guide](docs/backend/integrations.md#anti-corruption-layers-vendor-sync)
 for external data sync.
 
 ## Editor setup
@@ -125,20 +125,12 @@ images; `just run-prod --no-build` skips rebuilding production images.
 
 ## Before you push
 
-Run the check for what you touched. These commands do not fix source files:
-
-- **Backend** — `just backend-check` (format, lint, types and import boundaries)
-- **Frontend** — `just frontend-check` (format, lint and types)
-- **Dockerfile** — `just dockerfile-lint`
-- **Markdown or YAML outside `frontend/`** — `just root-lint`
+Use the [verification matrix](docs/testing.md#verification-matrix) to choose checks and tests for each changed layer. Include results and any unverified behavior in your pull request.
 
 To fix formatting, use `just backend-format`, `just frontend-format` or
 `just root-format`. `just backend-fix` also applies Ruff fixes and sorts dependencies.
 For types alone, use `just backend-typecheck` or `just frontend-typecheck`.
 `just backend-lint` remains a check-only alias for the full backend gate.
-
-Run the tests relevant to your change (`just backend-test`, `just frontend-test`,
-or `just frontend-e2e`). See [`docs/testing.md`](docs/testing.md) for when to add tests.
 
 ## Language
 

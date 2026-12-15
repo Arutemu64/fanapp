@@ -8,51 +8,14 @@ Attendees can follow the live schedule, vote, get notifications, find their way
 around the venue, and link their tickets. Organizers manage the event from the
 same app. The interface is in Russian.
 
-## Getting started
-
-Install Docker with Compose and the tools pinned in [`mise.toml`](mise.toml) and
-[`.python-version`](.python-version). If you use [mise](https://mise.jdx.dev), run
-`mise install` for Python, Node.js, pnpm, uv, just, Hadolint, and Gitleaks. Install Docker separately.
-On Windows, run `just` from Git Bash or WSL. For a native Git for Windows
-checkout, enable Developer Mode and clone with `git clone -c core.symlinks=true`
-so Git creates the `.python-version` symlink. In WSL, clone into the Linux filesystem.
-
-Run these from the repository root.
-
-```sh
-just setup
-just doctor
-just dev
-```
-
-`just setup` installs the locked dependencies and prepares local configuration and
-keys. `just doctor` checks the configuration, key pair, Compose file and Docker engine. `just dev` starts the frontend, API, worker, and Postgres with hot
-reload and applies database migrations.
-
-When the stack is ready, load sample programme and voting data in a second terminal.
-
-```sh
-just demo
-```
-
-Open [localhost:3000](http://localhost:3000) to see the schedule. To sign in,
-use email login and read the code in the API output from `just dev`. The local
-setup works without external credentials.
-
-### Advanced: run app processes on the host
-
-See [host development](CONTRIBUTING.md#run-app-processes-on-the-host) for running
-the API, worker, and frontend outside Docker. The contributor guide also covers
-[local configuration](CONTRIBUTING.md#local-configuration).
+![FAN FAN home during the festival, showing the current act and what comes next on desktop and mobile](docs/assets/readme-header.webp)
 
 ## Features
-
-![FAN FAN home during the festival, showing the current act and what comes next on desktop and mobile](docs/assets/readme-header.webp)
 
 - **Festival day** shows the countdown before doors open, the current and next acts during the festival, and a feedback link afterwards. The festival guide and searchable floor plans help attendees find their way around.
 - **Schedule and voting** update live. Attendees can subscribe to scheduled acts and vote in cosplay nominations synced from Cosplay2.
 - **Accounts and tickets** support email codes, credentials, and deployment-specific VK ID and Telegram sign-in. Attendees can link TicketsCloud tickets and receive in-app and Web Push notifications.
-- **Installable web app** keeps the schedule, notifications, and profile readable offline.
+- **Installable web app** keeps previously loaded schedules, notifications, and profile data [readable offline](docs/offline.md) in production builds.
 - **Staff tools** let organizers import schedules and sync ticket and cosplay data. In the optional quest, volunteers award points by scanning attendees’ QR codes, and attendees can check the leaderboard.
 
 ### Screenshots
@@ -67,11 +30,76 @@ screenshot to view it at full size.
 [<img src="docs/assets/readme-gallery/profile.webp" width="150" alt="Profile showing a linked ticket, quest balance, notification status, and the theme switch" />](docs/assets/readme-gallery/profile.webp)
 [<img src="docs/assets/readme-gallery/quest.webp" width="150" alt="Quest screen with the attendee's QR code, points, rank, and the top of the leaderboard" />](docs/assets/readme-gallery/quest.webp)
 
+## Getting started
+
+### Prerequisites
+
+Install Docker with [Compose Watch](https://docs.docker.com/compose/how-tos/file-watch/).
+Run `docker compose version` to check your installation. The development
+configuration was validated with Compose v2.40.3.
+
+Install the tools pinned in [`mise.toml`](mise.toml) and
+[`.python-version`](.python-version). If you use mise, follow its
+[shell activation guide](https://mise.jdx.dev/getting-started.html), then
+review the project configuration before [trusting it](https://mise.jdx.dev/cli/trust.html).
+Run `mise install` from the repository root to install Python, Node.js, pnpm, uv,
+just, Hadolint, and Gitleaks.
+
+On Windows, use Git Bash or WSL. For a native Git for Windows checkout,
+enable Developer Mode and clone with `git clone -c core.symlinks=true` so
+Git creates the `.python-version` symlink. In WSL, clone into the Linux filesystem.
+
+### Run locally
+
+Run these commands from the repository root.
+
+```sh
+just setup
+just doctor
+just dev
+```
+
+`just setup` installs locked dependencies and prepares local configuration and
+keys. `just doctor` checks the configuration, key pair, Compose file, and Docker
+engine. `just dev` starts the frontend, API, worker, and Postgres with hot
+reload and applies database migrations.
+
+Once the stack is ready, open a second terminal at the repository root.
+Use the following command only with a local development database. It adds
+a sample programme if the schedule is empty. Every run updates the demo
+voting data and resets the voting window to the next 24 hours.
+
+```sh
+just demo
+```
+
+Open the [local schedule](http://localhost:3000/schedule) to see the sample
+acts. To sign in, choose email login and read the code in the API output from
+`just dev`. The local setup works without external credentials.
+
+To test offline access, use a production build and open the app online first.
+The development server skips service worker caching. See the
+[offline guide](docs/offline/worker.md#service-worker--app-shell) for details.
+
+### Advanced: run app processes on the host
+
+See [host development](CONTRIBUTING.md#run-app-processes-on-the-host) for running
+the API, worker, and frontend outside Docker. The contributor guide also covers
+[local configuration](CONTRIBUTING.md#local-configuration).
+
 ## Repository layout
 
 - [`backend/`](backend/) contains the FastAPI app and worker. The stack uses PostgreSQL and Procrastinate.
 - [`frontend/`](frontend/) contains the SvelteKit app with TanStack Query, shadcn-svelte, and Tailwind CSS.
 - [`shared/`](shared/) contains the OpenAPI contract. See [API integration](docs/api.md) for how to regenerate the client after changing the API.
+
+## Documentation
+
+[Find a guide by task](docs/README.md) or start with the [verification matrix](docs/testing.md#verification-matrix).
+
+- [Backend architecture](docs/backend.md) and [frontend conventions](docs/frontend.md)
+- [Testing](docs/testing.md) and [dependency pins](docs/dependencies.md)
+- [Architecture decision records](docs/adr/README.md) and [repository guidelines](AGENTS.md)
 
 ## Deployment
 
@@ -81,22 +109,22 @@ and try the production configuration locally.
 
 ### Running this for your own event
 
-Fork the repository, replace the festival branding, and publish your own
+Fork the repository, replace the [festival assets](NOTICE.md#festival-branding-and-artwork), and publish your own
 images. The published FAN FAN images include this festival's branding and
 frontend configuration, including its error-reporting
 DSN. Follow the [deployment steps for a fork](docs/deployment.md#reusing-this-for-another-event).
 
 ## Contributing
 
+[@Arutemu64](https://github.com/Arutemu64) maintains FAN FAN.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks, and pull requests.
 Run `just --list` for the full command list. Ask questions and report bugs in
 [GitHub Issues](https://github.com/Arutemu64/fanapp/issues).
 
-## Documentation
+## Security
 
-- [Backend architecture](docs/backend.md) and [frontend conventions](docs/frontend.md)
-- [Testing](docs/testing.md) and [dependency pins](docs/dependencies.md)
-- [Architecture decision records](docs/adr/README.md) and [repository guidelines](AGENTS.md)
+Report vulnerabilities privately using [SECURITY.md](SECURITY.md). Use the local
+stack for security testing.
 
 ## Project history
 
@@ -108,30 +136,9 @@ Run `just --list` for the full command list. Ask questions and report bugs in
 > heavy AI assistance too, as are most of the docs. The architecture, data model and
 > requirements are mine, and I review everything before it lands.
 
-## Security
-
-Report vulnerabilities privately using [SECURITY.md](SECURITY.md). Use the local
-stack for security testing.
-
 ## License
 
-[MIT](LICENSE) © Arutemu64. The MIT grant covers the **source code**. Two
-categories of files in this repository are excluded from it.
-
-**Festival branding and artwork.** The FAN FAN name, logo, festival maps and
-event photography belong to the festival, not to this codebase, and carry no
-license to reuse. The event photo in particular shows identifiable attendees,
-who consented to a festival photo, not to redistribution under MIT. Excluded:
-
-- `backend/src/fanfan/common/static/logo.png`
-- `frontend/static/icons/`
-- `frontend/static/favicon.ico` and `frontend/static/og-image.png`
-- `frontend/src/lib/data/maps.ts` (floor plans traced from the festival's maps)
-- `frontend/src/routes/(app)/components/home/main.webp`
-- `docs/assets/readme-header.webp`
-- `docs/assets/readme-gallery/`
-
-Fork the code freely; swap in your own branding.
-
-**Vendored third-party agent skills** live under `.agents/skills/`. Each keeps its
-upstream license and copyright. `skills-lock.json` records each source repository.
+The source code is licensed under the [MIT License](LICENSE) © Arutemu64.
+The grant excludes festival branding, artwork, photography, and vendored
+third-party agent skills. See [NOTICE.md](NOTICE.md) for the affected files
+and their terms.
