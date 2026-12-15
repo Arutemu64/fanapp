@@ -269,12 +269,12 @@ The commit SHA. This, not the release version, is what a deploy pins and what
 ties an error to an exact bundle: every build between two releases carries the
 same release number.
 
-| Where                     | How it gets there                                                       |
-| ------------------------- | ----------------------------------------------------------------------- |
-| Image tag (`sha-1a2b3c4`) | `type=sha` in the publish workflow; pinned via `IMAGE_TAG`              |
-| Backend Sentry release    | `APP_BUILD` build arg → `/app/BUILD_ID` file → `common/version.py`      |
-| Frontend Sentry release   | `APP_BUILD` build arg → source-map upload release (`vite.config.ts`)    |
-| Profile footer            | `APP_BUILD` build arg → `__APP_BUILD__` constant, baked into the bundle |
+| Where                                         | How it gets there                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------- |
+| Image tag (`sha-<commit>-<run-id>-<attempt>`) | CI summary after both images are verified. Required as `IMAGE_TAG` in production |
+| Backend Sentry release                        | `APP_BUILD` build arg → `/app/BUILD_ID` file → `common/version.py`               |
+| Frontend Sentry release                       | `APP_BUILD` build arg → source-map upload release (`vite.config.ts`)             |
+| Profile footer                                | `APP_BUILD` build arg → `__APP_BUILD__` constant, baked into the bundle          |
 
 All four come from the same `github.sha`, so one deploy is one release across
 both services. Sentry

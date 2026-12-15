@@ -1,6 +1,6 @@
 services:
   frontend:
-    image: ghcr.io/arutemu64/fanapp-frontend:${IMAGE_TAG:-latest}
+    image: ghcr.io/arutemu64/fanapp-frontend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
     build: !reset null
     networks:
       proxy:
@@ -9,7 +9,7 @@ services:
   api:
     environment:
       APP_ENV: prod
-    image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
     build: !reset null
     networks:
       proxy:
@@ -18,11 +18,11 @@ services:
   worker:
     environment:
       APP_ENV: prod
-    image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
     build: !reset null
 
   migration:
-    image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
     build: !reset null
 
 networks:

@@ -9,7 +9,10 @@ the guides under [`docs/`](docs/). **Where this file and `AGENTS.md` disagree,
 
 Follow the [README quickstart](README.md#getting-started) to install the tools and
 start the full stack in Docker. To install the optional Git hooks, run
-`just backend-setup-hooks`.
+`just setup-hooks`. The old `just backend-setup-hooks` alias still works.
+Commit hooks check staged files and can apply formatting fixes. Review and
+stage fixes before retrying. Push hooks check toolchain pins and run the
+relevant type checks. CI scans the pushed commits for secrets.
 
 For runtime Svelte inspection in the browser or through MCP, see
 [Svelte DevTools](.agents/context/agent-tooling.md#svelte-runtime-diagnostics).
@@ -145,8 +148,8 @@ User-facing copy is **Russian**; code, comments, docs, and issues/PRs are
 
 - We **squash-merge**, so the **PR title** _is_ the commit that lands on `main`.
   It's linted as Conventional Commits — `type(scope): subject` with a lowercase
-  subject — by CI. Allowed types and scopes are in [`AGENTS.md`](AGENTS.md)
-  ("Commit & PR titles").
+  subject — by CI. Allowed types and scopes are in the
+  [title workflow](.github/workflows/pr-title.yml).
 - Open the PR against `main`, fill in the
   [PR template](.github/pull_request_template.md), and link the issue with
   `Closes #123`.

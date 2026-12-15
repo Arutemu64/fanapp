@@ -40,7 +40,10 @@ an emergency and solo-merge escape hatch.
   <https://devopsdirective.com/posts/2025/08/github-actions-required-checks-for-conditional-jobs/>.
 - `Frontend (e2e)` is included in the gate; browser failures block merging.
 
-Requiring only the gate means the sole thing to keep in sync is the gate's `needs` list in
-`ci.yml`: a new required job missing from it is silently ungated. The two `context` names
-here must still match the check names GitHub shows on a real PR exactly — rename the gate
-job or the PR-title job and the matching `context` must change too.
+Add each new validation job to the gate's `needs` list in `ci.yml`. Keep the
+two required check names in sync with GitHub when renaming jobs. Both checks
+use GitHub Actions as their expected source (`integration_id: 15368`). Keep
+this binding when importing the ruleset.
+
+Run `python3 -m unittest discover -s scripts -p 'test_*.py'` to verify the
+gate dependencies, required names and source against the workflows.

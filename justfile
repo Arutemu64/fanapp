@@ -5,6 +5,7 @@ dev_compose := 'docker compose --env-file "${ENV_FILE:-.env}" -f compose.yaml -f
 # Compatibility names; use dev and backend-check in new documentation.
 alias run-dev := dev
 alias backend-lint := backend-check
+alias backend-setup-hooks := setup-hooks
 
 # Install project dependencies and create local configuration without replacing it.
 [group("development")]
@@ -61,7 +62,7 @@ frontend-dev:
     cd frontend && pnpm dev
 
 [group("development")]
-backend-setup-hooks:
+setup-hooks:
     cd backend && uv run --locked prek install --force
 
 # Check backend formatting, lint, types and import boundaries; change no source files.
