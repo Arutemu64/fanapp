@@ -9,13 +9,14 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
   pull-requests: read
 
 env:
+  RELEASE_TAG: sha-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
   PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
   PUBLIC_SENTRY_DSN: ${{ vars.PUBLIC_SENTRY_DSN }}
   PUBLIC_SENTRY_ENVIRONMENT: ${{ vars.PUBLIC_SENTRY_ENVIRONMENT }}
@@ -45,6 +46,8 @@ jobs:
         with:
           filters: |
             backend:
+              - '.python-version'
+              - 'mise.toml'
               - '.env.example'
               - 'compose.yaml'
               - 'deploy/compose.*.yaml'
@@ -53,6 +56,9 @@ jobs:
               - 'scripts/**'
               - '.github/workflows/ci.yml'
             frontend:
+              - 'mise.toml'
+              - '.python-version'
+              - 'backend/.python-version'
               - '.env.example'
               - 'backend/src/fanfan/main/bootstrap.py'
               - 'backend/scripts/bootstrap.py'
@@ -82,6 +88,7 @@ jobs:
               - 'scripts/**'
               - '.github/workflows/ci.yml'
             workflows:
+              - '.github/actionlint.yaml'
               - '.github/workflows/**'
               - '.pre-commit-config.yaml'
 
@@ -451,8 +458,15 @@ jobs:
 
       - name: Install gitleaks
         run: |
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin gitleaks
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          bin="$(mktemp -d)"
+          cd "$bin"
+          curl -fsSL "$url/$archive" -o "$archive"
+          curl -fsSL "$url/gitleaks_${GITLEAKS_VERSION}_checksums.txt" -o checksums.txt
+          sha256sum --check --ignore-missing checksums.txt
+          tar -xzf "$archive" gitleaks
+          echo "$bin" >> "$GITHUB_PATH"
 
       - name: Scan for secrets
         env:
@@ -512,7 +526,9 @@ jobs:
 
   publish:
     needs: ci-ok
-    if: github.event_name != 'pull_request'
+    if: |
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     name: Build and push (${{ matrix.name }})
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -560,11 +576,11 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ matrix.image }}
           tags: |
-            type=sha
+            type=raw,value=${{ env.RELEASE_TAG }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+          flavor: latest=false
 
       - name: Read release version
         id: version
@@ -597,3 +613,25 @@ jobs:
             ${{ matrix.name == 'frontend' && format('sentry_auth_token={0}', secrets.SENTRY_AUTH_TOKEN) || '' }}
           cache-from: type=registry,ref=${{ steps.image.outputs.ref }}:buildcache
           cache-to: type=registry,ref=${{ steps.image.outputs.ref }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
+
+  release:
+    name: Verify published image pair
+    needs: publish
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      packages: read
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Record the deployment tag after both images are available
+        run: |
+          for service in frontend backend; do
+            docker buildx imagetools inspect "ghcr.io/${GITHUB_REPOSITORY,,}-$service:$RELEASE_TAG" >/dev/null
+          done
+          printf "## Production images\n\n\`IMAGE_TAG=%s\`\n" "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"

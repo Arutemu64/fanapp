@@ -1,31 +1,25 @@
-<!-- Title = the squash-merge commit on main, and it's linted (Conventional Commits): type(scope): subject
-     Allowed types and scopes (scope optional): .github/workflows/pr-title.yml
-     Subject lowercase, no period, ≤~70 chars — name the change AND its effect, e.g. "feat(voting): make voting honestly offline-only". -->
+<!-- Use type(scope): subject for the squash title. Scope is optional.
+     See .github/workflows/pr-title.yml for allowed types and scopes. -->
 
-## What & why
+## Summary
 
-<!-- Brief description of the change and why. Link related issue: Closes #123 -->
+<!-- Explain the problem, what changes, and any trade-offs. Link issues with Closes #123. -->
 
-## Type of change
+## Verification
 
-- [ ] Backend
-- [ ] Frontend
-- [ ] Docs / infra
+<!-- Include commands, manual checks and anything left untested.
+     For UI changes, include narrow-screen screenshots with personal data removed. -->
 
-## How tested
+## Deployment and rollback
 
-<!-- Commands run, manual steps, screenshots for UI changes -->
+<!-- Note migrations, environment changes, version impact and rollback limits.
+     Include any effects on stored data or offline clients. Write "None" if applicable. -->
 
-## Deploy notes / version impact
+## Additional checks
 
-<!-- Migrations, new/renamed env vars, manual deploy steps? Suggested bump (MAJOR / MINOR / PATCH) and why. "None" is a valid answer. -->
+<!-- Keep only applicable items. -->
 
-**Rollback:** <!-- two-way (plain revert is safe) or one-way (say what can't be undone: data, env, client cache) -->
-
-## Checklist
-
-- [ ] User-facing copy in Russian; code comments in English
-- [ ] Lint & types pass (`just backend-lint` / `just frontend-lint`, `just backend-typecheck` / `just frontend-check`)
-- [ ] UI checked on a narrow screen (mobile-first)
-- [ ] `.env.example` and API contract (`just frontend-check-api`) in sync, if env vars or the schema changed
-- [ ] Docs updated (AGENTS.md / docs/) if paths or architecture changed
+- [ ] Verified mobile layout and Russian copy
+- [ ] Checked offline behaviour and persisted client state
+- [ ] Updated the API contract or `.env.example` for changed interfaces
+- [ ] Updated affected documentation
