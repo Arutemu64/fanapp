@@ -189,8 +189,8 @@ importers:
         specifier: 11.0.0
         version: 11.0.0
       '@dicebear/styles':
-        specifier: 11.0.0
-        version: 11.0.0
+        specifier: 11.2.0
+        version: 11.2.0
       '@fontsource-variable/onest':
         specifier: 5.3.1
         version: 5.3.1
@@ -514,8 +514,8 @@ packages:
     resolution: {integrity: sha512-L0k5hMkpfyukn+Me5zF69+Gvo2Pvv/z1NXnQwNPrgN2gC2DQKp/yUNVmzs0dyOYquouHKvqzYPYtK4rulTg7yQ==}
     engines: {node: '>=22.0.0'}
 
-  '@dicebear/styles@11.0.0':
-    resolution: {integrity: sha512-rVMdmfy0JTEFLZ8ad8/jqB6yFHQZiHogqHP1Ul68EZA9SEloJzlAMGGUxPrLiCvT98GA8Tu5LGAw9DZkJMJHrg==}
+  '@dicebear/styles@11.2.0':
+    resolution: {integrity: sha512-NNNB/pJLMZgfU6iIFed2eoPYGaAWadx3Y/ipzTEv+SKmFeQsOIoBCI2nMKM1zy6vCHIHwyeQRBNaE2xw3k5t8A==}
 
   '@dual-bundle/import-meta-resolve@4.2.1':
     resolution: {integrity: sha512-id+7YRUgoUX6CgV0DtuhirQWodeeA7Lf4i2x71JS/vtA5pRb/hIGWlw+G6MeXvsM+MXrz0VAydTGElX1rAfgPg==}
@@ -4262,7 +4262,7 @@ snapshots:
 
   '@dicebear/core@11.0.0': {}
 
-  '@dicebear/styles@11.0.0': {}
+  '@dicebear/styles@11.2.0': {}
 
   '@dual-bundle/import-meta-resolve@4.2.1': {}
 
