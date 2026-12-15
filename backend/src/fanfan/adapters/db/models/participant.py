@@ -22,7 +22,10 @@ if TYPE_CHECKING:
 
 class ParticipantORM(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseORM):
     __tablename__ = "participants"
-    __table_args__ = (UniqueConstraint("nomination_id", "voting_number"),)
+    __table_args__ = (
+        UniqueConstraint("nomination_id", "voting_number", deferrable=True),
+        UniqueConstraint("id", "nomination_id", name="uq_participants_id_nomination"),
+    )
 
     cosplay2_id: Mapped[int] = mapped_column(unique=True, index=True)
     title: Mapped[str] = mapped_column()

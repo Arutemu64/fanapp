@@ -12,9 +12,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from fanfan.adapters.db.models.base import BaseORM
+from fanfan.adapters.db.models.base import BaseORM, str_enum_column
 from fanfan.adapters.db.models.mixins.pk import UUIDPrimaryKeyMixin
 from fanfan.adapters.db.models.mixins.timestamps import UpdatedAtMixin
+from fanfan.core.vo.notification import DeliveryChannel, DeliveryStatus
 
 
 class DeliveryORM(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseORM):
@@ -26,13 +27,9 @@ class DeliveryORM(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseORM):
             "destination_id",
             name="uq_delivery_destination",
         ),
+        CheckConstraint("attempts >= 0", name="attempts_nonnegative"),
         CheckConstraint(
-            "channel IN ('telegram', 'vk', 'push')", name="delivery_channel"
-        ),
-        CheckConstraint(
-            "status IN ('pending', 'sending', 'accepted', 'skipped', "
-            "'failed', 'retry', 'ambiguous')",
-            name="delivery_status",
+            "(status = 'sending') = (lease IS NOT NULL)", name="valid_lease"
         ),
         Index("ix_delivery_batch", "batch_id", "channel", "due_at"),
         Index("ix_delivery_due", "due_at", postgresql_where="due_at IS NOT NULL"),
@@ -41,10 +38,17 @@ class DeliveryORM(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseORM):
     notification_id: Mapped[UUID] = mapped_column(
         ForeignKey("notifications.id", ondelete="CASCADE")
     )
-    channel: Mapped[str]
+    channel: Mapped[DeliveryChannel] = str_enum_column(
+        DeliveryChannel, name="delivery_channel", length=None
+    )
     destination_id: Mapped[UUID]
     batch_id: Mapped[UUID]
-    status: Mapped[str] = mapped_column(server_default="pending")
+    status: Mapped[DeliveryStatus] = str_enum_column(
+        DeliveryStatus,
+        name="delivery_status",
+        length=None,
+        server_default=DeliveryStatus.PENDING.value,
+    )
     attempts: Mapped[int] = mapped_column(server_default="0")
     # NULL is terminal. While sending, this is the lease deadline.
     due_at: Mapped[datetime | None] = mapped_column(

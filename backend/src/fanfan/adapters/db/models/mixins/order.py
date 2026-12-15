@@ -3,6 +3,8 @@ from typing import Any
 from sqlalchemy import Sequence, UniqueConstraint
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
+from fanfan.adapters.db.models.base import metadata
+
 
 class OrderMixin:
     """Adds a deferred-unique float ``order`` column so rows (e.g. schedule
@@ -30,7 +32,9 @@ class OrderMixin:
     @declared_attr
     @classmethod
     def order(cls) -> Mapped[float]:
-        order_sequence = Sequence(f"{cls.__tablename__}_order_seq", start=1)
+        order_sequence = Sequence(
+            f"{cls.__tablename__}_order_seq", start=1, metadata=metadata
+        )
         return mapped_column(  # ty: ignore[unsound-return]
             nullable=False,
             server_default=order_sequence.next_value(),

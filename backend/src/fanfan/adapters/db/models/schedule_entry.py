@@ -42,6 +42,7 @@ class ScheduleEntryORM(UUIDPrimaryKeyMixin, UpdatedAtMixin, OrderMixin, BaseORM)
     nomination_title: Mapped[str | None] = mapped_column()
 
     __table_args__ = (
+        CheckConstraint("duration_seconds >= 0", name="duration_nonnegative"),
         Index(
             "ix_only_one_current",
             "is_current",

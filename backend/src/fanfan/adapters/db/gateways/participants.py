@@ -2,6 +2,7 @@ from sqlalchemy import Select, and_, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
+from fanfan.adapters.db.constraints import translate_integrity_error
 from fanfan.adapters.db.models import (
     NominationORM,
     ParticipantORM,
@@ -12,6 +13,7 @@ from fanfan.application.dto.participant import (
     ParticipantRecordDTO,
     ParticipantVoteDTO,
 )
+from fanfan.core.exceptions.votes import VoteAlreadyExists
 from fanfan.core.vo.ids import NominationId, ParticipantId, VoteId
 from fanfan.core.vo.user import UserId
 
@@ -89,7 +91,7 @@ class ParticipantGateway:
         return _parse_record(participant_orm) if participant_orm else None
 
     async def save(self, participant: ParticipantRecordDTO) -> None:
-        await self.session.execute(
+        stmt = (
             update(ParticipantORM)
             .where(ParticipantORM.id == participant.id)
             .values(
@@ -99,11 +101,9 @@ class ParticipantGateway:
                 voting_number=participant.voting_number,
             )
         )
-        await self.session.execute(
-            update(VoteORM)
-            .where(VoteORM.participant_id == participant.id)
-            .values(nomination_id=participant.nomination_id)
-        )
+        # The composite FK moves votes in this same statement.
+        with translate_integrity_error({"uq_votes_user_nomination": VoteAlreadyExists}):
+            await self.session.execute(stmt)
 
     async def list_cosplay2_ids(self) -> list[int]:
         stmt = select(ParticipantORM.cosplay2_id)
