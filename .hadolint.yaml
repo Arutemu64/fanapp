@@ -1,6 +1,7 @@
 trustedRegistries:
   - docker.io
   - ghcr.io
+  - mcr.microsoft.com
 
 ignored:
   - DL3064

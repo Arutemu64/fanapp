@@ -1,0 +1,120 @@
+using FanFan.Api.Common;
+using FanFan.Api.Configuration;
+using FanFan.Api.Data;
+using FanFan.Api.Features.Debug;
+using FanFan.Api.Features.Settings;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    kestrel.Limits.MaxRequestBodySize = RequestSizeLimitMiddleware.MaxBodySizeBytes;
+});
+
+builder.Services.AddOptions<DatabaseOptions>()
+    .BindConfiguration("Database")
+    .Validate(db => !string.IsNullOrWhiteSpace(db.Password), "Database:Password is required.")
+    .Validate(db => !string.IsNullOrWhiteSpace(db.Name), "Database:Name is required.")
+    .Validate(db => db.Port is >= 1 and <= 65535, "Invalid Database:Port.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<FanFanOptions>, FanFanOptionsValidator>();
+builder.Services
+    .AddOptions<FanFanOptions>()
+    .Bind(builder.Configuration)
+    .ValidateOnStart();
+
+builder.Services.ConfigureHttpJsonOptions(httpJson =>
+{
+    FanFanJson.Configure(httpJson.SerializerOptions, disallowUnmapped: false);
+});
+
+builder.Services.AddSingleton(TimeProvider.System);
+
+builder.Services.AddDbContext<FanFanDbContext>((sp, dbOptions) =>
+{
+    var database = sp.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+    dbOptions.UseNpgsql(database.BuildConnectionString());
+});
+
+builder.Services.AddSingleton(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<FanFanOptions>>().Value;
+    var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("FanFan.Deployment");
+    var baseDirectory = sp.GetRequiredService<IHostEnvironment>().ContentRootPath;
+    return PublicDeploymentBuilder.Build(options, baseDirectory, logger);
+});
+
+builder.Services.AddScoped<SettingsService>();
+
+builder.Services.AddCors();
+builder.Services.AddOptions<CorsOptions>()
+    .Configure<IOptions<FanFanOptions>>((cors, options) =>
+    {
+        var origins = options.Value.Web.GetCorsOrigins().ToArray();
+        cors.AddDefaultPolicy(policy =>
+        {
+            policy.WithOrigins(origins)
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        });
+    });
+
+builder.Services
+    .AddAuthentication(SessionPlaceholderAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, SessionPlaceholderAuthenticationHandler>(
+        SessionPlaceholderAuthenticationHandler.SchemeName,
+        _ => { });
+
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(AuthorizationPolicies.SettingsManage, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.SettingsManage)));
+
+builder.Services.AddFanFanOpenApi();
+
+builder.Services.AddHostedService<DatabaseInitializer>();
+
+var app = builder.Build();
+
+app.UseMiddleware<RequestContextMiddleware>();
+app.UseMiddleware<ResponseHardeningMiddleware>();
+app.UseCors();
+app.UseMiddleware<RequestSizeLimitMiddleware>();
+app.UseMiddleware<ProblemExceptionMiddleware>();
+
+app.UseStatusCodePages(async statusContext =>
+{
+    var httpContext = statusContext.HttpContext;
+    if (httpContext.Response.HasStarted)
+    {
+        return;
+    }
+
+    await ProblemResponseWriter.WriteAsync(
+        httpContext,
+        httpContext.Response.StatusCode,
+        ErrorCodes.HttpError,
+        cancellationToken: httpContext.RequestAborted);
+});
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
+}
+
+app.MapDebugEndpoints();
+app.MapSettingsEndpoints();
+
+await app.RunAsync();
+
+public partial class Program;

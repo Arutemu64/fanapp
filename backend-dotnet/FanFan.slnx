@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="FanFan.Api/FanFan.Api.csproj" />
+  <Project Path="FanFan.Tests/FanFan.Tests.csproj" />
+</Solution>

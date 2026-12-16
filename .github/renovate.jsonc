@@ -241,7 +241,8 @@
       "customType": "regex",
       "managerFilePatterns": [
         "/^backend/scripts/generate_migration\\.py$/",
-        "/^backend/tests/fixtures/db_provider\\.py$/"
+        "/^backend/tests/fixtures/db_provider\\.py$/",
+        "/^backend-dotnet/FanFan[.]Tests/SettingsTests\\.cs$/"
       ],
       "matchStrings": [
         "postgres:(?<currentValue>[^\"@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""
