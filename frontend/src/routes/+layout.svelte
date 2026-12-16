@@ -218,11 +218,13 @@
 
 <Toaster />
 
-<pwa-install
+<!-- WebKit leaves the installer unupgraded when Svelte clones it from a static template. -->
+<svelte:element
+	this={'pwa-install'}
 	{@attach (node: Element) => pwa.attach(node)}
 	manual-chrome
 	manual-apple
 	manifest-url="/manifest.json"
 	name={m.app_name()}
 	icon="/icons/icon-512.png"
-></pwa-install>
+></svelte:element>
