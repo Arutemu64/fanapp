@@ -114,7 +114,7 @@ root-prettier:
 
 [group("checks")]
 dockerfile-lint:
-    hadolint backend/Dockerfile frontend/Dockerfile
+    hadolint backend/Dockerfile backend-dotnet/Dockerfile frontend/Dockerfile
 
 [group("checks")]
 backend-deadcode:

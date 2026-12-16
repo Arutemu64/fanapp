@@ -1,0 +1,98 @@
+namespace FanFan.Api.Common;
+
+public static class ErrorCodes
+{
+    public const string AccessDenied = "ACCESS_DENIED";
+    public const string AppSettingsNotFound = "APP_SETTINGS_NOT_FOUND";
+    public const string AuthenticationError = "AUTHENTICATION_ERROR";
+    public const string HttpError = "HTTP_ERROR";
+    public const string InternalError = "INTERNAL_ERROR";
+    public const string InvalidFestivalTimeRange = "INVALID_FESTIVAL_TIME_RANGE";
+    public const string UserNotAuthenticated = "USER_NOT_AUTHENTICATED";
+    public const string ValidationError = "VALIDATION_ERROR";
+
+    /// <summary>
+    /// Closed set of client-facing error codes published on ProblemDetails.code in OpenAPI.
+    /// Kept in sorted order to match shared/openapi/openapi.json.
+    /// </summary>
+    public static readonly IReadOnlyList<string> ClientFacing =
+    [
+        "ACCESS_DENIED",
+        "ALREADY_VOTED_IN_THIS_NOMINATION",
+        "APP_SETTINGS_NOT_FOUND",
+        "AUTHENTICATION_ERROR",
+        "CANNOT_AWARD_SELF",
+        "CANNOT_CHANGE_OWN_ACCESS",
+        "CANNOT_REMOVE_LAST_SIGN_IN_METHOD",
+        "CAPTCHA_VERIFICATION_FAILED",
+        "CURRENT_EVENT_NOT_ALLOWED",
+        "EMAIL_ALREADY_EXISTS",
+        "EMAIL_CODE_REQUEST_TOO_FAST",
+        "EMAIL_DELIVERY_FAILED",
+        "EVENT_NOT_FOUND",
+        "FEEDBACK_ALREADY_EXISTS",
+        "HTTP_ERROR",
+        "INCORRECT_PASSWORD",
+        "INTERNAL_ERROR",
+        "INVALID_CREDENTIALS",
+        "INVALID_EMAIL",
+        "INVALID_FESTIVAL_TIME_RANGE",
+        "INVALID_OTP_CODE",
+        "INVALID_PAGE_CURSOR",
+        "INVALID_SCHEDULE_FILE",
+        "INVALID_TCLOUD_EVENT_ID",
+        "INVALID_TELEGRAM_AUTH_PAYLOAD",
+        "INVALID_VOTING_TIME_RANGE",
+        "LINK_INITIATOR_MISMATCH",
+        "MAILING_ALREADY_EXISTS",
+        "MAILING_CANCELLED",
+        "MAILING_NOT_FOUND",
+        "NOMINATION_NOT_FOUND",
+        "NOMINATION_NOT_VOTABLE",
+        "NOTIFICATIONS_CHECK_TOO_FAST",
+        "OUTDATED_SCHEDULE_CHANGE",
+        "PARTICIPANT_NOT_FOUND",
+        "PERMISSION_NOT_ASSIGNABLE",
+        "PUSH_SUBSCRIPTION_ALREADY_EXISTS",
+        "PUSH_SUBSCRIPTION_NOT_FOUND",
+        "QUEST_AWARD_ALREADY_CANCELLED",
+        "QUEST_AWARD_ALREADY_EXISTS",
+        "QUEST_AWARD_AMOUNT_OUT_OF_RANGE",
+        "QUEST_AWARD_CANCEL_WINDOW_EXPIRED",
+        "QUEST_AWARD_NOT_FOUND",
+        "QUEST_DISABLED",
+        "SAME_EVENTS_ARE_NOT_ALLOWED",
+        "SCHEDULE_CHANGE_NOT_FOUND",
+        "SCHEDULE_EDIT_TOO_FAST",
+        "SKIPPED_EVENT_NOT_ALLOWED",
+        "SOCIAL_ACCOUNT_LINKED_TO_ANOTHER_USER",
+        "SOCIAL_ACCOUNT_NOT_LINKED",
+        "SUBSCRIPTION_ALREADY_EXISTS",
+        "SUBSCRIPTION_NOT_FOUND",
+        "SYNC_ALREADY_RUNNING",
+        "TELEGRAM_BOT_BLOCKED",
+        "TEST_NOTIFICATION_TOO_FAST",
+        "TICKET_ALREADY_USED",
+        "TICKET_BATCH_ALREADY_EXISTS",
+        "TICKET_NOT_FOUND",
+        "TICKET_NOT_LINKED",
+        "TICKET_REVOKED",
+        "TOO_MANY_ATTEMPTS",
+        "TOO_MANY_LOGIN_ATTEMPTS",
+        "TOO_MANY_LOGIN_CODE_REQUESTS",
+        "TOO_MANY_OTP_ATTEMPTS",
+        "USERNAME_ALREADY_TAKEN",
+        "USERNAME_PROFANITY",
+        "USER_ALREADY_EXISTS",
+        "USER_ALREADY_HAS_PROVIDER_LINKED",
+        "USER_ALREADY_HAS_TICKET_LINKED",
+        "USER_HAS_NO_EMAIL",
+        "USER_NOT_AUTHENTICATED",
+        "USER_NOT_FOUND",
+        "VALIDATION_ERROR",
+        "VK_MESSAGES_NOT_ALLOWED",
+        "VOTE_NOT_FOUND",
+        "VOTING_DISABLED",
+        "VOTING_TICKET_REQUIRED",
+    ];
+}

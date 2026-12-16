@@ -4,6 +4,8 @@ Start with the [local quickstart](../README.md#getting-started). Use the
 [glossary](../GLOSSARY.md) for product terms and the [verification matrix](testing.md#verification-matrix)
 to choose checks for each change. Agents should read [project instructions](../AGENTS.md) first.
 
+For the .NET migration, see the [local stack and verification steps](../backend-dotnet/README.md).
+
 ## Application changes
 
 | Task                                   | Start here                                       | Related guidance                                                                                                                               |
