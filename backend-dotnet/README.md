@@ -87,7 +87,9 @@ dotnet ef migrations has-pending-model-changes --project FanFan.Api --configurat
 
 The [integration tests](FanFan.Tests/SettingsTests.cs) use a disposable database
 and a [test host](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests).
-Compare the four operations and five settings models against the
+The [contract test](FanFan.Tests/OpenApiContractTests.cs) compares four operations
+and six models, including required fields, nullability, PATCH limits and response
+schema references, against the
 [reference contract](../shared/openapi/openapi.json). Keep the complete client
 until the [inventory](INVENTORY.md) is covered.
 

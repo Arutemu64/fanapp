@@ -45,8 +45,6 @@ public sealed class SettingsTests
         using var denied = await client.GetAsync("/settings");
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         Assert.Equal("application/problem+json", denied.Content.Headers.ContentType?.MediaType);
-        var spec = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
-        CompareOperations(spec);
 
         await using var admin = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, Organizer>("Test", _ => { })));
@@ -68,34 +66,6 @@ public sealed class SettingsTests
         Assert.Equal(77, after.GetProperty("quest_max_award").GetInt32());
         Assert.Equal(config.GetProperty("quest_enabled").GetBoolean(), after.GetProperty("quest_enabled").GetBoolean());
     }
-
-    private static void CompareOperations(JsonElement document)
-    {
-        using var reference = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "openapi.json")));
-        var schemas = document.GetProperty("components").GetProperty("schemas");
-        var expected = reference.RootElement.GetProperty("components").GetProperty("schemas");
-        string[] models = ["PublicConfigDTO", "PublicDeploymentDTO", "PublicNotificationsDTO", "AppSettingsDTO", "UpdateAppSettingsInput"];
-        foreach (var model in models)
-        {
-            var actual = schemas.GetProperty(model.Replace("DTO", "Dto", StringComparison.Ordinal));
-            Assert.Equal(Fields(expected.GetProperty(model)), Fields(actual));
-        }
-
-        var paths = document.GetProperty("paths");
-        foreach (var route in new[] { "/config", "/settings", "/debug/health" })
-        {
-            foreach (var method in reference.RootElement.GetProperty("paths").GetProperty(route).EnumerateObject())
-            {
-                var operation = paths.GetProperty(route).GetProperty(method.Name);
-                Assert.Equal(method.Value.GetProperty("operationId").GetString(), operation.GetProperty("operationId").GetString());
-                foreach (var response in method.Value.GetProperty("responses").EnumerateObject())
-                    Assert.True(operation.GetProperty("responses").TryGetProperty(response.Name, out _), route + response.Name);
-            }
-        }
-    }
-
-    private static string[] Fields(JsonElement schema) =>
-        schema.GetProperty("properties").EnumerateObject().Select(field => field.Name).Order(StringComparer.Ordinal).ToArray();
 
     private sealed class Organizer(
         Microsoft.Extensions.Options.IOptionsMonitor<AuthenticationSchemeOptions> options,

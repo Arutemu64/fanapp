@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json.Nodes;
+using FanFan.Api.Features.Debug;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -34,7 +35,23 @@ public static class OpenApiConfiguration
     {
         var clrType = context.JsonTypeInfo.Type;
 
-        if (typeof(IInputModel).IsAssignableFrom(clrType))
+        // The custom timestamp converter emits strings. Web defaults also allow reading
+        // quoted integers, but responses always serialize them as numbers.
+        if (clrType == typeof(DateTimeOffset))
+        {
+            schema.Type = JsonSchemaType.String;
+            schema.Format = "date-time";
+        }
+        else if (clrType == typeof(int) || clrType == typeof(int?))
+        {
+            schema.Type = clrType == typeof(int?) ? JsonSchemaType.Integer | JsonSchemaType.Null : JsonSchemaType.Integer;
+            schema.Pattern = null;
+        }
+        else if (clrType == typeof(HealthCheckOutput) && schema.Properties?["status"] is OpenApiSchema status)
+        {
+            status.Const = "healthy";
+        }
+        else if (typeof(IInputModel).IsAssignableFrom(clrType))
         {
             TransformInputModelSchema(schema, clrType);
         }
