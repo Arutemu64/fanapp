@@ -40,6 +40,8 @@ Matt Pocock's engineering and productivity skills are installed in the shared `.
 
 - In `antislop` (R-25) and `antislop-human` (`SKILL.md` and `contrast-check.py`), use the WCAG large-text threshold of 24px, or about 18.66px bold. [W3C, Understanding 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum)
 - `antislop-human/references/A11Y-PATTERNS.md`: the fallback focus trap filters disabled, hidden, inert and non-tabbable controls on each Tab keypress, and handles dialogs with no tab stops.
+- In `test-authoring/references/writing-mstest-tests.md`, preserve the predicate and null check when replacing `Single(predicate)` with `Assert.ContainsSingle`.
+- In `dotnet-test-runner/scripts/Extract-MethodCoverage.ps1`, use `CoveredLines` for the uncovered filter and summary. A small positive percentage can round to zero.
 
 ## Test audits
 
