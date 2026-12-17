@@ -117,7 +117,7 @@ Use database constraints to enforce integrity. Use PostgreSQL-specific migration
 
 Use ASP.NET Core authentication with application-specific user entities and standalone Identity components where appropriate.
 
-- Verify existing Argon2id hashes. Use the standard Identity password hasher for new passwords and rehash legacy passwords after successful authentication.
+- Use Argon2id for new and changed passwords. Verify Python-generated hashes directly and leave them unchanged on login.
 - Support passwordless accounts, email OTP and ALTCHA.
 - Preserve Telegram and VK identities through `(provider, subject)` and numeric provider IDs.
 - Keep OAuth login and linking intents separate. A failed link must never turn into a login.
@@ -139,7 +139,11 @@ Use ASP.NET Core authentication with application-specific user entities and stan
 
 **The operator will transfer user data manually using DBeaver.** Migration scripts, import utilities and production data handling are outside the implementation scope.
 
-Ensure the new schema supports direct transfer of the required fields. The operator decides which previous festival privileges to retain.
+Keep table names, column names and data types compatible with the Python database. EF Core creates the destination tables. Allow the operator to copy rows by name without conversion or conflicts with bootstrap accounts.
+
+1. Copy `users` first. Preserve UUIDs, numbers, roles and `hashed_password` exactly, including nulls for passwordless accounts.
+2. Copy `social_identities` with the original `user_id`, `provider`, `subject` and `provider_user_id`. With the same OAuth apps configured, Telegram and VK sign-in must resolve to the original user UUID without relinking.
+3. Optionally copy selected `user_permissions` rows to retain individual grants. Review imported roles and grants before opening access to the new festival.
 
 ## 7. Background processing
 
@@ -188,7 +192,7 @@ See the [inventory](INVENTORY.md) and [verification notes](README.md). Hosted CI
 Implement the following tasks in order. Introduce only the Wolverine infrastructure needed for transactional email here.
 
 1. User entities, permissions, migrations and administrative bootstrap.
-2. Password hashing and legacy Argon2id verification.
+2. Argon2id hashing and verification of Python-generated hashes.
 3. Cookie authentication and session revocation.
 4. Authorization policies and offline account isolation.
 5. Transactional email delivery.
@@ -198,7 +202,7 @@ Implement the following tasks in order. Introduce only the Wolverine infrastruct
 9. Account linking, profiles and preferences.
 10. Integrated login and account management tests and independent review.
 
-- [ ] All login methods and account workflows work through the frontend. Synthetic legacy credentials resolve to the expected accounts, revoked cookies fail and authorization tests pass.
+- [ ] All login methods and account workflows work through the frontend. After a direct copy of synthetic Python rows, password and OAuth sign-ins resolve to the original UUIDs, stored hashes remain unchanged, revoked cookies fail and authorization tests pass.
 
 ### Batch 3 — Background processing and realtime
 
@@ -257,7 +261,7 @@ Establish testing infrastructure in batch 1. Use existing Python tests to discov
 - HTTP integration tests using WebApplicationFactory.
 - Semantic OpenAPI checks and comparative HTTP tests against Python using equivalent synthetic fixtures.
 - Unmocked Playwright tests against the frontend and .NET backend from the first vertical slice. Existing mocked frontend tests alone cannot establish compatibility.
-- Synthetic compatibility fixtures for legacy password hashes and OAuth identities.
+- Synthetic Python rows for password, passwordless and linked OAuth accounts. Test sign-in with only the two required tables populated and verify individual grants separately.
 - Concurrency tests for voting, ticket assignment and background processing.
 - Failure-recovery tests for notifications and external integrations.
 - Production-like resource and deployment testing.
@@ -269,7 +273,7 @@ Verify production constraints early.
 - Authentication and Data Protection key persistence.
 - Read-only container compatibility.
 - Wolverine startup and graceful shutdown with active SSE connections.
-- Memory usage during concurrent legacy password verification.
+- Memory usage during concurrent Argon2id verification.
 - PostgreSQL connection usage.
 - Docker secrets and file permissions.
 - Reverse proxy behavior and public URL generation.
@@ -316,7 +320,7 @@ Record expensive-to-reverse architectural decisions in ADRs. Keep progress recov
 - [x] Existing feature inventory completed.
 - [ ] Frontend works with the new backend.
 - [ ] Intentional API changes documented and tested.
-- [ ] Legacy password hashes and OAuth identities supported.
+- [ ] Direct DBeaver transfer of users and linked identities verified with synthetic data.
 - [ ] Authorization and session security verified.
 - [ ] Fresh EF Core migrations succeed.
 - [ ] Background processing survives failures and restarts.
