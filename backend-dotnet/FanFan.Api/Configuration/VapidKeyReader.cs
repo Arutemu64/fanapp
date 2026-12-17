@@ -30,7 +30,10 @@ public static partial class VapidKeyReader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException or InvalidOperationException)
         {
-            if (logger is not null) Unavailable(logger);
+            if (logger is not null)
+            {
+                Unavailable(logger);
+            }
             return null;
         }
     }
@@ -61,8 +64,8 @@ public static partial class VapidKeyReader
         var oid = parameters.Curve.Oid?.Value;
         var friendly = parameters.Curve.Oid?.FriendlyName;
         var isP256 = string.Equals(oid, NistP256Oid, StringComparison.Ordinal) ||
-                     string.Equals(friendly, "nistP256", StringComparison.OrdinalIgnoreCase) ||
-                     string.Equals(friendly, "ECDSA_P256", StringComparison.OrdinalIgnoreCase);
+            string.Equals(friendly, "nistP256", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(friendly, "ECDSA_P256", StringComparison.OrdinalIgnoreCase);
         if (!isP256)
         {
             throw new ArgumentException("Expected a P-256 VAPID key.");
