@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 using System.Net.Mail;
 using FanFan.Api.Common;
 using FanFan.Api.Data;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace FanFan.Api.Features.Auth;
@@ -10,7 +9,7 @@ namespace FanFan.Api.Features.Auth;
 public sealed record ChangePasswordInput([property: StringLength(128)] string? OldPassword,
     [property: Required, StringLength(128, MinimumLength = 10)] string NewPassword) : IInputModel;
 
-public sealed class Passwords(PasswordHasher<Account> hasher, FanFanDbContext db, Sessions sessions, CurrentUserProvider currentUser)
+public sealed class Passwords(Argon2idHasher hasher, FanFanDbContext db, Sessions sessions, CurrentUserProvider currentUser)
 {
     public static string Normalize(string? email)
     {
@@ -22,32 +21,6 @@ public sealed class Passwords(PasswordHasher<Account> hasher, FanFanDbContext db
         }
 
         return value;
-    }
-
-    private bool Verify(Account account, string password)
-    {
-        if (account.PasswordHash is not { } hash)
-        {
-            return false;
-        }
-
-        if (hash.StartsWith("$argon2id$", StringComparison.Ordinal))
-        {
-            if (!Sodium.PasswordHash.ArgonHashStringVerify(hash, password))
-            {
-                return false;
-            }
-        }
-        else
-        {
-            var result = hasher.VerifyHashedPassword(account, hash, password);
-            if (result != PasswordVerificationResult.SuccessRehashNeeded)
-            {
-                return result == PasswordVerificationResult.Success;
-            }
-        }
-        account.PasswordHash = hasher.HashPassword(account, password);
-        return true;
     }
 
     public async Task<IResult> LoginAsync(HttpContext context)
@@ -78,10 +51,10 @@ public sealed class Passwords(PasswordHasher<Account> hasher, FanFanDbContext db
             .SingleOrDefaultAsync();
         if (user?.PasswordHash == null)
         {
-            _ = hasher.HashPassword(null!, password);
+            _ = await hasher.HashAsync(password, context.RequestAborted);
             throw new AuthenticationAppException("INVALID_CREDENTIALS");
         }
-        if (!Verify(user, password))
+        if (!await hasher.VerifyAsync(user.PasswordHash, password, context.RequestAborted))
         {
             throw new AuthenticationAppException("INVALID_CREDENTIALS");
         }
@@ -118,13 +91,14 @@ public sealed class Passwords(PasswordHasher<Account> hasher, FanFanDbContext db
             throw new ConflictException("USER_HAS_NO_EMAIL");
         }
 
-        if (user.PasswordHash != null && (input.OldPassword == null || !Verify(user, input.OldPassword)))
+        if (user.PasswordHash != null && (input.OldPassword == null ||
+            !await hasher.VerifyAsync(user.PasswordHash, input.OldPassword, context.RequestAborted)))
         {
             throw new ConstraintViolationException("INCORRECT_PASSWORD");
         }
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        user.PasswordHash = hasher.HashPassword(user, input.NewPassword);
+        user.PasswordHash = await hasher.HashAsync(input.NewPassword, context.RequestAborted);
         await db.SaveChangesAsync();
         await sessions.RevokeOthersAsync(context.RequestAborted);
         await sessions.StartAsync(context, user);
@@ -160,7 +134,8 @@ public sealed class Passwords(PasswordHasher<Account> hasher, FanFanDbContext db
             Role = role,
             Permissions = role == "organizer" ? [Permissions.Wildcard] : []
         };
-        user.PasswordHash = scope.ServiceProvider.GetRequiredService<PasswordHasher<Account>>().HashPassword(user, password);
+        var hasher = scope.ServiceProvider.GetRequiredService<Argon2idHasher>();
+        user.PasswordHash = await hasher.HashAsync(password, CancellationToken.None);
         db.Add(user);
         await db.SaveChangesAsync();
     }

@@ -1,5 +1,4 @@
 using FanFan.Api.Features.Auth;
-using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using FanFan.Api.Common;
@@ -69,7 +68,7 @@ builder.Services.AddHttpClient<ISocialProviders, SocialProviders>()
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddScoped<EmailCodes>();
 builder.Services.AddSingleton<ICodeDelivery, CodeDelivery>();
-builder.Services.AddSingleton<PasswordHasher<Account>>();
+builder.Services.AddSingleton<Argon2idHasher>();
 builder.Services.AddRateLimiter(options =>
 {
     options.OnRejected = (context, _) => throw new RateLimitedException(context.HttpContext.Request.Path.Value switch

@@ -70,8 +70,20 @@ public sealed class AccountTests
             PasswordHash = "$argon2id$v=19$m=65536,t=3,p=4$fgTJHSlluVCiye4+Ga07qw$0VgYTbl1vGOFCsHIsWgLnHXCKTnoCrk9R0dZsgo417Q",
             Permissions = ["settings:manage"]
         };
+        var originalHash = user.PasswordHash;
         db.Add(user);
         await db.SaveChangesAsync();
+        using var wrong = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["email"] = user.Email,
+            ["password"] = "IncorrectPassword"
+        });
+        using var rejectedLogin = await browser.PostAsync("/auth/login", wrong);
+        Assert.Equal(HttpStatusCode.Unauthorized, rejectedLogin.StatusCode);
+        Assert.False(rejectedLogin.Headers.Contains("Set-Cookie"));
+        await db.Entry(user).ReloadAsync();
+        Assert.Equal(originalHash, user.PasswordHash);
+
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["email"] = " Legacy@Example.org ",
@@ -98,7 +110,7 @@ public sealed class AccountTests
         }
 
         await db.Entry(user).ReloadAsync();
-        Assert.DoesNotContain("argon2id", user.PasswordHash, StringComparison.Ordinal);
+        Assert.Equal(originalHash, user.PasswordHash);
         using var foreign = new HttpRequestMessage(HttpMethod.Post, "/auth/logout");
         foreign.Headers.Add("Origin", "https://example.org");
         using var blocked = await browser.SendAsync(foreign);
@@ -141,6 +153,8 @@ public sealed class AccountTests
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         using var password = await browser.PostAsJsonAsync("/me/password", new { old_password = (string?)null, new_password = "SyntheticPassword" });
         Assert.Equal(HttpStatusCode.NoContent, password.StatusCode);
+        var passwordHash = await db.Set<Account>().Where(a => a.Email == email).Select(a => a.PasswordHash).SingleAsync();
+        Assert.StartsWith("$argon2id$", passwordHash, StringComparison.Ordinal);
         using var second = app.CreateClient();
         using var credentials = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -152,6 +166,10 @@ public sealed class AccountTests
         using var changed = await browser.PostAsJsonAsync("/me/password",
             new { old_password = "SyntheticPassword", new_password = "UpdatedPassword" });
         Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        var changedHash = await db.Set<Account>().Where(a => a.Email == email).Select(a => a.PasswordHash).SingleAsync();
+        Assert.StartsWith("$argon2id$", changedHash, StringComparison.Ordinal);
+        Assert.NotEqual(passwordHash, changedHash);
+        Assert.True(Sodium.PasswordHash.ArgonHashStringVerify(changedHash!, "UpdatedPassword"));
         using var revoked = await second.GetAsync("/me");
         Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
         using var change = await browser.PostAsJsonAsync("/me/email", new { new_email = "changed@example.org" });
