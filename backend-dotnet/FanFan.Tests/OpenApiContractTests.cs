@@ -24,6 +24,22 @@ public sealed class OpenApiContractTests
         var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
         using var reference = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "openapi.json")));
         CompareModels(reference.RootElement, document);
+        foreach (var route in reference.RootElement.GetProperty("paths").EnumerateObject())
+        {
+            if (!route.Name.StartsWith("/auth/", StringComparison.Ordinal) &&
+                !(route.Name.StartsWith("/me", StringComparison.Ordinal) && route.Name != "/me/ticket"))
+            {
+                continue;
+            }
+
+            foreach (var method in route.Value.EnumerateObject())
+            {
+                var operation = document.GetProperty("paths").GetProperty(route.Name).GetProperty(method.Name);
+                Assert.Equal(Text(method.Value, "operationId"), Text(operation, "operationId"));
+                var success = method.Value.GetProperty("responses").EnumerateObject().First().Name;
+                Assert.True(operation.GetProperty("responses").TryGetProperty(success, out _), route.Name);
+            }
+        }
         CompareOperations(reference.RootElement.GetProperty("paths"), document.GetProperty("paths"));
     }
 

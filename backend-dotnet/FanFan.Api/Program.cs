@@ -1,3 +1,7 @@
+using FanFan.Api.Features.Auth;
+using Microsoft.AspNetCore.Identity;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 using FanFan.Api.Common;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
@@ -8,6 +12,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -50,6 +56,36 @@ builder.Services.AddSingleton(sp =>
 });
 
 builder.Services.AddScoped<SettingsService>();
+builder.Services.AddScoped<Sessions>();
+builder.Services.AddScoped<CurrentUserProvider>();
+builder.Services.AddScoped<Passwords>();
+builder.Services.AddDataProtection();
+builder.Services.AddScoped<Captcha>();
+builder.Services.AddScoped<SocialLogin>();
+builder.Services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(
+    new ConfigurationManager<OpenIdConnectConfiguration>("https://oauth.telegram.org/.well-known/openid-configuration",
+        new OpenIdConnectConfigurationRetriever()));
+builder.Services.AddHttpClient<ISocialProviders, SocialProviders>()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddScoped<EmailCodes>();
+builder.Services.AddSingleton<ICodeDelivery, CodeDelivery>();
+builder.Services.AddSingleton<PasswordHasher<Account>>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.OnRejected = (context, _) => throw new RateLimitedException(context.HttpContext.Request.Path.Value switch
+    {
+        "/auth/request-login-code" or "/me/email" => "TOO_MANY_LOGIN_CODE_REQUESTS",
+        "/auth/login-with-code" or "/auth/confirm-email-code" => "TOO_MANY_OTP_ATTEMPTS",
+        _ => "TOO_MANY_LOGIN_ATTEMPTS"
+    }, 600);
+    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+        $"{context.Connection.RemoteIpAddress}:{context.Request.Path}",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = context.Request.Path == "/auth/captcha-challenge" ? 60 : 20,
+            Window = TimeSpan.FromMinutes(10)
+        }));
+});
 
 builder.Services.AddCors();
 builder.Services.AddOptions<CorsOptions>()
@@ -66,9 +102,9 @@ builder.Services.AddOptions<CorsOptions>()
     });
 
 builder.Services
-    .AddAuthentication(SessionPlaceholderAuthenticationHandler.SchemeName)
-    .AddScheme<AuthenticationSchemeOptions, SessionPlaceholderAuthenticationHandler>(
-        SessionPlaceholderAuthenticationHandler.SchemeName,
+    .AddAuthentication(SessionAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(
+        SessionAuthenticationHandler.SchemeName,
         _ => { });
 
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
@@ -82,6 +118,11 @@ builder.Services.AddFanFanOpenApi();
 builder.Services.AddHostedService<DatabaseInitializer>();
 
 var app = builder.Build();
+if (args is ["users", "create", var username, var email, "--role", var role])
+{
+    await Passwords.BootstrapAsync(app.Services, username, email, role);
+    return;
+}
 
 app.UseMiddleware<RequestContextMiddleware>();
 app.UseMiddleware<ResponseHardeningMiddleware>();
@@ -104,7 +145,35 @@ app.UseStatusCodePages(async statusContext =>
         cancellationToken: httpContext.RequestAborted);
 });
 
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) &&
+        request.Headers.Origin is { Count: > 0 } origin)
+    {
+        var web = context.RequestServices.GetRequiredService<IOptions<FanFanOptions>>().Value.Web;
+        if (!web.GetCorsOrigins().Contains(origin.ToString(), StringComparer.OrdinalIgnoreCase))
+        {
+            throw new AccessDeniedException();
+        }
+    }
+
+    await next(context);
+});
+
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated == true &&
+        context.Request.Headers.TryGetValue("X-Expected-User-Id", out var expected) &&
+        (!Guid.TryParse(expected, out var id) || context.User.FindFirstValue(ClaimTypes.NameIdentifier) != id.ToString()))
+    {
+        throw new AccessDeniedException();
+    }
+
+    await next(context);
+});
+app.UseRateLimiter();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
@@ -114,6 +183,9 @@ if (app.Environment.IsDevelopment())
 
 app.MapDebugEndpoints();
 app.MapSettingsEndpoints();
+app.MapAccounts();
+EmailCodes.Map(app);
+SocialLogin.Map(app);
 
 await app.RunAsync();
 

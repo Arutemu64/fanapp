@@ -1,3 +1,4 @@
+using FanFan.Api.Features.Auth;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
@@ -19,11 +20,8 @@ public static class AuthorizationPolicies
     public const string SettingsManage = "Permission:" + Permissions.SettingsManage;
 }
 
-/// <summary>
-/// Placeholder no-op authentication handler for Batch 1 until Batch 2 introduces PostgreSQL-backed
-/// session cookies. Test hosts can replace or layer a test scheme on top.
-/// </summary>
-public sealed class SessionPlaceholderAuthenticationHandler(
+public sealed class SessionAuthenticationHandler(
+    Sessions sessions,
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder)
@@ -31,8 +29,24 @@ public sealed class SessionPlaceholderAuthenticationHandler(
 {
     public const string SchemeName = "SessionCookie";
 
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync() =>
-        Task.FromResult(AuthenticateResult.NoResult());
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var account = await sessions.ReadAsync(Context);
+        if (account is null)
+        {
+            return AuthenticateResult.NoResult();
+        }
+
+        var identity = new ClaimsIdentity(SchemeName);
+        identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, account.Id.ToString()));
+        identity.AddClaim(new Claim(ClaimTypes.Role, account.Role));
+        foreach (var permission in account.Permissions)
+        {
+            identity.AddClaim(new Claim(Permissions.ClaimType, permission));
+        }
+
+        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
+    }
 }
 
 /// <summary>

@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216181606_InitialSettings";
+    public override string LastMigrationId => "20261217081056_Accounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,76 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("FanFan.Api.Data.Account", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AvatarSeed")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Email")
+                    .HasColumnType("text");
+
+                var number = b.Property<int>("Number")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(number);
+                NpgsqlPropertyBuilderExtensions.HasIdentityOptions(number, 100000L, null, null, 999999L, null, null);
+
+                b.Property<string>("PasswordHash")
+                    .HasColumnType("text");
+
+                b.PrimitiveCollection<string[]>("Permissions")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<bool>("ReceiveAllAnnouncements")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("ReceiveTelegramNotifications")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("ReceiveVkNotifications")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Username")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("UsernameKey")
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("text")
+                    .HasComputedColumnSql("lower(\"Username\")", true);
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Email")
+                    .IsUnique();
+
+                b.HasIndex("Number")
+                    .IsUnique();
+
+                b.HasIndex("UsernameKey")
+                    .IsUnique();
+
+                b.ToTable("Account");
+            });
 
         modelBuilder.Entity("FanFan.Api.Data.AppSettingsEntity", b =>
             {
@@ -114,6 +184,118 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                         TcloudEventRolesJson = "{}",
                         UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                     });
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.Challenge", b =>
+            {
+                b.Property<string>("Id")
+                    .HasColumnType("text");
+
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("Expires")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("Challenge");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.EmailCode", b =>
+            {
+                b.Property<string>("Id")
+                    .HasColumnType("text");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("Expires")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("EmailCode");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.LoginSession", b =>
+            {
+                b.Property<string>("Id")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("Expires")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("Touched")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.ToTable("LoginSession");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.SocialIdentity", b =>
+            {
+                b.Property<string>("Provider")
+                    .HasColumnType("text");
+
+                b.Property<string>("Subject")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<long>("ProviderId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Provider", "Subject");
+
+                b.HasIndex("AccountId", "Provider")
+                    .IsUnique();
+
+                b.HasIndex("Provider", "ProviderId")
+                    .IsUnique();
+
+                b.ToTable("SocialIdentity");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.LoginSession", b =>
+            {
+                b.HasOne("FanFan.Api.Data.Account", "Account")
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Account");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.SocialIdentity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.Account", null)
+                    .WithMany("Identities")
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.Account", b =>
+            {
+                b.Navigation("Identities");
             });
 #pragma warning restore 612, 618
     }

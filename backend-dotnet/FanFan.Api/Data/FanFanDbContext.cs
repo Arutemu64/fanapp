@@ -9,6 +9,12 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var accounts = modelBuilder.Entity<Account>();
+        accounts.Property(x => x.Number).UseIdentityByDefaultColumn().HasIdentityOptions(startValue: 100000, maxValue: 999999);
+        accounts.Property(x => x.UsernameKey).HasComputedColumnSql("lower(\"Username\")", stored: true);
+        modelBuilder.Entity<LoginSession>();
+        modelBuilder.Entity<EmailCode>();
+        modelBuilder.Entity<Challenge>();
         modelBuilder.Entity<AppSettingsEntity>(entity =>
         {
             entity.ToTable("app_settings", table =>

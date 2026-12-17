@@ -204,6 +204,13 @@ Implement the following tasks in order. Introduce only the Wolverine infrastruct
 
 - [ ] All login methods and account workflows work through the frontend. After a direct copy of synthetic Python rows, password and OAuth sign-ins resolve to the original UUIDs, stored hashes remain unchanged, revoked cookies fail and authorization tests pass.
 
+[Account integration tests](FanFan.Tests/AccountTests.cs) cover legacy credentials,
+revocation, account isolation, permissions, linking and profile changes.
+[Provider tests](FanFan.Tests/SocialProviderTests.cs) use synthetic responses.
+The [browser check](README.md#check-the-frontend) covers email OTP and password
+login. Verify live provider and SMTP configuration and obtain independent review
+before closing this batch.
+
 ### Batch 3 — Background processing and realtime
 
 Complete Wolverine persistence, transactional dispatch, scheduling, retries and recovery. Implement PostgreSQL notifications, SSE connections, heartbeats, frontend invalidation and graceful shutdown.

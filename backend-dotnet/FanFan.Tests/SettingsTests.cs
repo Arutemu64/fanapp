@@ -16,6 +16,8 @@ namespace FanFan.Tests;
 
 public sealed class SettingsTests
 {
+    internal const string DatabaseImage = "postgres:19.0-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89";
+
     [Fact]
     public void FestivalRequiresPositiveDuration()
     {
@@ -26,7 +28,7 @@ public sealed class SettingsTests
     [Fact]
     public async Task FreshDatabaseServesConfigAndProtectsChanges()
     {
-        await using var db = new PostgreSqlBuilder("postgres:19.0-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89")
+        await using var db = new PostgreSqlBuilder(DatabaseImage)
             .WithDatabase("postgres").WithUsername("postgres").WithPassword("postgres").Build();
         await db.StartAsync();
         await using var root = new WebApplicationFactory<Program>();
