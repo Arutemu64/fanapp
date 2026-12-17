@@ -84,8 +84,8 @@ public static class OpenApiConfiguration
             var underlying = Nullable.GetUnderlyingType(innerType) ?? innerType;
             var info = Nullability.Create(prop);
             var isNullable = Nullable.GetUnderlyingType(innerType) is not null ||
-                             (info.GenericTypeArguments.Length == 1 &&
-                              info.GenericTypeArguments[0].ReadState == NullabilityState.Nullable);
+                (info.GenericTypeArguments.Length == 1 &&
+                    info.GenericTypeArguments[0].ReadState == NullabilityState.Nullable);
 
             schema.Properties[snakeName] = BuildPrimitiveOrDateTimeSchema(underlying, prop, isNullable);
         }

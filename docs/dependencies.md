@@ -32,7 +32,7 @@ reads it through [native Python version-file discovery](https://mise.jdx.dev/lan
 Renovate updates the backend file through its pyenv manager.
 
 CI installs only the tool each job needs with [mise-action](https://github.com/jdx/mise-action)
-and its `install_args` option. Just, Hadolint and Gitleaks use the root `mise.toml`.
+and its `install_args` option. Just, Hadolint, EditorConfig Checker and Gitleaks use the root `mise.toml`.
 Renovate's validator and its
 Node runtime live together in `.github/renovate/mise.toml`. Renovate 45 supports
 Node `^24.22.3 || ^26.13.1`. The CI validator step and `just renovate-check` use

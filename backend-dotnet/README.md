@@ -75,13 +75,29 @@ Open the home page in a fresh browser profile. Check that the network response
 for `/api/config` has status 200 and includes `deployment.timezone`.
 Other features can return 404 during the migration.
 
-## Verify the contract
+## Check code and verify the contract
 
-From `backend-dotnet`, install the SDK in `global.json` and start Docker.
+Install the SDK in [global.json](global.json). From `backend-dotnet`, run the
+same checks as CI for the API and tests.
+
+```sh
+mise install editorconfig-checker
+editorconfig-checker
+dotnet build FanFan.slnx --configuration Release -warnaserror
+dotnet format FanFan.slnx --no-restore --verify-no-changes
+```
+
+EditorConfig Checker checks tracked files under `backend-dotnet`.
+The build checks nullable references and treats warnings as errors.
+It uses the [C# version for the target framework](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/configure-language-version).
+Run [`dotnet format FanFan.slnx`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-format)
+to apply automatic fixes, then review the diff and rerun the checks.
+
+Start Docker and use the Release build from the previous step.
 
 ```sh
 dotnet tool restore
-dotnet test --configuration Release
+dotnet test FanFan.slnx --configuration Release --no-build
 dotnet ef migrations has-pending-model-changes --project FanFan.Api --configuration Release --no-build
 ```
 

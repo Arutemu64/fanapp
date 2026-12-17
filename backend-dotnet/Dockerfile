@@ -3,6 +3,7 @@ WORKDIR /src
 COPY global.json Directory.*.props ./
 COPY FanFan.Api/FanFan.Api.csproj FanFan.Api/
 RUN dotnet restore FanFan.Api
+COPY .editorconfig ./
 COPY FanFan.Api/ FanFan.Api/
 RUN dotnet publish FanFan.Api --no-restore -c Release -o /app
 

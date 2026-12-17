@@ -42,7 +42,7 @@ public partial class InitialSettings : Migration
 
         migrationBuilder.InsertData(
             table: "app_settings",
-            columns: [ "id", "announcement_cooldown_seconds", "festival_ends_at", "festival_starts_at", "quest_cancel_window_minutes", "quest_enabled", "quest_max_award", "schedule_changeover_seconds", "tcloud_event_roles", "updated_at", "voting_ends_at", "voting_starts_at" ],
+            columns: ["id", "announcement_cooldown_seconds", "festival_ends_at", "festival_starts_at", "quest_cancel_window_minutes", "quest_enabled", "quest_max_award", "schedule_changeover_seconds", "tcloud_event_roles", "updated_at", "voting_ends_at", "voting_starts_at"],
             values: new object[] { 1, 10, new DateTimeOffset(new DateTime(2027, 3, 13, 16, 30, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), new DateTimeOffset(new DateTime(2027, 3, 13, 8, 30, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 15, false, 100, 30, "{}", new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), null, null });
     }
 

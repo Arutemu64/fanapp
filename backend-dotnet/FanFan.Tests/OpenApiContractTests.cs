@@ -96,7 +96,11 @@ public sealed class OpenApiContractTests
 
     private static string[] Names(JsonElement schema, string key)
     {
-        if (!schema.TryGetProperty(key, out var value)) return [];
+        if (!schema.TryGetProperty(key, out var value))
+        {
+            return [];
+        }
+
         var names = value.ValueKind == JsonValueKind.Array
             ? value.EnumerateArray().Select(item => item.GetString()!)
             : value.EnumerateObject().Select(item => item.Name);
@@ -110,8 +114,15 @@ public sealed class OpenApiContractTests
     private static IEnumerable<string> Types(JsonElement schema)
     {
         if (schema.TryGetProperty("anyOf", out var alternatives))
+        {
             return alternatives.EnumerateArray().SelectMany(Types);
-        if (schema.TryGetProperty("$ref", out _)) return [Reference(schema)];
+        }
+
+        if (schema.TryGetProperty("$ref", out _))
+        {
+            return [Reference(schema)];
+        }
+
         return schema.GetProperty("type").ValueKind == JsonValueKind.Array
             ? Names(schema, "type")
             : [schema.GetProperty("type").GetString()!];

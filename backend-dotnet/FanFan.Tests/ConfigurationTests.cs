@@ -78,8 +78,15 @@ public sealed class ConfigurationTests
                     ["Mail:Password"] = "test",
                     ["Mail:Sender"] = "test@example.org",
                 });
-                if (overrides is not null) config.AddInMemoryCollection(overrides);
-                if (args is not null) config.AddCommandLine(args);
+                if (overrides is not null)
+                {
+                    config.AddInMemoryCollection(overrides);
+                }
+
+                if (args is not null)
+                {
+                    config.AddCommandLine(args);
+                }
             });
         });
     }

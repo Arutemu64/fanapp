@@ -486,8 +486,15 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: backend-dotnet/global.json
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: editorconfig-checker
+          cache: false
+      - run: editorconfig-checker
       - run: dotnet tool restore
-      - run: dotnet test --configuration Release
+      - run: dotnet build FanFan.slnx --configuration Release -warnaserror
+      - run: dotnet format FanFan.slnx --no-restore --verify-no-changes
+      - run: dotnet test FanFan.slnx --configuration Release --no-build
       - run: dotnet ef migrations has-pending-model-changes --project FanFan.Api --configuration Release --no-build
       - run: docker compose up --build --wait --wait-timeout 90
       - run: curl --fail --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:18080/config
