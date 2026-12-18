@@ -5,6 +5,7 @@ using FanFan.Api.Data;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
 using FanFan.Api.Features.Realtime;
+using FanFan.Api.Features.Schedule;
 using FanFan.Api.Features.Settings;
 using FanFan.Api.Features.Users;
 using Microsoft.AspNetCore.Authentication;
@@ -88,6 +89,10 @@ builder.Services.AddHttpClient<ISocialProviders, SocialProviders>()
     });
 
 builder.Services.AddScoped<SettingsService>();
+builder.Services.AddScoped<ScheduleService>();
+builder.Services.AddScoped<ScheduleEditor>();
+builder.Services.AddScoped<ScheduleChanges>();
+builder.Services.AddScoped<Subscriptions>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<CurrentUserProvider>();
 builder.Services.AddScoped<CaptchaService>();
@@ -118,6 +123,10 @@ builder.Services
 
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
 builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(AuthorizationPolicies.ScheduleSetup, policy => policy.RequireAssertion(ctx =>
+        ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.ScheduleSetup)))
+    .AddPolicy(AuthorizationPolicies.ScheduleManage, policy => policy.RequireAssertion(ctx =>
+        ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.ScheduleManage)))
     .AddPolicy(
         AuthorizationPolicies.SettingsManage,
         policy => policy.RequireAssertion(ctx =>
@@ -190,6 +199,7 @@ app.MapGet("/events", (HttpContext context, LiveEvents events, IHostApplicationL
     .AllowAnonymous();
 app.MapDebugEndpoints();
 app.MapSettingsEndpoints();
+app.MapScheduleEndpoints();
 app.MapAuthEndpoints();
 app.MapCurrentUserEndpoints();
 

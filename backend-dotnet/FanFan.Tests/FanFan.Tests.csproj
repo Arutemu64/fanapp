@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <None Include="../../shared/openapi/openapi.json" Link="openapi.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../frontend/static/schedule-template.xlsx" Link="schedule-template.xlsx" CopyToOutputDirectory="PreserveNewest" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

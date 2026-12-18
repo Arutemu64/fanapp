@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
+using FanFan.Api.Features.Schedule;
 using FanFan.Api.Features.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
@@ -73,6 +74,11 @@ public static class OpenApiConfiguration
         {
             emailProp.Format = "email";
         }
+        else if (clrType == typeof(InvalidScheduleFileProblem) && schema.Properties?["code"] is OpenApiSchema code)
+        {
+            code.Const = ErrorCodes.InvalidScheduleFile;
+            schema.AdditionalPropertiesAllowed = true;
+        }
         else if (typeof(IInputModel).IsAssignableFrom(clrType))
         {
             TransformInputModelSchema(schema, clrType);
@@ -117,6 +123,11 @@ public static class OpenApiConfiguration
             }
         }
 
+        if (clrType == typeof(ImportScheduleForm))
+        {
+            schema.Properties["file"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" };
+        }
+
         if (clrType == typeof(UpdateUserSettingsInput))
         {
             if (schema.Properties.ContainsKey("receive_telegram_notifications"))
@@ -148,6 +159,11 @@ public static class OpenApiConfiguration
                 ? "date-time"
                 : underlying == typeof(int) ? "int32" : null,
         };
+
+        if (underlying == typeof(Guid))
+        {
+            result.Format = "uuid";
+        }
 
         ApplyValidationMetadata(result, prop);
         return result;
@@ -307,6 +323,45 @@ public static class OpenApiConfiguration
 
         switch (operation.OperationId)
         {
+            case "get_schedule":
+                foreach (var status in new[] { "200", "304" })
+                {
+                    if (responses[status] is OpenApiResponse response)
+                    {
+                        response.Headers = new Dictionary<string, IOpenApiHeader>
+                        {
+                            ["ETag"] = StringHeader("Schedule version for If-None-Match."),
+                            ["Cache-Control"] = StringHeader("Revalidate the schedule before reuse."),
+                        };
+                    }
+                }
+
+                break;
+            case "set_current_event":
+            case "update_schedule_event":
+                responses.TryAdd("400", ProblemRefResponse("Invalid stage operation.", "ProblemDetails", doc));
+                responses.TryAdd("404", ProblemRefResponse("Event not found.", "ProblemDetails", doc));
+                responses.TryAdd("429", RateLimitedProblemResponse(doc));
+                break;
+            case "clear_current_event":
+                responses.TryAdd("429", RateLimitedProblemResponse(doc));
+                break;
+            case "undo_schedule_change":
+            case "delete_subscription":
+                responses.TryAdd("404", ProblemRefResponse("Record not found.", "ProblemDetails", doc));
+                break;
+            case "create_subscription":
+                responses.TryAdd("404", ProblemRefResponse("Event not found.", "ProblemDetails", doc));
+                responses.TryAdd("409", ProblemRefResponse("Already subscribed.", "ProblemDetails", doc));
+                if (responses["201"] is OpenApiResponse created)
+                {
+                    created.Headers = new Dictionary<string, IOpenApiHeader>
+                    {
+                        ["Location"] = StringHeader("Created subscription."),
+                    };
+                }
+
+                break;
             case "stream_events":
                 // The reference contract includes itemSchema even under OpenAPI 3.1.
                 responses["200"] = new OpenApiResponse
@@ -394,6 +449,12 @@ public static class OpenApiConfiguration
             mutable.Content = null;
         }
     }
+
+    private static OpenApiHeader StringHeader(string description) => new()
+    {
+        Description = description,
+        Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+    };
 
     private static OpenApiResponse RateLimitedProblemResponse(OpenApiDocument? document) =>
         new()
