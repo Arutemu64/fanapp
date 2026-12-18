@@ -118,6 +118,17 @@ dotnet build FanFan.slnx --configuration Release -warnaserror
 dotnet format FanFan.slnx --no-restore --verify-no-changes
 ```
 
+CI also checks Markdown and YAML in the separate **Root files** job.
+After editing these files, run `just root-lint` from the repository root
+with the frontend dependencies installed. If Prettier flags a file, format
+only the reported paths and rerun the check. For example, after changing
+the inventory table, run these commands from the repository root.
+
+```sh
+frontend/node_modules/.bin/prettier --write backend-dotnet/INVENTORY.md
+just root-lint
+```
+
 EditorConfig Checker checks tracked files under `backend-dotnet`.
 The build checks nullable references and treats warnings as errors.
 It uses the [C# version for the target framework](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/configure-language-version).
