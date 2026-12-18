@@ -1,6 +1,6 @@
 using FanFan.Api.Common;
+using FanFan.Api.Common.Identity;
 using FanFan.Api.Data;
-using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Realtime;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;

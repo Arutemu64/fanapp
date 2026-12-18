@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using FanFan.Api.Common;
+using FanFan.Api.Common.Identity;
 using FanFan.Api.Configuration;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
@@ -19,12 +20,6 @@ public sealed record OAuthFlow(
     string Nonce,
     Guid? Initiator,
     string? ReturnPath
-);
-
-public sealed record VerifiedSocialIdentity(
-    SocialProvider Provider,
-    string Subject,
-    long ProviderUserId
 );
 
 public interface ISocialProviders

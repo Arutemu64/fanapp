@@ -317,7 +317,7 @@ public static partial class UsernameCatalog
     private static IEnumerable<string> LoadWordList(string resourceName)
     {
         using var stream = typeof(UsernameCatalog).Assembly.GetManifestResourceStream(
-            $"FanFan.Api.Features.Auth.Words.{resourceName}.txt"
+            $"FanFan.Api.Features.Users.Words.{resourceName}.txt"
         )
             ?? throw new InvalidOperationException(
                 $"Missing embedded profanity wordlist '{resourceName}'."

@@ -71,7 +71,7 @@ dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpacingRules.severity = none
 dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpecialRules.severity = none
 dotnet_diagnostic.SA0001.severity = none
 
-[FanFan.Api/Data/*.cs]
+[FanFan.Api/Data/**.cs]
 dotnet_diagnostic.SA1402.severity = warning
 
 [FanFan.Api/Data/Migrations/*.cs]

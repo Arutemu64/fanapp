@@ -32,6 +32,7 @@ public static class SyncEndpoints
             )
             .Produces<SyncRunDto>(StatusCodes.Status202Accepted)
             .WithName("request_sync")
+            .WithContract(SyncResponses.RequestSync)
             .WithSummary("Request a sync")
             .WithDescription(
                 "Queues a sync of the given source and returns immediately with the created run."

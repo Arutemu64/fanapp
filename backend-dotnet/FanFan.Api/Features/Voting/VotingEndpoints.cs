@@ -31,6 +31,7 @@ public static class VotingEndpoints
                     TypedResults.Ok(await voting.GetNominationAsync(nomination_code, ct))
             )
             .WithName("get_voting_nomination")
+            .WithContract(VotingResponses.GetVotingNomination)
             .WithSummary("Get voting nomination details")
             .AllowAnonymous();
 
@@ -48,6 +49,7 @@ public static class VotingEndpoints
                 }
             )
             .WithName("add_vote")
+            .WithContract(VotingResponses.AddVote)
             .WithSummary("Cast a vote")
             .Accepts<AddVoteInput>("application/json")
             .Produces<AddVoteOutput>(StatusCodes.Status201Created)
@@ -63,6 +65,7 @@ public static class VotingEndpoints
                 }
             )
             .WithName("cancel_vote")
+            .WithContract(VotingResponses.CancelVote)
             .WithSummary("Cancel a vote")
             .RequireAuthorization();
 
@@ -89,6 +92,7 @@ public static class VotingEndpoints
                 }
             )
             .WithName("set_voting_time_range")
+            .WithContract(VotingResponses.SetVotingTimeRange)
             .WithSummary("Set voting time range")
             .Accepts<SetVotingTimeRangeInput>("application/json")
             .Produces(StatusCodes.Status204NoContent)
@@ -121,6 +125,7 @@ public static class VotingEndpoints
                 }
             )
             .WithName("update_nomination")
+            .WithContract(VotingResponses.UpdateNomination)
             .WithSummary("Update a nomination")
             .Accepts<UpdateNominationBody>("application/json")
             .Produces(StatusCodes.Status204NoContent)

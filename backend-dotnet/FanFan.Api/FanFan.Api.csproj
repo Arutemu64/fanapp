@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Features/Auth/Words/*.txt" />
+    <EmbeddedResource Include="Features/Users/Words/*.txt" />
     <InternalsVisibleTo Include="FanFan.Tests" />
     <PackageReference Include="Lib.Net.Http.WebPush" />
     <PackageReference Include="MailKit" />

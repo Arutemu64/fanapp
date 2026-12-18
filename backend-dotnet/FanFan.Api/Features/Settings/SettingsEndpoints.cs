@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using FanFan.Api.Common;
+using Microsoft.OpenApi;
 
 namespace FanFan.Api.Features.Settings;
 
@@ -27,6 +28,7 @@ public static class SettingsEndpoints
                 TypedResults.Ok(await service.GetSettingsAsync(ct))
             )
             .WithName("get_settings")
+            .WithContract(DescribeMissingSettings)
             .WithSummary("Get festival settings")
             .WithDescription("Returns the current festival settings that organizers can manage.");
 
@@ -52,9 +54,23 @@ public static class SettingsEndpoints
             .Accepts<UpdateAppSettingsInput>("application/json")
             .Produces(StatusCodes.Status204NoContent)
             .WithName("update_settings")
+            .WithContract(DescribeMissingSettings)
             .WithSummary("Update festival settings")
             .WithDescription("Updates festival settings that are available to organizers.");
 
         return endpoints;
     }
+
+    private static void DescribeMissingSettings(
+        OpenApiResponses responses,
+        OpenApiDocument? document
+    ) =>
+        responses.TryAdd(
+            "404",
+            OpenApiConfiguration.ProblemRefResponse(
+                "Settings unavailable.",
+                "ProblemDetails",
+                document
+            )
+        );
 }

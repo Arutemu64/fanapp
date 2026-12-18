@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using FanFan.Api.Common;
+using FanFan.Api.Common.Identity;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Users;
@@ -20,8 +21,7 @@ public sealed class SocialAuthService(
     SessionService sessions,
     CurrentUserProvider currentUser,
     IDataProtectionProvider protection,
-    FanFanDbContext db,
-    TimeProvider clock
+    SocialAccountService accounts
 )
 {
     private const int FlowCookieMinutes = 10;
@@ -146,9 +146,18 @@ public sealed class SocialAuthService(
                     : BuildLoginErrorRedirect("failed", flow.ReturnPath);
             }
 
-            return isLinkIntent
-                ? await FinishLinkAsync(verified, flow.Initiator!.Value, cancellationToken)
-                : await FinishLoginAsync(context, verified, flow.ReturnPath, cancellationToken);
+            if (isLinkIntent)
+            {
+                var reason = await accounts.FinishLinkAsync(
+                    verified,
+                    flow.Initiator!.Value,
+                    cancellationToken
+                );
+                return BuildProfileRedirect(reason);
+            }
+            var userId = await accounts.ResolveLoginAsync(verified, cancellationToken);
+            await sessions.CreateSessionAsync(context, userId, cancellationToken);
+            return BuildSeeOther(flow.ReturnPath ?? "/");
         }
         catch (Exception ex)
             when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested
@@ -175,146 +184,6 @@ public sealed class SocialAuthService(
 
             throw;
         }
-    }
-
-    private async Task<IResult> FinishLinkAsync(
-        VerifiedSocialIdentity verified,
-        Guid initiatorId,
-        CancellationToken cancellationToken
-    )
-    {
-        if (currentUser.Id != initiatorId)
-        {
-            return BuildProfileRedirect("session_changed");
-        }
-
-        var providerWire = SocialProvidersCatalog.ToWireValue(verified.Provider);
-        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-
-        _ = await db
-            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {initiatorId} FOR UPDATE")
-            .SingleOrDefaultAsync(cancellationToken);
-
-        var existingBySubject = await db.SocialIdentities.SingleOrDefaultAsync(
-            s => s.Provider == providerWire && s.Subject == verified.Subject,
-            cancellationToken
-        );
-
-        if (existingBySubject is not null)
-        {
-            if (existingBySubject.UserId != initiatorId)
-            {
-                return BuildProfileRedirect("linked_to_another_account");
-            }
-
-            if (existingBySubject.ProviderUserId != verified.ProviderUserId)
-            {
-                existingBySubject.ProviderUserId = verified.ProviderUserId;
-                existingBySubject.UpdatedAt = clock.GetUtcNow();
-                await db.SaveChangesAsync(cancellationToken);
-            }
-
-            await tx.CommitAsync(cancellationToken);
-            return BuildSeeOther("/profile/account");
-        }
-
-        var alreadyHasProvider = await db.SocialIdentities.AnyAsync(
-            s => s.UserId == initiatorId && s.Provider == providerWire,
-            cancellationToken
-        );
-        if (alreadyHasProvider)
-        {
-            return BuildProfileRedirect("user_already_has_provider");
-        }
-
-        var now = clock.GetUtcNow();
-        db.SocialIdentities.Add(
-            new SocialIdentityEntity
-            {
-                UserId = initiatorId,
-                Provider = providerWire,
-                Subject = verified.Subject,
-                ProviderUserId = verified.ProviderUserId,
-                CreatedAt = now,
-                UpdatedAt = now,
-            }
-        );
-
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            await tx.CommitAsync(cancellationToken);
-        }
-        catch (DbUpdateException ex)
-            when (ex.InnerException
-                    is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
-            )
-        {
-            if (pg.ConstraintName?.Contains("UserId", StringComparison.OrdinalIgnoreCase) == true)
-            {
-                return BuildProfileRedirect("user_already_has_provider");
-            }
-
-            return BuildProfileRedirect("linked_to_another_account");
-        }
-
-        return BuildSeeOther("/profile/account");
-    }
-
-    private async Task<IResult> FinishLoginAsync(
-        HttpContext context,
-        VerifiedSocialIdentity verified,
-        string? returnPath,
-        CancellationToken cancellationToken
-    )
-    {
-        var providerWire = SocialProvidersCatalog.ToWireValue(verified.Provider);
-        var existingIdentity = await db.SocialIdentities.SingleOrDefaultAsync(
-            s => s.Provider == providerWire && s.Subject == verified.Subject,
-            cancellationToken
-        );
-
-        Guid userId;
-        if (existingIdentity is not null)
-        {
-            if (existingIdentity.ProviderUserId != verified.ProviderUserId)
-            {
-                existingIdentity.ProviderUserId = verified.ProviderUserId;
-                existingIdentity.UpdatedAt = clock.GetUtcNow();
-                await db.SaveChangesAsync(cancellationToken);
-            }
-
-            userId = existingIdentity.UserId;
-        }
-        else
-        {
-            await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-            var now = clock.GetUtcNow();
-            var user = new UserEntity
-            {
-                Username = await UsernameCatalog.SuggestAvailableAsync(db, cancellationToken),
-                Role = UserRoles.ToWireValue(UserRole.Visitor),
-            };
-            await UsernameCatalog.InsertWithUniqueNumberAsync(db, user, clock, cancellationToken);
-
-            db.SocialIdentities.Add(
-                new SocialIdentityEntity
-                {
-                    UserId = user.Id,
-                    Provider = providerWire,
-                    Subject = verified.Subject,
-                    ProviderUserId = verified.ProviderUserId,
-                    CreatedAt = now,
-                    UpdatedAt = now,
-                }
-            );
-            await db.SaveChangesAsync(cancellationToken);
-            await tx.CommitAsync(cancellationToken);
-            userId = user.Id;
-        }
-
-        await sessions.CreateSessionAsync(context, userId, cancellationToken);
-        return BuildSeeOther(returnPath ?? "/");
     }
 
     private IResult IssueAuthorizationRedirect(

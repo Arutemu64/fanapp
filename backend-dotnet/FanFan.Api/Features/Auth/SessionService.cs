@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using FanFan.Api.Common.Identity;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using Microsoft.AspNetCore.WebUtilities;
@@ -10,6 +11,7 @@ namespace FanFan.Api.Features.Auth;
 
 public sealed class SessionService(
     FanFanDbContext db,
+    CurrentUserProvider currentUser,
     IServiceScopeFactory scopes,
     TimeProvider clock,
     IOptions<FanFanOptions> options
@@ -20,8 +22,6 @@ public sealed class SessionService(
     private readonly WebOptions _web = options.Value.Web;
     private bool _cookieMutated;
 
-    internal UserEntity? CurrentUser { get; private set; }
-
     public static string HashToken(string token) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
@@ -30,6 +30,7 @@ public sealed class SessionService(
         CancellationToken cancellationToken
     )
     {
+        currentUser.User = null;
         if (
             !context.Request.Cookies.TryGetValue(CookieName, out var token)
             || string.IsNullOrWhiteSpace(token)
@@ -86,8 +87,8 @@ public sealed class SessionService(
             });
         }
 
-        CurrentUser = session.User;
-        return CurrentUser;
+        currentUser.User = session.User;
+        return session.User;
     }
 
     public async Task CreateSessionAsync(
@@ -142,7 +143,7 @@ public sealed class SessionService(
                 .ExecuteDeleteAsync(cancellationToken);
         }
 
-        CurrentUser = null;
+        currentUser.User = null;
         _cookieMutated = true;
         context.Response.Cookies.Delete(
             CookieName,

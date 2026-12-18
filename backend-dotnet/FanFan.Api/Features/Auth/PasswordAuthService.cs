@@ -1,4 +1,5 @@
 using FanFan.Api.Common;
+using FanFan.Api.Common.Identity;
 using FanFan.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,25 +14,17 @@ public sealed class PasswordAuthService(
     TimeProvider clock
 )
 {
-    private const int MaxPasswordLength = 128;
     private const int AccountAttemptLimit = 5;
     private const int IpAttemptLimit = 20;
     private const int AttemptWindowSeconds = 900;
 
-    public async Task LoginAsync(HttpContext context, CancellationToken cancellationToken)
+    public async Task<string> LoginAsync(
+        string email,
+        string password,
+        string? clientIp,
+        CancellationToken cancellationToken
+    )
     {
-        if (!context.Request.HasFormContentType)
-        {
-            throw new BadHttpRequestException(
-                "Expected application/x-www-form-urlencoded.",
-                StatusCodes.Status415UnsupportedMediaType
-            );
-        }
-
-        var form = await context.Request.ReadFormAsync(cancellationToken);
-        var (email, password) = ValidateLoginForm(form);
-
-        var clientIp = ClientIpResolver.GetClientIp(context);
         var emailBucket = $"login:email:{email}";
         await stateStore.HitRateLimitAsync(
             emailBucket,
@@ -85,11 +78,10 @@ public sealed class PasswordAuthService(
             .RateLimits.Where(r => r.Key == emailBucket || r.Key == ipBucket)
             .ExecuteDeleteAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        sessions.SetSessionCookie(context, token);
+        return token;
     }
 
-    public async Task ChangePasswordAsync(
-        HttpContext context,
+    public async Task<string> ChangePasswordAsync(
         ChangePasswordInput input,
         CancellationToken cancellationToken
     )
@@ -133,82 +125,6 @@ public sealed class PasswordAuthService(
         var token = await sessions.SaveSessionAsync(user.Id, cancellationToken);
         await db.RateLimits.Where(r => r.Key == bucket).ExecuteDeleteAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        sessions.SetSessionCookie(context, token);
-    }
-
-    private static (string Email, string Password) ValidateLoginForm(IFormCollection form)
-    {
-        var errors = new List<ValidationErrorDetail>();
-        foreach (var key in form.Keys)
-        {
-            if (key is not ("email" or "password"))
-            {
-                errors.Add(
-                    new ValidationErrorDetail(
-                        ["body", key],
-                        "extra_forbidden",
-                        new Dictionary<string, object>(StringComparer.Ordinal)
-                    )
-                );
-            }
-        }
-
-        var hasEmail = form.TryGetValue("email", out var emailValues);
-        var hasPassword = form.TryGetValue("password", out var passwordValues);
-        var rawEmail = hasEmail ? emailValues.ToString() : null;
-        var rawPassword = hasPassword ? passwordValues.ToString() : null;
-
-        var normalizedEmail = string.Empty;
-        if (!hasEmail || string.IsNullOrEmpty(rawEmail))
-        {
-            errors.Add(
-                new ValidationErrorDetail(
-                    ["body", "email"],
-                    "missing",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                )
-            );
-        }
-        else if (!EmailNormalizer.TryNormalize(rawEmail, out normalizedEmail))
-        {
-            errors.Add(
-                new ValidationErrorDetail(
-                    ["body", "email"],
-                    "value_error",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                )
-            );
-        }
-
-        if (!hasPassword || string.IsNullOrEmpty(rawPassword))
-        {
-            errors.Add(
-                new ValidationErrorDetail(
-                    ["body", "password"],
-                    "missing",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                )
-            );
-        }
-        else if (rawPassword.Length > MaxPasswordLength)
-        {
-            errors.Add(
-                new ValidationErrorDetail(
-                    ["body", "password"],
-                    "string_too_long",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                    {
-                        ["max_length"] = MaxPasswordLength,
-                    }
-                )
-            );
-        }
-
-        if (errors.Count > 0)
-        {
-            throw new InputValidationException(errors);
-        }
-
-        return (normalizedEmail, rawPassword!);
+        return token;
     }
 }

@@ -242,7 +242,7 @@
       "managerFilePatterns": [
         "/^backend/scripts/generate_migration\\.py$/",
         "/^backend/tests/fixtures/db_provider\\.py$/",
-        "/^backend-dotnet/FanFan[.]Tests/SettingsTests\\.cs$/"
+        "/^backend-dotnet/FanFan[.]Tests/Infrastructure/PostgresFixture\\.cs$/"
       ],
       "matchStrings": [
         "postgres:(?<currentValue>[^\"@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""

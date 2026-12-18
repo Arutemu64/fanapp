@@ -1,5 +1,4 @@
 using FanFan.Api.Common;
-using FanFan.Api.Features.Auth;
 
 namespace FanFan.Api.Features.Users;
 

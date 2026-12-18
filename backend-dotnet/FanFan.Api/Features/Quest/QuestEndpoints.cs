@@ -13,6 +13,7 @@ public static class QuestEndpoints
                 TypedResults.Ok(await quest.GetQuestAsync(ct))
             )
             .WithName("get_quest")
+            .WithContract(QuestResponses.GetQuest)
             .WithSummary("Get the quest");
 
         group
@@ -26,6 +27,7 @@ public static class QuestEndpoints
                 ) => TypedResults.Ok(await quest.ListHistoryAsync(limit, cursor, ct))
             )
             .WithName("list_quest_history")
+            .WithContract(QuestResponses.GetQuest)
             .WithSummary("List my quest awards");
 
         group
@@ -43,6 +45,7 @@ public static class QuestEndpoints
                     TypedResults.Ok(await quest.GetPlayerAsync(number, ct))
             )
             .WithName("get_quest_player")
+            .WithContract(QuestResponses.GetQuestPlayer)
             .WithSummary("Get a quest player")
             .RequireAuthorization(AuthorizationPolicies.QuestAward);
 
@@ -60,6 +63,7 @@ public static class QuestEndpoints
                 }
             )
             .WithName("award_quest_points")
+            .WithContract(QuestResponses.AwardQuestPoints)
             .WithSummary("Award quest points")
             .Accepts<AwardQuestPointsInput>("application/json")
             .Produces<AwardQuestPointsOutput>(StatusCodes.Status201Created)
@@ -129,6 +133,7 @@ public static class QuestEndpoints
                 }
             )
             .WithName("cancel_quest_award")
+            .WithContract(QuestResponses.CancelQuestAward)
             .WithSummary("Cancel a quest award");
 
         return group;
