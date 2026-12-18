@@ -79,7 +79,7 @@ class ToolchainTests(unittest.TestCase):
         self.assertTrue(any("mise.toml" in error for error in check(self.root)))
 
     def test_python_discovery_must_be_enabled(self) -> None:
-        self.replace("mise.toml", '["python"]', '["node"]')
+        self.replace("mise.toml", '"python"', '"node"')
         self.assertTrue(any("mise.toml" in error for error in check(self.root)))
 
     def test_root_version_file_must_be_a_link(self) -> None:

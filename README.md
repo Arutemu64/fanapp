@@ -38,16 +38,16 @@ Install Docker with [Compose Watch](https://docs.docker.com/compose/how-tos/file
 Run `docker compose version` to check your installation. The development
 configuration was validated with Compose v2.40.3.
 
-Install the tools pinned in [`mise.toml`](mise.toml) and
-[`.python-version`](.python-version). If you use mise, follow its
+Install the tools pinned in [`mise.toml`](mise.toml),
+[`.python-version`](.python-version), and [`global.json`](global.json). If you use mise, follow its
 [shell activation guide](https://mise.jdx.dev/getting-started.html), then
 review the project configuration before [trusting it](https://mise.jdx.dev/cli/trust.html).
-Run `mise install` from the repository root to install Python, Node.js, pnpm, uv,
-just, Hadolint, and Gitleaks.
+Run `mise install` from the repository root to install the pinned tools, including
+the .NET SDK.
 
 On Windows, use Git Bash or WSL. For a native Git for Windows checkout,
 enable Developer Mode and clone with `git clone -c core.symlinks=true` so
-Git creates the `.python-version` symlink. In WSL, clone into the Linux filesystem.
+Git creates the `.python-version` and `global.json` symlinks. In WSL, clone into the Linux filesystem.
 
 ### Run locally
 
