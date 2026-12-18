@@ -33,6 +33,9 @@ public sealed class ConfigurationTests
     [InlineData("Altcha:HmacKey", "replace-with-random-64-char-hex-string", "Altcha:HmacKey")]
     [InlineData("Web:SecretKey", "", "Web:SecretKey")]
     [InlineData("Mail:Password", "", "Mail")]
+    [InlineData("Mail:Sender", "not-an-email", "Mail:Sender")]
+    [InlineData("Mail:Timeout", "0", "Mail:Timeout")]
+    [InlineData("Mail:Timeout", "301", "Mail:Timeout")]
     [InlineData("Web:PublicUrl", "", "Web:PublicUrl")]
     [InlineData("Web:TrustedProxies:0", "not-an-ip-or-cidr", "Web:TrustedProxies")]
     public async Task InvalidProductionSettingsFailOnStartup(string key, string value, string expected)
