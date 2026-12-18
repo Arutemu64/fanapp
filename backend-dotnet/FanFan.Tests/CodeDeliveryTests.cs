@@ -127,11 +127,21 @@ public sealed class CodeDeliveryTests
         Assert.False(sawAuthOrMail);
 
         var entry = Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
+        Assert.Null(entry.Exception);
         Assert.Contains("127.0.0.1", entry.Message, StringComparison.Ordinal);
         Assert.Contains(port.ToString(System.Globalization.CultureInfo.InvariantCulture), entry.Message, StringComparison.Ordinal);
+        Assert.Contains(nameof(NotSupportedException), entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(otpCode, entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(recipient, entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(mail.Password, entry.Message, StringComparison.Ordinal);
+        foreach (var (_, value) in entry.State)
+        {
+            Assert.False(value is Exception);
+            var text = value?.ToString() ?? string.Empty;
+            Assert.DoesNotContain(otpCode, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(recipient, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(mail.Password, text, StringComparison.Ordinal);
+        }
     }
 
     private static MailOptions CreateMailOptions(
@@ -150,7 +160,7 @@ public sealed class CodeDeliveryTests
 
     private sealed class CapturingLogger<T> : ILogger<T>
     {
-        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+        public List<(LogLevel Level, string Message, Exception? Exception, IReadOnlyList<KeyValuePair<string, object?>> State)> Entries { get; } = [];
 
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
@@ -164,7 +174,10 @@ public sealed class CodeDeliveryTests
             Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            Entries.Add((logLevel, formatter(state, exception), exception));
+            var properties = state is IEnumerable<KeyValuePair<string, object?>> pairs
+                ? pairs.ToArray()
+                : [];
+            Entries.Add((logLevel, formatter(state, exception), exception, properties));
         }
     }
 

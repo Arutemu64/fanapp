@@ -39,7 +39,6 @@ internal sealed partial class CodeDelivery(
         Level = LogLevel.Warning,
         Message = "Email delivery failed via {Host}:{Port} ({ErrorType}, smtp status {StatusCode})")]
     private partial void LogDeliveryFailure(
-        Exception exception,
         string host,
         int port,
         string errorType,
@@ -49,7 +48,6 @@ internal sealed partial class CodeDelivery(
         Level = LogLevel.Warning,
         Message = "SMTP disconnect failed after message acceptance via {Host}:{Port} ({ErrorType})")]
     private partial void LogDisconnectFailure(
-        Exception exception,
         string host,
         int port,
         string errorType);
@@ -88,7 +86,7 @@ internal sealed partial class CodeDelivery(
             var statusCode = ex is SmtpCommandException commandEx
                 ? commandEx.StatusCode.ToString()
                 : "none";
-            LogDeliveryFailure(ex, mail.Host, mail.Port, ex.GetType().Name, statusCode);
+            LogDeliveryFailure(mail.Host, mail.Port, ex.GetType().Name, statusCode);
             throw new UpstreamServiceException(ErrorCodes.EmailDeliveryFailed);
         }
 
@@ -162,7 +160,7 @@ internal sealed partial class CodeDelivery(
             or SocketException
             or OperationCanceledException)
         {
-            LogDisconnectFailure(ex, mail.Host, mail.Port, ex.GetType().Name);
+            LogDisconnectFailure(mail.Host, mail.Port, ex.GetType().Name);
         }
     }
 
