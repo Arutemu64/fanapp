@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218174457_VotingAndQuest";
+    public override string LastMigrationId => "20261218181432_Notifications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -222,6 +222,53 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("DataProtectionKeys");
             });
 
+        modelBuilder.Entity("FanFan.Api.Data.MailingEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Body")
+                    .HasColumnType("text");
+
+                b.Property<Guid?>("ByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("RolesJson")
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<int>("TotalCount")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ByUserId");
+
+                b.HasIndex("CreatedAt", "Id")
+                    .IsDescending();
+
+                b.ToTable("Mailings", t =>
+                    {
+                        t.HasCheckConstraint("CK_Mailings_TotalCount_NonNegative", "\"TotalCount\" >= 0");
+                    });
+            });
+
         modelBuilder.Entity("FanFan.Api.Data.NominationEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -259,6 +306,131 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Nominations");
             });
 
+        modelBuilder.Entity("FanFan.Api.Data.NotificationDeliveryEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Attempts")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
+                b.Property<Guid>("BatchId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Channel")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<Guid>("DestinationId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("DueAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("LastError")
+                    .HasColumnType("text");
+
+                b.Property<Guid?>("Lease")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("NotificationId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasDefaultValue("Pending");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DueAt")
+                    .HasFilter("\"DueAt\" IS NOT NULL");
+
+                b.HasIndex("BatchId", "Channel", "DueAt");
+
+                b.HasIndex("NotificationId", "Channel", "DestinationId")
+                    .IsUnique();
+
+                b.ToTable("NotificationDeliveries", t =>
+                    {
+                        t.HasCheckConstraint("CK_NotificationDeliveries_Attempts_NonNegative", "\"Attempts\" >= 0");
+
+                        t.HasCheckConstraint("CK_NotificationDeliveries_ValidLease", "(\"Status\" = 'Sending') = (\"Lease\" IS NOT NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.NotificationEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<Guid?>("EventId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("MailingId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Path")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("SeenAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedAt");
+
+                b.HasIndex("MailingId");
+
+                b.HasIndex("UserId", "CreatedAt")
+                    .IsDescending(false, true);
+
+                b.ToTable("Notifications");
+            });
+
         modelBuilder.Entity("FanFan.Api.Data.ParticipantEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -293,6 +465,36 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Participants");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.PushSubscriptionEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Auth")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Endpoint")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("P256dh")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Endpoint")
+                    .IsUnique();
+
+                b.HasIndex("UserId");
+
+                b.ToTable("PushSubscriptions");
             });
 
         modelBuilder.Entity("FanFan.Api.Data.QuestAwardEntity", b =>
@@ -467,12 +669,17 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("LeadMinutes")
                     .HasColumnType("integer");
 
+                b.Property<Guid?>("RemindedByChangeId")
+                    .HasColumnType("uuid");
+
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
 
                 b.HasKey("Id");
 
                 b.HasIndex("EventId");
+
+                b.HasIndex("RemindedByChangeId");
 
                 b.HasIndex("UserId", "EventId")
                     .IsUnique();
@@ -862,6 +1069,39 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("FanFan.Api.Data.MailingEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.UserEntity", "ByUser")
+                    .WithMany()
+                    .HasForeignKey("ByUserId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("ByUser");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.NotificationDeliveryEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.NotificationEntity", null)
+                    .WithMany()
+                    .HasForeignKey("NotificationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.NotificationEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.MailingEntity", null)
+                    .WithMany()
+                    .HasForeignKey("MailingId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FanFan.Api.Data.UserEntity", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("FanFan.Api.Data.ParticipantEntity", b =>
             {
                 b.HasOne("FanFan.Api.Data.NominationEntity", "Nomination")
@@ -871,6 +1111,15 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Nomination");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.PushSubscriptionEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.UserEntity", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("FanFan.Api.Data.QuestAwardEntity", b =>
@@ -927,6 +1176,11 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("EventId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("FanFan.Api.Data.ScheduleChangeEntity", null)
+                    .WithMany()
+                    .HasForeignKey("RemindedByChangeId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("FanFan.Api.Data.UserEntity", null)
                     .WithMany()

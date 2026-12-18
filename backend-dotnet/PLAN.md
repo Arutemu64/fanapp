@@ -279,6 +279,19 @@ Implement in-app notifications, broadcasts and cancellation, schedule reminders,
 
 - [ ] Only intended recipients receive notifications. Failure and recovery tests cover duplicate delivery prevention and out-of-order retries.
 
+[Notification unit tests](FanFan.Tests/NotificationUnitTests.cs) cover HTML
+sanitization, plain and VK text formatting, Russian plurals, deterministic
+UUIDv5 IDs, `Lib.Net.Http.WebPush` `aes128gcm` and VAPID ES256 headers, push
+endpoint SSRF guards, reminder timing and wait rounding. [Notification
+integration tests](FanFan.Tests/NotificationTests.cs) cover feed keyset pagination, unread
+counts, user-scoped read marking, role-targeted broadcasts with UUIDv7 replay
+and conflict detection, cancellation, test cooldowns, push subscription
+ownership, messenger activation with cooldowns, delivery worker retries,
+recovery sweeps, revoked-channel shutdown, schedule change and quest award
+notifications, undo retraction, and recipient-scoped SSE `notification_created`
+events. Live Web Push, Telegram and VK credentials, frontend verification and
+independent review remain open.
+
 ### Batch 8 — External integrations and remaining features
 
 Complete FestEngine stage automation, outstanding synchronization workflows, feedback, remaining settings, administrative commands, retention and cleanup. Reconcile the implementation with the batch 1 inventory.

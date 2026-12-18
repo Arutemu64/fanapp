@@ -2,13 +2,16 @@ using System.Globalization;
 using FanFan.Api.Common;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Auth;
+using FanFan.Api.Features.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Wolverine.EntityFrameworkCore;
 
 namespace FanFan.Api.Features.Quest;
 
 public sealed partial class QuestService(
     FanFanDbContext db,
+    IDbContextOutbox<FanFanDbContext> outbox,
     CurrentUserProvider currentUser,
     TimeProvider clock,
     ILogger<QuestService> logger)
@@ -291,15 +294,25 @@ public sealed partial class QuestService(
             AwardedBy = actorId,
             CreatedAt = clock.GetUtcNow(),
         };
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.QuestAwards.Add(award);
+        await outbox.PublishAsync(new CreateNotificationCommand(new NewNotificationItem(
+            Id: Guid.CreateVersion7(),
+            UserId: player.Id,
+            Title: $"+{NotificationFormatting.FormatPoints(award.Amount)} в квесте",
+            Body: award.Message,
+            Type: NotificationType.Quest,
+            Path: "/profile/quest",
+            MailingId: null)));
 
-        // Batch 7 enqueues the quest award notification in this same transaction.
         try
         {
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
+            await tx.RollbackAsync(ct);
             db.ChangeTracker.Clear();
             var raced = await db.QuestAwards
                 .AsNoTracking()
@@ -312,6 +325,7 @@ public sealed partial class QuestService(
             throw new ConflictException(ErrorCodes.QuestAwardAlreadyExists);
         }
 
+        await outbox.FlushOutgoingMessagesAsync();
         LogAwardCreated(logger, award.Id, actorId, player.Id, award.Amount);
         return new AwardQuestPointsOutput(award.Id);
     }
@@ -414,9 +428,17 @@ public sealed partial class QuestService(
 
         award.CancelledAt = now;
         award.CancelledBy = actorId;
-        // Batch 7 enqueues the cancellation notification in this same transaction.
+        await outbox.PublishAsync(new CreateNotificationCommand(new NewNotificationItem(
+            Id: Guid.CreateVersion7(),
+            UserId: award.UserId,
+            Title: "Начисление отменено",
+            Body: $"−{NotificationFormatting.FormatPoints(award.Amount)}: {award.Message}",
+            Type: NotificationType.Quest,
+            Path: "/profile/quest",
+            MailingId: null)));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        await outbox.FlushOutgoingMessagesAsync();
 
         LogAwardCancelled(logger, award.Id, actorId);
     }

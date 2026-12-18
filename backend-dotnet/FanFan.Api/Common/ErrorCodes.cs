@@ -28,11 +28,17 @@ public static class ErrorCodes
     public const string InvalidTelegramAuthPayload = "INVALID_TELEGRAM_AUTH_PAYLOAD";
     public const string InvalidVotingTimeRange = "INVALID_VOTING_TIME_RANGE";
     public const string LinkInitiatorMismatch = "LINK_INITIATOR_MISMATCH";
+    public const string MailingAlreadyExists = "MAILING_ALREADY_EXISTS";
+    public const string MailingCancelled = "MAILING_CANCELLED";
+    public const string MailingNotFound = "MAILING_NOT_FOUND";
     public const string NominationNotFound = "NOMINATION_NOT_FOUND";
     public const string NominationNotVotable = "NOMINATION_NOT_VOTABLE";
+    public const string NotificationsCheckTooFast = "NOTIFICATIONS_CHECK_TOO_FAST";
     public const string OutdatedScheduleChange = "OUTDATED_SCHEDULE_CHANGE";
     public const string ParticipantNotFound = "PARTICIPANT_NOT_FOUND";
     public const string PermissionNotAssignable = "PERMISSION_NOT_ASSIGNABLE";
+    public const string PushSubscriptionAlreadyExists = "PUSH_SUBSCRIPTION_ALREADY_EXISTS";
+    public const string PushSubscriptionNotFound = "PUSH_SUBSCRIPTION_NOT_FOUND";
     public const string QuestAwardAlreadyCancelled = "QUEST_AWARD_ALREADY_CANCELLED";
     public const string QuestAwardAlreadyExists = "QUEST_AWARD_ALREADY_EXISTS";
     public const string QuestAwardAmountOutOfRange = "QUEST_AWARD_AMOUNT_OUT_OF_RANGE";
@@ -49,6 +55,7 @@ public static class ErrorCodes
     public const string SubscriptionNotFound = "SUBSCRIPTION_NOT_FOUND";
     public const string SyncAlreadyRunning = "SYNC_ALREADY_RUNNING";
     public const string TelegramBotBlocked = "TELEGRAM_BOT_BLOCKED";
+    public const string TestNotificationTooFast = "TEST_NOTIFICATION_TOO_FAST";
     public const string TicketAlreadyUsed = "TICKET_ALREADY_USED";
     public const string TicketBatchAlreadyExists = "TICKET_BATCH_ALREADY_EXISTS";
     public const string TicketNotFound = "TICKET_NOT_FOUND";
