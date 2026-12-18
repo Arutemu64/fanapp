@@ -33,6 +33,12 @@ public static class BackgroundJobs
         {
             options.Schedules.ScheduleRecurring<ScheduledTcloudSync>(tcloudCron.Trim());
         }
+
+        var cosplay2Cron = configuration?["Scheduler:SyncCosplay2Cron"];
+        if (!string.IsNullOrWhiteSpace(cosplay2Cron))
+        {
+            options.Schedules.ScheduleRecurring<ScheduledCosplay2Sync>(cosplay2Cron.Trim());
+        }
     }
 }
 

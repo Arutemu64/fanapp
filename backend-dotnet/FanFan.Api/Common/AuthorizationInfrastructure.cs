@@ -89,6 +89,9 @@ public static class Permissions
     public const string SyncRun = "sync:run";
     public const string UsersRead = "users:read";
     public const string UsersManage = "users:manage";
+    public const string VotingManage = "voting:manage";
+    public const string QuestAward = "quest:award";
+    public const string QuestManage = "quest:manage";
 
     private static readonly Dictionary<string, PermissionGrant> ByWireValue = new(StringComparer.Ordinal)
     {
@@ -196,6 +199,9 @@ public static class AuthorizationPolicies
     public const string SyncRun = "Permission:" + Permissions.SyncRun;
     public const string UsersRead = "Permission:" + Permissions.UsersRead;
     public const string UsersManage = "Permission:" + Permissions.UsersManage;
+    public const string VotingManage = "Permission:" + Permissions.VotingManage;
+    public const string QuestAward = "Permission:" + Permissions.QuestAward;
+    public const string QuestManage = "Permission:" + Permissions.QuestManage;
     public const string Wildcard = "Permission:" + Permissions.Wildcard;
 }
 

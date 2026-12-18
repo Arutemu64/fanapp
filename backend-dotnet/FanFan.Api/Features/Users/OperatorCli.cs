@@ -33,7 +33,8 @@ public static class OperatorCli
                 ["permissions", "revoke", var username, var permission] => await RunRevokePermissionAsync(services, username, permission, stdout, cancellationToken),
                 ["permissions", "list", var username] => await RunListPermissionsAsync(services, username, stdout, cancellationToken),
                 ["sync", "tcloud"] => await RunSyncTcloudAsync(services, stdout, cancellationToken),
-                _ => WriteUsageError(stderr, "Usage: users create <username> <email> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>] | sync tcloud"),
+                ["sync", "cosplay2"] => await RunSyncCosplay2Async(services, stdout, cancellationToken),
+                _ => WriteUsageError(stderr, "Usage: users create <username> <email> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>] | sync <tcloud|cosplay2>"),
             };
         }
         catch (AppException ex)
@@ -323,6 +324,23 @@ public static class OperatorCli
         }
 
         stdout.WriteLine("TicketsCloud sync finished");
+        return 0;
+    }
+
+    private static async Task<int> RunSyncCosplay2Async(
+        IServiceProvider services,
+        TextWriter stdout,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var sync = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
+        var ok = await sync.ExecuteCosplaySyncAsync(runId: null, UserEntity.SystemUserId, cancellationToken);
+        if (!ok)
+        {
+            return 1;
+        }
+
+        stdout.WriteLine("Cosplay2 sync finished");
         return 0;
     }
 

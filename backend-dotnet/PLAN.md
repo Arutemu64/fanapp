@@ -258,6 +258,21 @@ Port nominations, participants, Cosplay2 synchronization, voting windows, vote s
 
 - [ ] Voting and quest rules hold under concurrent requests and offline retries. Eligibility matches the ticket and permission rules from batch 5.
 
+[Voting tests](FanFan.Tests/VotingTests.cs) cover voting status, public
+nomination browsing, concurrent double-vote races, vote cancellation, ticket
+unlink cleanup, time-range validation, dashboard leader tie-breaking, contest
+draws and `voting:manage` checks. [Quest tests](FanFan.Tests/QuestTests.cs)
+cover disabled guards, prefix/number lookup with escaped LIKE patterns, UUIDv7
+idempotent replays and conflict detection, leaderboard tie-breaking beyond the
+top ten, keyset history and cancel windows for `quest:award` versus
+`quest:manage`. [Cosplay2 sync tests](FanFan.Tests/Cosplay2SyncTests.cs) cover
+request filtering, deferrable uniqueness swaps, atomic vote movement and
+conflict rollback, empty-participant retention and the `sync cosplay2` CLI
+command. `RunSyncCommandHandler` resolves `SyncExecutor` from an explicit scope
+so Wolverine codegen accepts typed `AddHttpClient` clients for both
+TicketsCloud and Cosplay2. Quest notifications arrive in Batch 7. Frontend
+verification and independent review remain open.
+
 ### Batch 7 — Notifications and messaging
 
 Implement in-app notifications, broadcasts and cancellation, schedule reminders, preferences, Web Push and VAPID, Telegram and VK delivery, batching, retries and reconciliation.

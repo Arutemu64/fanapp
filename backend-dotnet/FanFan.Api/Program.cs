@@ -4,12 +4,15 @@ using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
+using FanFan.Api.Features.Quest;
 using FanFan.Api.Features.Realtime;
 using FanFan.Api.Features.Schedule;
 using FanFan.Api.Features.Settings;
 using FanFan.Api.Features.Sync;
 using FanFan.Api.Features.Tickets;
 using FanFan.Api.Features.Users;
+using FanFan.Api.Features.Voting;
+using FanFan.Api.Integrations.Cosplay2;
 using FanFan.Api.Integrations.TicketsCloud;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -97,6 +100,14 @@ builder.Services.AddHttpClient<ITicketsCloudClient, TicketsCloudClient>(client =
     client.BaseAddress = new Uri("https://ticketscloud.com/v2/");
     client.Timeout = TimeSpan.FromSeconds(30);
 });
+builder.Services.AddHttpClient<ICosplay2Client, Cosplay2Client>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    AllowAutoRedirect = false,
+    ConnectTimeout = TimeSpan.FromSeconds(10),
+});
 builder.Services.AddSingleton<SyncRunTracker>();
 
 builder.Services.AddScoped<SettingsService>();
@@ -114,6 +125,9 @@ builder.Services.AddScoped<CurrentUserService>();
 builder.Services.AddScoped<UserAdminService>();
 builder.Services.AddScoped<TicketService>();
 builder.Services.AddScoped<TicketImportService>();
+builder.Services.AddScoped<CosplayImportService>();
+builder.Services.AddScoped<VotingService>();
+builder.Services.AddScoped<QuestService>();
 builder.Services.AddScoped<SyncExecutor>();
 builder.Services.AddScoped<SyncService>();
 
@@ -163,6 +177,18 @@ builder.Services.AddAuthorizationBuilder()
         AuthorizationPolicies.UsersManage,
         policy => policy.RequireAssertion(ctx =>
             ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.UsersManage)))
+    .AddPolicy(
+        AuthorizationPolicies.VotingManage,
+        policy => policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.VotingManage)))
+    .AddPolicy(
+        AuthorizationPolicies.QuestAward,
+        policy => policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.QuestAward)))
+    .AddPolicy(
+        AuthorizationPolicies.QuestManage,
+        policy => policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.QuestManage)))
     .AddPolicy(
         AuthorizationPolicies.Wildcard,
         policy => policy.RequireAssertion(ctx =>
@@ -241,6 +267,8 @@ app.MapCurrentUserEndpoints();
 app.MapTicketEndpoints();
 app.MapUserAdminEndpoints();
 app.MapSyncEndpoints();
+app.MapVotingEndpoints();
+app.MapQuestEndpoints();
 
 await app.RunAsync();
 

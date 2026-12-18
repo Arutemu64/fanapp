@@ -37,6 +37,14 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
 
     public DbSet<SyncRunEntity> SyncRuns => Set<SyncRunEntity>();
 
+    public DbSet<NominationEntity> Nominations => Set<NominationEntity>();
+
+    public DbSet<ParticipantEntity> Participants => Set<ParticipantEntity>();
+
+    public DbSet<VoteEntity> Votes => Set<VoteEntity>();
+
+    public DbSet<QuestAwardEntity> QuestAwards => Set<QuestAwardEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureAppSettings(modelBuilder);
@@ -47,6 +55,76 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         ConfigureDataProtectionKeys(modelBuilder);
         ConfigureSchedule(modelBuilder);
         ConfigureTicketsAndSync(modelBuilder);
+        ConfigureVotingAndQuest(modelBuilder);
+    }
+
+    private static void ConfigureVotingAndQuest(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<NominationEntity>(entity =>
+        {
+            // Code and Title uniqueness are deferred in the migration so Cosplay2 replacements can swap names.
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.IsVotable).HasDefaultValue(false);
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+        });
+
+        modelBuilder.Entity<ParticipantEntity>(entity =>
+        {
+            // (NominationId, VotingNumber) uniqueness is deferred in the migration to allow swaps on sync.
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            entity.HasOne(x => x.Nomination)
+                .WithMany(n => n.Participants)
+                .HasForeignKey(x => x.NominationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<VoteEntity>(entity =>
+        {
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            entity.HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<NominationEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.NominationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ParticipantEntity>()
+                .WithMany()
+                .HasForeignKey(x => new { x.ParticipantId, x.NominationId })
+                .HasPrincipalKey(p => new { p.Id, p.NominationId })
+                .HasConstraintName("FK_Votes_Participant_Nomination")
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<QuestAwardEntity>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_QuestAwards_Amount_Positive", "\"Amount\" > 0");
+            });
+
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(x => x.UserId)
+                .HasDatabaseName("IX_QuestAwards_UserId_Active")
+                .HasFilter("\"CancelledAt\" IS NULL");
+
+            entity.HasOne(x => x.User)
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Awarder)
+                .WithMany()
+                .HasForeignKey(x => x.AwardedBy)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.CancelledBy)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
     }
 
     private static void ConfigureTicketsAndSync(ModelBuilder modelBuilder)
