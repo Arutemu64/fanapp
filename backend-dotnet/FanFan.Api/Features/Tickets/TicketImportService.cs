@@ -142,7 +142,8 @@ public sealed partial class TicketImportService(
         for (var i = 0; i < items.Count; i++)
         {
             var (external, role, refunded) = items[i];
-            if (!await ImportTicketAsync(external, role, refunded, ct))
+            var imported = await ImportTicketAsync(external, role, refunded, ct);
+            if (!imported && !db.ChangeTracker.HasChanges())
             {
                 continue;
             }
@@ -150,16 +151,23 @@ public sealed partial class TicketImportService(
             try
             {
                 await db.SaveChangesAsync(ct);
-                if (refunded)
+                if (imported)
                 {
-                    revokedCount++;
-                }
-                else
-                {
-                    newCount++;
+                    if (refunded)
+                    {
+                        revokedCount++;
+                    }
+                    else
+                    {
+                        newCount++;
+                    }
                 }
             }
             catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+            {
+                // Race winner already inserted or backfilled this row.
+            }
+            finally
             {
                 db.ChangeTracker.Clear();
             }

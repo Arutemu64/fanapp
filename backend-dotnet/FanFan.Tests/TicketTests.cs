@@ -10,6 +10,7 @@ using FanFan.Api.Integrations.TicketsCloud;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -428,15 +429,37 @@ public sealed class TicketTests(AccountDatabaseFixture database) : IClassFixture
     }
 
     [Fact]
-    public async Task TicketImportSyncContinuesAfterConcurrentDuplicateInsert()
+    public async Task TicketImportSyncContinuesAndBackfillsLegacyAfterConcurrentDuplicateInsert()
     {
-        var duplicateBarcode = "DUP-" + Guid.NewGuid().ToString("N")[..8];
-        var nextBarcode = "NXT-" + Guid.NewGuid().ToString("N")[..8];
-        var fake = new ConcurrentDuplicateTicketsCloudClient(duplicateBarcode, nextBarcode);
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var duplicateBarcode = "DUP-" + tag;
+        var nextBarcode = "NXT-" + tag;
+        var legacyBarcode = "LEG2-" + tag;
+        var legacyTicketId = "leg2-tkt-" + tag;
+
+        var fake = new ConcurrentDuplicateTicketsCloudClient(
+            new ExternalTicket("race-ord-1-" + tag, "race-tkt-1-" + tag, duplicateBarcode, "evt"),
+            new ExternalTicket("race-ord-2-" + tag, "race-tkt-2-" + tag, nextBarcode, "evt"),
+            new ExternalTicket("race-ord-legacy-" + tag, legacyTicketId, legacyBarcode, "evt"));
 
         await using var root = new WebApplicationFactory<Program>();
         await using var app = CreateApp(root, fake);
-        fake.OnAfterFirstFetch = async () =>
+
+        await using (var seedScope = app.Services.CreateAsyncScope())
+        {
+            var seedDb = seedScope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            seedDb.Tickets.Add(new TicketEntity
+            {
+                Barcode = legacyBarcode,
+                Role = "visitor",
+                TicketscloudTicketId = legacyTicketId,
+                TicketscloudOrderId = null,
+            });
+            await seedDb.SaveChangesAsync();
+        }
+
+        // Insert the competing duplicate right before the batch SaveChanges commits to Postgres.
+        var interceptor = new DuplicateRaceInterceptor(async () =>
         {
             await using var raceScope = app.Services.CreateAsyncScope();
             var raceDb = raceScope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -444,37 +467,69 @@ public sealed class TicketTests(AccountDatabaseFixture database) : IClassFixture
             {
                 Barcode = duplicateBarcode,
                 Role = "visitor",
-                TicketscloudOrderId = "race-ord-1",
-                TicketscloudTicketId = "race-tkt-1",
+                TicketscloudOrderId = "race-ord-1-" + tag,
+                TicketscloudTicketId = "race-tkt-1-" + tag,
             });
             await raceDb.SaveChangesAsync();
-        };
+        });
 
-        await using var scope = app.Services.CreateAsyncScope();
-        var importer = scope.ServiceProvider.GetRequiredService<TicketImportService>();
+        var options = new DbContextOptionsBuilder<FanFanDbContext>()
+            .UseNpgsql(new DatabaseOptions
+            {
+                Host = database.Container.Hostname,
+                Port = database.Container.GetMappedPublicPort(5432),
+                User = "postgres",
+                Name = "postgres",
+                Password = "postgres",
+            }.BuildConnectionString())
+            .AddInterceptors(interceptor)
+            .Options;
+
+        await using var db = new FanFanDbContext(options);
+        var importer = new TicketImportService(
+            db,
+            fake,
+            TimeProvider.System,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<TicketImportService>.Instance);
         var result = await importer.SyncAllAsync(CancellationToken.None);
 
+        Assert.True(interceptor.Injected, "Interceptor should have fired before batch SaveChanges.");
         Assert.Equal(1, result.NewTicketsCount);
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         Assert.Equal(1, await db.Tickets.CountAsync(t => t.Barcode == duplicateBarcode));
         Assert.Equal(1, await db.Tickets.CountAsync(t => t.Barcode == nextBarcode));
+        var legacyRow = await db.Tickets.SingleAsync(t => t.Barcode == legacyBarcode);
+        Assert.Equal("race-ord-legacy-" + tag, legacyRow.TicketscloudOrderId);
     }
 
-    private sealed class ConcurrentDuplicateTicketsCloudClient(string firstBarcode, string secondBarcode) : ITicketsCloudClient
+    private sealed class DuplicateRaceInterceptor(Func<Task> injectAsync) : SaveChangesInterceptor
     {
-        public Func<Task>? OnAfterFirstFetch { get; set; }
+        public bool Injected { get; private set; }
 
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!Injected)
+            {
+                Injected = true;
+                await injectAsync();
+            }
+
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class ConcurrentDuplicateTicketsCloudClient(params ExternalTicket[] tickets) : ITicketsCloudClient
+    {
         public async IAsyncEnumerable<ExternalTicket> FetchAllTicketsAsync(
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
         {
             await Task.Yield();
-            yield return new ExternalTicket("race-ord-1", "race-tkt-1", firstBarcode, "evt");
-            if (OnAfterFirstFetch is not null)
+            foreach (var ticket in tickets)
             {
-                await OnAfterFirstFetch();
+                yield return ticket;
             }
-
-            yield return new ExternalTicket("race-ord-2", "race-tkt-2", secondBarcode, "evt");
         }
 
         public IAsyncEnumerable<RevokedExternalTicket> FetchRevokedTicketsAsync(CancellationToken ct) =>
