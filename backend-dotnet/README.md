@@ -258,7 +258,8 @@ that mode. Outside Development, set independent random secrets for
 Generate each with `openssl rand -hex 32`. Development allows an empty
 `Altcha__HmacKey` to disable challenges. Both code flows wait for SMTP
 delivery via MailKit (STARTTLS on port 587 or implicit TLS on port 465) and
-return 502 on delivery failure without a background queue.
+return 502 on delivery failure without a background queue. See
+[ADR-0061](../docs/adr/0061-dotnet-mailkit.md).
 
 For a host process, set `Web__EnabledOAuthProviders__0=telegram` and
 `Web__EnabledOAuthProviders__1=vk` as needed. Supply the corresponding
