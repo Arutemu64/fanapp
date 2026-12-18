@@ -21,6 +21,7 @@ older revisions intact.
 | Node       | `mise.toml`               | Frontend Dockerfile; CI uses `node-version-file: mise.toml`                            |
 | pnpm       | `mise.toml`               | Frontend `packageManager`, read by CI and Docker                                       |
 | uv         | `mise.toml`               | Backend `[tool.uv] required-version` and Dockerfile; CI reads `backend/pyproject.toml` |
+| .NET SDK   | [SDK version][dotnet-sdk] | mise, CI and the .NET backend Dockerfile                                               |
 | Svelte MCP | `.mcp.json`               | `.codex/config.toml` and `.vscode/mcp.json`                                            |
 | Playwright | `frontend/package.json`   | The `frontend-e2e` job uses the image matching `@playwright/test`                      |
 | Postgres   | `compose.yaml`            | Migration generator and integration fixture, including the digest                      |
@@ -30,6 +31,11 @@ older revisions intact.
 The root `.python-version` symlink points to `backend/.python-version`. mise
 reads it through [native Python version-file discovery](https://mise.jdx.dev/lang/python.html#version-files).
 Renovate updates the backend file through its pyenv manager.
+
+The root `global.json` symlink points to [the .NET SDK version][dotnet-sdk].
+mise reads it through [native .NET version-file discovery](https://mise.jdx.dev/lang/dotnet.html#version-files).
+
+[dotnet-sdk]: ../backend-dotnet/global.json
 
 CI installs only the tool each job needs with [mise-action](https://github.com/jdx/mise-action)
 and its `install_args` option. Just, Hadolint, EditorConfig Checker and Gitleaks use the root `mise.toml`.
