@@ -23,6 +23,8 @@ For a port, find the behavior in the [inventory](INVENTORY.md) and check the
 - Keep routes, request and response types, and business logic together under
   `FanFan.Api/Features/<Feature>/`. Follow Settings for the split between
   HTTP handling and service logic. Register services and routes in `Program.cs`.
+- Keep one top-level type per file in `FanFan.Api/Data/`, named after the type.
+  `SA1402` enforces this rule during build via `StyleCop.Analyzers`.
 - Prefer composition and concrete services. Use built-in ASP.NET Core and EF
   functionality directly. Add an interface, factory, wrapper, base class or
   shared helper only when you can name a current problem it solves.
