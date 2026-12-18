@@ -19,7 +19,11 @@ public sealed record ScheduledCosplay2Sync;
 
 public static class RunSyncCommandHandler
 {
-    public static async Task Handle(RunSyncCommand command, IServiceScopeFactory scopes, CancellationToken ct)
+    public static async Task Handle(
+        RunSyncCommand command,
+        IServiceScopeFactory scopes,
+        CancellationToken ct
+    )
     {
         // Resolve SyncExecutor per execution so AddHttpClient typed clients work with Wolverine codegen.
         await using var scope = scopes.CreateAsyncScope();
@@ -33,18 +37,30 @@ public static class RunSyncCommandHandler
                 await executor.ExecuteCosplaySyncAsync(command.SyncRunId, actorId: null, ct);
                 break;
             default:
-                throw new ArgumentOutOfRangeException(nameof(command), command.Source, "Unknown sync source.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(command),
+                    command.Source,
+                    "Unknown sync source."
+                );
         }
     }
 
-    public static async Task Handle(ScheduledTcloudSync message, IServiceScopeFactory scopes, CancellationToken ct)
+    public static async Task Handle(
+        ScheduledTcloudSync message,
+        IServiceScopeFactory scopes,
+        CancellationToken ct
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
         await executor.ExecuteTicketsSyncAsync(runId: null, UserEntity.SystemUserId, ct);
     }
 
-    public static async Task Handle(ScheduledCosplay2Sync message, IServiceScopeFactory scopes, CancellationToken ct)
+    public static async Task Handle(
+        ScheduledCosplay2Sync message,
+        IServiceScopeFactory scopes,
+        CancellationToken ct
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
@@ -55,7 +71,8 @@ public static class RunSyncCommandHandler
 public sealed partial class SyncRunTracker(
     NpgsqlDataSource dataSource,
     TimeProvider clock,
-    ILogger<SyncRunTracker> logger)
+    ILogger<SyncRunTracker> logger
+)
 {
     public static readonly TimeSpan StaleRunTimeout = TimeSpan.FromMinutes(30);
     public const string StaleRunError = "Синхронизация прервалась — процесс не ответил вовремя";
@@ -90,7 +107,8 @@ public sealed partial class SyncRunTracker(
         SyncSource source,
         Guid? runId,
         Guid? byUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var lockHandle = await TryAcquireLockAsync(source, ct);
         if (lockHandle is null)
@@ -155,7 +173,8 @@ public sealed partial class SyncRunTracker(
         SyncSource source,
         Guid? runId,
         Guid? byUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var now = clock.GetUtcNow();
         await using var conn = await dataSource.OpenConnectionAsync(ct);
@@ -209,7 +228,12 @@ public sealed partial class SyncRunTracker(
         return targetId;
     }
 
-    private async Task FinishRunAsync(Guid runId, SyncSource source, string result, CancellationToken ct)
+    private async Task FinishRunAsync(
+        Guid runId,
+        SyncSource source,
+        string result,
+        CancellationToken ct
+    )
     {
         var now = clock.GetUtcNow();
         await using var conn = await dataSource.OpenConnectionAsync(ct);
@@ -228,7 +252,12 @@ public sealed partial class SyncRunTracker(
         LogFinished(logger, runId, SyncSourcesCatalog.ToWireValue(source));
     }
 
-    private async Task FailRunAsync(Guid runId, SyncSource source, string error, CancellationToken ct)
+    private async Task FailRunAsync(
+        Guid runId,
+        SyncSource source,
+        string error,
+        CancellationToken ct
+    )
     {
         var now = clock.GetUtcNow();
         await using var conn = await dataSource.OpenConnectionAsync(ct);
@@ -255,7 +284,10 @@ public sealed partial class SyncRunTracker(
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private async Task<AdvisoryLockHandle?> TryAcquireLockAsync(SyncSource source, CancellationToken ct)
+    private async Task<AdvisoryLockHandle?> TryAcquireLockAsync(
+        SyncSource source,
+        CancellationToken ct
+    )
     {
         var key = $"sync:{SyncSourcesCatalog.ToWireValue(source)}";
         var connection = await dataSource.OpenConnectionAsync(ct);
@@ -284,42 +316,44 @@ public sealed partial class SyncRunTracker(
         SyncRunTracker tracker,
         AdvisoryLockHandle lockHandle,
         Guid runId,
-        SyncSource source) : IAsyncDisposable
+        SyncSource source
+    ) : IAsyncDisposable
     {
-        private bool completed;
+        private bool _completed;
 
         public Guid Id => runId;
 
         public async Task FinishAsync(string result, CancellationToken ct)
         {
             await tracker.FinishRunAsync(runId, source, result, ct);
-            completed = true;
+            _completed = true;
             await lockHandle.DisposeAsync();
         }
 
         public async Task FailAsync(string error, CancellationToken ct)
         {
             await tracker.FailRunAsync(runId, source, error, ct);
-            completed = true;
+            _completed = true;
             await lockHandle.DisposeAsync();
         }
 
         public async ValueTask DisposeAsync()
         {
-            if (!completed)
+            if (!_completed)
             {
                 await lockHandle.DisposeAsync();
             }
         }
     }
 
-    public sealed class AdvisoryLockHandle(NpgsqlConnection connection, string key) : IAsyncDisposable
+    public sealed class AdvisoryLockHandle(NpgsqlConnection connection, string key)
+        : IAsyncDisposable
     {
-        private int disposed;
+        private int _disposed;
 
         public async ValueTask DisposeAsync()
         {
-            if (Interlocked.Exchange(ref disposed, 1) != 0)
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
             {
                 return;
             }
@@ -348,19 +382,32 @@ public sealed partial class SyncExecutor(
     TicketImportService ticketImporter,
     CosplayImportService cosplayImporter,
     IOptions<FanFanOptions> options,
-    ILogger<SyncExecutor> logger)
+    ILogger<SyncExecutor> logger
+)
 {
     private const string VoteConflictError =
-        "После переноса участника у одного зрителя было бы два голоса в одной номинации. " +
-        "Проверь номинации в Cosplay2. Голоса сохранены.";
+        "После переноса участника у одного зрителя было бы два голоса в одной номинации. "
+        + "Проверь номинации в Cosplay2. Голоса сохранены.";
 
     [LoggerMessage(1, LogLevel.Error, "TicketsCloud sync {RunId} failed")]
-    private static partial void LogTicketsSyncFailed(ILogger logger, Guid runId, Exception exception);
+    private static partial void LogTicketsSyncFailed(
+        ILogger logger,
+        Guid runId,
+        Exception exception
+    );
 
     [LoggerMessage(2, LogLevel.Error, "Cosplay2 sync {RunId} failed")]
-    private static partial void LogCosplaySyncFailed(ILogger logger, Guid runId, Exception exception);
+    private static partial void LogCosplaySyncFailed(
+        ILogger logger,
+        Guid runId,
+        Exception exception
+    );
 
-    public async Task<bool> ExecuteTicketsSyncAsync(Guid? runId, Guid? actorId, CancellationToken ct)
+    public async Task<bool> ExecuteTicketsSyncAsync(
+        Guid? runId,
+        Guid? actorId,
+        CancellationToken ct
+    )
     {
         await using var active = await tracker.StartAsync(SyncSource.Tcloud, runId, actorId, ct);
         if (active is null)
@@ -379,7 +426,8 @@ public sealed partial class SyncExecutor(
             var output = await ticketImporter.SyncAllAsync(ct);
             await active.FinishAsync(
                 $"Новых билетов: {output.NewTicketsCount}, возвратов: {output.RevokedTicketsCount}",
-                ct);
+                ct
+            );
             return true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -394,7 +442,11 @@ public sealed partial class SyncExecutor(
         }
     }
 
-    public async Task<bool> ExecuteCosplaySyncAsync(Guid? runId, Guid? actorId, CancellationToken ct)
+    public async Task<bool> ExecuteCosplaySyncAsync(
+        Guid? runId,
+        Guid? actorId,
+        CancellationToken ct
+    )
     {
         await using var active = await tracker.StartAsync(SyncSource.Cosplay2, runId, actorId, ct);
         if (active is null)
@@ -413,7 +465,8 @@ public sealed partial class SyncExecutor(
             var output = await cosplayImporter.SyncAllAsync(ct);
             await active.FinishAsync(
                 $"Номинаций: {output.NominationsCount}, участников: {output.ParticipantsCount}",
-                ct);
+                ct
+            );
             return true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -441,22 +494,40 @@ public sealed partial class SyncService(
     SyncRunTracker tracker,
     IOptions<FanFanOptions> options,
     TimeProvider clock,
-    ILogger<SyncService> logger)
+    ILogger<SyncService> logger
+)
 {
-    [LoggerMessage(1, LogLevel.Information, "Sync {RunId} requested for {Source} by user {ActorId}")]
-    private static partial void LogRequested(ILogger logger, Guid runId, string source, Guid actorId);
+    [LoggerMessage(
+        1,
+        LogLevel.Information,
+        "Sync {RunId} requested for {Source} by user {ActorId}"
+    )]
+    private static partial void LogRequested(
+        ILogger logger,
+        Guid runId,
+        string source,
+        Guid actorId
+    );
 
     public async Task<ListSyncSourcesOutput> ListSourcesAsync(CancellationToken ct)
     {
         var latestBySource = new Dictionary<SyncSource, SyncRunDto>();
         foreach (var source in SyncSourcesCatalog.All)
         {
-            var latest = await db.SyncRuns
-                .AsNoTracking()
+            var latest = await db
+                .SyncRuns.AsNoTracking()
                 .Where(r => r.Source == source)
                 .OrderByDescending(r => r.CreatedAt)
                 .ThenByDescending(r => r.Id)
-                .Select(r => new SyncRunDto(r.Id, r.Source, r.Status, r.StartedAt, r.FinishedAt, r.Result, r.Error))
+                .Select(r => new SyncRunDto(
+                    r.Id,
+                    r.Source,
+                    r.Status,
+                    r.StartedAt,
+                    r.FinishedAt,
+                    r.Result,
+                    r.Error
+                ))
                 .FirstOrDefaultAsync(ct);
             if (latest is not null)
             {
@@ -464,10 +535,13 @@ public sealed partial class SyncService(
             }
         }
 
-        var items = SyncSourcesCatalog.All.Select(source => new SyncSourceStatusDto(
-            source,
-            IsSourceAvailable(source),
-            latestBySource.GetValueOrDefault(source))).ToList();
+        var items = SyncSourcesCatalog
+            .All.Select(source => new SyncSourceStatusDto(
+                source,
+                IsSourceAvailable(source),
+                latestBySource.GetValueOrDefault(source)
+            ))
+            .ToList();
         return new ListSyncSourcesOutput(items);
     }
 
@@ -495,20 +569,32 @@ public sealed partial class SyncService(
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
+            )
         {
             throw new ConflictException(ErrorCodes.SyncAlreadyRunning);
         }
 
         await outbox.FlushOutgoingMessagesAsync();
         LogRequested(logger, run.Id, SyncSourcesCatalog.ToWireValue(source), actorId);
-        return new SyncRunDto(run.Id, run.Source, run.Status, run.StartedAt, run.FinishedAt, run.Result, run.Error);
+        return new SyncRunDto(
+            run.Id,
+            run.Source,
+            run.Status,
+            run.StartedAt,
+            run.FinishedAt,
+            run.Result,
+            run.Error
+        );
     }
 
-    private bool IsSourceAvailable(SyncSource source) => source switch
-    {
-        SyncSource.Tcloud => options.Value.Tcloud.IsConfigured,
-        SyncSource.Cosplay2 => options.Value.Cosplay2.IsConfigured,
-        _ => false,
-    };
+    private bool IsSourceAvailable(SyncSource source) =>
+        source switch
+        {
+            SyncSource.Tcloud => options.Value.Tcloud.IsConfigured,
+            SyncSource.Cosplay2 => options.Value.Cosplay2.IsConfigured,
+            _ => false,
+        };
 }

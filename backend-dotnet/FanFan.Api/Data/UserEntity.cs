@@ -12,7 +12,9 @@ public sealed class UserEntity
 {
     public static readonly Guid SystemUserId = Guid.Empty;
     public static readonly Guid StageConsoleUserId = new("00000000-0000-0000-0000-000000000001");
-    public static readonly Guid StageConsolePermissionId = new("00000000-0000-0000-0000-000000000002");
+    public static readonly Guid StageConsolePermissionId = new(
+        "00000000-0000-0000-0000-000000000002"
+    );
 
     public const int MinGeneratedNumber = 100_000;
     public const int MaxGeneratedNumber = 999_999;

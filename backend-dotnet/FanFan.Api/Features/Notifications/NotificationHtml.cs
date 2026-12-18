@@ -11,35 +11,72 @@ public static partial class NotificationHtml
 {
     private static readonly HashSet<string> AllowedTags = new(StringComparer.OrdinalIgnoreCase)
     {
-        "b", "strong", "i", "em", "u", "s", "a", "code", "pre", "blockquote",
+        "b",
+        "strong",
+        "i",
+        "em",
+        "u",
+        "s",
+        "a",
+        "code",
+        "pre",
+        "blockquote",
     };
 
     private static readonly HashSet<string> DropContentTags = new(StringComparer.OrdinalIgnoreCase)
     {
-        "script", "style",
+        "script",
+        "style",
     };
 
     private static readonly HashSet<string> AllowedSchemes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "http", "https", "mailto", "tg",
+        "http",
+        "https",
+        "mailto",
+        "tg",
     };
 
-    [GeneratedRegex(@"<br\s*/?>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"<br\s*/?>",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex BrTagRegex();
 
-    [GeneratedRegex(@"</p\s*>\s*<p[^>]*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"</p\s*>\s*<p[^>]*>",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex ParagraphBreakRegex();
 
-    [GeneratedRegex(@"</?p[^>]*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"</?p[^>]*>",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex ParagraphTagRegex();
 
-    [GeneratedRegex(@"<(?<closing>/)?(?<name>[a-zA-Z][a-zA-Z0-9:-]*)(?<attrs>[^<>]*)>", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"<(?<closing>/)?(?<name>[a-zA-Z][a-zA-Z0-9:-]*)(?<attrs>[^<>]*)>",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex TagRegex();
 
-    [GeneratedRegex(@"(?:^|\s)href\s*=\s*(?:""(?<dq>[^""]*)""|'(?<sq>[^']*)'|(?<uq>[^\s>]+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"(?:^|\s)href\s*=\s*(?:""(?<dq>[^""]*)""|'(?<sq>[^']*)'|(?<uq>[^\s>]+))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex HrefAttrRegex();
 
-    [GeneratedRegex(@"<a\s+href=""([^""]*)"">(.*?)</a>", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"<a\s+href=""(?<href>[^""]*)"">(?<label>.*?)</a>",
+        RegexOptions.Singleline | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex SanitizedLinkRegex();
 
     public static string Sanitize(string input)
@@ -106,7 +143,10 @@ public static partial class NotificationHtml
                 var safeHref = ExtractSafeHref(match.Groups["attrs"].Value);
                 if (safeHref is not null)
                 {
-                    output.Append("<a href=\"").Append(WebUtility.HtmlEncode(safeHref)).Append("\">");
+                    output
+                        .Append("<a href=\"")
+                        .Append(WebUtility.HtmlEncode(safeHref))
+                        .Append("\">");
                 }
                 else
                 {
@@ -134,7 +174,11 @@ public static partial class NotificationHtml
         return output.ToString().Trim();
     }
 
-    private static void CloseMatchingTag(StringBuilder output, Stack<string> openTags, string tagName)
+    private static void CloseMatchingTag(
+        StringBuilder output,
+        Stack<string> openTags,
+        string tagName
+    )
     {
         if (!openTags.Contains(tagName))
         {
@@ -185,7 +229,11 @@ public static partial class NotificationHtml
                 continue;
             }
 
-            if (DropContentTags.Contains(tagName) && !isClosing && !match.Groups["attrs"].Value.TrimEnd().EndsWith('/'))
+            if (
+                DropContentTags.Contains(tagName)
+                && !isClosing
+                && !match.Groups["attrs"].Value.TrimEnd().EndsWith('/')
+            )
             {
                 dropDepth = 1;
                 dropTagName = tagName;
@@ -202,12 +250,15 @@ public static partial class NotificationHtml
 
     public static string ToVkText(string sanitizedHtml)
     {
-        var expanded = SanitizedLinkRegex().Replace(sanitizedHtml, static match =>
-        {
-            var href = match.Groups[1].Value;
-            var label = match.Groups[2].Value;
-            return string.Equals(label, href, StringComparison.Ordinal) ? href : $"{label} ({href})";
-        });
+        var expanded = SanitizedLinkRegex()
+            .Replace(sanitizedHtml, static match =>
+            {
+                var href = match.Groups["href"].Value;
+                var label = match.Groups["label"].Value;
+                return string.Equals(label, href, StringComparison.Ordinal)
+                    ? href
+                    : $"{label} ({href})";
+            });
         return ToPlainText(expanded);
     }
 
@@ -238,14 +289,15 @@ public static partial class NotificationHtml
             return null;
         }
 
-        var raw = match.Groups["dq"].Success
-            ? match.Groups["dq"].Value
-            : match.Groups["sq"].Success
-                ? match.Groups["sq"].Value
-                : match.Groups["uq"].Value;
+        var raw =
+            match.Groups["dq"].Success ? match.Groups["dq"].Value
+            : match.Groups["sq"].Success ? match.Groups["sq"].Value
+            : match.Groups["uq"].Value;
 
         var decoded = WebUtility.HtmlDecode(raw).Trim();
-        var schemeCheck = new string(decoded.Where(c => !char.IsControl(c) && !char.IsWhiteSpace(c)).ToArray());
+        var schemeCheck = new string(
+            decoded.Where(c => !char.IsControl(c) && !char.IsWhiteSpace(c)).ToArray()
+        );
         var colonIndex = schemeCheck.IndexOf(':');
         if (colonIndex <= 0)
         {

@@ -21,13 +21,15 @@ public sealed class SocialAuthService(
     CurrentUserProvider currentUser,
     IDataProtectionProvider protection,
     FanFanDbContext db,
-    TimeProvider clock)
+    TimeProvider clock
+)
 {
     private const int FlowCookieMinutes = 10;
 
     private readonly FanFanOptions _options = settings.Value;
-    private readonly ITimeLimitedDataProtector _protector =
-        protection.CreateProtector("oauth-flow").ToTimeLimitedDataProtector();
+    private readonly ITimeLimitedDataProtector _protector = protection
+        .CreateProtector("oauth-flow")
+        .ToTimeLimitedDataProtector();
 
     public OAuthProvidersOutput ListEnabledProviders()
     {
@@ -71,21 +73,28 @@ public sealed class SocialAuthService(
     public async Task<IResult> FinishCallbackAsync(
         HttpContext context,
         SocialProvider provider,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var cookieName = FlowCookieName(provider);
-        if (!IsProviderEnabled(provider) || !context.Request.Cookies.TryGetValue(cookieName, out var protectedFlow))
+        if (
+            !IsProviderEnabled(provider)
+            || !context.Request.Cookies.TryGetValue(cookieName, out var protectedFlow)
+        )
         {
             return BuildLoginErrorRedirect("failed", returnPath: null);
         }
 
-        context.Response.Cookies.Delete(cookieName, new CookieOptions
-        {
-            Path = "/",
-            Secure = _options.Web.CookieSecure,
-            HttpOnly = true,
-            SameSite = SameSiteMode.Lax,
-        });
+        context.Response.Cookies.Delete(
+            cookieName,
+            new CookieOptions
+            {
+                Path = "/",
+                Secure = _options.Web.CookieSecure,
+                HttpOnly = true,
+                SameSite = SameSiteMode.Lax,
+            }
+        );
 
         OAuthFlow flow;
         try
@@ -127,7 +136,8 @@ public sealed class SocialAuthService(
                 flow,
                 query["code"].ToString(),
                 query["device_id"].ToString(),
-                cancellationToken);
+                cancellationToken
+            );
 
             if (verified.ProviderUserId <= 0 || string.IsNullOrWhiteSpace(verified.Subject))
             {
@@ -140,11 +150,23 @@ public sealed class SocialAuthService(
                 ? await FinishLinkAsync(verified, flow.Initiator!.Value, cancellationToken)
                 : await FinishLoginAsync(context, verified, flow.ReturnPath, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (Exception ex)
+            when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested
+            )
         {
-            if (ex is HttpRequestException or JsonException or SecurityTokenException or
-                KeyNotFoundException or FormatException or InvalidOperationException or
-                ArgumentException or DbUpdateException or OverflowException or TaskCanceledException)
+            if (
+                ex
+                is HttpRequestException
+                    or JsonException
+                    or SecurityTokenException
+                    or KeyNotFoundException
+                    or FormatException
+                    or InvalidOperationException
+                    or ArgumentException
+                    or DbUpdateException
+                    or OverflowException
+                    or TaskCanceledException
+            )
             {
                 return isLinkIntent
                     ? BuildProfileRedirect("failed")
@@ -158,7 +180,8 @@ public sealed class SocialAuthService(
     private async Task<IResult> FinishLinkAsync(
         VerifiedSocialIdentity verified,
         Guid initiatorId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (currentUser.Id != initiatorId)
         {
@@ -168,14 +191,14 @@ public sealed class SocialAuthService(
         var providerWire = SocialProvidersCatalog.ToWireValue(verified.Provider);
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        _ = await db.Users
-            .FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {initiatorId} FOR UPDATE")
+        _ = await db
+            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {initiatorId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
-        var existingBySubject = await db.SocialIdentities
-            .SingleOrDefaultAsync(
-                s => s.Provider == providerWire && s.Subject == verified.Subject,
-                cancellationToken);
+        var existingBySubject = await db.SocialIdentities.SingleOrDefaultAsync(
+            s => s.Provider == providerWire && s.Subject == verified.Subject,
+            cancellationToken
+        );
 
         if (existingBySubject is not null)
         {
@@ -195,30 +218,37 @@ public sealed class SocialAuthService(
             return BuildSeeOther("/profile/account");
         }
 
-        var alreadyHasProvider = await db.SocialIdentities
-            .AnyAsync(s => s.UserId == initiatorId && s.Provider == providerWire, cancellationToken);
+        var alreadyHasProvider = await db.SocialIdentities.AnyAsync(
+            s => s.UserId == initiatorId && s.Provider == providerWire,
+            cancellationToken
+        );
         if (alreadyHasProvider)
         {
             return BuildProfileRedirect("user_already_has_provider");
         }
 
         var now = clock.GetUtcNow();
-        db.SocialIdentities.Add(new SocialIdentityEntity
-        {
-            UserId = initiatorId,
-            Provider = providerWire,
-            Subject = verified.Subject,
-            ProviderUserId = verified.ProviderUserId,
-            CreatedAt = now,
-            UpdatedAt = now,
-        });
+        db.SocialIdentities.Add(
+            new SocialIdentityEntity
+            {
+                UserId = initiatorId,
+                Provider = providerWire,
+                Subject = verified.Subject,
+                ProviderUserId = verified.ProviderUserId,
+                CreatedAt = now,
+                UpdatedAt = now,
+            }
+        );
 
         try
         {
             await db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg)
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
+            )
         {
             if (pg.ConstraintName?.Contains("UserId", StringComparison.OrdinalIgnoreCase) == true)
             {
@@ -235,13 +265,14 @@ public sealed class SocialAuthService(
         HttpContext context,
         VerifiedSocialIdentity verified,
         string? returnPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var providerWire = SocialProvidersCatalog.ToWireValue(verified.Provider);
-        var existingIdentity = await db.SocialIdentities
-            .SingleOrDefaultAsync(
-                s => s.Provider == providerWire && s.Subject == verified.Subject,
-                cancellationToken);
+        var existingIdentity = await db.SocialIdentities.SingleOrDefaultAsync(
+            s => s.Provider == providerWire && s.Subject == verified.Subject,
+            cancellationToken
+        );
 
         Guid userId;
         if (existingIdentity is not null)
@@ -266,15 +297,17 @@ public sealed class SocialAuthService(
             };
             await UsernameCatalog.InsertWithUniqueNumberAsync(db, user, clock, cancellationToken);
 
-            db.SocialIdentities.Add(new SocialIdentityEntity
-            {
-                UserId = user.Id,
-                Provider = providerWire,
-                Subject = verified.Subject,
-                ProviderUserId = verified.ProviderUserId,
-                CreatedAt = now,
-                UpdatedAt = now,
-            });
+            db.SocialIdentities.Add(
+                new SocialIdentityEntity
+                {
+                    UserId = user.Id,
+                    Provider = providerWire,
+                    Subject = verified.Subject,
+                    ProviderUserId = verified.ProviderUserId,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                }
+            );
             await db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
             userId = user.Id;
@@ -288,7 +321,8 @@ public sealed class SocialAuthService(
         HttpContext context,
         SocialProvider provider,
         Guid? initiatorUserId,
-        string? returnPath)
+        string? returnPath
+    )
     {
         var flow = new OAuthFlow(
             provider,
@@ -296,7 +330,8 @@ public sealed class SocialAuthService(
             RandomToken(),
             RandomToken(),
             initiatorUserId,
-            returnPath);
+            returnPath
+        );
 
         var ttl = TimeSpan.FromMinutes(FlowCookieMinutes);
         var serialized = JsonSerializer.Serialize(flow, FanFanJson.DefaultOptions);
@@ -310,30 +345,36 @@ public sealed class SocialAuthService(
                 Secure = _options.Web.CookieSecure,
                 HttpOnly = true,
                 SameSite = SameSiteMode.Lax,
-            });
+            }
+        );
 
         var isTelegram = provider == SocialProvider.Telegram;
         var authorizeEndpoint = isTelegram
             ? "https://oauth.telegram.org/auth"
             : "https://id.vk.ru/authorize";
 
-        var queryParams = new Dictionary<string, string?>
+        var queryParams = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["client_id"] = isTelegram ? _options.Bot.ClientId : _options.Vk.ClientId,
             ["redirect_uri"] = BuildCallbackUrl(_options.Web, provider),
             ["response_type"] = "code",
-            ["scope"] = isTelegram ? "openid profile telegram:bot_access" : "vkid.personal_info email",
+            ["scope"] = isTelegram
+                ? "openid profile telegram:bot_access"
+                : "vkid.personal_info email",
             ["state"] = flow.State,
             ["nonce"] = flow.Nonce,
             ["code_challenge_method"] = "S256",
-            ["code_challenge"] = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(flow.Verifier))),
+            ["code_challenge"] = WebEncoders.Base64UrlEncode(
+                SHA256.HashData(Encoding.ASCII.GetBytes(flow.Verifier))
+            ),
         };
 
         return Results.Redirect(QueryHelpers.AddQueryString(authorizeEndpoint, queryParams));
     }
 
     private bool IsProviderEnabled(SocialProvider provider) =>
-        _options.Web.DeduplicatedOAuthProviders()
+        _options
+            .Web.DeduplicatedOAuthProviders()
             .Contains(SocialProvidersCatalog.ToWireValue(provider), StringComparer.Ordinal);
 
     private static string FlowCookieName(SocialProvider provider) =>
@@ -344,12 +385,14 @@ public sealed class SocialAuthService(
 
     private static string? SanitizeReturnPath(string? raw)
     {
-        if (string.IsNullOrEmpty(raw) ||
-            !raw.StartsWith('/') ||
-            raw.StartsWith("//", StringComparison.Ordinal) ||
-            raw.Length > 2048 ||
-            raw.Contains('\\') ||
-            raw.Any(char.IsControl))
+        if (
+            string.IsNullOrEmpty(raw)
+            || !raw.StartsWith('/')
+            || raw.StartsWith("//", StringComparison.Ordinal)
+            || raw.Length > 2048
+            || raw.Contains('\\')
+            || raw.Any(char.IsControl)
+        )
         {
             return null;
         }
@@ -376,8 +419,7 @@ public sealed class SocialAuthService(
         return BuildSeeOther(url);
     }
 
-    private static SeeOtherRedirectResult BuildSeeOther(string location) =>
-        new(location);
+    private static SeeOtherRedirectResult BuildSeeOther(string location) => new(location);
 
     private sealed class SeeOtherRedirectResult(string location) : IResult
     {

@@ -15,24 +15,30 @@ namespace FanFan.Api.Features.Realtime;
 public sealed partial class LiveEvents(
     IOptions<DatabaseOptions> database,
     IServiceScopeFactory scopes,
-    ILogger<LiveEvents> logger)
-    : BackgroundService
+    ILogger<LiveEvents> logger
+) : BackgroundService
 {
-    private readonly Lock gate = new();
-    private readonly Dictionary<Channel<string>, Guid?> clients = [];
-    private readonly Channel<Guid> batchSignals = Channel.CreateBounded<Guid>(256);
-    private TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Lock _gate = new();
+    private readonly Dictionary<Channel<string>, Guid?> _clients = [];
+    private readonly Channel<Guid> _batchSignals = Channel.CreateBounded<Guid>(256);
+    private TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     [LoggerMessage(1, LogLevel.Warning, "Realtime listener disconnected. Retrying in one second")]
     private static partial void Disconnected(ILogger logger, Exception exception);
 
     [LoggerMessage(2, LogLevel.Warning, "Failed to dispatch realtime notification batch {BatchId}")]
-    private static partial void BatchDispatchFailed(ILogger logger, Guid batchId, Exception exception);
+    private static partial void BatchDispatchFailed(
+        ILogger logger,
+        Guid batchId,
+        Exception exception
+    );
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var dispatcher = DispatchBatchesAsync(stoppingToken);
-        var connectionString = new NpgsqlConnectionStringBuilder(database.Value.BuildConnectionString())
+        var connectionString = new NpgsqlConnectionStringBuilder(
+            database.Value.BuildConnectionString()
+        )
         {
             KeepAlive = 15,
             Pooling = false,
@@ -43,14 +49,16 @@ public sealed partial class LiveEvents(
             {
                 try
                 {
-                    await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
+                    await using var connection = new NpgsqlConnection(
+                        connectionString.ConnectionString
+                    );
                     connection.Notification += (_, signal) => Invalidate(signal.Payload);
                     await connection.OpenAsync(stoppingToken);
                     await using var command = new NpgsqlCommand("LISTEN fanfan_live", connection);
                     await command.ExecuteNonQueryAsync(stoppingToken);
-                    lock (gate)
+                    lock (_gate)
                     {
-                        ready.TrySetResult();
+                        _ready.TrySetResult();
                     }
 
                     while (!stoppingToken.IsCancellationRequested)
@@ -65,13 +73,13 @@ public sealed partial class LiveEvents(
                 finally
                 {
                     // A LISTEN gap can lose signals. Reconnecting triggers the SPA's catch-up.
-                    lock (gate)
+                    lock (_gate)
                     {
                         CloseAllClientsLocked();
 
-                        if (ready.Task.IsCompleted)
+                        if (_ready.Task.IsCompleted)
                         {
-                            ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                            _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
                         }
                     }
                 }
@@ -81,7 +89,7 @@ public sealed partial class LiveEvents(
         }
         finally
         {
-            batchSignals.Writer.TryComplete();
+            _batchSignals.Writer.TryComplete();
             await dispatcher;
         }
     }
@@ -90,12 +98,12 @@ public sealed partial class LiveEvents(
     {
         try
         {
-            await foreach (var batchId in batchSignals.Reader.ReadAllAsync(stoppingToken))
+            await foreach (var batchId in _batchSignals.Reader.ReadAllAsync(stoppingToken))
             {
                 bool hasClients;
-                lock (gate)
+                lock (_gate)
                 {
-                    hasClients = clients.Count > 0;
+                    hasClients = _clients.Count > 0;
                 }
 
                 if (!hasClients)
@@ -107,9 +115,13 @@ public sealed partial class LiveEvents(
                 {
                     await using var scope = scopes.CreateAsyncScope();
                     var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-                    var rows = await db.Notifications
-                        .AsNoTracking()
-                        .Where(n => db.NotificationDeliveries.Any(d => d.BatchId == batchId && d.NotificationId == n.Id))
+                    var rows = await db
+                        .Notifications.AsNoTracking()
+                        .Where(n =>
+                            db.NotificationDeliveries.Any(d =>
+                                d.BatchId == batchId && d.NotificationId == n.Id
+                            )
+                        )
                         .ToListAsync(stoppingToken);
 
                     foreach (var row in rows)
@@ -122,7 +134,8 @@ public sealed partial class LiveEvents(
                             row.Path,
                             row.MailingId,
                             row.CreatedAt,
-                            row.SeenAt);
+                            row.SeenAt
+                        );
                         var json = JsonSerializer.Serialize(dto, FanFanJson.DefaultOptions);
                         Publish(row.UserId, $"event: notification_created\ndata: {json}\n\n");
                     }
@@ -152,20 +165,24 @@ public sealed partial class LiveEvents(
                 return;
             }
 
-            if (root.TryGetProperty("event", out var name)
+            if (
+                root.TryGetProperty("event", out var name)
                 && name.ValueKind == JsonValueKind.String
-                && name.GetString() is "config_updated" or "schedule_updated" or "sync_run_updated")
+                && name.GetString() is "config_updated" or "schedule_updated" or "sync_run_updated"
+            )
             {
                 Publish(null, $"event: {name.GetString()}\ndata: {{}}\n\n");
                 return;
             }
 
             // Neither the recipient nor the body is trusted to NOTIFY; re-read by batch_id from PostgreSQL.
-            if (root.TryGetProperty("batch_id", out var rawBatchId)
+            if (
+                root.TryGetProperty("batch_id", out var rawBatchId)
                 && rawBatchId.ValueKind == JsonValueKind.String
-                && Guid.TryParse(rawBatchId.GetString(), out var batchId))
+                && Guid.TryParse(rawBatchId.GetString(), out var batchId)
+            )
             {
-                if (!batchSignals.Writer.TryWrite(batchId))
+                if (!_batchSignals.Writer.TryWrite(batchId))
                 {
                     CloseAllClients();
                 }
@@ -179,11 +196,14 @@ public sealed partial class LiveEvents(
 
     // Only trusted application code can supply a notification and its recipient.
     public void NotifyUser(Guid recipient, JsonElement notification) =>
-        Publish(recipient, $"event: notification_created\ndata: {JsonSerializer.Serialize(notification)}\n\n");
+        Publish(
+            recipient,
+            $"event: notification_created\ndata: {JsonSerializer.Serialize(notification)}\n\n"
+        );
 
     private void CloseAllClients()
     {
-        lock (gate)
+        lock (_gate)
         {
             CloseAllClientsLocked();
         }
@@ -191,7 +211,7 @@ public sealed partial class LiveEvents(
 
     private void CloseAllClientsLocked()
     {
-        foreach (var client in clients.Keys)
+        foreach (var client in _clients.Keys)
         {
             client.Writer.TryComplete();
         }
@@ -199,9 +219,9 @@ public sealed partial class LiveEvents(
 
     private void Publish(Guid? recipient, string frame)
     {
-        lock (gate)
+        lock (_gate)
         {
-            foreach (var (client, userId) in clients)
+            foreach (var (client, userId) in _clients)
             {
                 if ((recipient is null || userId == recipient) && !client.Writer.TryWrite(frame))
                 {
@@ -216,12 +236,12 @@ public sealed partial class LiveEvents(
         while (true)
         {
             Task listening;
-            lock (gate)
+            lock (_gate)
             {
-                listening = ready.Task;
+                listening = _ready.Task;
                 if (listening.IsCompletedSuccessfully)
                 {
-                    clients.Add(client, userId);
+                    _clients.Add(client, userId);
                     return;
                 }
             }
@@ -232,9 +252,17 @@ public sealed partial class LiveEvents(
 
     public async Task StreamAsync(HttpContext context, IHostApplicationLifetime lifetime)
     {
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime.ApplicationStopping);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(
+            context.RequestAborted,
+            lifetime.ApplicationStopping
+        );
         var ct = stop.Token;
-        Guid? userId = Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+        Guid? userId = Guid.TryParse(
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier),
+            out var id
+        )
+            ? id
+            : null;
         var client = Channel.CreateBounded<string>(64);
         try
         {
@@ -243,12 +271,14 @@ public sealed partial class LiveEvents(
             var response = context.Response;
             response.ContentType = "text/event-stream";
             response.Headers["X-Accel-Buffering"] = "no";
-            var handshake = JsonSerializer.Serialize(new
-            {
-                server_time = DateTimeOffset.UtcNow,
-                authenticated = userId.HasValue,
-                connection_id = Guid.NewGuid(),
-            });
+            var handshake = JsonSerializer.Serialize(
+                new
+                {
+                    server_time = DateTimeOffset.UtcNow,
+                    authenticated = userId.HasValue,
+                    connection_id = Guid.NewGuid(),
+                }
+            );
             await response.WriteAsync($"event: connection_established\ndata: {handshake}\n\n", ct);
 
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
@@ -280,9 +310,9 @@ public sealed partial class LiveEvents(
         }
         finally
         {
-            lock (gate)
+            lock (_gate)
             {
-                clients.Remove(client);
+                _clients.Remove(client);
             }
         }
     }

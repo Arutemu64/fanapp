@@ -9,16 +9,27 @@ using Wolverine.EntityFrameworkCore;
 namespace FanFan.Api.Features.Schedule;
 
 public sealed class ScheduleEditor(
-    FanFanDbContext db, IDbContextOutbox<FanFanDbContext> outbox, CurrentUserProvider user, TimeProvider clock)
+    FanFanDbContext db,
+    IDbContextOutbox<FanFanDbContext> outbox,
+    CurrentUserProvider user,
+    TimeProvider clock
+)
 {
     private async Task<List<ScheduleEntryEntity>> LockProgrammeAsync(CancellationToken ct)
     {
         // The schedule may be empty. A row lock alone cannot serialize two first imports.
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('schedule:edit', 0))", ct);
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT pg_advisory_xact_lock(hashtextextended('schedule:edit', 0))",
+            ct
+        );
         return await db.ScheduleEntries.OrderBy(e => e.SortOrder).ToListAsync(ct);
     }
 
-    private async Task CommitAsync(IDbContextTransaction transaction, ScheduleUpdated update, CancellationToken ct)
+    private async Task CommitAsync(
+        IDbContextTransaction transaction,
+        ScheduleUpdated update,
+        CancellationToken ct
+    )
     {
         await outbox.PublishAsync(update);
         await db.SaveChangesAsync(ct);
@@ -31,8 +42,14 @@ public sealed class ScheduleEditor(
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var previous = await LockProgrammeAsync(ct);
         var numbered = previous.Where(e => e.Number.HasValue).ToDictionary(e => e.Number!.Value);
-        var blocks = previous.Where(e => e.Type == ScheduleEntryType.BlockStart)
-            .GroupBy(e => e.Title).ToDictionary(g => g.Key, g => new Queue<ScheduleEntryEntity>(g));
+        var blocks = previous
+            .Where(e => e.Type == ScheduleEntryType.BlockStart)
+            .GroupBy(e => e.Title, StringComparer.Ordinal)
+            .ToDictionary(
+                g => g.Key,
+                g => new Queue<ScheduleEntryEntity>(g),
+                StringComparer.Ordinal
+            );
         var orphaned = previous.ToHashSet();
         var order = 0;
         foreach (var row in rows)
@@ -42,7 +59,10 @@ public sealed class ScheduleEditor(
             {
                 entry = numbered.GetValueOrDefault(number);
             }
-            else if (row.Type == ScheduleEntryType.BlockStart && blocks.TryGetValue(row.Title, out var matches))
+            else if (
+                row.Type == ScheduleEntryType.BlockStart
+                && blocks.TryGetValue(row.Title, out var matches)
+            )
             {
                 matches.TryDequeue(out entry);
             }
@@ -50,7 +70,12 @@ public sealed class ScheduleEditor(
             // Breaks have no stable identity. Several can share the same title.
             if (entry is null)
             {
-                entry = new ScheduleEntryEntity { Type = row.Type, Number = row.Number, Title = row.Title };
+                entry = new ScheduleEntryEntity
+                {
+                    Type = row.Type,
+                    Number = row.Number,
+                    Title = row.Title,
+                };
                 db.ScheduleEntries.Add(entry);
             }
             else
@@ -78,11 +103,18 @@ public sealed class ScheduleEditor(
             return EditAsync(ScheduleChangeType.Moved, id, input.PlaceAfterEntryId.Value, ct);
         }
 
-        var type = input.IsSkipped.Value ? ScheduleChangeType.Skipped : ScheduleChangeType.Unskipped;
+        var type = input.IsSkipped.Value
+            ? ScheduleChangeType.Skipped
+            : ScheduleChangeType.Unskipped;
         return EditAsync(type, id, null, ct);
     }
 
-    private async Task EditAsync(ScheduleChangeType type, Guid? id, Guid? afterId, CancellationToken ct)
+    private async Task EditAsync(
+        ScheduleChangeType type,
+        Guid? id,
+        Guid? afterId,
+        CancellationToken ct
+    )
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var entries = await LockProgrammeAsync(ct);
@@ -133,22 +165,29 @@ public sealed class ScheduleEditor(
             ChangedEventId = id,
             RelatedEntryId = relatedId,
             UserId = user.RequireId(),
-            NextEventChanged = type == ScheduleChangeType.SetAsCurrent || next != NextEvent(entries),
+            NextEventChanged =
+                type == ScheduleChangeType.SetAsCurrent || next != NextEvent(entries),
             CreatedAt = now,
         };
-        db.Mailings.Add(new MailingEntity
-        {
-            Id = change.MailingId,
-            Status = MailingStatus.Pending,
-            ByUserId = change.UserId,
-            Body = null,
-            RolesJson = null,
-            TotalCount = 0,
-            CreatedAt = now,
-            UpdatedAt = now,
-        });
+        db.Mailings.Add(
+            new MailingEntity
+            {
+                Id = change.MailingId,
+                Status = MailingStatus.Pending,
+                ByUserId = change.UserId,
+                Body = null,
+                RolesJson = null,
+                TotalCount = 0,
+                CreatedAt = now,
+                UpdatedAt = now,
+            }
+        );
         db.ScheduleChanges.Add(change);
-        await CommitAsync(transaction, new ScheduleUpdated(ChangeId: change.Id, OccurredAt: now), ct);
+        await CommitAsync(
+            transaction,
+            new ScheduleUpdated(ChangeId: change.Id, OccurredAt: now),
+            ct
+        );
     }
 
     private async Task CheckCooldownAsync(CancellationToken ct)
@@ -159,11 +198,16 @@ public sealed class ScheduleEditor(
             return;
         }
 
-        var cooldown = await db.AppSettings.Select(s => s.AnnouncementCooldownSeconds).SingleAsync(ct);
+        var cooldown = await db
+            .AppSettings.Select(s => s.AnnouncementCooldownSeconds)
+            .SingleAsync(ct);
         var remaining = cooldown - (clock.GetUtcNow() - last.Value).TotalSeconds;
         if (remaining > 0)
         {
-            throw new RateLimitedException(ErrorCodes.ScheduleEditTooFast, (int)Math.Ceiling(remaining));
+            throw new RateLimitedException(
+                ErrorCodes.ScheduleEditTooFast,
+                (int)Math.Ceiling(remaining)
+            );
         }
     }
 
@@ -194,10 +238,18 @@ public sealed class ScheduleEditor(
         }
 
         db.ScheduleChanges.Remove(change);
-        await CommitAsync(transaction, new ScheduleUpdated(RetractedMailingId: change.MailingId), ct);
+        await CommitAsync(
+            transaction,
+            new ScheduleUpdated(RetractedMailingId: change.MailingId),
+            ct
+        );
     }
 
-    private async Task SwitchCurrentAsync(ScheduleEntryEntity? current, ScheduleEntryEntity? target, CancellationToken ct)
+    private async Task SwitchCurrentAsync(
+        ScheduleEntryEntity? current,
+        ScheduleEntryEntity? target,
+        CancellationToken ct
+    )
     {
         if (target?.IsSkipped == true)
         {
@@ -235,16 +287,26 @@ public sealed class ScheduleEditor(
             return null;
         }
 
-        return entries.Skip(current + 1).FirstOrDefault(e => e.Type == ScheduleEntryType.Event && !e.IsSkipped)?.Id;
+        return entries
+            .Skip(current + 1)
+            .FirstOrDefault(e => e.Type == ScheduleEntryType.Event && !e.IsSkipped)
+            ?.Id;
     }
 
-    private static ScheduleEntryEntity? PreviousEntry(List<ScheduleEntryEntity> entries, ScheduleEntryEntity? target)
+    private static ScheduleEntryEntity? PreviousEntry(
+        List<ScheduleEntryEntity> entries,
+        ScheduleEntryEntity? target
+    )
     {
         var index = target is null ? -1 : entries.IndexOf(target);
         return index > 0 ? entries[index - 1] : null;
     }
 
-    private static void Move(List<ScheduleEntryEntity> entries, ScheduleEntryEntity target, Guid? afterId)
+    private static void Move(
+        List<ScheduleEntryEntity> entries,
+        ScheduleEntryEntity target,
+        Guid? afterId
+    )
     {
         if (target.Id == afterId)
         {

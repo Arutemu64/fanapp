@@ -8,8 +8,10 @@ namespace FanFan.Api.Features.Schedule;
 internal static class XlsxReader
 {
     private static readonly char[] Digits = "0123456789".ToCharArray();
-    private static readonly XNamespace Sheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-    private static readonly XNamespace Relations = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    private static readonly XNamespace Sheet =
+        "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    private static readonly XNamespace Relations =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
     internal sealed record Row(int Index, Dictionary<string, object> Cells);
 
@@ -18,13 +20,26 @@ internal static class XlsxReader
         try
         {
             await using var archive = await ZipArchive.CreateAsync(
-                stream, ZipArchiveMode.Read, leaveOpen: true, entryNameEncoding: null, cancellationToken: ct);
+                stream,
+                ZipArchiveMode.Read,
+                leaveOpen: true,
+                entryNameEncoding: null,
+                cancellationToken: ct
+            );
             var workbook = await ReadPartAsync(archive, "xl/workbook.xml", ct);
-            var id = workbook.Descendants(Sheet + "sheet").FirstOrDefault()?.Attribute(Relations + "id")?.Value
+            var id = workbook
+                .Descendants(Sheet + "sheet")
+                .FirstOrDefault()
+                ?.Attribute(Relations + "id")
+                ?.Value
                 ?? throw new InvalidDataException();
             var links = await ReadPartAsync(archive, "xl/_rels/workbook.xml.rels", ct);
-            var target = links.Elements().FirstOrDefault(e => (string?)e.Attribute("Id") == id)
-                ?.Attribute("Target")?.Value ?? throw new InvalidDataException();
+            var target = links
+                .Elements()
+                .FirstOrDefault(e => (string?)e.Attribute("Id") == id)
+                ?.Attribute("Target")
+                ?.Value
+                ?? throw new InvalidDataException();
             var path = target.StartsWith('/') ? target[1..] : "xl/" + target;
 
             string[] strings = [];
@@ -63,25 +78,40 @@ internal static class XlsxReader
 
             return rows;
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or XmlException
-            or FormatException or OverflowException or NotSupportedException or ArgumentOutOfRangeException)
+        catch (Exception ex)
+            when (ex
+                    is IOException
+                        or InvalidDataException
+                        or XmlException
+                        or FormatException
+                        or OverflowException
+                        or NotSupportedException
+                        or ArgumentOutOfRangeException
+            )
         {
             throw ScheduleSpreadsheet.Invalid(InvalidScheduleFileReason.UnreadableFile);
         }
     }
 
-    private static async Task<XElement> ReadPartAsync(ZipArchive archive, string path, CancellationToken ct)
+    private static async Task<XElement> ReadPartAsync(
+        ZipArchive archive,
+        string path,
+        CancellationToken ct
+    )
     {
         var entry = archive.GetEntry(path) ?? throw new InvalidDataException();
         // Limit expanded XML independently of the compressed upload size.
         await using var stream = await entry.OpenAsync(ct);
-        using var reader = XmlReader.Create(stream, new XmlReaderSettings
-        {
-            Async = true,
-            DtdProcessing = DtdProcessing.Prohibit,
-            XmlResolver = null,
-            MaxCharactersInDocument = 8 * 1024 * 1024,
-        });
+        using var reader = XmlReader.Create(
+            stream,
+            new XmlReaderSettings
+            {
+                Async = true,
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null,
+                MaxCharactersInDocument = 8 * 1024 * 1024,
+            }
+        );
         return await XElement.LoadAsync(reader, LoadOptions.PreserveWhitespace, ct);
     }
 
@@ -101,7 +131,9 @@ internal static class XlsxReader
         foreach (var format in styles.Element(Sheet + "numFmts")?.Elements(Sheet + "numFmt") ?? [])
         {
             var id = (int?)format.Attribute("numFmtId") ?? throw new InvalidDataException();
-            custom[id] = IsDateFormat((string?)format.Attribute("formatCode") ?? throw new InvalidDataException());
+            custom[id] = IsDateFormat(
+                (string?)format.Attribute("formatCode") ?? throw new InvalidDataException()
+            );
         }
 
         // A cell's s attribute indexes cellXfs, not the number format table.
@@ -110,7 +142,8 @@ internal static class XlsxReader
         {
             var id = (int?)style.Attribute("numFmtId") ?? 0;
             // ECMA-376 §18.8.30, including locale-specific date and time formats.
-            var builtIn = id is >= 14 and <= 22 or >= 27 and <= 36 or >= 45 and <= 47 or >= 50 and <= 58;
+            var builtIn =
+                id is >= 14 and <= 22 or >= 27 and <= 36 or >= 45 and <= 47 or >= 50 and <= 58;
             result.Add(custom.GetValueOrDefault(id, builtIn));
         }
 
@@ -152,15 +185,17 @@ internal static class XlsxReader
 
                     i = end;
                     break;
-                case 'g' when code.AsSpan(i).StartsWith("General", StringComparison.OrdinalIgnoreCase):
+                case 'g'
+                    when code.AsSpan(i).StartsWith("General", StringComparison.OrdinalIgnoreCase):
                     i += "General".Length - 1;
                     break;
                 case 'e' when i + 1 < code.Length && code[i + 1] is '+' or '-':
                     break;
                 case 'y' or 'm' or 'd' or 'h' or 's' or 'b' or 'e' or 'g':
                     return true;
-                case 'a' when code.AsSpan(i).StartsWith("A/P", StringComparison.OrdinalIgnoreCase)
-                    || code.AsSpan(i).StartsWith("aaa", StringComparison.OrdinalIgnoreCase):
+                case 'a'
+                    when code.AsSpan(i).StartsWith("A/P", StringComparison.OrdinalIgnoreCase)
+                        || code.AsSpan(i).StartsWith("aaa", StringComparison.OrdinalIgnoreCase):
                     return true;
             }
         }
@@ -186,7 +221,9 @@ internal static class XlsxReader
         {
             case "s":
                 var index = int.Parse(raw, CultureInfo.InvariantCulture);
-                return index >= 0 && index < strings.Length ? strings[index] : throw new InvalidDataException();
+                return index >= 0 && index < strings.Length
+                    ? strings[index]
+                    : throw new InvalidDataException();
             case "str":
                 return raw;
             case null:

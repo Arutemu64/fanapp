@@ -8,7 +8,12 @@ using Microsoft.Extensions.Options;
 
 namespace FanFan.Api.Integrations.TicketsCloud;
 
-public sealed record ExternalTicket(string OrderId, string ExternalId, string Barcode, string EventId);
+public sealed record ExternalTicket(
+    string OrderId,
+    string ExternalId,
+    string Barcode,
+    string EventId
+);
 
 public sealed record RevokedExternalTicket(string OrderId, string ExternalId);
 
@@ -18,14 +23,18 @@ public interface ITicketsCloudClient
 
     IAsyncEnumerable<RevokedExternalTicket> FetchRevokedTicketsAsync(CancellationToken ct);
 
-    Task<IReadOnlyList<ExternalTicket>> FetchOrderTicketsAsync(string orderId, CancellationToken ct);
+    Task<IReadOnlyList<ExternalTicket>> FetchOrderTicketsAsync(
+        string orderId,
+        CancellationToken ct
+    );
 }
 
 public sealed partial class TicketsCloudClient(
     HttpClient httpClient,
     IOptions<FanFanOptions> options,
     TimeProvider clock,
-    ILogger<TicketsCloudClient> logger) : ITicketsCloudClient
+    ILogger<TicketsCloudClient> logger
+) : ITicketsCloudClient
 {
     private const int DefaultPageSize = 200;
     private const int MaxAttempts = 3;
@@ -38,8 +47,18 @@ public sealed partial class TicketsCloudClient(
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
     };
 
-    [LoggerMessage(1, LogLevel.Warning, "Retrying TicketsCloud request {Path} (attempt {Attempt}, delay {DelaySeconds}s)")]
-    private static partial void LogRetry(ILogger logger, string path, int attempt, double delaySeconds, Exception? exception);
+    [LoggerMessage(
+        1,
+        LogLevel.Warning,
+        "Retrying TicketsCloud request {Path} (attempt {Attempt}, delay {DelaySeconds}s)"
+    )]
+    private static partial void LogRetry(
+        ILogger logger,
+        string path,
+        int attempt,
+        double delaySeconds,
+        Exception? exception
+    );
 
     [LoggerMessage(2, LogLevel.Information, "TicketsCloud sync started ({PageCount} pages)")]
     private static partial void LogSyncStarted(ILogger logger, int pageCount);
@@ -48,16 +67,24 @@ public sealed partial class TicketsCloudClient(
     private static partial void LogOrderNotFound(ILogger logger, string orderId);
 
     public async IAsyncEnumerable<ExternalTicket> FetchAllTicketsAsync(
-        [EnumeratorCancellation] CancellationToken ct)
+        [EnumeratorCancellation] CancellationToken ct
+    )
     {
-        var firstPage = await GetAsync<OrdersResponse>($"resources/orders?status=done&page=1&page_size={DefaultPageSize}", ct);
+        var firstPage = await GetAsync<OrdersResponse>(
+            $"resources/orders?status=done&page=1&page_size={DefaultPageSize}",
+            ct
+        );
         LogSyncStarted(logger, firstPage.Pagination.Total);
 
         for (var page = 1; page <= firstPage.Pagination.Total; page++)
         {
-            var result = page == 1
-                ? firstPage
-                : await GetAsync<OrdersResponse>($"resources/orders?status=done&page={page}&page_size={DefaultPageSize}", ct);
+            var result =
+                page == 1
+                    ? firstPage
+                    : await GetAsync<OrdersResponse>(
+                        $"resources/orders?status=done&page={page}&page_size={DefaultPageSize}",
+                        ct
+                    );
 
             foreach (var order in result.Data)
             {
@@ -70,7 +97,8 @@ public sealed partial class TicketsCloudClient(
     }
 
     public async IAsyncEnumerable<RevokedExternalTicket> FetchRevokedTicketsAsync(
-        [EnumeratorCancellation] CancellationToken ct)
+        [EnumeratorCancellation] CancellationToken ct
+    )
     {
         var page = 1;
         var totalPages = 1;
@@ -78,7 +106,8 @@ public sealed partial class TicketsCloudClient(
         {
             var result = await GetAsync<RefundsResponse>(
                 $"resources/refund_requests?status=approved&page={page}&page_size={DefaultPageSize}",
-                ct);
+                ct
+            );
             totalPages = result.Pagination.Total;
             foreach (var refund in result.Data)
             {
@@ -92,12 +121,18 @@ public sealed partial class TicketsCloudClient(
         }
     }
 
-    public async Task<IReadOnlyList<ExternalTicket>> FetchOrderTicketsAsync(string orderId, CancellationToken ct)
+    public async Task<IReadOnlyList<ExternalTicket>> FetchOrderTicketsAsync(
+        string orderId,
+        CancellationToken ct
+    )
     {
         OrderResponse response;
         try
         {
-            response = await GetAsync<OrderResponse>($"resources/orders/{Uri.EscapeDataString(orderId)}", ct);
+            response = await GetAsync<OrderResponse>(
+                $"resources/orders/{Uri.EscapeDataString(orderId)}",
+                ct
+            );
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
@@ -129,7 +164,9 @@ public sealed partial class TicketsCloudClient(
                 {
                     await using var stream = await response.Content.ReadAsStreamAsync(ct);
                     return await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, ct)
-                        ?? throw new JsonException($"Empty JSON response from TicketsCloud for {relativeUrl}.");
+                        ?? throw new JsonException(
+                            $"Empty JSON response from TicketsCloud for {relativeUrl}."
+                        );
                 }
 
                 if (attempt >= MaxAttempts || !IsRetryableStatus(response.StatusCode))
@@ -152,7 +189,8 @@ public sealed partial class TicketsCloudClient(
                 LogRetry(logger, relativeUrl, attempt, delay.TotalSeconds, ex);
                 await Task.Delay(delay, ct);
             }
-            catch (OperationCanceledException ex) when (attempt < MaxAttempts && !ct.IsCancellationRequested)
+            catch (OperationCanceledException ex)
+                when (attempt < MaxAttempts && !ct.IsCancellationRequested)
             {
                 var delay = ComputeRetryDelay(retryAfter: null, attempt);
                 LogRetry(logger, relativeUrl, attempt, delay.TotalSeconds, ex);
@@ -182,11 +220,12 @@ public sealed partial class TicketsCloudClient(
     }
 
     private static bool IsRetryableStatus(HttpStatusCode statusCode) =>
-        statusCode is HttpStatusCode.TooManyRequests
-            or HttpStatusCode.InternalServerError
-            or HttpStatusCode.BadGateway
-            or HttpStatusCode.ServiceUnavailable
-            or HttpStatusCode.GatewayTimeout;
+        statusCode
+            is HttpStatusCode.TooManyRequests
+                or HttpStatusCode.InternalServerError
+                or HttpStatusCode.BadGateway
+                or HttpStatusCode.ServiceUnavailable
+                or HttpStatusCode.GatewayTimeout;
 
     private TimeSpan ComputeRetryDelay(RetryConditionHeaderValue? retryAfter, int attempt)
     {

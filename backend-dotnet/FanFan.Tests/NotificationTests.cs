@@ -28,10 +28,16 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class NotificationTests(AccountDatabaseFixture database) : IClassFixture<AccountDatabaseFixture>
+public sealed class NotificationTests(AccountDatabaseFixture database)
+    : IClassFixture<AccountDatabaseFixture>
 {
     private static readonly string[] NotificationsSendPermissions = [Permissions.NotificationsSend];
-    private static readonly string[] ScheduleAndQuestPermissions = [Permissions.ScheduleManage, Permissions.ScheduleSetup, Permissions.QuestAward];
+    private static readonly string[] ScheduleAndQuestPermissions =
+    [
+        Permissions.ScheduleManage,
+        Permissions.ScheduleSetup,
+        Permissions.QuestAward,
+    ];
     private static readonly string[] VisitorRoles = ["visitor"];
     private static readonly string[] VolunteerAndOrganizerRoles = ["volunteer", "organizer"];
     private static readonly string[] OrganizerAndVolunteerRoles = ["organizer", "volunteer"];
@@ -43,7 +49,12 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
 
         public Func<long, Exception?>? Fault { get; set; }
 
-        public Task SendMessageAsync(long chatId, string text, object replyMarkup, CancellationToken ct)
+        public Task SendMessageAsync(
+            long chatId,
+            string text,
+            object replyMarkup,
+            CancellationToken ct
+        )
         {
             if (Fault?.Invoke(chatId) is { } ex)
             {
@@ -68,7 +79,13 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         public Task<bool> IsMessagesFromGroupAllowedAsync(long userId, CancellationToken ct) =>
             Task.FromResult(AllowMessages);
 
-        public Task<long> SendMessageAsync(long peerId, string message, int randomId, object keyboard, CancellationToken ct)
+        public Task<long> SendMessageAsync(
+            long peerId,
+            string message,
+            int randomId,
+            object keyboard,
+            CancellationToken ct
+        )
         {
             if (Fault?.Invoke(peerId) is { } ex)
             {
@@ -88,13 +105,12 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
 
     private sealed class FakeWebPushClient : IWebPushClient
     {
-        public ConcurrentQueue<(string Endpoint, string Urgency, string? Topic)> Sent { get; } = new();
+        public ConcurrentQueue<(string Endpoint, string Urgency, string? Topic)> Sent { get; } =
+            new();
 
         public Func<string, WebPushResult>? Handler { get; set; }
 
-        public void EnsureAvailable()
-        {
-        }
+        public void EnsureAvailable() { }
 
         public Task<WebPushResult> SendAsync(
             WebPushSubscriptionData subscription,
@@ -102,10 +118,12 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
             int ttlSeconds,
             string urgency,
             string? topic,
-            CancellationToken ct)
+            CancellationToken ct
+        )
         {
             Sent.Enqueue((subscription.Endpoint, urgency, topic));
-            var result = Handler?.Invoke(subscription.Endpoint) ?? new WebPushResult(StatusCodes.Status201Created, null);
+            var result = Handler?.Invoke(subscription.Endpoint)
+                ?? new WebPushResult(StatusCodes.Status201Created, null);
             return Task.FromResult(result);
         }
     }
@@ -114,26 +132,34 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         WebApplicationFactory<Program> root,
         FakeTelegramClient? telegram = null,
         FakeVkClient? vk = null,
-        FakeWebPushClient? push = null) =>
-        root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.PostConfigure<DatabaseOptions>(options =>
+        FakeWebPushClient? push = null
+    ) =>
+        root.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
             {
-                options.Host = database.Container.Hostname;
-                options.Port = database.Container.GetMappedPublicPort(5432);
-                options.User = "postgres";
-                options.Name = "postgres";
-                options.Password = "postgres";
-            });
-            services.RemoveAll<ITelegramBotClient>();
-            services.RemoveAll<IVkCommunityClient>();
-            services.RemoveAll<IWebPushClient>();
-            services.AddSingleton<ITelegramBotClient>(telegram ?? new FakeTelegramClient());
-            services.AddSingleton<IVkCommunityClient>(vk ?? new FakeVkClient());
-            services.AddSingleton<IWebPushClient>(push ?? new FakeWebPushClient());
-        }));
+                services.PostConfigure<DatabaseOptions>(options =>
+                {
+                    options.Host = database.Container.Hostname;
+                    options.Port = database.Container.GetMappedPublicPort(5432);
+                    options.User = "postgres";
+                    options.Name = "postgres";
+                    options.Password = "postgres";
+                });
+                services.RemoveAll<ITelegramBotClient>();
+                services.RemoveAll<IVkCommunityClient>();
+                services.RemoveAll<IWebPushClient>();
+                services.AddSingleton<ITelegramBotClient>(telegram ?? new FakeTelegramClient());
+                services.AddSingleton<IVkCommunityClient>(vk ?? new FakeVkClient());
+                services.AddSingleton<IWebPushClient>(push ?? new FakeWebPushClient());
+            })
+        );
 
-    private static async Task<(HttpClient Client, Guid UserId, int Number, string Username)> SignInAsync(
+    private static async Task<(
+        HttpClient Client,
+        Guid UserId,
+        int Number,
+        string Username
+    )> SignInAsync(
         WebApplicationFactory<Program> app,
         string role = "visitor",
         bool receiveAnnouncements = false,
@@ -141,7 +167,8 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         long? vkId = null,
         bool? receiveTelegram = null,
         bool? receiveVk = null,
-        params string[] permissions)
+        params string[] permissions
+    )
     {
         var client = app.CreateClient();
         var token = Guid.NewGuid().ToString("N");
@@ -163,37 +190,47 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
 
         if (telegramId is { } tg)
         {
-            user.SocialIdentities.Add(new SocialIdentityEntity
-            {
-                Provider = "telegram",
-                Subject = tg.ToString(CultureInfo.InvariantCulture),
-                ProviderUserId = tg,
-            });
+            user.SocialIdentities.Add(
+                new SocialIdentityEntity
+                {
+                    Provider = "telegram",
+                    Subject = tg.ToString(CultureInfo.InvariantCulture),
+                    ProviderUserId = tg,
+                }
+            );
         }
 
         if (vkId is { } vkUser)
         {
-            user.SocialIdentities.Add(new SocialIdentityEntity
-            {
-                Provider = "vk",
-                Subject = vkUser.ToString(CultureInfo.InvariantCulture),
-                ProviderUserId = vkUser,
-            });
+            user.SocialIdentities.Add(
+                new SocialIdentityEntity
+                {
+                    Provider = "vk",
+                    Subject = vkUser.ToString(CultureInfo.InvariantCulture),
+                    ProviderUserId = vkUser,
+                }
+            );
         }
 
         db.Users.Add(user);
-        db.AuthSessions.Add(new AuthSessionEntity
-        {
-            UserId = user.Id,
-            TokenHash = SessionService.HashToken(token),
-            ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
-        });
+        db.AuthSessions.Add(
+            new AuthSessionEntity
+            {
+                UserId = user.Id,
+                TokenHash = SessionService.HashToken(token),
+                ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
+            }
+        );
         await db.SaveChangesAsync();
         client.DefaultRequestHeaders.Add("Cookie", $"session_id={token}");
         return (client, user.Id, user.Number, username);
     }
 
-    private static async Task ExpectErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    private static async Task ExpectErrorAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code
+    )
     {
         using (response)
         {
@@ -228,38 +265,51 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         var (bob, bobId, _, _) = await SignInAsync(app);
         using var anonymous = app.CreateClient();
 
-        await ExpectErrorAsync(await anonymous.GetAsync("/notifications"), HttpStatusCode.Unauthorized, ErrorCodes.UserNotAuthenticated);
+        await ExpectErrorAsync(
+            await anonymous.GetAsync("/notifications"),
+            HttpStatusCode.Unauthorized,
+            ErrorCodes.UserNotAuthenticated
+        );
 
         var baseTime = DateTimeOffset.UtcNow.AddMinutes(-10);
-        var aliceIds = new[] { Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7() };
+        var aliceIds = new[]
+        {
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+        };
         var bobNotifId = Guid.CreateVersion7();
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
             for (var i = 0; i < aliceIds.Length; i++)
             {
-                db.Notifications.Add(new NotificationEntity
-                {
-                    Id = aliceIds[i],
-                    UserId = aliceId,
-                    Title = $"T{i}",
-                    Body = $"B{i}",
-                    Type = NotificationType.Default,
-                    CreatedAt = baseTime.AddSeconds(i),
-                    UpdatedAt = baseTime.AddSeconds(i),
-                });
+                db.Notifications.Add(
+                    new NotificationEntity
+                    {
+                        Id = aliceIds[i],
+                        UserId = aliceId,
+                        Title = $"T{i}",
+                        Body = $"B{i}",
+                        Type = NotificationType.Default,
+                        CreatedAt = baseTime.AddSeconds(i),
+                        UpdatedAt = baseTime.AddSeconds(i),
+                    }
+                );
             }
 
-            db.Notifications.Add(new NotificationEntity
-            {
-                Id = bobNotifId,
-                UserId = bobId,
-                Title = "Bob",
-                Body = "Secret",
-                Type = NotificationType.Message,
-                CreatedAt = baseTime,
-                UpdatedAt = baseTime,
-            });
+            db.Notifications.Add(
+                new NotificationEntity
+                {
+                    Id = bobNotifId,
+                    UserId = bobId,
+                    Title = "Bob",
+                    Body = "Secret",
+                    Type = NotificationType.Message,
+                    CreatedAt = baseTime,
+                    UpdatedAt = baseTime,
+                }
+            );
             await db.SaveChangesAsync();
         }
 
@@ -271,15 +321,17 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         var cursor = page1.GetProperty("next_cursor").GetString();
         Assert.NotNull(cursor);
 
-        var page2 = await alice.GetFromJsonAsync<JsonElement>($"/notifications?limit=2&cursor={Uri.EscapeDataString(cursor!)}");
+        var page2 = await alice.GetFromJsonAsync<JsonElement>(
+            $"/notifications?limit=2&cursor={Uri.EscapeDataString(cursor!)}"
+        );
         Assert.Equal(1, page2.GetProperty("notifications").GetArrayLength());
         Assert.Equal(JsonValueKind.Null, page2.GetProperty("next_cursor").ValueKind);
 
         // Attempt to mark own notification AND Bob's notification read.
-        var markResponse = await alice.PostAsJsonAsync("/notifications/mark-read", new
-        {
-            notification_ids = new[] { aliceIds[0], bobNotifId },
-        });
+        var markResponse = await alice.PostAsJsonAsync(
+            "/notifications/mark-read",
+            new { notification_ids = new[] { aliceIds[0], bobNotifId } }
+        );
         Assert.Equal(HttpStatusCode.NoContent, markResponse.StatusCode);
 
         var aliceCount = await alice.GetFromJsonAsync<JsonElement>("/notifications/unread-count");
@@ -300,82 +352,115 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         var telegram = new FakeTelegramClient();
         await using var app = CreateApp(root, telegram: telegram);
 
-        var (staff, _, _, _) = await SignInAsync(app, role: "organizer", permissions: NotificationsSendPermissions);
-        var (volunteer, volunteerId, _, _) = await SignInAsync(app, role: "volunteer", telegramId: 770001);
-        var (visitor, visitorId, _, _) = await SignInAsync(app, role: "visitor", telegramId: 770002);
+        var (staff, _, _, _) = await SignInAsync(
+            app,
+            role: "organizer",
+            permissions: NotificationsSendPermissions
+        );
+        var (volunteer, volunteerId, _, _) = await SignInAsync(
+            app,
+            role: "volunteer",
+            telegramId: 770001
+        );
+        var (visitor, visitorId, _, _) = await SignInAsync(
+            app,
+            role: "visitor",
+            telegramId: 770002
+        );
 
         await ExpectErrorAsync(
-            await visitor.PostAsJsonAsync("/notifications/broadcasts", new
-            {
-                mailing_id = Guid.CreateVersion7(),
-                body = "Forbidden",
-                roles = VisitorRoles,
-            }),
+            await visitor.PostAsJsonAsync(
+                "/notifications/broadcasts",
+                new
+                {
+                    mailing_id = Guid.CreateVersion7(),
+                    body = "Forbidden",
+                    roles = VisitorRoles,
+                }
+            ),
             HttpStatusCode.Forbidden,
-            ErrorCodes.AccessDenied);
+            ErrorCodes.AccessDenied
+        );
 
         await ExpectErrorAsync(
-            await staff.PostAsJsonAsync("/notifications/broadcasts", new
-            {
-                mailing_id = Guid.NewGuid(),
-                body = "Not v7",
-                roles = VisitorRoles,
-            }),
+            await staff.PostAsJsonAsync(
+                "/notifications/broadcasts",
+                new
+                {
+                    mailing_id = Guid.NewGuid(),
+                    body = "Not v7",
+                    roles = VisitorRoles,
+                }
+            ),
             HttpStatusCode.UnprocessableEntity,
-            ErrorCodes.ValidationError);
+            ErrorCodes.ValidationError
+        );
 
         var mailingId = Guid.CreateVersion7();
-        var send1 = await staff.PostAsJsonAsync("/notifications/broadcasts", new
-        {
-            mailing_id = mailingId,
-            body = "<b>Привет волонтёрам</b>",
-            roles = VolunteerAndOrganizerRoles,
-        });
+        var send1 = await staff.PostAsJsonAsync(
+            "/notifications/broadcasts",
+            new
+            {
+                mailing_id = mailingId,
+                body = "<b>Привет волонтёрам</b>",
+                roles = VolunteerAndOrganizerRoles,
+            }
+        );
         Assert.Equal(HttpStatusCode.OK, send1.StatusCode);
 
         // Idempotent replay with reordered roles succeeds without duplicating.
-        var replay = await staff.PostAsJsonAsync("/notifications/broadcasts", new
-        {
-            mailing_id = mailingId,
-            body = "<b>Привет волонтёрам</b>",
-            roles = OrganizerAndVolunteerRoles,
-        });
+        var replay = await staff.PostAsJsonAsync(
+            "/notifications/broadcasts",
+            new
+            {
+                mailing_id = mailingId,
+                body = "<b>Привет волонтёрам</b>",
+                roles = OrganizerAndVolunteerRoles,
+            }
+        );
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
 
         // Same ID with changed body fails with 409.
         await ExpectErrorAsync(
-            await staff.PostAsJsonAsync("/notifications/broadcasts", new
-            {
-                mailing_id = mailingId,
-                body = "Different text",
-                roles = VolunteerRoles,
-            }),
+            await staff.PostAsJsonAsync(
+                "/notifications/broadcasts",
+                new
+                {
+                    mailing_id = mailingId,
+                    body = "Different text",
+                    roles = VolunteerRoles,
+                }
+            ),
             HttpStatusCode.Conflict,
-            ErrorCodes.MailingAlreadyExists);
+            ErrorCodes.MailingAlreadyExists
+        );
 
         await WaitUntilAsync(async () =>
         {
             await using var scope = app.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var mailing = await db.Mailings.AsNoTracking().SingleOrDefaultAsync(m => m.Id == mailingId);
-            return mailing?.Status == MailingStatus.Finished && telegram.Sent.Any(s => s.ChatId == 770001);
+            var mailing = await db
+                .Mailings.AsNoTracking()
+                .SingleOrDefaultAsync(m => m.Id == mailingId);
+            return mailing?.Status == MailingStatus.Finished
+                && telegram.Sent.Any(s => s.ChatId == 770001);
         });
 
         // Volunteer received it; visitor did NOT.
         var volunteerFeed = await volunteer.GetFromJsonAsync<JsonElement>("/notifications");
-        Assert.Contains(
-            volunteerFeed.GetProperty("notifications").EnumerateArray(),
-            n => n.GetProperty("mailing_id").GetGuid() == mailingId);
+        Assert.Contains(volunteerFeed.GetProperty("notifications").EnumerateArray(), n =>
+            n.GetProperty("mailing_id").GetGuid() == mailingId
+        );
         var visitorFeed = await visitor.GetFromJsonAsync<JsonElement>("/notifications");
-        Assert.DoesNotContain(
-            visitorFeed.GetProperty("notifications").EnumerateArray(),
-            n => n.GetProperty("mailing_id").GetGuid() == mailingId);
+        Assert.DoesNotContain(visitorFeed.GetProperty("notifications").EnumerateArray(), n =>
+            n.GetProperty("mailing_id").GetGuid() == mailingId
+        );
 
         // Broadcast appears in list_broadcasts.
         var list = await staff.GetFromJsonAsync<JsonElement>("/notifications/broadcasts?limit=10");
-        Assert.Contains(
-            list.GetProperty("mailings").EnumerateArray(),
-            m => m.GetProperty("id").GetGuid() == mailingId);
+        Assert.Contains(list.GetProperty("mailings").EnumerateArray(), m =>
+            m.GetProperty("id").GetGuid() == mailingId
+        );
 
         // Cancel removes stored notifications and rejects a second cancel.
         var cancel = await staff.PostAsync($"/notifications/broadcasts/{mailingId}/cancel", null);
@@ -383,11 +468,16 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         await ExpectErrorAsync(
             await staff.PostAsync($"/notifications/broadcasts/{mailingId}/cancel", null),
             HttpStatusCode.Conflict,
-            ErrorCodes.MailingCancelled);
+            ErrorCodes.MailingCancelled
+        );
         await ExpectErrorAsync(
-            await staff.PostAsync($"/notifications/broadcasts/{Guid.CreateVersion7()}/cancel", null),
+            await staff.PostAsync(
+                $"/notifications/broadcasts/{Guid.CreateVersion7()}/cancel",
+                null
+            ),
             HttpStatusCode.NotFound,
-            ErrorCodes.MailingNotFound);
+            ErrorCodes.MailingNotFound
+        );
 
         await WaitUntilAsync(async () =>
         {
@@ -409,7 +499,11 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
 
         var second = await client.PostAsync("/notifications/test", null);
         Assert.True(second.Headers.Contains("Retry-After"));
-        await ExpectErrorAsync(second, HttpStatusCode.TooManyRequests, ErrorCodes.TestNotificationTooFast);
+        await ExpectErrorAsync(
+            second,
+            HttpStatusCode.TooManyRequests,
+            ErrorCodes.TestNotificationTooFast
+        );
     }
 
     [Fact]
@@ -422,39 +516,58 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         var endpoint = $"https://push.example/device/{Guid.NewGuid():N}";
 
         await ExpectErrorAsync(
-            await alice.PostAsJsonAsync("/push-subscriptions", new
+            await alice.PostAsJsonAsync(
+                "/push-subscriptions",
+                new
+                {
+                    endpoint = "http://127.0.0.1:8080/internal",
+                    p256dh = "BExampleKey",
+                    auth = "AuthKey",
+                }
+            ),
+            HttpStatusCode.UnprocessableEntity,
+            ErrorCodes.ValidationError
+        );
+
+        var create = await alice.PostAsJsonAsync(
+            "/push-subscriptions",
+            new
             {
-                endpoint = "http://127.0.0.1:8080/internal",
+                endpoint,
                 p256dh = "BExampleKey",
                 auth = "AuthKey",
-            }),
-            HttpStatusCode.UnprocessableEntity,
-            ErrorCodes.ValidationError);
-
-        var create = await alice.PostAsJsonAsync("/push-subscriptions", new
-        {
-            endpoint,
-            p256dh = "BExampleKey",
-            auth = "AuthKey",
-        });
+            }
+        );
         Assert.Equal(HttpStatusCode.NoContent, create.StatusCode);
 
         await ExpectErrorAsync(
-            await alice.PostAsJsonAsync("/push-subscriptions", new { endpoint, p256dh = "BExampleKey", auth = "AuthKey" }),
+            await alice.PostAsJsonAsync(
+                "/push-subscriptions",
+                new
+                {
+                    endpoint,
+                    p256dh = "BExampleKey",
+                    auth = "AuthKey",
+                }
+            ),
             HttpStatusCode.Conflict,
-            ErrorCodes.PushSubscriptionAlreadyExists);
+            ErrorCodes.PushSubscriptionAlreadyExists
+        );
 
-        var aliceLookup = await (await alice.PostAsJsonAsync("/push-subscriptions/lookup", new { endpoint }))
-            .Content.ReadFromJsonAsync<JsonElement>();
-        var bobLookup = await (await bob.PostAsJsonAsync("/push-subscriptions/lookup", new { endpoint }))
-            .Content.ReadFromJsonAsync<JsonElement>();
+        var aliceLookup = await (
+            await alice.PostAsJsonAsync("/push-subscriptions/lookup", new { endpoint })
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        var bobLookup = await (
+            await bob.PostAsJsonAsync("/push-subscriptions/lookup", new { endpoint })
+        ).Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(aliceLookup.GetProperty("subscribed").GetBoolean());
         Assert.False(bobLookup.GetProperty("subscribed").GetBoolean());
 
         await ExpectErrorAsync(
             await bob.PostAsJsonAsync("/push-subscriptions/remove", new { endpoint }),
             HttpStatusCode.Forbidden,
-            ErrorCodes.AccessDenied);
+            ErrorCodes.AccessDenied
+        );
 
         var remove = await alice.PostAsJsonAsync("/push-subscriptions/remove", new { endpoint });
         Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
@@ -462,7 +575,8 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         await ExpectErrorAsync(
             await alice.PostAsJsonAsync("/push-subscriptions/remove", new { endpoint }),
             HttpStatusCode.NotFound,
-            ErrorCodes.PushSubscriptionNotFound);
+            ErrorCodes.PushSubscriptionNotFound
+        );
     }
 
     [Fact]
@@ -477,40 +591,64 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         await ExpectErrorAsync(
             await unlinked.PostAsync("/me/connections/vk/notifications", null),
             HttpStatusCode.NotFound,
-            ErrorCodes.SocialAccountNotLinked);
+            ErrorCodes.SocialAccountNotLinked
+        );
         await ExpectErrorAsync(
             await unlinked.PostAsync("/me/connections/telegram/notifications", null),
             HttpStatusCode.NotFound,
-            ErrorCodes.SocialAccountNotLinked);
+            ErrorCodes.SocialAccountNotLinked
+        );
 
-        var (vkDeniedUser, vkDeniedId, _, _) = await SignInAsync(app, vkId: 880001, receiveVk: false);
+        var (vkDeniedUser, vkDeniedId, _, _) = await SignInAsync(
+            app,
+            vkId: 880001,
+            receiveVk: false
+        );
         vk.AllowMessages = false;
         await ExpectErrorAsync(
             await vkDeniedUser.PostAsync("/me/connections/vk/notifications", null),
             HttpStatusCode.Conflict,
-            ErrorCodes.VkMessagesNotAllowed);
+            ErrorCodes.VkMessagesNotAllowed
+        );
         await ExpectErrorAsync(
             await vkDeniedUser.PostAsync("/me/connections/vk/notifications", null),
             HttpStatusCode.TooManyRequests,
-            ErrorCodes.NotificationsCheckTooFast);
+            ErrorCodes.NotificationsCheckTooFast
+        );
 
         var (vkOkUser, vkOkId, _, _) = await SignInAsync(app, vkId: 880002, receiveVk: false);
         vk.AllowMessages = true;
-        Assert.Equal(HttpStatusCode.NoContent, (await vkOkUser.PostAsync("/me/connections/vk/notifications", null)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await vkOkUser.PostAsync("/me/connections/vk/notifications", null)).StatusCode
+        );
 
-        var (tgBlockedUser, tgBlockedId, _, _) = await SignInAsync(app, telegramId: 880003, receiveTelegram: false);
+        var (tgBlockedUser, tgBlockedId, _, _) = await SignInAsync(
+            app,
+            telegramId: 880003,
+            receiveTelegram: false
+        );
         telegram.Fault = id => id == 880003 ? new UserRevokedChannelException() : null;
         await ExpectErrorAsync(
             await tgBlockedUser.PostAsync("/me/connections/telegram/notifications", null),
             HttpStatusCode.Conflict,
-            ErrorCodes.TelegramBotBlocked);
+            ErrorCodes.TelegramBotBlocked
+        );
         await ExpectErrorAsync(
             await tgBlockedUser.PostAsync("/me/connections/telegram/notifications", null),
             HttpStatusCode.TooManyRequests,
-            ErrorCodes.NotificationsCheckTooFast);
+            ErrorCodes.NotificationsCheckTooFast
+        );
 
-        var (tgOkUser, tgOkId, _, _) = await SignInAsync(app, telegramId: 880004, receiveTelegram: false);
-        Assert.Equal(HttpStatusCode.NoContent, (await tgOkUser.PostAsync("/me/connections/telegram/notifications", null)).StatusCode);
+        var (tgOkUser, tgOkId, _, _) = await SignInAsync(
+            app,
+            telegramId: 880004,
+            receiveTelegram: false
+        );
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await tgOkUser.PostAsync("/me/connections/telegram/notifications", null)).StatusCode
+        );
 
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -547,36 +685,76 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
             return tgAttempts == 1 ? new NotificationRetryAfterException(1) : null;
         };
         vk.Fault = id => id == 990002 ? new UserRevokedChannelException() : null;
-        push.Handler = ep => ep == endpoint
-            ? new WebPushResult(StatusCodes.Status410Gone, null)
-            : new WebPushResult(StatusCodes.Status201Created, null);
+        push.Handler = ep =>
+            ep == endpoint
+                ? new WebPushResult(StatusCodes.Status410Gone, null)
+                : new WebPushResult(StatusCodes.Status201Created, null);
 
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var sub = new PushSubscriptionEntity { UserId = userId, Endpoint = endpoint, P256dh = "k", Auth = "a" };
-            db.PushSubscriptions.Add(sub);
-            db.Notifications.Add(new NotificationEntity
+            var sub = new PushSubscriptionEntity
             {
-                Id = notificationId,
                 UserId = userId,
-                Title = "Stage",
-                Body = "Go!",
-                Type = NotificationType.Broadcast,
-                CreatedAt = now,
-                UpdatedAt = now,
-            });
+                Endpoint = endpoint,
+                P256dh = "k",
+                Auth = "a",
+            };
+            db.PushSubscriptions.Add(sub);
+            db.Notifications.Add(
+                new NotificationEntity
+                {
+                    Id = notificationId,
+                    UserId = userId,
+                    Title = "Stage",
+                    Body = "Go!",
+                    Type = NotificationType.Broadcast,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                }
+            );
             db.NotificationDeliveries.AddRange(
-                new NotificationDeliveryEntity { BatchId = batchId, NotificationId = notificationId, Channel = DeliveryChannel.Telegram, DestinationId = userId, DueAt = now },
-                new NotificationDeliveryEntity { BatchId = batchId, NotificationId = notificationId, Channel = DeliveryChannel.Vk, DestinationId = userId, DueAt = now },
-                new NotificationDeliveryEntity { BatchId = batchId, NotificationId = notificationId, Channel = DeliveryChannel.Push, DestinationId = sub.Id, DueAt = now });
+                new NotificationDeliveryEntity
+                {
+                    BatchId = batchId,
+                    NotificationId = notificationId,
+                    Channel = DeliveryChannel.Telegram,
+                    DestinationId = userId,
+                    DueAt = now,
+                },
+                new NotificationDeliveryEntity
+                {
+                    BatchId = batchId,
+                    NotificationId = notificationId,
+                    Channel = DeliveryChannel.Vk,
+                    DestinationId = userId,
+                    DueAt = now,
+                },
+                new NotificationDeliveryEntity
+                {
+                    BatchId = batchId,
+                    NotificationId = notificationId,
+                    Channel = DeliveryChannel.Push,
+                    DestinationId = sub.Id,
+                    DueAt = now,
+                }
+            );
             await db.SaveChangesAsync();
         }
 
         var worker = app.Services.GetRequiredService<DeliveryWorker>();
-        await worker.DeliverBatchAsync(new DeliverBatchCommand(batchId, DeliveryChannel.Telegram), CancellationToken.None);
-        await worker.DeliverBatchAsync(new DeliverBatchCommand(batchId, DeliveryChannel.Vk), CancellationToken.None);
-        await worker.DeliverBatchAsync(new DeliverBatchCommand(batchId, DeliveryChannel.Push), CancellationToken.None);
+        await worker.DeliverBatchAsync(
+            new DeliverBatchCommand(batchId, DeliveryChannel.Telegram),
+            CancellationToken.None
+        );
+        await worker.DeliverBatchAsync(
+            new DeliverBatchCommand(batchId, DeliveryChannel.Vk),
+            CancellationToken.None
+        );
+        await worker.DeliverBatchAsync(
+            new DeliverBatchCommand(batchId, DeliveryChannel.Push),
+            CancellationToken.None
+        );
 
         await using (var scope = app.Services.CreateAsyncScope())
         {
@@ -585,7 +763,9 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
             Assert.False(user.ReceiveVkNotifications);
             Assert.False(await db.PushSubscriptions.AnyAsync(s => s.Endpoint == endpoint));
 
-            var tgRow = await db.NotificationDeliveries.SingleAsync(d => d.BatchId == batchId && d.Channel == DeliveryChannel.Telegram);
+            var tgRow = await db.NotificationDeliveries.SingleAsync(d =>
+                d.BatchId == batchId && d.Channel == DeliveryChannel.Telegram
+            );
             Assert.Equal(DeliveryStatus.Retry, tgRow.Status);
             Assert.Equal(1, tgRow.Attempts);
 
@@ -596,15 +776,23 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
 
         var due = await worker.FindDueBatchesAsync(CancellationToken.None);
         Assert.Contains(due, d => d.BatchId == batchId && d.Channel == DeliveryChannel.Telegram);
-        await worker.DeliverBatchAsync(new DeliverBatchCommand(batchId, DeliveryChannel.Telegram), CancellationToken.None);
+        await worker.DeliverBatchAsync(
+            new DeliverBatchCommand(batchId, DeliveryChannel.Telegram),
+            CancellationToken.None
+        );
 
         // Duplicate delivery run must be a no-op.
-        await worker.DeliverBatchAsync(new DeliverBatchCommand(batchId, DeliveryChannel.Telegram), CancellationToken.None);
+        await worker.DeliverBatchAsync(
+            new DeliverBatchCommand(batchId, DeliveryChannel.Telegram),
+            CancellationToken.None
+        );
 
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var tgRow = await db.NotificationDeliveries.AsNoTracking().SingleAsync(d => d.BatchId == batchId && d.Channel == DeliveryChannel.Telegram);
+            var tgRow = await db
+                .NotificationDeliveries.AsNoTracking()
+                .SingleAsync(d => d.BatchId == batchId && d.Channel == DeliveryChannel.Telegram);
             Assert.Equal(DeliveryStatus.Accepted, tgRow.Status);
             Assert.Equal(2, tgRow.Attempts);
         }
@@ -618,80 +806,142 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         await using var root = new WebApplicationFactory<Program>();
         await using var app = CreateApp(root);
 
-        var (editor, editorId, _, _) = await SignInAsync(app, role: "organizer", permissions: ScheduleAndQuestPermissions);
-        var (subscriber, subscriberId, subscriberNumber, _) = await SignInAsync(app, role: "visitor", receiveAnnouncements: true);
+        var (editor, editorId, _, _) = await SignInAsync(
+            app,
+            role: "organizer",
+            permissions: ScheduleAndQuestPermissions
+        );
+        var (subscriber, subscriberId, subscriberNumber, _) = await SignInAsync(
+            app,
+            role: "visitor",
+            receiveAnnouncements: true
+        );
 
         Guid act1Id;
         Guid act2Id;
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            await db.AppSettings.Where(s => s.Id == AppSettingsEntity.SingletonId)
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(x => x.QuestEnabled, true)
-                    .SetProperty(x => x.AnnouncementCooldownSeconds, 0));
-            var act1 = new ScheduleEntryEntity { Type = ScheduleEntryType.Event, SortOrder = 1001, Number = 901, Title = "Акт 1", DurationSeconds = 180 };
-            var act2 = new ScheduleEntryEntity { Type = ScheduleEntryType.Event, SortOrder = 1002, Number = 902, Title = "Акт 2", DurationSeconds = 180 };
+            await db
+                .AppSettings.Where(s => s.Id == AppSettingsEntity.SingletonId)
+                .ExecuteUpdateAsync(s =>
+                    s.SetProperty(x => x.QuestEnabled, true)
+                        .SetProperty(x => x.AnnouncementCooldownSeconds, 0)
+                );
+            var act1 = new ScheduleEntryEntity
+            {
+                Type = ScheduleEntryType.Event,
+                SortOrder = 1001,
+                Number = 901,
+                Title = "Акт 1",
+                DurationSeconds = 180,
+            };
+            var act2 = new ScheduleEntryEntity
+            {
+                Type = ScheduleEntryType.Event,
+                SortOrder = 1002,
+                Number = 902,
+                Title = "Акт 2",
+                DurationSeconds = 180,
+            };
             db.ScheduleEntries.AddRange(act1, act2);
-            db.ScheduleSubscriptions.Add(new ScheduleSubscriptionEntity { UserId = subscriberId, EventId = act2.Id, LeadMinutes = 10 });
+            db.ScheduleSubscriptions.Add(
+                new ScheduleSubscriptionEntity
+                {
+                    UserId = subscriberId,
+                    EventId = act2.Id,
+                    LeadMinutes = 10,
+                }
+            );
             await db.SaveChangesAsync();
             act1Id = act1.Id;
             act2Id = act2.Id;
         }
 
-        var setCurrent = await editor.PutAsJsonAsync("/schedule/current", new { event_id = act1Id });
+        var setCurrent = await editor.PutAsJsonAsync(
+            "/schedule/current",
+            new { event_id = act1Id }
+        );
         Assert.Equal(HttpStatusCode.NoContent, setCurrent.StatusCode);
 
         await WaitUntilAsync(async () =>
         {
             await using var scope = app.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            return await db.Notifications.AnyAsync(n => n.UserId == subscriberId && n.Type == NotificationType.ScheduleSubscription && n.EventId == act2Id)
-                && await db.Notifications.AnyAsync(n => n.UserId == subscriberId && n.Type == NotificationType.ScheduleChange)
-                && await db.Notifications.AnyAsync(n => n.UserId == editorId && n.Type == NotificationType.ScheduleChange);
+            return await db.Notifications.AnyAsync(n =>
+                    n.UserId == subscriberId
+                    && n.Type == NotificationType.ScheduleSubscription
+                    && n.EventId == act2Id
+                )
+                && await db.Notifications.AnyAsync(n =>
+                    n.UserId == subscriberId && n.Type == NotificationType.ScheduleChange
+                )
+                && await db.Notifications.AnyAsync(n =>
+                    n.UserId == editorId && n.Type == NotificationType.ScheduleChange
+                );
         });
 
         Guid changeId;
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            changeId = await db.ScheduleChanges.Where(c => c.ChangedEventId == act1Id).Select(c => c.Id).SingleAsync();
+            changeId = await db
+                .ScheduleChanges.Where(c => c.ChangedEventId == act1Id)
+                .Select(c => c.Id)
+                .SingleAsync();
         }
 
-        Assert.Equal(HttpStatusCode.NoContent, (await editor.DeleteAsync($"/schedule/changes/{changeId}")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await editor.DeleteAsync($"/schedule/changes/{changeId}")).StatusCode
+        );
 
         await WaitUntilAsync(async () =>
         {
             await using var scope = app.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            return !await db.Notifications.AnyAsync(n => n.UserId == subscriberId && n.Type == NotificationType.ScheduleSubscription && n.EventId == act2Id);
+            return !await db.Notifications.AnyAsync(n =>
+                n.UserId == subscriberId
+                && n.Type == NotificationType.ScheduleSubscription
+                && n.EventId == act2Id
+            );
         });
 
         // Quest award and cancel both notify the player.
         var awardId = Guid.CreateVersion7();
-        var awardResp = await editor.PostAsJsonAsync("/quest/awards", new
-        {
-            award_id = awardId,
-            user_number = subscriberNumber,
-            amount = 5,
-            message = "За отличный вопрос",
-        });
+        var awardResp = await editor.PostAsJsonAsync(
+            "/quest/awards",
+            new
+            {
+                award_id = awardId,
+                user_number = subscriberNumber,
+                amount = 5,
+                message = "За отличный вопрос",
+            }
+        );
         Assert.Equal(HttpStatusCode.Created, awardResp.StatusCode);
 
         await WaitUntilAsync(async () =>
         {
             await using var scope = app.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            return await db.Notifications.AnyAsync(n => n.UserId == subscriberId && n.Title == "+5 баллов в квесте");
+            return await db.Notifications.AnyAsync(n =>
+                n.UserId == subscriberId && n.Title == "+5 баллов в квесте"
+            );
         });
 
-        Assert.Equal(HttpStatusCode.NoContent, (await editor.PostAsync($"/quest/awards/{awardId}/cancel", null)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await editor.PostAsync($"/quest/awards/{awardId}/cancel", null)).StatusCode
+        );
 
         await WaitUntilAsync(async () =>
         {
             await using var scope = app.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            return await db.Notifications.AnyAsync(n => n.UserId == subscriberId && n.Title == "Начисление отменено");
+            return await db.Notifications.AnyAsync(n =>
+                n.UserId == subscriberId && n.Title == "Начисление отменено"
+            );
         });
     }
 
@@ -706,16 +956,36 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
 
         using var aliceCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         using var bobCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-        using var aliceResp = await alice.GetAsync("/events", HttpCompletionOption.ResponseHeadersRead, aliceCts.Token);
-        using var bobResp = await bob.GetAsync("/events", HttpCompletionOption.ResponseHeadersRead, bobCts.Token);
-        using var aliceReader = new StreamReader(await aliceResp.Content.ReadAsStreamAsync(aliceCts.Token));
-        using var bobReader = new StreamReader(await bobResp.Content.ReadAsStreamAsync(bobCts.Token));
+        using var aliceResp = await alice.GetAsync(
+            "/events",
+            HttpCompletionOption.ResponseHeadersRead,
+            aliceCts.Token
+        );
+        using var bobResp = await bob.GetAsync(
+            "/events",
+            HttpCompletionOption.ResponseHeadersRead,
+            bobCts.Token
+        );
+        using var aliceReader = new StreamReader(
+            await aliceResp.Content.ReadAsStreamAsync(aliceCts.Token)
+        );
+        using var bobReader = new StreamReader(
+            await bobResp.Content.ReadAsStreamAsync(bobCts.Token)
+        );
 
         // Wait for connection_established handshake on both streams.
-        Assert.Contains("connection_established", await aliceReader.ReadLineAsync(aliceCts.Token), StringComparison.Ordinal);
+        Assert.Contains(
+            "connection_established",
+            await aliceReader.ReadLineAsync(aliceCts.Token),
+            StringComparison.Ordinal
+        );
         _ = await aliceReader.ReadLineAsync(aliceCts.Token);
         _ = await aliceReader.ReadLineAsync(aliceCts.Token);
-        Assert.Contains("connection_established", await bobReader.ReadLineAsync(bobCts.Token), StringComparison.Ordinal);
+        Assert.Contains(
+            "connection_established",
+            await bobReader.ReadLineAsync(bobCts.Token),
+            StringComparison.Ordinal
+        );
 
         await using (var scope = app.Services.CreateAsyncScope())
         {
@@ -728,7 +998,8 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
                     "Только для Алисы",
                     NotificationType.Message,
                     "/notifications",
-                    null),
+                    null
+                ),
             ]);
         }
 
@@ -777,9 +1048,29 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var act1 = new ScheduleEntryEntity { Type = ScheduleEntryType.Event, SortOrder = 2001, Number = 951, Title = "Акт 1", DurationSeconds = 180, IsCurrent = true };
-            var act2 = new ScheduleEntryEntity { Type = ScheduleEntryType.Event, SortOrder = 2002, Number = 952, Title = "Акт 2", DurationSeconds = 180 };
-            var sub = new ScheduleSubscriptionEntity { UserId = userId, EventId = act2.Id, LeadMinutes = 10 };
+            var act1 = new ScheduleEntryEntity
+            {
+                Type = ScheduleEntryType.Event,
+                SortOrder = 2001,
+                Number = 951,
+                Title = "Акт 1",
+                DurationSeconds = 180,
+                IsCurrent = true,
+            };
+            var act2 = new ScheduleEntryEntity
+            {
+                Type = ScheduleEntryType.Event,
+                SortOrder = 2002,
+                Number = 952,
+                Title = "Акт 2",
+                DurationSeconds = 180,
+            };
+            var sub = new ScheduleSubscriptionEntity
+            {
+                UserId = userId,
+                EventId = act2.Id,
+                LeadMinutes = 10,
+            };
             var change = new ScheduleChangeEntity
             {
                 Type = ScheduleChangeType.SetAsCurrent,
@@ -790,14 +1081,16 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
             };
             db.ScheduleEntries.AddRange(act1, act2);
             db.ScheduleSubscriptions.Add(sub);
-            db.Mailings.Add(new MailingEntity
-            {
-                Id = change.MailingId,
-                Status = MailingStatus.Cancelled,
-                ByUserId = userId,
-                CreatedAt = DateTimeOffset.UtcNow,
-                UpdatedAt = DateTimeOffset.UtcNow,
-            });
+            db.Mailings.Add(
+                new MailingEntity
+                {
+                    Id = change.MailingId,
+                    Status = MailingStatus.Cancelled,
+                    ByUserId = userId,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow,
+                }
+            );
             db.ScheduleChanges.Add(change);
             await db.SaveChangesAsync();
             subscriptionId = sub.Id;
@@ -813,7 +1106,9 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var refreshed = await db.ScheduleSubscriptions.AsNoTracking().SingleAsync(s => s.Id == subscriptionId);
+            var refreshed = await db
+                .ScheduleSubscriptions.AsNoTracking()
+                .SingleAsync(s => s.Id == subscriptionId);
             Assert.Null(refreshed.RemindedByChangeId);
         }
     }
@@ -842,9 +1137,35 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
                 CreatedAt = now,
             };
             db.Mailings.AddRange(
-                new MailingEntity { Id = pendingBroadcastId, Status = MailingStatus.Pending, ByUserId = userId, Body = "Hi", RolesJson = "[\"visitor\"]", CreatedAt = now, UpdatedAt = now },
-                new MailingEntity { Id = cancelledBroadcastId, Status = MailingStatus.Cancelled, ByUserId = userId, Body = "Bye", RolesJson = "[\"visitor\"]", CreatedAt = now, UpdatedAt = now },
-                new MailingEntity { Id = scheduleMailingId, Status = MailingStatus.Pending, ByUserId = userId, CreatedAt = now, UpdatedAt = now });
+                new MailingEntity
+                {
+                    Id = pendingBroadcastId,
+                    Status = MailingStatus.Pending,
+                    ByUserId = userId,
+                    Body = "Hi",
+                    RolesJson = "[\"visitor\"]",
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                },
+                new MailingEntity
+                {
+                    Id = cancelledBroadcastId,
+                    Status = MailingStatus.Cancelled,
+                    ByUserId = userId,
+                    Body = "Bye",
+                    RolesJson = "[\"visitor\"]",
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                },
+                new MailingEntity
+                {
+                    Id = scheduleMailingId,
+                    Status = MailingStatus.Pending,
+                    ByUserId = userId,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                }
+            );
             db.ScheduleChanges.Add(change);
             await db.SaveChangesAsync();
             scheduleChangeId = change.Id;
@@ -853,22 +1174,34 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         await BackgroundJobs.MarkAbandonedMessageAsync(
             new ProcessBroadcastCommand(pendingBroadcastId, "Hi", [UserRole.Visitor]),
             app.Services,
-            NullLogger.Instance);
+            NullLogger.Instance
+        );
         await BackgroundJobs.MarkAbandonedMessageAsync(
             new ProcessBroadcastCommand(cancelledBroadcastId, "Bye", [UserRole.Visitor]),
             app.Services,
-            NullLogger.Instance);
+            NullLogger.Instance
+        );
         await BackgroundJobs.MarkAbandonedMessageAsync(
             new ScheduleUpdated(ChangeId: scheduleChangeId),
             app.Services,
-            NullLogger.Instance);
+            NullLogger.Instance
+        );
 
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            Assert.Equal(MailingStatus.Failed, (await db.Mailings.FindAsync(pendingBroadcastId))!.Status);
-            Assert.Equal(MailingStatus.Cancelled, (await db.Mailings.FindAsync(cancelledBroadcastId))!.Status);
-            Assert.Equal(MailingStatus.Failed, (await db.Mailings.FindAsync(scheduleMailingId))!.Status);
+            Assert.Equal(
+                MailingStatus.Failed,
+                (await db.Mailings.FindAsync(pendingBroadcastId))!.Status
+            );
+            Assert.Equal(
+                MailingStatus.Cancelled,
+                (await db.Mailings.FindAsync(cancelledBroadcastId))!.Status
+            );
+            Assert.Equal(
+                MailingStatus.Failed,
+                (await db.Mailings.FindAsync(scheduleMailingId))!.Status
+            );
         }
     }
 
@@ -878,29 +1211,29 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
         await using var root = new WebApplicationFactory<Program>();
         await using var app = CreateApp(root);
 
-        var dbOptions = Options.Create(new DatabaseOptions
-        {
-            Host = database.Container.Hostname,
-            Port = database.Container.GetMappedPublicPort(5432),
-            User = "postgres",
-            Name = "postgres",
-            Password = "postgres",
-        });
+        var dbOptions = Options.Create(
+            new DatabaseOptions
+            {
+                Host = database.Container.Hostname,
+                Port = database.Container.GetMappedPublicPort(5432),
+                User = "postgres",
+                Name = "postgres",
+                Password = "postgres",
+            }
+        );
         // Omit FanFanDbContext from this scope factory so batch reads fail deterministically.
         await using var brokenServices = new ServiceCollection().BuildServiceProvider();
         using var liveEvents = new LiveEvents(
             dbOptions,
             brokenServices.GetRequiredService<IServiceScopeFactory>(),
-            NullLogger<LiveEvents>.Instance);
+            NullLogger<LiveEvents>.Instance
+        );
 
         using var stopCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         await liveEvents.StartAsync(stopCts.Token);
         try
         {
-            var httpContext = new DefaultHttpContext
-            {
-                RequestAborted = stopCts.Token,
-            };
+            var httpContext = new DefaultHttpContext { RequestAborted = stopCts.Token };
             httpContext.Response.Body = new MemoryStream();
             var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
             var streamTask = liveEvents.StreamAsync(httpContext, lifetime);
@@ -914,7 +1247,10 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
                 await db.Database.ExecuteSqlAsync($"SELECT pg_notify('fanfan_live', {signal})");
             }
 
-            var completed = await Task.WhenAny(streamTask, Task.Delay(TimeSpan.FromSeconds(5), stopCts.Token));
+            var completed = await Task.WhenAny(
+                streamTask,
+                Task.Delay(TimeSpan.FromSeconds(5), stopCts.Token)
+            );
             Assert.Same(streamTask, completed);
             await streamTask;
         }

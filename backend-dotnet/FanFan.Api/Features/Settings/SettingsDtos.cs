@@ -8,11 +8,10 @@ public sealed record PublicNotificationsDto(
     bool TelegramEnabled,
     string? TelegramBotUsername,
     bool VkEnabled,
-    int? VkGroupId);
+    int? VkGroupId
+);
 
-public sealed record PublicDeploymentDto(
-    string Timezone,
-    PublicNotificationsDto Notifications);
+public sealed record PublicDeploymentDto(string Timezone, PublicNotificationsDto Notifications);
 
 public sealed record PublicConfigDto(
     DateTimeOffset FestivalStartsAt,
@@ -20,14 +19,16 @@ public sealed record PublicConfigDto(
     bool QuestEnabled,
     int QuestMaxAward,
     int ScheduleChangeoverSeconds,
-    PublicDeploymentDto Deployment);
+    PublicDeploymentDto Deployment
+);
 
 public sealed record AppSettingsDto(
     DateTimeOffset FestivalStartsAt,
     DateTimeOffset FestivalEndsAt,
     bool QuestEnabled,
     [property: Range(1, int.MaxValue)] int QuestMaxAward,
-    [property: Range(0, int.MaxValue)] int QuestCancelWindowMinutes);
+    [property: Range(0, int.MaxValue)] int QuestCancelWindowMinutes
+);
 
 public sealed class UpdateAppSettingsInput : IInputModel
 {

@@ -1,6 +1,8 @@
 using System.Buffers.Text;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using FanFan.Api.Configuration;
@@ -25,7 +27,8 @@ public interface IWebPushClient
         int ttlSeconds,
         string urgency,
         string? topic,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 }
 
 /// <summary>
@@ -35,13 +38,18 @@ public sealed partial class WebPushClient(
     HttpClient httpClient,
     IOptions<FanFanOptions> options,
     IHostEnvironment environment,
-    ILogger<WebPushClient> logger) : IWebPushClient
+    ILogger<WebPushClient> logger
+) : IWebPushClient
 {
     private const int DefaultRetryAfterSeconds = 5;
     private readonly Lock _keyLock = new();
     private VapidAuthentication? _vapid;
 
-    [LoggerMessage(1, LogLevel.Error, "VAPID keys are missing or invalid — cannot send push notifications")]
+    [LoggerMessage(
+        1,
+        LogLevel.Error,
+        "VAPID keys are missing or invalid — cannot send push notifications"
+    )]
     private static partial void LogVapidUnavailable(ILogger logger, Exception exception);
 
     public void EnsureAvailable() => _ = GetVapid();
@@ -52,7 +60,8 @@ public sealed partial class WebPushClient(
         int ttlSeconds,
         string urgency,
         string? topic,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var vapid = GetVapid();
         if (!IsSafeEndpointSyntax(subscription.Endpoint, out var endpointUri))
@@ -60,10 +69,7 @@ public sealed partial class WebPushClient(
             throw new UserNotReachableException("Invalid push subscription endpoint URL.");
         }
 
-        var pushSubscription = new PushSubscription
-        {
-            Endpoint = endpointUri.AbsoluteUri,
-        };
+        var pushSubscription = new PushSubscription { Endpoint = endpointUri.AbsoluteUri };
         pushSubscription.SetKey(PushEncryptionKeyName.P256DH, subscription.P256dh);
         pushSubscription.SetKey(PushEncryptionKeyName.Auth, subscription.Auth);
 
@@ -75,10 +81,7 @@ public sealed partial class WebPushClient(
         };
 
         // PushServiceClient does not own the injected HttpClient from IHttpClientFactory.
-        var client = new PushServiceClient(httpClient)
-        {
-            DefaultAuthentication = vapid,
-        };
+        var client = new PushServiceClient(httpClient) { DefaultAuthentication = vapid };
 
         try
         {
@@ -89,9 +92,11 @@ public sealed partial class WebPushClient(
         {
             return new WebPushResult((int)ex.StatusCode, ParseRetryAfter(ex));
         }
-        catch (HttpRequestException ex) when (ex.InnerException is UserNotReachableException unreachable)
+        catch (HttpRequestException ex)
+            when (ex.InnerException is UserNotReachableException unreachable)
         {
-            throw unreachable;
+            ExceptionDispatchInfo.Throw(unreachable);
+            throw; // Unreachable; keeps the compiler's return-path check happy.
         }
     }
 
@@ -100,11 +105,14 @@ public sealed partial class WebPushClient(
     /// </summary>
     public static async ValueTask<Stream> ConnectToPublicAddressAsync(
         SocketsHttpConnectionContext context,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var host = context.DnsEndPoint.Host;
-        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
-            || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+        )
         {
             throw new UserNotReachableException("Push subscription endpoint targets localhost.");
         }
@@ -137,13 +145,18 @@ public sealed partial class WebPushClient(
         throw new HttpRequestException("Failed to connect to push service.", lastError);
     }
 
-    internal static async Task<IPAddress[]> ResolveCheckedPublicAddressesAsync(string host, CancellationToken ct)
+    internal static async Task<IPAddress[]> ResolveCheckedPublicAddressesAsync(
+        string host,
+        CancellationToken ct
+    )
     {
         if (IPAddress.TryParse(host, out var literalIp))
         {
             if (IsNonPublicIp(literalIp))
             {
-                throw new UserNotReachableException("Push subscription endpoint targets a non-public address.");
+                throw new UserNotReachableException(
+                    "Push subscription endpoint targets a non-public address."
+                );
             }
 
             return [literalIp];
@@ -156,12 +169,17 @@ public sealed partial class WebPushClient(
         }
         catch (Exception ex) when (ex is SocketException or ArgumentException)
         {
-            throw new UserNotReachableException("Push subscription endpoint DNS lookup failed.", ex);
+            throw new UserNotReachableException(
+                "Push subscription endpoint DNS lookup failed.",
+                ex
+            );
         }
 
         if (addresses.Length == 0 || addresses.Any(IsNonPublicIp))
         {
-            throw new UserNotReachableException("Push subscription endpoint resolves to a non-public address.");
+            throw new UserNotReachableException(
+                "Push subscription endpoint resolves to a non-public address."
+            );
         }
 
         return addresses;
@@ -169,16 +187,20 @@ public sealed partial class WebPushClient(
 
     public static bool IsSafeEndpointSyntax(string endpoint, out Uri uri)
     {
-        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var parsed)
+        if (
+            !Uri.TryCreate(endpoint, UriKind.Absolute, out var parsed)
             || parsed.Scheme != Uri.UriSchemeHttps
-            || string.IsNullOrWhiteSpace(parsed.Host))
+            || string.IsNullOrWhiteSpace(parsed.Host)
+        )
         {
             uri = null!;
             return false;
         }
 
-        if (string.Equals(parsed.Host, "localhost", StringComparison.OrdinalIgnoreCase)
-            || parsed.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(parsed.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || parsed.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+        )
         {
             uri = null!;
             return false;
@@ -249,16 +271,28 @@ public sealed partial class WebPushClient(
                 var publicPath = ResolvePath(push.PublicKeyPath, baseDir);
                 var privatePem = File.ReadAllText(privatePath);
                 var publicPem = File.ReadAllText(publicPath);
-                var derivedPublicKey = VapidKeyReader.DeriveApplicationServerKeyFromPrivatePem(privatePem);
+                var derivedPublicKey = VapidKeyReader.DeriveApplicationServerKeyFromPrivatePem(
+                    privatePem
+                );
                 VapidKeyReader.VerifyPublicPem(publicPem, derivedPublicKey);
 
                 _vapid = BuildVapidAuthentication(privatePem, derivedPublicKey, push.Subscriber);
                 return _vapid;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException or InvalidOperationException)
+            catch (Exception ex)
+                when (ex
+                        is IOException
+                            or UnauthorizedAccessException
+                            or CryptographicException
+                            or ArgumentException
+                            or InvalidOperationException
+                )
             {
                 LogVapidUnavailable(logger, ex);
-                throw new NotificationChannelUnavailableException("VAPID keys are unavailable.", ex);
+                throw new NotificationChannelUnavailableException(
+                    "VAPID keys are unavailable.",
+                    ex
+                );
             }
         }
     }
@@ -266,7 +300,8 @@ public sealed partial class WebPushClient(
     public static VapidAuthentication BuildVapidAuthentication(
         string privateKeyPem,
         string publicKeyBase64Url,
-        string subscriber)
+        string subscriber
+    )
     {
         using var ecdsa = ECDsa.Create();
         ecdsa.ImportFromPem(privateKeyPem);
@@ -276,10 +311,11 @@ public sealed partial class WebPushClient(
             throw new CryptographicException("Invalid P-256 VAPID private key.");
         }
 
-        var subject = subscriber.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
+        var subject =
+            subscriber.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
             || subscriber.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-            ? subscriber
-            : $"mailto:{subscriber}";
+                ? subscriber
+                : $"mailto:{subscriber}";
 
         return new VapidAuthentication(publicKeyBase64Url, Base64Url.EncodeToString(privateScalar))
         {
@@ -287,18 +323,22 @@ public sealed partial class WebPushClient(
         };
     }
 
-    private static PushMessageUrgency ParseUrgency(string urgency) => urgency switch
-    {
-        "very-low" => PushMessageUrgency.VeryLow,
-        "low" => PushMessageUrgency.Low,
-        "high" => PushMessageUrgency.High,
-        _ => PushMessageUrgency.Normal,
-    };
+    private static PushMessageUrgency ParseUrgency(string urgency) =>
+        urgency switch
+        {
+            "very-low" => PushMessageUrgency.VeryLow,
+            "low" => PushMessageUrgency.Low,
+            "high" => PushMessageUrgency.High,
+            _ => PushMessageUrgency.Normal,
+        };
 
     private static int? ParseRetryAfter(PushServiceClientException ex)
     {
         var status = (int)ex.StatusCode;
-        if (status != StatusCodes.Status429TooManyRequests && status < StatusCodes.Status500InternalServerError)
+        if (
+            status != StatusCodes.Status429TooManyRequests
+            && status < StatusCodes.Status500InternalServerError
+        )
         {
             return null;
         }
@@ -311,7 +351,15 @@ public sealed partial class WebPushClient(
         if (ex.Headers?.TryGetValues("Retry-After", out var values) == true)
         {
             var raw = values.FirstOrDefault();
-            if (int.TryParse(raw, out var seconds) && seconds > 0)
+            if (
+                int.TryParse(
+                    raw,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out var seconds
+                )
+                && seconds > 0
+            )
             {
                 return seconds;
             }

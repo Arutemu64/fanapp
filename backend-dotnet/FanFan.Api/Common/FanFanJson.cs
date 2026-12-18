@@ -13,9 +13,13 @@ public interface IInputModel;
 
 public static class FanFanJson
 {
-    public static readonly JsonSerializerOptions DefaultOptions = CreateOptions(disallowUnmapped: false);
+    public static readonly JsonSerializerOptions DefaultOptions = CreateOptions(
+        disallowUnmapped: false
+    );
 
-    public static readonly JsonSerializerOptions StrictInputOptions = CreateOptions(disallowUnmapped: true);
+    public static readonly JsonSerializerOptions StrictInputOptions = CreateOptions(
+        disallowUnmapped: true
+    );
 
     public static void Configure(JsonSerializerOptions options, bool disallowUnmapped = false)
     {
@@ -29,7 +33,9 @@ public static class FanFanJson
         options.Converters.Clear();
         options.Converters.Add(new AwareDateTimeOffsetJsonConverter());
         options.Converters.Add(new OptionalJsonConverterFactory());
-        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false));
+        options.Converters.Add(
+            new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false)
+        );
     }
 
     private static JsonSerializerOptions CreateOptions(bool disallowUnmapped)
@@ -43,7 +49,8 @@ public static class FanFanJson
         JsonNamingPolicy.SnakeCaseLower.ConvertName(name);
 }
 
-public sealed class FieldParseJsonException(string errorType, string message) : JsonException(message)
+public sealed class FieldParseJsonException(string errorType, string message)
+    : JsonException(message)
 {
     public string ErrorType { get; } = errorType;
 }
@@ -53,14 +60,25 @@ public sealed class FieldParseJsonException(string errorType, string message) : 
 /// </summary>
 public sealed partial class AwareDateTimeOffsetJsonConverter : JsonConverter<DateTimeOffset>
 {
-    [GeneratedRegex(@"(?:[Zz]|[+\-]\d{2}:?\d{2})$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"(?:[Zz]|[+\-]\d{2}:?\d{2})$",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex ExplicitOffsetPattern();
 
-    public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override DateTimeOffset Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options
+    )
     {
         if (reader.TokenType != JsonTokenType.String)
         {
-            throw new FieldParseJsonException("datetime_type", "Expected an ISO-8601 timestamp string.");
+            throw new FieldParseJsonException(
+                "datetime_type",
+                "Expected an ISO-8601 timestamp string."
+            );
         }
 
         var raw = reader.GetString();
@@ -71,14 +89,20 @@ public sealed partial class AwareDateTimeOffsetJsonConverter : JsonConverter<Dat
 
         if (!ExplicitOffsetPattern().IsMatch(raw))
         {
-            throw new FieldParseJsonException("tz_aware", "Timestamp must include an explicit UTC offset.");
+            throw new FieldParseJsonException(
+                "tz_aware",
+                "Timestamp must include an explicit UTC offset."
+            );
         }
 
-        if (!DateTimeOffset.TryParse(
+        if (
+            !DateTimeOffset.TryParse(
                 raw,
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.RoundtripKind,
-                out var parsed))
+                out var parsed
+            )
+        )
         {
             throw new FieldParseJsonException("datetime_parsing", "Invalid ISO-8601 timestamp.");
         }
@@ -86,12 +110,17 @@ public sealed partial class AwareDateTimeOffsetJsonConverter : JsonConverter<Dat
         return parsed;
     }
 
-    public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        DateTimeOffset value,
+        JsonSerializerOptions options
+    )
     {
         var utc = value.ToUniversalTime();
-        var format = utc.Ticks % TimeSpan.TicksPerSecond == 0
-            ? "yyyy-MM-dd'T'HH:mm:ss'Z'"
-            : "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'";
+        var format =
+            utc.Ticks % TimeSpan.TicksPerSecond == 0
+                ? "yyyy-MM-dd'T'HH:mm:ss'Z'"
+                : "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'";
         writer.WriteStringValue(utc.ToString(format, CultureInfo.InvariantCulture));
     }
 }
@@ -119,9 +148,10 @@ public readonly struct PatchField<T> : IOptionalValue
 
     public bool HasValue { get; }
 
-    public T Value => HasValue
-        ? _value
-        : throw new InvalidOperationException("PatchField value was not provided.");
+    public T Value =>
+        HasValue
+            ? _value
+            : throw new InvalidOperationException("PatchField value was not provided.");
 
     public object? BoxedValue => HasValue ? _value : null;
 
@@ -133,7 +163,8 @@ public sealed class OptionalJsonConverterFactory : JsonConverterFactory
     private readonly NullabilityInfoContext _nullabilityContext = new();
 
     public override bool CanConvert(Type typeToConvert) =>
-        typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(PatchField<>);
+        typeToConvert.IsGenericType
+        && typeToConvert.GetGenericTypeDefinition() == typeof(PatchField<>);
 
     public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
     {
@@ -155,11 +186,16 @@ public sealed class OptionalJsonConverterFactory : JsonConverterFactory
     }
 }
 
-public sealed class OptionalJsonConverter<T>(bool allowsNullValueType) : JsonConverter<PatchField<T>>
+public sealed class OptionalJsonConverter<T>(bool allowsNullValueType)
+    : JsonConverter<PatchField<T>>
 {
     public override bool HandleNull => true;
 
-    public override PatchField<T> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override PatchField<T> Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options
+    )
     {
         if (reader.TokenType == JsonTokenType.Null)
         {
@@ -181,7 +217,11 @@ public sealed class OptionalJsonConverter<T>(bool allowsNullValueType) : JsonCon
         return new PatchField<T>(value!);
     }
 
-    public override void Write(Utf8JsonWriter writer, PatchField<T> value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        PatchField<T> value,
+        JsonSerializerOptions options
+    )
     {
         if (!value.HasValue)
         {

@@ -21,7 +21,9 @@ public static partial class BackgroundJobs
     {
         options.ApplicationAssembly = typeof(Program).Assembly;
         options.PersistMessagesWithPostgresqlUsingDataSourceFromContainer(
-            sp => sp.GetRequiredService<Npgsql.NpgsqlDataSource>(), Schema);
+            sp => sp.GetRequiredService<Npgsql.NpgsqlDataSource>(),
+            Schema
+        );
         options.UseEntityFrameworkCoreTransactions();
         options.Policies.UseDurableLocalQueues();
         options.Durability.MessageDeduplicationMode = MessageDeduplicationMode.CompareByString;
@@ -32,8 +34,13 @@ public static partial class BackgroundJobs
         options.LocalQueueFor<ProcessBroadcastCommand>();
         options.LocalQueueFor<CancelMailingCommand>();
         options.LocalQueueFor<DeliverBatchCommand>();
-        options.OnException<Exception>()
-            .ScheduleRetry(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4))
+        options
+            .OnException<Exception>()
+            .ScheduleRetry(
+                TimeSpan.FromSeconds(1),
+                TimeSpan.FromSeconds(2),
+                TimeSpan.FromSeconds(4)
+            )
             .Then.MoveToErrorQueue()
             .And(MarkAbandonedMailingAsync, "Mark abandoned mailing failed");
         options.Schedules.ScheduleRecurring<RemoveExpiredCodes>("30 4 * * *");
@@ -55,18 +62,24 @@ public static partial class BackgroundJobs
     internal static ValueTask MarkAbandonedMailingAsync(
         IWolverineRuntime runtime,
         IEnvelopeLifecycle lifecycle,
-        Exception exception) =>
+        Exception exception
+    ) =>
         MarkAbandonedMessageAsync(
             lifecycle.Envelope?.Message,
             runtime.Services,
-            runtime.LoggerFactory.CreateLogger("FanFan.BackgroundJobs"));
+            runtime.LoggerFactory.CreateLogger("FanFan.BackgroundJobs")
+        );
 
     internal static async ValueTask MarkAbandonedMessageAsync(
         object? message,
         IServiceProvider services,
-        ILogger logger)
+        ILogger logger
+    )
     {
-        if (message is not ProcessBroadcastCommand && message is not ScheduleUpdated { ChangeId: not null })
+        if (
+            message is not ProcessBroadcastCommand
+            && message is not ScheduleUpdated { ChangeId: not null }
+        )
         {
             return;
         }
@@ -80,8 +93,8 @@ public static partial class BackgroundJobs
             Guid? mailingId = message switch
             {
                 ProcessBroadcastCommand broadcast => broadcast.MailingId,
-                ScheduleUpdated { ChangeId: { } changeId } => await db.ScheduleChanges
-                    .AsNoTracking()
+                ScheduleUpdated { ChangeId: { } changeId } => await db
+                    .ScheduleChanges.AsNoTracking()
                     .Where(c => c.Id == changeId)
                     .Select(c => (Guid?)c.MailingId)
                     .SingleOrDefaultAsync(CancellationToken.None),
@@ -104,7 +117,12 @@ public sealed record RemoveExpiredCodes;
 
 public static class RemoveExpiredCodesHandler
 {
-    public static async Task Handle(RemoveExpiredCodes message, FanFanDbContext db, TimeProvider clock, CancellationToken ct)
+    public static async Task Handle(
+        RemoveExpiredCodes message,
+        FanFanDbContext db,
+        TimeProvider clock,
+        CancellationToken ct
+    )
     {
         var now = clock.GetUtcNow();
         await db.AuthCodes.Where(code => code.ExpiresAt <= now).ExecuteDeleteAsync(ct);
@@ -123,14 +141,19 @@ public static class ConfigUpdatedHandler
     }
 }
 
-public sealed record ScheduleUpdated(Guid? ChangeId = null, Guid? RetractedMailingId = null, DateTimeOffset? OccurredAt = null);
+public sealed record ScheduleUpdated(
+    Guid? ChangeId = null,
+    Guid? RetractedMailingId = null,
+    DateTimeOffset? OccurredAt = null
+);
 
 public static class ScheduleUpdatedHandler
 {
     public static async Task Handle(
         ScheduleUpdated message,
         IServiceScopeFactory scopes,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -146,7 +169,8 @@ public static class ScheduleUpdatedHandler
 
         if (message.ChangeId is { } changeId)
         {
-            var scheduleNotifications = scope.ServiceProvider.GetRequiredService<ScheduleChangeNotifications>();
+            var scheduleNotifications =
+                scope.ServiceProvider.GetRequiredService<ScheduleChangeNotifications>();
             await scheduleNotifications.SendAsync(changeId, message.OccurredAt, ct);
         }
     }

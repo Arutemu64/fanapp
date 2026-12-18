@@ -12,12 +12,14 @@ public sealed record DeliveryClaim(
     Guid NotificationId,
     Guid DestinationId,
     Guid Lease,
-    int Attempts);
+    int Attempts
+);
 
 public sealed partial class DeliveryWorker(
     IServiceScopeFactory scopes,
     TimeProvider clock,
-    ILogger<DeliveryWorker> logger)
+    ILogger<DeliveryWorker> logger
+)
 {
     public const int MaxAttempts = 5;
     private const int ClaimBatchSize = 4;
@@ -25,8 +27,16 @@ public sealed partial class DeliveryWorker(
     private static readonly TimeSpan SettlementMargin = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan SendTimeout = DeliveryLease - SettlementMargin;
 
-    [LoggerMessage(1, LogLevel.Warning, "Unknown delivery outcome for delivery {DeliveryId} ({ErrorType})")]
-    private static partial void LogAmbiguousOutcome(ILogger logger, Guid deliveryId, string errorType);
+    [LoggerMessage(
+        1,
+        LogLevel.Warning,
+        "Unknown delivery outcome for delivery {DeliveryId} ({ErrorType})"
+    )]
+    private static partial void LogAmbiguousOutcome(
+        ILogger logger,
+        Guid deliveryId,
+        string errorType
+    );
 
     public async Task DeliverBatchAsync(DeliverBatchCommand command, CancellationToken ct)
     {
@@ -47,11 +57,16 @@ public sealed partial class DeliveryWorker(
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         var now = clock.GetUtcNow();
-        var rows = await db.NotificationDeliveries
-            .AsNoTracking()
+        var rows = await db
+            .NotificationDeliveries.AsNoTracking()
             .Where(d => d.DueAt != null && d.DueAt <= now)
             .GroupBy(d => new { d.BatchId, d.Channel })
-            .Select(g => new { g.Key.BatchId, g.Key.Channel, Oldest = g.Min(x => x.DueAt) })
+            .Select(g => new
+            {
+                g.Key.BatchId,
+                g.Key.Channel,
+                Oldest = g.Min(x => x.DueAt),
+            })
             .OrderBy(x => x.Oldest)
             .Take(100)
             .ToListAsync(ct);
@@ -59,7 +74,10 @@ public sealed partial class DeliveryWorker(
         return rows.Select(r => new DeliverBatchCommand(r.BatchId, r.Channel)).ToList();
     }
 
-    private async Task<List<DeliveryClaim>> ClaimAsync(DeliverBatchCommand command, CancellationToken ct)
+    private async Task<List<DeliveryClaim>> ClaimAsync(
+        DeliverBatchCommand command,
+        CancellationToken ct
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -67,8 +85,9 @@ public sealed partial class DeliveryWorker(
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         var channelName = command.Channel.ToString();
-        var rows = await db.NotificationDeliveries
-            .FromSql($"""
+        var rows = await db
+            .NotificationDeliveries.FromSql(
+                $"""
                 SELECT * FROM "NotificationDeliveries"
                 WHERE "BatchId" = {command.BatchId}
                     AND "Channel" = {channelName}
@@ -77,7 +96,8 @@ public sealed partial class DeliveryWorker(
                 ORDER BY "DueAt", "Id"
                 LIMIT {ClaimBatchSize}
                 FOR UPDATE SKIP LOCKED
-                """)
+                """
+            )
             .ToListAsync(ct);
 
         var claims = new List<DeliveryClaim>(rows.Count);
@@ -98,7 +118,15 @@ public sealed partial class DeliveryWorker(
             var lease = Guid.CreateVersion7();
             row.Lease = lease;
             row.DueAt = now + DeliveryLease;
-            claims.Add(new DeliveryClaim(row.Id, row.NotificationId, row.DestinationId, lease, row.Attempts));
+            claims.Add(
+                new DeliveryClaim(
+                    row.Id,
+                    row.NotificationId,
+                    row.DestinationId,
+                    lease,
+                    row.Attempts
+                )
+            );
         }
 
         await db.SaveChangesAsync(ct);
@@ -106,7 +134,11 @@ public sealed partial class DeliveryWorker(
         return claims;
     }
 
-    private async Task DeliverOneAsync(DeliveryChannel channel, DeliveryClaim claim, CancellationToken ct)
+    private async Task DeliverOneAsync(
+        DeliveryChannel channel,
+        DeliveryClaim claim,
+        CancellationToken ct
+    )
     {
         var status = DeliveryStatus.Accepted;
         int? retryIn = null;
@@ -127,7 +159,11 @@ public sealed partial class DeliveryWorker(
                     await sender.SendVkAsync(claim.NotificationId, timeout.Token);
                     break;
                 case DeliveryChannel.Push:
-                    await sender.SendPushAsync(claim.NotificationId, claim.DestinationId, timeout.Token);
+                    await sender.SendPushAsync(
+                        claim.NotificationId,
+                        claim.DestinationId,
+                        timeout.Token
+                    );
                     break;
             }
         }
@@ -175,21 +211,25 @@ public sealed partial class DeliveryWorker(
         DeliveryStatus status,
         string? error,
         int? retryInSeconds,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         var now = clock.GetUtcNow();
         DateTimeOffset? nextDue = retryInSeconds is { } seconds ? now.AddSeconds(seconds) : null;
 
-        await db.NotificationDeliveries
-            .Where(d => d.Id == claim.Id && d.Lease == claim.Lease)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(d => d.Status, status)
-                .SetProperty(d => d.Lease, (Guid?)null)
-                .SetProperty(d => d.LastError, error)
-                .SetProperty(d => d.DueAt, nextDue)
-                .SetProperty(d => d.UpdatedAt, now), ct);
+        await db
+            .NotificationDeliveries.Where(d => d.Id == claim.Id && d.Lease == claim.Lease)
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(d => d.Status, status)
+                        .SetProperty(d => d.Lease, (Guid?)null)
+                        .SetProperty(d => d.LastError, error)
+                        .SetProperty(d => d.DueAt, nextDue)
+                        .SetProperty(d => d.UpdatedAt, now),
+                ct
+            );
     }
 }
 
@@ -198,7 +238,8 @@ public static class NotificationJobHandler
     public static async Task Handle(
         CreateNotificationCommand command,
         IServiceScopeFactory scopes,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var fanOut = scope.ServiceProvider.GetRequiredService<NotificationFanOut>();
@@ -208,7 +249,8 @@ public static class NotificationJobHandler
     public static async Task Handle(
         ProcessBroadcastCommand command,
         IServiceScopeFactory scopes,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var service = scope.ServiceProvider.GetRequiredService<NotificationService>();
@@ -218,7 +260,8 @@ public static class NotificationJobHandler
     public static async Task Handle(
         CancelMailingCommand command,
         IServiceScopeFactory scopes,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var service = scope.ServiceProvider.GetRequiredService<NotificationService>();
@@ -228,14 +271,15 @@ public static class NotificationJobHandler
     public static Task Handle(
         DeliverBatchCommand command,
         DeliveryWorker worker,
-        CancellationToken ct) =>
-        worker.DeliverBatchAsync(command, ct);
+        CancellationToken ct
+    ) => worker.DeliverBatchAsync(command, ct);
 
     public static async Task Handle(
         RecoverDueDeliveries message,
         DeliveryWorker worker,
         IMessageBus bus,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var dueBatches = await worker.FindDueBatchesAsync(ct);
         foreach (var batch in dueBatches)

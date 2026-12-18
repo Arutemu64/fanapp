@@ -17,7 +17,8 @@ namespace FanFan.Api.Features.Auth;
 public sealed class CaptchaService(
     IOptions<FanFanOptions> options,
     TimeProvider clock,
-    ExpiringStateStore stateStore)
+    ExpiringStateStore stateStore
+)
 {
     private const string ChallengeAlgorithm = "PBKDF2/SHA-256";
     private const int ChallengeCost = 5_000;
@@ -30,7 +31,10 @@ public sealed class CaptchaService(
 
     private readonly AltchaOptions _altcha = options.Value.Altcha;
 
-    public async Task<CaptchaChallengeDto> IssueChallengeAsync(string? clientIp, CancellationToken cancellationToken)
+    public async Task<CaptchaChallengeDto> IssueChallengeAsync(
+        string? clientIp,
+        CancellationToken cancellationToken
+    )
     {
         if (!string.IsNullOrEmpty(clientIp))
         {
@@ -39,7 +43,8 @@ public sealed class CaptchaService(
                 ChallengeIpMaxRequests,
                 ChallengeIpWindowSeconds,
                 ErrorCodes.TooManyLoginCodeRequests,
-                cancellationToken);
+                cancellationToken
+            );
         }
 
         if (!_altcha.IsConfigured)
@@ -61,7 +66,8 @@ public sealed class CaptchaService(
             saltBytes,
             ChallengeCost,
             HashAlgorithmName.SHA256,
-            KeyLengthBytes);
+            KeyLengthBytes
+        );
 
         var nonce = Convert.ToHexStringLower(nonceBytes);
         var salt = Convert.ToHexStringLower(saltBytes);
@@ -77,7 +83,8 @@ public sealed class CaptchaService(
             keyPrefix,
             keySignature,
             nonce,
-            salt);
+            salt
+        );
         var signature = HmacSha256Hex(challengeSecret, Encoding.UTF8.GetBytes(canonical));
 
         var challengeObj = new JsonObject
@@ -126,7 +133,19 @@ public sealed class CaptchaService(
             // Reject unexpected parameter keys so only the signed canonical tuple is accepted.
             foreach (var prop in parameters.EnumerateObject())
             {
-                if (prop.Name is not ("algorithm" or "cost" or "expiresAt" or "keyLength" or "keyPrefix" or "keySignature" or "nonce" or "salt"))
+                if (
+                    prop.Name
+                    is not (
+                        "algorithm"
+                        or "cost"
+                        or "expiresAt"
+                        or "keyLength"
+                        or "keyPrefix"
+                        or "keySignature"
+                        or "nonce"
+                        or "salt"
+                    )
+                )
                 {
                     throw new AccessDeniedException(ErrorCodes.CaptchaVerificationFailed);
                 }
@@ -144,10 +163,12 @@ public sealed class CaptchaService(
             var derivedKeyHex = solution.GetProperty("derivedKey").GetString() ?? string.Empty;
 
             var nowUnix = clock.GetUtcNow().ToUnixTimeSeconds();
-            if (expiresAt < nowUnix ||
-                string.IsNullOrEmpty(signature) ||
-                string.IsNullOrEmpty(keySignature) ||
-                !derivedKeyHex.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase))
+            if (
+                expiresAt < nowUnix
+                || string.IsNullOrEmpty(signature)
+                || string.IsNullOrEmpty(keySignature)
+                || !derivedKeyHex.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 throw new AccessDeniedException(ErrorCodes.CaptchaVerificationFailed);
             }
@@ -161,8 +182,12 @@ public sealed class CaptchaService(
                 keyPrefix,
                 keySignature,
                 nonce,
-                salt);
-            var expectedSignature = HmacSha256Hex(challengeSecret, Encoding.UTF8.GetBytes(canonical));
+                salt
+            );
+            var expectedSignature = HmacSha256Hex(
+                challengeSecret,
+                Encoding.UTF8.GetBytes(canonical)
+            );
             if (!FixedTimeHexEquals(signature, expectedSignature))
             {
                 throw new AccessDeniedException(ErrorCodes.CaptchaVerificationFailed);
@@ -170,15 +195,27 @@ public sealed class CaptchaService(
 
             var derivedKeyBytes = Convert.FromHexString(derivedKeyHex);
             var expectedKeySignature = HmacSha256Hex(keySecret, derivedKeyBytes);
-            if (derivedKeyBytes.Length != keyLength || !FixedTimeHexEquals(keySignature, expectedKeySignature))
+            if (
+                derivedKeyBytes.Length != keyLength
+                || !FixedTimeHexEquals(keySignature, expectedKeySignature)
+            )
             {
                 throw new AccessDeniedException(ErrorCodes.CaptchaVerificationFailed);
             }
 
             secondsLeft = (int)Math.Max(1L, expiresAt - nowUnix);
         }
-        catch (Exception ex) when (ex is not AccessDeniedException and
-            (FormatException or JsonException or KeyNotFoundException or InvalidOperationException or OverflowException))
+        catch (Exception ex)
+            when (ex
+                    is not AccessDeniedException
+                        and (
+                            FormatException
+                            or JsonException
+                            or KeyNotFoundException
+                            or InvalidOperationException
+                            or OverflowException
+                        )
+            )
         {
             throw new AccessDeniedException(ErrorCodes.CaptchaVerificationFailed);
         }
@@ -186,7 +223,8 @@ public sealed class CaptchaService(
         var spent = await stateStore.TryClaimOnceAsync(
             $"captcha:altcha:spent:{signature}",
             secondsLeft,
-            cancellationToken);
+            cancellationToken
+        );
         if (!spent)
         {
             throw new AccessDeniedException(ErrorCodes.CaptchaVerificationFailed);
@@ -196,8 +234,12 @@ public sealed class CaptchaService(
     private static (byte[] ChallengeSecret, byte[] KeySecret) DeriveSubkeys(string masterKey)
     {
         var masterBytes = Encoding.UTF8.GetBytes(masterKey);
-        var challengeHex = Convert.ToHexStringLower(HMACSHA256.HashData(masterBytes, "challenge-signature"u8));
-        var keyHex = Convert.ToHexStringLower(HMACSHA256.HashData(masterBytes, "derived-key-signature"u8));
+        var challengeHex = Convert.ToHexStringLower(
+            HMACSHA256.HashData(masterBytes, "challenge-signature"u8)
+        );
+        var keyHex = Convert.ToHexStringLower(
+            HMACSHA256.HashData(masterBytes, "derived-key-signature"u8)
+        );
         return (Encoding.UTF8.GetBytes(challengeHex), Encoding.UTF8.GetBytes(keyHex));
     }
 
@@ -205,10 +247,11 @@ public sealed class CaptchaService(
         Convert.ToHexStringLower(HMACSHA256.HashData(key, data));
 
     private static bool FixedTimeHexEquals(string left, string right) =>
-        left.Length == right.Length &&
-        CryptographicOperations.FixedTimeEquals(
+        left.Length == right.Length
+        && CryptographicOperations.FixedTimeEquals(
             Encoding.ASCII.GetBytes(left),
-            Encoding.ASCII.GetBytes(right));
+            Encoding.ASCII.GetBytes(right)
+        );
 
     private static string BuildCanonicalParametersJson(
         string algorithm,
@@ -218,17 +261,27 @@ public sealed class CaptchaService(
         string keyPrefix,
         string keySignature,
         string nonce,
-        string salt)
+        string salt
+    )
     {
         return string.Concat(
-            "{\"algorithm\":", JsonSerializer.Serialize(algorithm),
-            ",\"cost\":", cost.ToString(CultureInfo.InvariantCulture),
-            ",\"expiresAt\":", expiresAt.ToString(CultureInfo.InvariantCulture),
-            ",\"keyLength\":", keyLength.ToString(CultureInfo.InvariantCulture),
-            ",\"keyPrefix\":", JsonSerializer.Serialize(keyPrefix),
-            ",\"keySignature\":", JsonSerializer.Serialize(keySignature),
-            ",\"nonce\":", JsonSerializer.Serialize(nonce),
-            ",\"salt\":", JsonSerializer.Serialize(salt),
-            "}");
+            "{\"algorithm\":",
+            JsonSerializer.Serialize(algorithm),
+            ",\"cost\":",
+            cost.ToString(CultureInfo.InvariantCulture),
+            ",\"expiresAt\":",
+            expiresAt.ToString(CultureInfo.InvariantCulture),
+            ",\"keyLength\":",
+            keyLength.ToString(CultureInfo.InvariantCulture),
+            ",\"keyPrefix\":",
+            JsonSerializer.Serialize(keyPrefix),
+            ",\"keySignature\":",
+            JsonSerializer.Serialize(keySignature),
+            ",\"nonce\":",
+            JsonSerializer.Serialize(nonce),
+            ",\"salt\":",
+            JsonSerializer.Serialize(salt),
+            "}"
+        );
     }
 }

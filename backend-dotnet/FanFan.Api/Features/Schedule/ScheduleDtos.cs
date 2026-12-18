@@ -15,8 +15,14 @@ public abstract record ScheduleEntryDto(Guid Id, string Title);
 public sealed record ScheduleBlockStartDto(Guid Id, string Title) : ScheduleEntryDto(Id, Title);
 
 public sealed record ScheduleEventFullDto(
-    Guid Id, string Title, int? Number, int DurationSeconds,
-    bool IsSkipped, string? NominationTitle, int? Position) : ScheduleEntryDto(Id, Title);
+    Guid Id,
+    string Title,
+    int? Number,
+    int DurationSeconds,
+    bool IsSkipped,
+    string? NominationTitle,
+    int? Position
+) : ScheduleEntryDto(Id, Title);
 
 public sealed record ScheduleSettingsDto(int AnnouncementCooldownSeconds, int ChangeoverSeconds);
 
@@ -48,14 +54,28 @@ public sealed class UpdateScheduleEventBody : IInputModel, IValidatableObject
     }
 }
 
-public sealed record ScheduleChangeEntryDto(Guid Id, ScheduleEntryType Type, int? Number, string Title);
+public sealed record ScheduleChangeEntryDto(
+    Guid Id,
+    ScheduleEntryType Type,
+    int? Number,
+    string Title
+);
 
 public sealed record ScheduleChangeFullDto(
-    Guid Id, ScheduleChangeType Type, Guid? MailingId, bool NextEventChanged,
-    ScheduleChangeEntryDto? ChangedEvent, ScheduleChangeEntryDto? RelatedEntry,
-    UserRefDto? User, DateTimeOffset CreatedAt);
+    Guid Id,
+    ScheduleChangeType Type,
+    Guid? MailingId,
+    bool NextEventChanged,
+    ScheduleChangeEntryDto? ChangedEvent,
+    ScheduleChangeEntryDto? RelatedEntry,
+    UserRefDto? User,
+    DateTimeOffset CreatedAt
+);
 
-public sealed record ListScheduleChangesOutput(IReadOnlyList<ScheduleChangeFullDto> ScheduleChanges, string? NextCursor);
+public sealed record ListScheduleChangesOutput(
+    IReadOnlyList<ScheduleChangeFullDto> ScheduleChanges,
+    string? NextCursor
+);
 
 public sealed class CreateSubscriptionInput : IInputModel
 {

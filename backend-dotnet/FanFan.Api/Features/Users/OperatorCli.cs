@@ -18,7 +18,8 @@ public static class OperatorCli
         TextReader? input = null,
         TextWriter? output = null,
         TextWriter? error = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var reader = input ?? Console.In;
         var stdout = output ?? Console.Out;
@@ -28,13 +29,46 @@ public static class OperatorCli
         {
             return args switch
             {
-                ["users", "create", .. var rest] => await RunCreateUserAsync(services, rest, reader, stdout, input is not null, cancellationToken),
-                ["permissions", "grant", var username, var permission] => await RunGrantPermissionAsync(services, username, permission, stdout, cancellationToken),
-                ["permissions", "revoke", var username, var permission] => await RunRevokePermissionAsync(services, username, permission, stdout, cancellationToken),
-                ["permissions", "list", var username] => await RunListPermissionsAsync(services, username, stdout, cancellationToken),
+                ["users", "create", .. var rest] => await RunCreateUserAsync(
+                    services,
+                    rest,
+                    reader,
+                    stdout,
+                    input is not null,
+                    cancellationToken
+                ),
+                ["permissions", "grant", var username, var permission] =>
+                    await RunGrantPermissionAsync(
+                        services,
+                        username,
+                        permission,
+                        stdout,
+                        cancellationToken
+                    ),
+                ["permissions", "revoke", var username, var permission] =>
+                    await RunRevokePermissionAsync(
+                        services,
+                        username,
+                        permission,
+                        stdout,
+                        cancellationToken
+                    ),
+                ["permissions", "list", var username] => await RunListPermissionsAsync(
+                    services,
+                    username,
+                    stdout,
+                    cancellationToken
+                ),
                 ["sync", "tcloud"] => await RunSyncTcloudAsync(services, stdout, cancellationToken),
-                ["sync", "cosplay2"] => await RunSyncCosplay2Async(services, stdout, cancellationToken),
-                _ => WriteUsageError(stderr, "Usage: users create <username> <email> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>] | sync <tcloud|cosplay2>"),
+                ["sync", "cosplay2"] => await RunSyncCosplay2Async(
+                    services,
+                    stdout,
+                    cancellationToken
+                ),
+                _ => WriteUsageError(
+                    stderr,
+                    "Usage: users create <username> <email> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>] | sync <tcloud|cosplay2>"
+                ),
             };
         }
         catch (AppException ex)
@@ -55,13 +89,17 @@ public static class OperatorCli
         TextReader reader,
         TextWriter stdout,
         bool hasExplicitReader,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var (username, email, role, passwordOption) = ParseCreateUserArgs(args);
 
         if (!UsernameCatalog.IsValidFormat(username))
         {
-            throw new ArgumentException("username: must be 3-25 letters, digits or underscores starting with a letter.");
+            throw new ArgumentException(
+                "username: must be 3-25 letters, digits or underscores starting with a letter.",
+                nameof(args)
+            );
         }
 
         UsernameCatalog.EnsureClean(username);
@@ -69,7 +107,10 @@ public static class OperatorCli
         var password = passwordOption ?? await ReadPasswordAsync(reader, stdout, hasExplicitReader);
         if (password.Length is < 10 or > 128)
         {
-            throw new ArgumentException("password: must be between 10 and 128 characters.");
+            throw new ArgumentException(
+                "password: must be between 10 and 128 characters.",
+                nameof(args)
+            );
         }
 
         await using var scope = services.CreateAsyncScope();
@@ -90,7 +131,12 @@ public static class OperatorCli
         return 0;
     }
 
-    private static (string Username, string Email, UserRole Role, string? Password) ParseCreateUserArgs(string[] args)
+    private static (
+        string Username,
+        string Email,
+        UserRole Role,
+        string? Password
+    ) ParseCreateUserArgs(string[] args)
     {
         string? username = null;
         string? rawEmail = null;
@@ -104,21 +150,30 @@ public static class OperatorCli
             {
                 if (i + 1 >= args.Length || !UserRoles.TryParse(args[++i], out role))
                 {
-                    throw new ArgumentException("role: expected one of visitor, participant, volunteer, organizer.");
+                    throw new ArgumentException(
+                        "role: expected one of visitor, participant, volunteer, organizer.",
+                        nameof(args)
+                    );
                 }
             }
             else if (arg.StartsWith("--role=", StringComparison.Ordinal))
             {
                 if (!UserRoles.TryParse(arg["--role=".Length..], out role))
                 {
-                    throw new ArgumentException("role: expected one of visitor, participant, volunteer, organizer.");
+                    throw new ArgumentException(
+                        "role: expected one of visitor, participant, volunteer, organizer.",
+                        nameof(args)
+                    );
                 }
             }
             else if (arg == "--password")
             {
                 if (i + 1 >= args.Length)
                 {
-                    throw new ArgumentException("password: missing value after --password.");
+                    throw new ArgumentException(
+                        "password: missing value after --password.",
+                        nameof(args)
+                    );
                 }
 
                 password = args[++i];
@@ -137,18 +192,21 @@ public static class OperatorCli
             }
             else
             {
-                throw new ArgumentException($"Unexpected argument '{arg}'.");
+                throw new ArgumentException($"Unexpected argument '{arg}'.", nameof(args));
             }
         }
 
         if (string.IsNullOrWhiteSpace(username))
         {
-            throw new ArgumentException("username: required argument missing.");
+            throw new ArgumentException("username: required argument missing.", nameof(args));
         }
 
         if (!EmailNormalizer.TryNormalize(rawEmail, out var email))
         {
-            throw new ArgumentException("email: a valid sign-in address is required.");
+            throw new ArgumentException(
+                "email: a valid sign-in address is required.",
+                nameof(args)
+            );
         }
 
         return (username, email, role, password);
@@ -157,12 +215,16 @@ public static class OperatorCli
     private static async Task<string> ReadPasswordAsync(
         TextReader reader,
         TextWriter stdout,
-        bool hasExplicitReader)
+        bool hasExplicitReader
+    )
     {
         if (hasExplicitReader || Console.IsInputRedirected)
         {
             return await reader.ReadLineAsync()
-                ?? throw new ArgumentException("password: no password supplied on standard input.");
+                ?? throw new ArgumentException(
+                    "password: no password supplied on standard input.",
+                    nameof(reader)
+                );
         }
 
         stdout.Write("Password: ");
@@ -174,7 +236,10 @@ public static class OperatorCli
 
         if (!string.Equals(first, second, StringComparison.Ordinal))
         {
-            throw new ArgumentException("password: the two entered values do not match.");
+            throw new ArgumentException(
+                "password: the two entered values do not match.",
+                nameof(reader)
+            );
         }
 
         return first;
@@ -213,7 +278,8 @@ public static class OperatorCli
         string username,
         string rawPermission,
         TextWriter stdout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var permissionWire = ParseCliPermission(rawPermission);
         await using var scope = services.CreateAsyncScope();
@@ -222,20 +288,24 @@ public static class OperatorCli
 
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var user = await FindUserLockedByUsernameAsync(db, username, cancellationToken);
-        var exists = await db.UserPermissions
-            .AnyAsync(p => p.UserId == user.Id && p.Permission == permissionWire, cancellationToken);
+        var exists = await db.UserPermissions.AnyAsync(
+            p => p.UserId == user.Id && p.Permission == permissionWire,
+            cancellationToken
+        );
         if (exists)
         {
             stdout.WriteLine($"{username} already has {permissionWire}, nothing to do");
             return 0;
         }
 
-        db.UserPermissions.Add(new UserPermissionEntity
-        {
-            UserId = user.Id,
-            Permission = permissionWire,
-            CreatedAt = clock.GetUtcNow(),
-        });
+        db.UserPermissions.Add(
+            new UserPermissionEntity
+            {
+                UserId = user.Id,
+                Permission = permissionWire,
+                CreatedAt = clock.GetUtcNow(),
+            }
+        );
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
@@ -248,7 +318,8 @@ public static class OperatorCli
         string username,
         string rawPermission,
         TextWriter stdout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var permissionWire = ParseCliPermission(rawPermission);
         await using var scope = services.CreateAsyncScope();
@@ -256,8 +327,8 @@ public static class OperatorCli
 
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var user = await FindUserLockedByUsernameAsync(db, username, cancellationToken);
-        var deleted = await db.UserPermissions
-            .Where(p => p.UserId == user.Id && p.Permission == permissionWire)
+        var deleted = await db
+            .UserPermissions.Where(p => p.UserId == user.Id && p.Permission == permissionWire)
             .ExecuteDeleteAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
@@ -277,20 +348,21 @@ public static class OperatorCli
         IServiceProvider services,
         string username,
         TextWriter stdout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
 
         var lower = username.ToLowerInvariant();
-        var user = await db.Users
-            .FromSql($"SELECT * FROM \"Users\" WHERE lower(\"Username\") = {lower}")
+        var user = await db
+            .Users.FromSql($"SELECT * FROM \"Users\" WHERE lower(\"Username\") = {lower}")
             .AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
 
-        var grants = await db.UserPermissions
-            .AsNoTracking()
+        var grants = await db
+            .UserPermissions.AsNoTracking()
             .Where(p => p.UserId == user.Id)
             .OrderBy(p => p.Permission)
             .Select(p => p.Permission)
@@ -313,11 +385,16 @@ public static class OperatorCli
     private static async Task<int> RunSyncTcloudAsync(
         IServiceProvider services,
         TextWriter stdout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await using var scope = services.CreateAsyncScope();
         var sync = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-        var ok = await sync.ExecuteTicketsSyncAsync(runId: null, UserEntity.SystemUserId, cancellationToken);
+        var ok = await sync.ExecuteTicketsSyncAsync(
+            runId: null,
+            UserEntity.SystemUserId,
+            cancellationToken
+        );
         if (!ok)
         {
             return 1;
@@ -330,11 +407,16 @@ public static class OperatorCli
     private static async Task<int> RunSyncCosplay2Async(
         IServiceProvider services,
         TextWriter stdout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await using var scope = services.CreateAsyncScope();
         var sync = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-        var ok = await sync.ExecuteCosplaySyncAsync(runId: null, UserEntity.SystemUserId, cancellationToken);
+        var ok = await sync.ExecuteCosplaySyncAsync(
+            runId: null,
+            UserEntity.SystemUserId,
+            cancellationToken
+        );
         if (!ok)
         {
             return 1;
@@ -348,7 +430,7 @@ public static class OperatorCli
     {
         if (!Permissions.TryParse(raw, out var parsed))
         {
-            throw new ArgumentException($"permission: unknown value '{raw}'.");
+            throw new ArgumentException($"permission: unknown value '{raw}'.", nameof(raw));
         }
 
         return Permissions.ToWireValue(parsed);
@@ -357,11 +439,14 @@ public static class OperatorCli
     private static async Task<UserEntity> FindUserLockedByUsernameAsync(
         FanFanDbContext db,
         string username,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var lower = username.ToLowerInvariant();
-        return await db.Users
-            .FromSql($"SELECT * FROM \"Users\" WHERE lower(\"Username\") = {lower} FOR UPDATE")
+        return await db
+            .Users.FromSql(
+                $"SELECT * FROM \"Users\" WHERE lower(\"Username\") = {lower} FOR UPDATE"
+            )
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
     }

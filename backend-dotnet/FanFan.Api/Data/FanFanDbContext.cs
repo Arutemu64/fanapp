@@ -27,7 +27,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
 
     public DbSet<ScheduleChangeEntity> ScheduleChanges => Set<ScheduleChangeEntity>();
 
-    public DbSet<ScheduleSubscriptionEntity> ScheduleSubscriptions => Set<ScheduleSubscriptionEntity>();
+    public DbSet<ScheduleSubscriptionEntity> ScheduleSubscriptions =>
+        Set<ScheduleSubscriptionEntity>();
 
     public DbSet<TicketBatchEntity> TicketBatches => Set<TicketBatchEntity>();
 
@@ -49,7 +50,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
 
     public DbSet<PushSubscriptionEntity> PushSubscriptions => Set<PushSubscriptionEntity>();
 
-    public DbSet<NotificationDeliveryEntity> NotificationDeliveries => Set<NotificationDeliveryEntity>();
+    public DbSet<NotificationDeliveryEntity> NotificationDeliveries =>
+        Set<NotificationDeliveryEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -71,7 +73,10 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         {
             entity.ToTable(table =>
             {
-                table.HasCheckConstraint("CK_Mailings_TotalCount_NonNegative", "\"TotalCount\" >= 0");
+                table.HasCheckConstraint(
+                    "CK_Mailings_TotalCount_NonNegative",
+                    "\"TotalCount\" >= 0"
+                );
             });
 
             entity.Property(x => x.Id).ValueGeneratedNever();
@@ -83,7 +88,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             entity.HasIndex(x => x.ByUserId);
             entity.HasIndex(x => new { x.CreatedAt, x.Id }).IsDescending(true, true);
 
-            entity.HasOne(x => x.ByUser)
+            entity
+                .HasOne(x => x.ByUser)
                 .WithMany()
                 .HasForeignKey(x => x.ByUserId)
                 .OnDelete(DeleteBehavior.SetNull);
@@ -97,11 +103,13 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(x => new { x.UserId, x.CreatedAt }).IsDescending(false, true);
 
-            entity.HasOne<UserEntity>()
+            entity
+                .HasOne<UserEntity>()
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<MailingEntity>()
+            entity
+                .HasOne<MailingEntity>()
                 .WithMany()
                 .HasForeignKey(x => x.MailingId)
                 .OnDelete(DeleteBehavior.SetNull);
@@ -110,7 +118,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         modelBuilder.Entity<PushSubscriptionEntity>(entity =>
         {
             entity.Property(x => x.Id).ValueGeneratedNever();
-            entity.HasOne<UserEntity>()
+            entity
+                .HasOne<UserEntity>()
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -120,22 +129,31 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         {
             entity.ToTable(table =>
             {
-                table.HasCheckConstraint("CK_NotificationDeliveries_Attempts_NonNegative", "\"Attempts\" >= 0");
+                table.HasCheckConstraint(
+                    "CK_NotificationDeliveries_Attempts_NonNegative",
+                    "\"Attempts\" >= 0"
+                );
                 table.HasCheckConstraint(
                     "CK_NotificationDeliveries_ValidLease",
-                    "(\"Status\" = 'Sending') = (\"Lease\" IS NOT NULL)");
+                    "(\"Status\" = 'Sending') = (\"Lease\" IS NOT NULL)"
+                );
             });
 
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.Channel).HasConversion<string>().HasMaxLength(32);
-            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).HasDefaultValue(DeliveryStatus.Pending);
+            entity
+                .Property(x => x.Status)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .HasDefaultValue(DeliveryStatus.Pending);
             entity.Property(x => x.Attempts).HasDefaultValue(0);
             entity.Property(x => x.DueAt).HasDefaultValueSql("now()");
             entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(x => x.DueAt).HasFilter("\"DueAt\" IS NOT NULL");
 
-            entity.HasOne<NotificationEntity>()
+            entity
+                .HasOne<NotificationEntity>()
                 .WithMany()
                 .HasForeignKey(x => x.NotificationId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -157,7 +175,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             // (NominationId, VotingNumber) uniqueness is deferred in the migration to allow swaps on sync.
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
-            entity.HasOne(x => x.Nomination)
+            entity
+                .HasOne(x => x.Nomination)
                 .WithMany(n => n.Participants)
                 .HasForeignKey(x => x.NominationId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -167,15 +186,18 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         {
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
-            entity.HasOne<UserEntity>()
+            entity
+                .HasOne<UserEntity>()
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<NominationEntity>()
+            entity
+                .HasOne<NominationEntity>()
                 .WithMany()
                 .HasForeignKey(x => x.NominationId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<ParticipantEntity>()
+            entity
+                .HasOne<ParticipantEntity>()
                 .WithMany()
                 .HasForeignKey(x => new { x.ParticipantId, x.NominationId })
                 .HasPrincipalKey(p => new { p.Id, p.NominationId })
@@ -192,19 +214,23 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
 
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
-            entity.HasIndex(x => x.UserId)
+            entity
+                .HasIndex(x => x.UserId)
                 .HasDatabaseName("IX_QuestAwards_UserId_Active")
                 .HasFilter("\"CancelledAt\" IS NULL");
 
-            entity.HasOne(x => x.User)
+            entity
+                .HasOne(x => x.User)
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(x => x.Awarder)
+            entity
+                .HasOne(x => x.Awarder)
                 .WithMany()
                 .HasForeignKey(x => x.AwardedBy)
                 .OnDelete(DeleteBehavior.SetNull);
-            entity.HasOne<UserEntity>()
+            entity
+                .HasOne<UserEntity>()
                 .WithMany()
                 .HasForeignKey(x => x.CancelledBy)
                 .OnDelete(DeleteBehavior.SetNull);
@@ -219,13 +245,15 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             {
                 table.HasCheckConstraint(
                     "CK_TicketBatches_Role",
-                    "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')");
+                    "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')"
+                );
                 table.HasCheckConstraint("CK_TicketBatches_Amount_Positive", "\"Amount\" > 0");
             });
 
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.Role).HasMaxLength(32);
-            entity.HasOne<UserEntity>()
+            entity
+                .HasOne<UserEntity>()
                 .WithMany()
                 .HasForeignKey(x => x.IssuedByUserId)
                 .OnDelete(DeleteBehavior.SetNull);
@@ -237,7 +265,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             {
                 table.HasCheckConstraint(
                     "CK_Tickets_Role",
-                    "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')");
+                    "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')"
+                );
             });
 
             entity.Property(x => x.Id).ValueGeneratedNever();
@@ -245,15 +274,18 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 
-            entity.HasOne<UserEntity>()
+            entity
+                .HasOne<UserEntity>()
                 .WithMany()
                 .HasForeignKey(x => x.IssuedByUserId)
                 .OnDelete(DeleteBehavior.SetNull);
-            entity.HasOne(x => x.UsedByUser)
+            entity
+                .HasOne(x => x.UsedByUser)
                 .WithOne(u => u.Ticket)
                 .HasForeignKey<TicketEntity>(x => x.UsedByUserId)
                 .OnDelete(DeleteBehavior.SetNull);
-            entity.HasOne(x => x.Batch)
+            entity
+                .HasOne(x => x.Batch)
                 .WithMany(b => b.Tickets)
                 .HasForeignKey(x => x.BatchId)
                 .OnDelete(DeleteBehavior.SetNull);
@@ -265,7 +297,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             {
                 table.HasCheckConstraint(
                     "CK_SyncRuns_ValidTimeRange",
-                    "\"FinishedAt\" IS NULL OR \"StartedAt\" IS NULL OR \"FinishedAt\" >= \"StartedAt\"");
+                    "\"FinishedAt\" IS NULL OR \"StartedAt\" IS NULL OR \"FinishedAt\" >= \"StartedAt\""
+                );
             });
 
             entity.Property(x => x.Id).ValueGeneratedNever();
@@ -275,7 +308,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(x => x.Source).IsUnique().HasFilter("\"FinishedAt\" IS NULL");
 
-            entity.HasOne<UserEntity>()
+            entity
+                .HasOne<UserEntity>()
                 .WithMany()
                 .HasForeignKey(x => x.ByUserId)
                 .OnDelete(DeleteBehavior.SetNull);
@@ -290,31 +324,52 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             // The migration defers SortOrder uniqueness until commit to allow swaps.
             entity.HasIndex(x => x.Number).IsUnique();
             entity.HasIndex(x => x.IsCurrent).IsUnique().HasFilter("\"IsCurrent\"");
-            entity.ToTable(table => table.HasCheckConstraint("CK_ScheduleEntries_State", """
-                ("Type" = 'Event' AND "DurationSeconds" > 0 AND NOT ("IsSkipped" AND "IsCurrent"))
-                OR ("Type" = 'BlockStart' AND "DurationSeconds" = 0 AND "Number" IS NULL
-                    AND "NominationTitle" IS NULL AND NOT "IsCurrent" AND NOT "IsSkipped")
-                """));
+            entity.ToTable(table =>
+                table.HasCheckConstraint(
+                    "CK_ScheduleEntries_State",
+                    """
+                    ("Type" = 'Event' AND "DurationSeconds" > 0 AND NOT ("IsSkipped" AND "IsCurrent"))
+                    OR ("Type" = 'BlockStart' AND "DurationSeconds" = 0 AND "Number" IS NULL
+                        AND "NominationTitle" IS NULL AND NOT "IsCurrent" AND NOT "IsSkipped")
+                    """
+                )
+            );
         });
 
         modelBuilder.Entity<ScheduleChangeEntity>(entity =>
         {
             entity.Property(x => x.Type).HasConversion<string>();
-            entity.HasOne(x => x.ChangedEvent).WithMany().HasForeignKey(x => x.ChangedEventId)
+            entity
+                .HasOne(x => x.ChangedEvent)
+                .WithMany()
+                .HasForeignKey(x => x.ChangedEventId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(x => x.RelatedEntry).WithMany().HasForeignKey(x => x.RelatedEntryId)
+            entity
+                .HasOne(x => x.RelatedEntry)
+                .WithMany()
+                .HasForeignKey(x => x.RelatedEntryId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+            entity
+                .HasOne(x => x.User)
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<ScheduleSubscriptionEntity>(entity =>
         {
             entity.HasOne<UserEntity>().WithMany().HasForeignKey(x => x.UserId);
-            entity.HasOne<ScheduleChangeEntity>().WithMany().HasForeignKey(x => x.RemindedByChangeId)
+            entity
+                .HasOne<ScheduleChangeEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.RemindedByChangeId)
                 .OnDelete(DeleteBehavior.SetNull);
-            entity.ToTable(table => table.HasCheckConstraint("CK_ScheduleSubscriptions_LeadMinutes",
-                "\"LeadMinutes\" BETWEEN 1 AND 240"));
+            entity.ToTable(table =>
+                table.HasCheckConstraint(
+                    "CK_ScheduleSubscriptions_LeadMinutes",
+                    "\"LeadMinutes\" BETWEEN 1 AND 240"
+                )
+            );
         });
     }
 
@@ -325,51 +380,92 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             entity.ToTable("app_settings", table =>
             {
                 table.HasCheckConstraint("ck_app_settings_single_row", "id = 1");
-                table.HasCheckConstraint("ck_app_settings_festival_range", "festival_ends_at > festival_starts_at");
+                table.HasCheckConstraint(
+                    "ck_app_settings_festival_range",
+                    "festival_ends_at > festival_starts_at"
+                );
                 table.HasCheckConstraint(
                     "ck_app_settings_voting_range",
-                    "(voting_starts_at IS NULL AND voting_ends_at IS NULL) OR " +
-                    "(voting_starts_at IS NOT NULL AND voting_ends_at IS NOT NULL AND voting_ends_at > voting_starts_at)");
-                table.HasCheckConstraint("ck_app_settings_quest_max_award", "quest_max_award >= 1 AND quest_max_award <= 10000");
+                    "(voting_starts_at IS NULL AND voting_ends_at IS NULL) OR "
+                        + "(voting_starts_at IS NOT NULL AND voting_ends_at IS NOT NULL AND voting_ends_at > voting_starts_at)"
+                );
+                table.HasCheckConstraint(
+                    "ck_app_settings_quest_max_award",
+                    "quest_max_award >= 1 AND quest_max_award <= 10000"
+                );
                 table.HasCheckConstraint(
                     "ck_app_settings_quest_cancel_window",
-                    "quest_cancel_window_minutes >= 0 AND quest_cancel_window_minutes <= 1440");
-                table.HasCheckConstraint("ck_app_settings_schedule_changeover", "schedule_changeover_seconds >= 0");
-                table.HasCheckConstraint("ck_app_settings_announcement_cooldown", "announcement_cooldown_seconds >= 0");
+                    "quest_cancel_window_minutes >= 0 AND quest_cancel_window_minutes <= 1440"
+                );
+                table.HasCheckConstraint(
+                    "ck_app_settings_schedule_changeover",
+                    "schedule_changeover_seconds >= 0"
+                );
+                table.HasCheckConstraint(
+                    "ck_app_settings_announcement_cooldown",
+                    "announcement_cooldown_seconds >= 0"
+                );
             });
 
             entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id").HasDefaultValue(AppSettingsEntity.SingletonId);
-            entity.Property(x => x.FestivalStartsAt).HasColumnName("festival_starts_at").HasColumnType("timestamp with time zone");
-            entity.Property(x => x.FestivalEndsAt).HasColumnName("festival_ends_at").HasColumnType("timestamp with time zone");
-            entity.Property(x => x.VotingStartsAt).HasColumnName("voting_starts_at").HasColumnType("timestamp with time zone");
-            entity.Property(x => x.VotingEndsAt).HasColumnName("voting_ends_at").HasColumnType("timestamp with time zone");
+            entity
+                .Property(x => x.Id)
+                .HasColumnName("id")
+                .HasDefaultValue(AppSettingsEntity.SingletonId);
+            entity
+                .Property(x => x.FestivalStartsAt)
+                .HasColumnName("festival_starts_at")
+                .HasColumnType("timestamp with time zone");
+            entity
+                .Property(x => x.FestivalEndsAt)
+                .HasColumnName("festival_ends_at")
+                .HasColumnType("timestamp with time zone");
+            entity
+                .Property(x => x.VotingStartsAt)
+                .HasColumnName("voting_starts_at")
+                .HasColumnType("timestamp with time zone");
+            entity
+                .Property(x => x.VotingEndsAt)
+                .HasColumnName("voting_ends_at")
+                .HasColumnType("timestamp with time zone");
             entity.Property(x => x.QuestEnabled).HasColumnName("quest_enabled");
             entity.Property(x => x.QuestMaxAward).HasColumnName("quest_max_award");
-            entity.Property(x => x.QuestCancelWindowMinutes).HasColumnName("quest_cancel_window_minutes");
-            entity.Property(x => x.ScheduleChangeoverSeconds).HasColumnName("schedule_changeover_seconds");
-            entity.Property(x => x.AnnouncementCooldownSeconds).HasColumnName("announcement_cooldown_seconds");
-            entity.Property(x => x.TcloudEventRolesJson)
+            entity
+                .Property(x => x.QuestCancelWindowMinutes)
+                .HasColumnName("quest_cancel_window_minutes");
+            entity
+                .Property(x => x.ScheduleChangeoverSeconds)
+                .HasColumnName("schedule_changeover_seconds");
+            entity
+                .Property(x => x.AnnouncementCooldownSeconds)
+                .HasColumnName("announcement_cooldown_seconds");
+            entity
+                .Property(x => x.TcloudEventRolesJson)
                 .HasColumnName("tcloud_event_roles")
                 .HasColumnType("jsonb")
                 .HasDefaultValueSql("'{}'::jsonb");
-            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamp with time zone");
+            entity
+                .Property(x => x.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasColumnType("timestamp with time zone");
 
-            entity.HasData(new AppSettingsEntity
-            {
-                Id = AppSettingsEntity.SingletonId,
-                FestivalStartsAt = AppSettingsEntity.DefaultFestivalStartsAt.ToUniversalTime(),
-                FestivalEndsAt = AppSettingsEntity.DefaultFestivalEndsAt.ToUniversalTime(),
-                VotingStartsAt = null,
-                VotingEndsAt = null,
-                QuestEnabled = false,
-                QuestMaxAward = 100,
-                QuestCancelWindowMinutes = 15,
-                ScheduleChangeoverSeconds = 30,
-                AnnouncementCooldownSeconds = 10,
-                TcloudEventRolesJson = "{}",
-                UpdatedAt = AppSettingsEntity.SeedUpdatedAt,
-            });
+            entity.HasData(
+                new AppSettingsEntity
+                {
+                    Id = AppSettingsEntity.SingletonId,
+                    FestivalStartsAt = AppSettingsEntity.DefaultFestivalStartsAt.ToUniversalTime(),
+                    FestivalEndsAt = AppSettingsEntity.DefaultFestivalEndsAt.ToUniversalTime(),
+                    VotingStartsAt = null,
+                    VotingEndsAt = null,
+                    QuestEnabled = false,
+                    QuestMaxAward = 100,
+                    QuestCancelWindowMinutes = 15,
+                    ScheduleChangeoverSeconds = 30,
+                    AnnouncementCooldownSeconds = 10,
+                    TcloudEventRolesJson = "{}",
+                    UpdatedAt = AppSettingsEntity.SeedUpdatedAt,
+                }
+            );
         });
     }
 
@@ -381,7 +477,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             {
                 table.HasCheckConstraint(
                     "CK_Users_Role",
-                    "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')");
+                    "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')"
+                );
             });
 
             entity.Property(x => x.Id).ValueGeneratedNever();
@@ -422,7 +519,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
                     Role = "organizer",
                     CreatedAt = AppSettingsEntity.SeedUpdatedAt,
                     UpdatedAt = AppSettingsEntity.SeedUpdatedAt,
-                });
+                }
+            );
         });
     }
 
@@ -434,7 +532,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             {
                 table.HasCheckConstraint(
                     "CK_SocialIdentities_Provider",
-                    "\"Provider\" IN ('telegram', 'vk')");
+                    "\"Provider\" IN ('telegram', 'vk')"
+                );
             });
 
             entity.Property(x => x.Id).ValueGeneratedNever();
@@ -442,7 +541,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 
-            entity.HasOne(x => x.User)
+            entity
+                .HasOne(x => x.User)
                 .WithMany(u => u.SocialIdentities)
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -459,25 +559,29 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
             {
                 table.HasCheckConstraint(
                     "CK_UserPermissions_Permission",
-                    $"\"Permission\" IN ({quotedPermissions})");
+                    $"\"Permission\" IN ({quotedPermissions})"
+                );
             });
 
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.Permission).HasMaxLength(64);
             entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
 
-            entity.HasOne(x => x.User)
+            entity
+                .HasOne(x => x.User)
                 .WithMany(u => u.Permissions)
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasData(new UserPermissionEntity
-            {
-                Id = UserEntity.StageConsolePermissionId,
-                UserId = UserEntity.StageConsoleUserId,
-                Permission = Permissions.ScheduleManage,
-                CreatedAt = AppSettingsEntity.SeedUpdatedAt,
-            });
+            entity.HasData(
+                new UserPermissionEntity
+                {
+                    Id = UserEntity.StageConsolePermissionId,
+                    UserId = UserEntity.StageConsoleUserId,
+                    Permission = Permissions.ScheduleManage,
+                    CreatedAt = AppSettingsEntity.SeedUpdatedAt,
+                }
+            );
         });
     }
 
@@ -486,7 +590,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         modelBuilder.Entity<AuthSessionEntity>(entity =>
         {
             entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
-            entity.HasOne(x => x.User)
+            entity
+                .HasOne(x => x.User)
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);

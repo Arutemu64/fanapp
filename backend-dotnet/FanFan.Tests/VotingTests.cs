@@ -14,25 +14,29 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture<AccountDatabaseFixture>
+public sealed class VotingTests(AccountDatabaseFixture database)
+    : IClassFixture<AccountDatabaseFixture>
 {
     private WebApplicationFactory<Program> CreateApp(WebApplicationFactory<Program> root) =>
-        root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.PostConfigure<DatabaseOptions>(options =>
+        root.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
             {
-                options.Host = database.Container.Hostname;
-                options.Port = database.Container.GetMappedPublicPort(5432);
-                options.User = "postgres";
-                options.Name = "postgres";
-                options.Password = "postgres";
-            });
-        }));
+                services.PostConfigure<DatabaseOptions>(options =>
+                {
+                    options.Host = database.Container.Hostname;
+                    options.Port = database.Container.GetMappedPublicPort(5432);
+                    options.User = "postgres";
+                    options.Name = "postgres";
+                    options.Password = "postgres";
+                });
+            })
+        );
 
     private static async Task<(HttpClient Client, Guid UserId, string Username)> SignInAsync(
         WebApplicationFactory<Program> app,
         bool withTicket = false,
-        params string[] permissions)
+        params string[] permissions
+    )
     {
         var client = app.CreateClient();
         var token = Guid.NewGuid().ToString("N");
@@ -48,20 +52,24 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         db.Users.Add(user);
         if (withTicket)
         {
-            db.Tickets.Add(new TicketEntity
-            {
-                Barcode = "V" + token[..11].ToUpperInvariant(),
-                Role = "visitor",
-                UsedByUserId = user.Id,
-            });
+            db.Tickets.Add(
+                new TicketEntity
+                {
+                    Barcode = "V" + token[..11].ToUpperInvariant(),
+                    Role = "visitor",
+                    UsedByUserId = user.Id,
+                }
+            );
         }
 
-        db.AuthSessions.Add(new AuthSessionEntity
-        {
-            UserId = user.Id,
-            TokenHash = SessionService.HashToken(token),
-            ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
-        });
+        db.AuthSessions.Add(
+            new AuthSessionEntity
+            {
+                UserId = user.Id,
+                TokenHash = SessionService.HashToken(token),
+                ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
+            }
+        );
         await db.SaveChangesAsync();
         client.DefaultRequestHeaders.Add("Cookie", $"session_id={token}");
         return (client, user.Id, username);
@@ -74,17 +82,24 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         await db.Votes.ExecuteDeleteAsync();
         await db.Participants.ExecuteDeleteAsync();
         await db.Nominations.ExecuteDeleteAsync();
-        await db.AppSettings
-            .Where(s => s.Id == AppSettingsEntity.SingletonId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(x => x.VotingStartsAt, (DateTimeOffset?)null)
-                .SetProperty(x => x.VotingEndsAt, (DateTimeOffset?)null));
+        await db
+            .AppSettings.Where(s => s.Id == AppSettingsEntity.SingletonId)
+            .ExecuteUpdateAsync(s =>
+                s.SetProperty(x => x.VotingStartsAt, (DateTimeOffset?)null)
+                    .SetProperty(x => x.VotingEndsAt, (DateTimeOffset?)null)
+            );
     }
 
-    private static async Task<(Guid NominationId, string Code, Guid ParticipantA, Guid ParticipantB)> SeedNominationAsync(
+    private static async Task<(
+        Guid NominationId,
+        string Code,
+        Guid ParticipantA,
+        Guid ParticipantB
+    )> SeedNominationAsync(
         WebApplicationFactory<Program> app,
         bool isVotable,
-        string? codePrefix = null)
+        string? codePrefix = null
+    )
     {
         var prefix = codePrefix ?? Guid.NewGuid().ToString("N")[..8];
         var cosplayBase = Random.Shared.Next(100_000, 900_000_000);
@@ -118,7 +133,11 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         return (nomination.Id, nomination.Code, pA.Id, pB.Id);
     }
 
-    private static async Task ExpectErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    private static async Task ExpectErrorAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code
+    )
     {
         using (response)
         {
@@ -157,7 +176,10 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
 
         var start = DateTimeOffset.UtcNow.AddMinutes(-10);
         var end = DateTimeOffset.UtcNow.AddHours(1);
-        using var rangeResp = await organizer.PutAsJsonAsync("/voting/time-range", new { voting_starts_at = start, voting_ends_at = end });
+        using var rangeResp = await organizer.PutAsJsonAsync(
+            "/voting/time-range",
+            new { voting_starts_at = start, voting_ends_at = end }
+        );
         Assert.Equal(HttpStatusCode.NoContent, rangeResp.StatusCode);
 
         var openStatus = await withTicket.GetFromJsonAsync<JsonElement>("/voting/status");
@@ -172,14 +194,27 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         await using var app = CreateApp(root);
         await ResetVotingStateAsync(app);
 
-        var (openNomId, openCode, pA, pB) = await SeedNominationAsync(app, isVotable: true, "alpha");
-        var (closedNomId, closedCode, closedP, _) = await SeedNominationAsync(app, isVotable: false, "beta");
+        var (openNomId, openCode, pA, pB) = await SeedNominationAsync(
+            app,
+            isVotable: true,
+            "alpha"
+        );
+        var (closedNomId, closedCode, closedP, _) = await SeedNominationAsync(
+            app,
+            isVotable: false,
+            "beta"
+        );
 
         using var anonymous = app.CreateClient();
         var (noTicket, _, _) = await SignInAsync(app, withTicket: false);
         var (voter, voterId, _) = await SignInAsync(app, withTicket: true);
         var (otherVoter, _, _) = await SignInAsync(app, withTicket: true);
-        var (organizer, _, _) = await SignInAsync(app, withTicket: false, Permissions.VotingManage, Permissions.UsersManage);
+        var (organizer, _, _) = await SignInAsync(
+            app,
+            withTicket: false,
+            Permissions.VotingManage,
+            Permissions.UsersManage
+        );
         using var _n = noTicket;
         using var _v = voter;
         using var _ov = otherVoter;
@@ -189,33 +224,70 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         var list = await anonymous.GetFromJsonAsync<JsonElement>("/voting/nominations");
         Assert.Single(list.GetProperty("nominations").EnumerateArray());
         Assert.Equal(openCode, list.GetProperty("nominations")[0].GetProperty("code").GetString());
-        await ExpectErrorAsync(await anonymous.GetAsync($"/voting/nominations/{closedCode}"), HttpStatusCode.NotFound, ErrorCodes.NominationNotFound);
+        await ExpectErrorAsync(
+            await anonymous.GetAsync($"/voting/nominations/{closedCode}"),
+            HttpStatusCode.NotFound,
+            ErrorCodes.NominationNotFound
+        );
 
         // Closed window & missing ticket rejections.
-        await ExpectErrorAsync(await anonymous.PostAsJsonAsync("/voting/votes", new { participant_id = pA }), HttpStatusCode.Unauthorized, ErrorCodes.UserNotAuthenticated);
-        await ExpectErrorAsync(await noTicket.PostAsJsonAsync("/voting/votes", new { participant_id = pA }), HttpStatusCode.Forbidden, ErrorCodes.VotingTicketRequired);
-        await ExpectErrorAsync(await voter.PostAsJsonAsync("/voting/votes", new { participant_id = pA }), HttpStatusCode.Forbidden, ErrorCodes.VotingDisabled);
+        await ExpectErrorAsync(
+            await anonymous.PostAsJsonAsync("/voting/votes", new { participant_id = pA }),
+            HttpStatusCode.Unauthorized,
+            ErrorCodes.UserNotAuthenticated
+        );
+        await ExpectErrorAsync(
+            await noTicket.PostAsJsonAsync("/voting/votes", new { participant_id = pA }),
+            HttpStatusCode.Forbidden,
+            ErrorCodes.VotingTicketRequired
+        );
+        await ExpectErrorAsync(
+            await voter.PostAsJsonAsync("/voting/votes", new { participant_id = pA }),
+            HttpStatusCode.Forbidden,
+            ErrorCodes.VotingDisabled
+        );
 
         // Open voting window.
-        var openResp = await organizer.PutAsJsonAsync("/voting/time-range", new
-        {
-            voting_starts_at = DateTimeOffset.UtcNow.AddMinutes(-5),
-            voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
-        });
+        var openResp = await organizer.PutAsJsonAsync(
+            "/voting/time-range",
+            new
+            {
+                voting_starts_at = DateTimeOffset.UtcNow.AddMinutes(-5),
+                voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
+            }
+        );
         Assert.Equal(HttpStatusCode.NoContent, openResp.StatusCode);
 
-        await ExpectErrorAsync(await voter.PostAsJsonAsync("/voting/votes", new { participant_id = closedP }), HttpStatusCode.Forbidden, ErrorCodes.NominationNotVotable);
-        await ExpectErrorAsync(await voter.PostAsJsonAsync("/voting/votes", new { participant_id = Guid.CreateVersion7() }), HttpStatusCode.NotFound, ErrorCodes.ParticipantNotFound);
+        await ExpectErrorAsync(
+            await voter.PostAsJsonAsync("/voting/votes", new { participant_id = closedP }),
+            HttpStatusCode.Forbidden,
+            ErrorCodes.NominationNotVotable
+        );
+        await ExpectErrorAsync(
+            await voter.PostAsJsonAsync(
+                "/voting/votes",
+                new { participant_id = Guid.CreateVersion7() }
+            ),
+            HttpStatusCode.NotFound,
+            ErrorCodes.ParticipantNotFound
+        );
 
         // Concurrent votes in the same nomination: exactly one succeeds, the other gets 409.
         var raceResponses = await Task.WhenAll(
             voter.PostAsJsonAsync("/voting/votes", new { participant_id = pA }),
-            voter.PostAsJsonAsync("/voting/votes", new { participant_id = pB }));
+            voter.PostAsJsonAsync("/voting/votes", new { participant_id = pB })
+        );
         var created = raceResponses.Single(r => r.StatusCode == HttpStatusCode.Created);
         var conflict = raceResponses.Single(r => r.StatusCode == HttpStatusCode.Conflict);
-        await ExpectErrorAsync(conflict, HttpStatusCode.Conflict, ErrorCodes.AlreadyVotedInThisNomination);
+        await ExpectErrorAsync(
+            conflict,
+            HttpStatusCode.Conflict,
+            ErrorCodes.AlreadyVotedInThisNomination
+        );
 
-        var voteId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("vote_id").GetGuid();
+        var voteId = (await created.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("vote_id")
+            .GetGuid();
         Assert.Equal($"/voting/votes/{voteId}", created.Headers.Location?.ToString());
         created.Dispose();
 
@@ -223,18 +295,35 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         var details = await voter.GetFromJsonAsync<JsonElement>($"/voting/nominations/{openCode}");
         Assert.Equal(openNomId, details.GetProperty("id").GetGuid());
         Assert.Equal(voteId, details.GetProperty("user_vote").GetProperty("id").GetGuid());
-        Assert.Equal(1, details.GetProperty("participants").EnumerateArray().Sum(p => p.GetProperty("votes_count").GetInt32()));
+        Assert.Equal(
+            1,
+            details
+                .GetProperty("participants")
+                .EnumerateArray()
+                .Sum(p => p.GetProperty("votes_count").GetInt32())
+        );
 
         // Another user cannot cancel someone else's vote.
-        await ExpectErrorAsync(await otherVoter.DeleteAsync($"/voting/votes/{voteId}"), HttpStatusCode.NotFound, ErrorCodes.VoteNotFound);
+        await ExpectErrorAsync(
+            await otherVoter.DeleteAsync($"/voting/votes/{voteId}"),
+            HttpStatusCode.NotFound,
+            ErrorCodes.VoteNotFound
+        );
 
         // Cancel own vote succeeds, repeating fails with 404.
         using var cancelResp = await voter.DeleteAsync($"/voting/votes/{voteId}");
         Assert.Equal(HttpStatusCode.NoContent, cancelResp.StatusCode);
-        await ExpectErrorAsync(await voter.DeleteAsync($"/voting/votes/{voteId}"), HttpStatusCode.NotFound, ErrorCodes.VoteNotFound);
+        await ExpectErrorAsync(
+            await voter.DeleteAsync($"/voting/votes/{voteId}"),
+            HttpStatusCode.NotFound,
+            ErrorCodes.VoteNotFound
+        );
 
         // Re-vote then unlink user ticket: deletes the user's votes atomically.
-        using var revoteResp = await voter.PostAsJsonAsync("/voting/votes", new { participant_id = pA });
+        using var revoteResp = await voter.PostAsJsonAsync(
+            "/voting/votes",
+            new { participant_id = pA }
+        );
         Assert.Equal(HttpStatusCode.Created, revoteResp.StatusCode);
         using var unlinkResp = await organizer.DeleteAsync($"/users/{voterId}/ticket");
         Assert.Equal(HttpStatusCode.NoContent, unlinkResp.StatusCode);
@@ -247,7 +336,9 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
 
         // Non-votable nomination remains visible on organizer dashboard.
         var dash = await organizer.GetFromJsonAsync<JsonElement>("/voting/dashboard");
-        Assert.Contains(dash.GetProperty("nominations").EnumerateArray(), n => n.GetProperty("id").GetGuid() == closedNomId);
+        Assert.Contains(dash.GetProperty("nominations").EnumerateArray(), n =>
+            n.GetProperty("id").GetGuid() == closedNomId
+        );
     }
 
     [Fact]
@@ -270,41 +361,74 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         using var _o = organizer;
 
         // Access control.
-        await ExpectErrorAsync(await visitor.GetAsync("/voting/dashboard"), HttpStatusCode.Forbidden, ErrorCodes.AccessDenied);
-        await ExpectErrorAsync(await visitor.PostAsync("/voting/contest/draw", null), HttpStatusCode.Forbidden, ErrorCodes.AccessDenied);
         await ExpectErrorAsync(
-            await visitor.PatchAsJsonAsync($"/voting/nominations/{nomA}", new { is_votable = false }),
+            await visitor.GetAsync("/voting/dashboard"),
             HttpStatusCode.Forbidden,
-            ErrorCodes.AccessDenied);
+            ErrorCodes.AccessDenied
+        );
+        await ExpectErrorAsync(
+            await visitor.PostAsync("/voting/contest/draw", null),
+            HttpStatusCode.Forbidden,
+            ErrorCodes.AccessDenied
+        );
+        await ExpectErrorAsync(
+            await visitor.PatchAsJsonAsync(
+                $"/voting/nominations/{nomA}",
+                new { is_votable = false }
+            ),
+            HttpStatusCode.Forbidden,
+            ErrorCodes.AccessDenied
+        );
 
         // Validation rules on time range and empty nomination patch.
         await ExpectErrorAsync(
-            await organizer.PutAsJsonAsync("/voting/time-range", new { voting_starts_at = DateTimeOffset.UtcNow, voting_ends_at = (DateTimeOffset?)null }),
+            await organizer.PutAsJsonAsync(
+                "/voting/time-range",
+                new
+                {
+                    voting_starts_at = DateTimeOffset.UtcNow,
+                    voting_ends_at = (DateTimeOffset?)null,
+                }
+            ),
             HttpStatusCode.BadRequest,
-            ErrorCodes.InvalidVotingTimeRange);
+            ErrorCodes.InvalidVotingTimeRange
+        );
         await ExpectErrorAsync(
-            await organizer.PutAsJsonAsync("/voting/time-range", new
-            {
-                voting_starts_at = DateTimeOffset.UtcNow.AddHours(2),
-                voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
-            }),
+            await organizer.PutAsJsonAsync(
+                "/voting/time-range",
+                new
+                {
+                    voting_starts_at = DateTimeOffset.UtcNow.AddHours(2),
+                    voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
+                }
+            ),
             HttpStatusCode.BadRequest,
-            ErrorCodes.InvalidVotingTimeRange);
+            ErrorCodes.InvalidVotingTimeRange
+        );
         using var naiveContent = new StringContent(
             """{"voting_starts_at":"2026-12-20T12:00:00","voting_ends_at":"2026-12-20T18:00:00"}""",
             Encoding.UTF8,
-            "application/json");
-        await ExpectErrorAsync(await organizer.PutAsync("/voting/time-range", naiveContent), HttpStatusCode.UnprocessableEntity, ErrorCodes.ValidationError);
+            "application/json"
+        );
+        await ExpectErrorAsync(
+            await organizer.PutAsync("/voting/time-range", naiveContent),
+            HttpStatusCode.UnprocessableEntity,
+            ErrorCodes.ValidationError
+        );
         await ExpectErrorAsync(
             await organizer.PatchAsJsonAsync($"/voting/nominations/{nomA}", new { }),
             HttpStatusCode.UnprocessableEntity,
-            ErrorCodes.ValidationError);
+            ErrorCodes.ValidationError
+        );
 
-        using var openResp = await organizer.PutAsJsonAsync("/voting/time-range", new
-        {
-            voting_starts_at = DateTimeOffset.UtcNow.AddMinutes(-5),
-            voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
-        });
+        using var openResp = await organizer.PutAsJsonAsync(
+            "/voting/time-range",
+            new
+            {
+                voting_starts_at = DateTimeOffset.UtcNow.AddMinutes(-5),
+                voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
+            }
+        );
         Assert.Equal(HttpStatusCode.NoContent, openResp.StatusCode);
 
         // Empty draw pool before any full voter.
@@ -315,13 +439,31 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         Assert.Equal(0, emptyBody.GetProperty("pool_size").GetInt32());
 
         // Tie in nomA between a1 (voting_number 1) and a2 (voting_number 2) -> a1 leads.
-        Assert.Equal(HttpStatusCode.Created, (await fullVoter.PostAsJsonAsync("/voting/votes", new { participant_id = a2 })).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await fullVoter.PostAsJsonAsync("/voting/votes", new { participant_id = b1 })).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await partialVoter.PostAsJsonAsync("/voting/votes", new { participant_id = a1 })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Created,
+            (
+                await fullVoter.PostAsJsonAsync("/voting/votes", new { participant_id = a2 })
+            ).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.Created,
+            (
+                await fullVoter.PostAsJsonAsync("/voting/votes", new { participant_id = b1 })
+            ).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.Created,
+            (
+                await partialVoter.PostAsJsonAsync("/voting/votes", new { participant_id = a1 })
+            ).StatusCode
+        );
 
         var dashboard = await organizer.GetFromJsonAsync<JsonElement>("/voting/dashboard");
         Assert.Equal(1, dashboard.GetProperty("contest_pool_size").GetInt32());
-        var nomADash = dashboard.GetProperty("nominations").EnumerateArray().Single(n => n.GetProperty("id").GetGuid() == nomA);
+        var nomADash = dashboard
+            .GetProperty("nominations")
+            .EnumerateArray()
+            .Single(n => n.GetProperty("id").GetGuid() == nomA);
         Assert.Equal(2, nomADash.GetProperty("total_votes").GetInt32());
         Assert.Equal(a1, nomADash.GetProperty("leader").GetProperty("participant_id").GetGuid());
 
@@ -332,11 +474,17 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         Assert.Equal(fullVoterId, drawBody.GetProperty("winner").GetProperty("id").GetGuid());
 
         // Taking nomB out of voting keeps existing votes and drops nomB requirement.
-        using var patchResp = await organizer.PatchAsJsonAsync($"/voting/nominations/{nomB}", new { is_votable = false });
+        using var patchResp = await organizer.PatchAsJsonAsync(
+            $"/voting/nominations/{nomB}",
+            new { is_votable = false }
+        );
         Assert.Equal(HttpStatusCode.NoContent, patchResp.StatusCode);
         var afterPatchDash = await organizer.GetFromJsonAsync<JsonElement>("/voting/dashboard");
         Assert.Equal(2, afterPatchDash.GetProperty("contest_pool_size").GetInt32());
-        var nomBDash = afterPatchDash.GetProperty("nominations").EnumerateArray().Single(n => n.GetProperty("id").GetGuid() == nomB);
+        var nomBDash = afterPatchDash
+            .GetProperty("nominations")
+            .EnumerateArray()
+            .Single(n => n.GetProperty("id").GetGuid() == nomB);
         Assert.False(nomBDash.GetProperty("is_votable").GetBoolean());
         Assert.Equal(1, nomBDash.GetProperty("total_votes").GetInt32());
     }
@@ -354,22 +502,30 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         using var _v = voter;
         using var _o = organizer;
 
-        using var openResp = await organizer.PutAsJsonAsync("/voting/time-range", new
-        {
-            voting_starts_at = DateTimeOffset.UtcNow.AddMinutes(-5),
-            voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
-        });
+        using var openResp = await organizer.PutAsJsonAsync(
+            "/voting/time-range",
+            new
+            {
+                voting_starts_at = DateTimeOffset.UtcNow.AddMinutes(-5),
+                voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
+            }
+        );
         Assert.Equal(HttpStatusCode.NoContent, openResp.StatusCode);
 
         await using (var lockScope = app.Services.CreateAsyncScope())
         {
             var lockDb = lockScope.ServiceProvider.GetRequiredService<FanFanDbContext>();
             await using var tx = await lockDb.Database.BeginTransactionAsync();
-            var ticket = await lockDb.Tickets
-                .FromSql($"SELECT * FROM \"Tickets\" WHERE \"UsedByUserId\" = {voterId} FOR UPDATE")
+            var ticket = await lockDb
+                .Tickets.FromSql(
+                    $"SELECT * FROM \"Tickets\" WHERE \"UsedByUserId\" = {voterId} FOR UPDATE"
+                )
                 .SingleAsync();
 
-            var voteTask = voter.PostAsJsonAsync("/voting/votes", new { participant_id = participantId });
+            var voteTask = voter.PostAsJsonAsync(
+                "/voting/votes",
+                new { participant_id = participantId }
+            );
             await Task.Delay(300);
             Assert.False(voteTask.IsCompleted);
 
@@ -378,7 +534,11 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
             await lockDb.SaveChangesAsync();
             await tx.CommitAsync();
 
-            await ExpectErrorAsync(await voteTask, HttpStatusCode.Forbidden, ErrorCodes.VotingTicketRequired);
+            await ExpectErrorAsync(
+                await voteTask,
+                HttpStatusCode.Forbidden,
+                ErrorCodes.VotingTicketRequired
+            );
         }
 
         await using var verifyScope = app.Services.CreateAsyncScope();
@@ -399,24 +559,34 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         using var _v = voter;
         using var _o = organizer;
 
-        using var openResp = await organizer.PutAsJsonAsync("/voting/time-range", new
-        {
-            voting_starts_at = DateTimeOffset.UtcNow.AddMinutes(-5),
-            voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
-        });
+        using var openResp = await organizer.PutAsJsonAsync(
+            "/voting/time-range",
+            new
+            {
+                voting_starts_at = DateTimeOffset.UtcNow.AddMinutes(-5),
+                voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
+            }
+        );
         Assert.Equal(HttpStatusCode.NoContent, openResp.StatusCode);
 
         await using var lockScope = app.Services.CreateAsyncScope();
         var lockDb = lockScope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         await using var tx = await lockDb.Database.BeginTransactionAsync();
-        await lockDb.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Users\" WHERE \"Id\" = {voterId} FOR UPDATE");
+        await lockDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM \"Users\" WHERE \"Id\" = {voterId} FOR UPDATE"
+        );
 
-        var voteTask = voter.PostAsJsonAsync("/voting/votes", new { participant_id = participantId });
+        var voteTask = voter.PostAsJsonAsync(
+            "/voting/votes",
+            new { participant_id = participantId }
+        );
         await Task.Delay(250);
         Assert.False(voteTask.IsCompleted);
 
         // Mirrors TicketService.LinkAsync: locks Tickets while still holding Users FOR UPDATE.
-        await lockDb.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Tickets\" WHERE \"UsedByUserId\" = {voterId} FOR UPDATE");
+        await lockDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM \"Tickets\" WHERE \"UsedByUserId\" = {voterId} FOR UPDATE"
+        );
         await tx.CommitAsync();
 
         using var voteResp = await voteTask;

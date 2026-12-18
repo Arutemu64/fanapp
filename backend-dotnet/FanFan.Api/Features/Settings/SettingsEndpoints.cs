@@ -7,40 +7,53 @@ public static class SettingsEndpoints
 {
     public static IEndpointRouteBuilder MapSettingsEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/config", async (SettingsService service, CancellationToken ct) =>
-            TypedResults.Ok(await service.GetPublicConfigAsync(ct)))
+        endpoints
+            .MapGet("/config", async (SettingsService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.GetPublicConfigAsync(ct))
+            )
             .WithTags("Config")
             .WithName("get_public_config")
             .WithSummary("Get public config")
             .WithDescription("Returns the public festival config the SPA needs before login.")
             .AllowAnonymous();
 
-        var settingsGroup = endpoints.MapGroup("/settings")
+        var settingsGroup = endpoints
+            .MapGroup("/settings")
             .WithTags("Settings")
             .RequireAuthorization(AuthorizationPolicies.SettingsManage);
 
-        settingsGroup.MapGet("", async (SettingsService service, CancellationToken ct) =>
-            TypedResults.Ok(await service.GetSettingsAsync(ct)))
+        settingsGroup
+            .MapGet("", async (SettingsService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.GetSettingsAsync(ct))
+            )
             .WithName("get_settings")
             .WithSummary("Get festival settings")
             .WithDescription("Returns the current festival settings that organizers can manage.");
 
-        settingsGroup.MapPatch("", async (
-            HttpContext httpContext,
-            SettingsService service,
-            ClaimsPrincipal user,
-            CancellationToken ct) =>
-        {
-            var input = await InputModelBinder.BindAndValidateAsync<UpdateAppSettingsInput>(httpContext, ct);
-            var actorId = user.FindFirstValue(ClaimTypes.NameIdentifier);
-            await service.UpdateSettingsAsync(input, actorId, ct);
-            return TypedResults.NoContent();
-        })
-        .Accepts<UpdateAppSettingsInput>("application/json")
-        .Produces(StatusCodes.Status204NoContent)
-        .WithName("update_settings")
-        .WithSummary("Update festival settings")
-        .WithDescription("Updates festival settings that are available to organizers.");
+        settingsGroup
+            .MapPatch(
+                "",
+                async (
+                    HttpContext httpContext,
+                    SettingsService service,
+                    ClaimsPrincipal user,
+                    CancellationToken ct
+                ) =>
+                {
+                    var input = await InputModelBinder.BindAndValidateAsync<UpdateAppSettingsInput>(
+                        httpContext,
+                        ct
+                    );
+                    var actorId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+                    await service.UpdateSettingsAsync(input, actorId, ct);
+                    return TypedResults.NoContent();
+                }
+            )
+            .Accepts<UpdateAppSettingsInput>("application/json")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithName("update_settings")
+            .WithSummary("Update festival settings")
+            .WithDescription("Updates festival settings that are available to organizers.");
 
         return endpoints;
     }

@@ -14,32 +14,40 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class ScheduleTests(AccountDatabaseFixture database) : IClassFixture<AccountDatabaseFixture>
+public sealed class ScheduleTests(AccountDatabaseFixture database)
+    : IClassFixture<AccountDatabaseFixture>
 {
     private sealed class Clock : TimeProvider
     {
-        private DateTimeOffset now = DateTimeOffset.UtcNow;
-        public override DateTimeOffset GetUtcNow() => now;
-        public void Advance() => now = now.AddMinutes(1);
+        private DateTimeOffset _now = DateTimeOffset.UtcNow;
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance() => _now = _now.AddMinutes(1);
     }
 
-    private readonly Clock clock = new();
+    private readonly Clock _clock = new();
 
     private WebApplicationFactory<Program> CreateApp(WebApplicationFactory<Program> root) =>
-        root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.AddSingleton<TimeProvider>(clock);
-            services.PostConfigure<DatabaseOptions>(options =>
+        root.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
             {
-                options.Host = database.Container.Hostname;
-                options.Port = database.Container.GetMappedPublicPort(5432);
-                options.User = "postgres";
-                options.Name = "postgres";
-                options.Password = "postgres";
-            });
-        }));
+                services.AddSingleton<TimeProvider>(_clock);
+                services.PostConfigure<DatabaseOptions>(options =>
+                {
+                    options.Host = database.Container.Hostname;
+                    options.Port = database.Container.GetMappedPublicPort(5432);
+                    options.User = "postgres";
+                    options.Name = "postgres";
+                    options.Password = "postgres";
+                });
+            })
+        );
 
-    private static async Task<HttpClient> SignInAsync(WebApplicationFactory<Program> app, string? permission = null)
+    private static async Task<HttpClient> SignInAsync(
+        WebApplicationFactory<Program> app,
+        string? permission = null
+    )
     {
         var client = app.CreateClient();
         var token = Guid.NewGuid().ToString("N");
@@ -52,12 +60,14 @@ public sealed class ScheduleTests(AccountDatabaseFixture database) : IClassFixtu
         }
 
         db.Users.Add(user);
-        db.AuthSessions.Add(new AuthSessionEntity
-        {
-            UserId = user.Id,
-            TokenHash = SessionService.HashToken(token),
-            ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
-        });
+        db.AuthSessions.Add(
+            new AuthSessionEntity
+            {
+                UserId = user.Id,
+                TokenHash = SessionService.HashToken(token),
+                ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
+            }
+        );
         await db.SaveChangesAsync();
         client.DefaultRequestHeaders.Add("Cookie", $"session_id={token}");
         return client;
@@ -66,7 +76,9 @@ public sealed class ScheduleTests(AccountDatabaseFixture database) : IClassFixtu
     private static async Task ImportAsync(HttpClient client)
     {
         using var form = new MultipartFormDataContent();
-        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "schedule-template.xlsx"));
+        var bytes = await File.ReadAllBytesAsync(
+            Path.Combine(AppContext.BaseDirectory, "schedule-template.xlsx")
+        );
         form.Add(new ByteArrayContent(bytes), "file", "schedule.xlsx");
         using var result = await client.PostAsync("/schedule/import", form);
         Assert.Equal(HttpStatusCode.NoContent, result.StatusCode);
@@ -75,7 +87,11 @@ public sealed class ScheduleTests(AccountDatabaseFixture database) : IClassFixtu
     private static async Task<JsonElement> GetAsync(HttpClient client, string path = "/schedule") =>
         await client.GetFromJsonAsync<JsonElement>(path);
 
-    private static async Task ExpectErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    private static async Task ExpectErrorAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code
+    )
     {
         using (response)
         {
@@ -118,25 +134,59 @@ public sealed class ScheduleTests(AccountDatabaseFixture database) : IClassFixtu
         foreach (var (method, path) in management.Concat(settings).Concat(subscriptions))
         {
             using var request = new HttpRequestMessage(method, path);
-            await ExpectErrorAsync(await anonymous.SendAsync(request), HttpStatusCode.Unauthorized, "USER_NOT_AUTHENTICATED");
+            await ExpectErrorAsync(
+                await anonymous.SendAsync(request),
+                HttpStatusCode.Unauthorized,
+                "USER_NOT_AUTHENTICATED"
+            );
         }
 
         foreach (var (method, path) in management.Concat(settings))
         {
             using var request = new HttpRequestMessage(method, path);
             var forbidden = management.Contains((method, path)) ? setup : manager;
-            await ExpectErrorAsync(await forbidden.SendAsync(request), HttpStatusCode.Forbidden, "ACCESS_DENIED");
+            await ExpectErrorAsync(
+                await forbidden.SendAsync(request),
+                HttpStatusCode.Forbidden,
+                "ACCESS_DENIED"
+            );
         }
 
         visitor.DefaultRequestHeaders.Add("X-Expected-User-Id", id.ToString());
-        await ExpectErrorAsync(await visitor.PostAsJsonAsync("/schedule/subscriptions", new { event_id = id, lead_minutes = 2 }),
-            HttpStatusCode.Forbidden, "ACCESS_DENIED");
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await setup.PatchAsJsonAsync("/schedule/settings", new { changeover_seconds = 42 })).StatusCode);
-        Assert.Equal(42, (await GetAsync(anonymous, "/config")).GetProperty("schedule_changeover_seconds").GetInt32());
-        Assert.Equal(42, (await GetAsync(setup, "/schedule/settings")).GetProperty("changeover_seconds").GetInt32());
-        await ExpectErrorAsync(await setup.PatchAsJsonAsync("/schedule/settings", new { announcement_cooldown_seconds = 0 }),
-            HttpStatusCode.UnprocessableEntity, "VALIDATION_ERROR");
+        await ExpectErrorAsync(
+            await visitor.PostAsJsonAsync(
+                "/schedule/subscriptions",
+                new { event_id = id, lead_minutes = 2 }
+            ),
+            HttpStatusCode.Forbidden,
+            "ACCESS_DENIED"
+        );
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (
+                await setup.PatchAsJsonAsync("/schedule/settings", new { changeover_seconds = 42 })
+            ).StatusCode
+        );
+        Assert.Equal(
+            42,
+            (await GetAsync(anonymous, "/config"))
+                .GetProperty("schedule_changeover_seconds")
+                .GetInt32()
+        );
+        Assert.Equal(
+            42,
+            (await GetAsync(setup, "/schedule/settings"))
+                .GetProperty("changeover_seconds")
+                .GetInt32()
+        );
+        await ExpectErrorAsync(
+            await setup.PatchAsJsonAsync(
+                "/schedule/settings",
+                new { announcement_cooldown_seconds = 0 }
+            ),
+            HttpStatusCode.UnprocessableEntity,
+            "VALIDATION_ERROR"
+        );
     }
 
     [Fact]
@@ -153,7 +203,9 @@ public sealed class ScheduleTests(AccountDatabaseFixture database) : IClassFixtu
         using var initial = await visitor.GetAsync("/schedule");
         var etag = initial.Headers.ETag!;
         Assert.True(initial.Headers.CacheControl!.NoCache);
-        var entries = (await initial.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("entries");
+        var entries = (await initial.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(
+            "entries"
+        );
         Assert.Equal(9, entries.GetArrayLength());
         Assert.Equal("block_start", entries[1].GetProperty("type").GetString());
         Assert.False(entries[1].TryGetProperty("position", out _));
@@ -164,11 +216,15 @@ public sealed class ScheduleTests(AccountDatabaseFixture database) : IClassFixtu
         visitor.DefaultRequestHeaders.IfNoneMatch.Add(etag);
         Assert.Equal(HttpStatusCode.NotModified, (await visitor.GetAsync("/schedule")).StatusCode);
 
-        await ExpectErrorAsync(await editor.PutAsJsonAsync("/schedule/current", new { event_id = block }),
-            HttpStatusCode.NotFound, "EVENT_NOT_FOUND");
+        await ExpectErrorAsync(
+            await editor.PutAsJsonAsync("/schedule/current", new { event_id = block }),
+            HttpStatusCode.NotFound,
+            "EVENT_NOT_FOUND"
+        );
         var requests = await Task.WhenAll(
             editor.PutAsJsonAsync("/schedule/current", new { event_id = first }),
-            editor.PutAsJsonAsync("/schedule/current", new { event_id = first }));
+            editor.PutAsJsonAsync("/schedule/current", new { event_id = first })
+        );
         Assert.All(requests, r => Assert.Equal(HttpStatusCode.NoContent, r.StatusCode));
         using var changed = await visitor.GetAsync("/schedule");
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
@@ -183,49 +239,121 @@ public sealed class ScheduleTests(AccountDatabaseFixture database) : IClassFixtu
         Assert.NotNull(limited.Headers.RetryAfter);
         await ExpectErrorAsync(limited, HttpStatusCode.TooManyRequests, "SCHEDULE_EDIT_TOO_FAST");
 
-        clock.Advance();
-        await ExpectErrorAsync(await editor.PatchAsJsonAsync($"/schedule/{first}", new { is_skipped = true }),
-            HttpStatusCode.BadRequest, "CURRENT_EVENT_NOT_ALLOWED");
-        await ExpectErrorAsync(await editor.PatchAsJsonAsync($"/schedule/{second}", new { place_after_entry_id = second }),
-            HttpStatusCode.BadRequest, "SAME_EVENTS_ARE_NOT_ALLOWED");
-        await ExpectErrorAsync(await editor.PatchAsJsonAsync($"/schedule/{second}", new { is_skipped = true, place_after_entry_id = first }),
-            HttpStatusCode.UnprocessableEntity, "VALIDATION_ERROR");
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await editor.PatchAsJsonAsync($"/schedule/{second}", new { is_skipped = true })).StatusCode);
-        Assert.Equal(JsonValueKind.Null, (await GetAsync(editor)).GetProperty("entries")[3].GetProperty("position").ValueKind);
-        clock.Advance();
-        await ExpectErrorAsync(await editor.PutAsJsonAsync("/schedule/current", new { event_id = second }),
-            HttpStatusCode.BadRequest, "SKIPPED_EVENT_NOT_ALLOWED");
+        _clock.Advance();
+        await ExpectErrorAsync(
+            await editor.PatchAsJsonAsync($"/schedule/{first}", new { is_skipped = true }),
+            HttpStatusCode.BadRequest,
+            "CURRENT_EVENT_NOT_ALLOWED"
+        );
+        await ExpectErrorAsync(
+            await editor.PatchAsJsonAsync(
+                $"/schedule/{second}",
+                new { place_after_entry_id = second }
+            ),
+            HttpStatusCode.BadRequest,
+            "SAME_EVENTS_ARE_NOT_ALLOWED"
+        );
+        await ExpectErrorAsync(
+            await editor.PatchAsJsonAsync(
+                $"/schedule/{second}",
+                new { is_skipped = true, place_after_entry_id = first }
+            ),
+            HttpStatusCode.UnprocessableEntity,
+            "VALIDATION_ERROR"
+        );
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (
+                await editor.PatchAsJsonAsync($"/schedule/{second}", new { is_skipped = true })
+            ).StatusCode
+        );
+        Assert.Equal(
+            JsonValueKind.Null,
+            (await GetAsync(editor)).GetProperty("entries")[3].GetProperty("position").ValueKind
+        );
+        _clock.Advance();
+        await ExpectErrorAsync(
+            await editor.PutAsJsonAsync("/schedule/current", new { event_id = second }),
+            HttpStatusCode.BadRequest,
+            "SKIPPED_EVENT_NOT_ALLOWED"
+        );
 
         var page = await GetAsync(editor, "/schedule/changes?limit=1");
         var skip = page.GetProperty("schedule_changes")[0];
         Assert.True(skip.GetProperty("next_event_changed").GetBoolean());
         var cursor = page.GetProperty("next_cursor").GetString();
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await editor.DeleteAsync($"/schedule/changes/{skip.GetProperty("id").GetGuid()}")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (
+                await editor.DeleteAsync($"/schedule/changes/{skip.GetProperty("id").GetGuid()}")
+            ).StatusCode
+        );
         var next = await GetAsync(editor, $"/schedule/changes?limit=1&cursor={cursor}");
-        Assert.Equal(firstChange, next.GetProperty("schedule_changes")[0].GetProperty("id").GetGuid());
+        Assert.Equal(
+            firstChange,
+            next.GetProperty("schedule_changes")[0].GetProperty("id").GetGuid()
+        );
         Assert.Equal(JsonValueKind.Null, next.GetProperty("next_cursor").ValueKind);
-        await ExpectErrorAsync(await editor.GetAsync("/schedule/changes?cursor=bad"), HttpStatusCode.BadRequest, "INVALID_PAGE_CURSOR");
+        await ExpectErrorAsync(
+            await editor.GetAsync("/schedule/changes?cursor=bad"),
+            HttpStatusCode.BadRequest,
+            "INVALID_PAGE_CURSOR"
+        );
 
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await editor.PatchAsJsonAsync($"/schedule/{first}", new { place_after_entry_id = (Guid?)null })).StatusCode);
-        Assert.Equal(first, (await GetAsync(editor)).GetProperty("entries")[0].GetProperty("id").GetGuid());
-        var moved = (await GetAsync(editor, "/schedule/changes")).GetProperty("schedule_changes")[0];
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (
+                await editor.PatchAsJsonAsync(
+                    $"/schedule/{first}",
+                    new { place_after_entry_id = (Guid?)null }
+                )
+            ).StatusCode
+        );
+        Assert.Equal(
+            first,
+            (await GetAsync(editor)).GetProperty("entries")[0].GetProperty("id").GetGuid()
+        );
+        var moved = (await GetAsync(editor, "/schedule/changes")).GetProperty("schedule_changes")[
+            0
+        ];
         Assert.Equal(block, moved.GetProperty("related_entry").GetProperty("id").GetGuid());
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await editor.DeleteAsync($"/schedule/changes/{moved.GetProperty("id").GetGuid()}")).StatusCode);
-        Assert.Equal(first, (await GetAsync(editor)).GetProperty("entries")[2].GetProperty("id").GetGuid());
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await editor.PutAsJsonAsync("/schedule/current", new { event_id = second })).StatusCode);
-        await ExpectErrorAsync(await editor.DeleteAsync($"/schedule/changes/{firstChange}"),
-            HttpStatusCode.Conflict, "OUTDATED_SCHEDULE_CHANGE");
-        clock.Advance();
-        Assert.Equal(HttpStatusCode.NoContent, (await editor.DeleteAsync("/schedule/current")).StatusCode);
-        Assert.Equal(JsonValueKind.Null, (await GetAsync(editor)).GetProperty("current_event_id").ValueKind);
-        var clear = (await GetAsync(editor, "/schedule/changes")).GetProperty("schedule_changes")[0];
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await editor.DeleteAsync($"/schedule/changes/{clear.GetProperty("id").GetGuid()}")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (
+                await editor.DeleteAsync($"/schedule/changes/{moved.GetProperty("id").GetGuid()}")
+            ).StatusCode
+        );
+        Assert.Equal(
+            first,
+            (await GetAsync(editor)).GetProperty("entries")[2].GetProperty("id").GetGuid()
+        );
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await editor.PutAsJsonAsync("/schedule/current", new { event_id = second })).StatusCode
+        );
+        await ExpectErrorAsync(
+            await editor.DeleteAsync($"/schedule/changes/{firstChange}"),
+            HttpStatusCode.Conflict,
+            "OUTDATED_SCHEDULE_CHANGE"
+        );
+        _clock.Advance();
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await editor.DeleteAsync("/schedule/current")).StatusCode
+        );
+        Assert.Equal(
+            JsonValueKind.Null,
+            (await GetAsync(editor)).GetProperty("current_event_id").ValueKind
+        );
+        var clear = (await GetAsync(editor, "/schedule/changes")).GetProperty("schedule_changes")[
+            0
+        ];
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (
+                await editor.DeleteAsync($"/schedule/changes/{clear.GetProperty("id").GetGuid()}")
+            ).StatusCode
+        );
         Assert.Equal(second, (await GetAsync(editor)).GetProperty("current_event_id").GetGuid());
     }
 
@@ -243,19 +371,42 @@ public sealed class ScheduleTests(AccountDatabaseFixture database) : IClassFixtu
         var opening = before[0].GetProperty("id").GetGuid();
         const string path = "/schedule/subscriptions";
         var body = new { event_id = number, lead_minutes = 15 };
-        await ExpectErrorAsync(await subscriber.PostAsJsonAsync(path, new { event_id = number, lead_minutes = 241 }),
-            HttpStatusCode.UnprocessableEntity, "VALIDATION_ERROR");
-        await ExpectErrorAsync(await subscriber.PostAsJsonAsync(path, new { event_id = before[1].GetProperty("id"), lead_minutes = 1 }),
-            HttpStatusCode.NotFound, "EVENT_NOT_FOUND");
+        await ExpectErrorAsync(
+            await subscriber.PostAsJsonAsync(path, new { event_id = number, lead_minutes = 241 }),
+            HttpStatusCode.UnprocessableEntity,
+            "VALIDATION_ERROR"
+        );
+        await ExpectErrorAsync(
+            await subscriber.PostAsJsonAsync(
+                path,
+                new { event_id = before[1].GetProperty("id"), lead_minutes = 1 }
+            ),
+            HttpStatusCode.NotFound,
+            "EVENT_NOT_FOUND"
+        );
         using var result = await subscriber.PostAsJsonAsync(path, body);
         Assert.Equal(HttpStatusCode.Created, result.StatusCode);
-        var id = (await result.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("subscription_id").GetGuid();
+        var id = (await result.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("subscription_id")
+            .GetGuid();
         Assert.Equal($"/api{path}/{id}", result.Headers.Location!.OriginalString);
-        await ExpectErrorAsync(await subscriber.PostAsJsonAsync(path, body), HttpStatusCode.Conflict, "SUBSCRIPTION_ALREADY_EXISTS");
-        await ExpectErrorAsync(await other.DeleteAsync($"{path}/{id}"), HttpStatusCode.Forbidden, "ACCESS_DENIED");
+        await ExpectErrorAsync(
+            await subscriber.PostAsJsonAsync(path, body),
+            HttpStatusCode.Conflict,
+            "SUBSCRIPTION_ALREADY_EXISTS"
+        );
+        await ExpectErrorAsync(
+            await other.DeleteAsync($"{path}/{id}"),
+            HttpStatusCode.Forbidden,
+            "ACCESS_DENIED"
+        );
         Assert.Empty((await GetAsync(other, path)).GetProperty("subscriptions").EnumerateArray());
-        Assert.Equal(HttpStatusCode.Created,
-            (await subscriber.PostAsJsonAsync(path, new { event_id = opening, lead_minutes = 1 })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Created,
+            (
+                await subscriber.PostAsJsonAsync(path, new { event_id = opening, lead_minutes = 1 })
+            ).StatusCode
+        );
         using var form = new MultipartFormDataContent();
         form.Add(new ByteArrayContent([1, 2, 3]), "file", "invalid.xlsx");
         using var rejected = await setup.PostAsync("/schedule/import", form);
@@ -269,11 +420,20 @@ public sealed class ScheduleTests(AccountDatabaseFixture database) : IClassFixtu
         var after = (await GetAsync(other)).GetProperty("entries");
         Assert.NotEqual(opening, after[0].GetProperty("id").GetGuid());
         Assert.Equal(before[1].GetProperty("id").GetGuid(), after[1].GetProperty("id").GetGuid());
-        var subscription = Assert.Single((await GetAsync(subscriber, path)).GetProperty("subscriptions").EnumerateArray());
+        var subscription = Assert.Single(
+            (await GetAsync(subscriber, path)).GetProperty("subscriptions").EnumerateArray()
+        );
         Assert.Equal(id, subscription.GetProperty("id").GetGuid());
         Assert.Equal(15, subscription.GetProperty("lead_minutes").GetInt32());
         Assert.Equal(2, subscription.GetProperty("event").GetProperty("position").GetInt32());
-        Assert.Equal(HttpStatusCode.NoContent, (await subscriber.DeleteAsync($"{path}/{id}")).StatusCode);
-        await ExpectErrorAsync(await subscriber.DeleteAsync($"{path}/{id}"), HttpStatusCode.NotFound, "SUBSCRIPTION_NOT_FOUND");
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await subscriber.DeleteAsync($"{path}/{id}")).StatusCode
+        );
+        await ExpectErrorAsync(
+            await subscriber.DeleteAsync($"{path}/{id}"),
+            HttpStatusCode.NotFound,
+            "SUBSCRIPTION_NOT_FOUND"
+        );
     }
 }

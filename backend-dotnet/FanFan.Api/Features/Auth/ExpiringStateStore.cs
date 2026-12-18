@@ -26,7 +26,8 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         int limit,
         int windowSeconds,
         string errorCode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -44,7 +45,10 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         AddParameter(cmd, "key", key);
         AddParameter(cmd, "window", windowSeconds);
 
-        await using var reader = await cmd.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
+        await using var reader = await cmd.ExecuteReaderAsync(
+            CommandBehavior.SingleRow,
+            cancellationToken
+        );
         await reader.ReadAsync(cancellationToken);
         var hits = reader.GetInt32(0);
         var secondsLeft = reader.GetDouble(1);
@@ -67,7 +71,8 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         string key,
         int seconds,
         string errorCode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var token = RandomNumberGenerator.GetHexString(32, lowercase: true);
         if (await TryClaimInternalAsync(key, token, seconds, cancellationToken))
@@ -79,7 +84,11 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         throw new RateLimitedException(errorCode, retryAfter);
     }
 
-    public Task<bool> TryClaimOnceAsync(string key, int seconds, CancellationToken cancellationToken)
+    public Task<bool> TryClaimOnceAsync(
+        string key,
+        int seconds,
+        CancellationToken cancellationToken
+    )
     {
         var token = RandomNumberGenerator.GetHexString(32, lowercase: true);
         return TryClaimInternalAsync(key, token, Math.Max(1, seconds), cancellationToken);
@@ -89,7 +98,8 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         string key,
         string token,
         int seconds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -113,7 +123,10 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         return claimed is not null and not DBNull;
     }
 
-    private async Task<int> GetCooldownRetryAfterAsync(string key, CancellationToken cancellationToken)
+    private async Task<int> GetCooldownRetryAfterAsync(
+        string key,
+        CancellationToken cancellationToken
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -134,12 +147,16 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         return Math.Max(1, (int)Math.Ceiling(secondsLeft));
     }
 
-    private async Task ReleaseCooldownAsync(string key, string token, CancellationToken cancellationToken)
+    private async Task ReleaseCooldownAsync(
+        string key,
+        string token,
+        CancellationToken cancellationToken
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db.Cooldowns
-            .Where(c => c.Key == key && c.Token == token)
+        await db
+            .Cooldowns.Where(c => c.Key == key && c.Token == token)
             .ExecuteDeleteAsync(cancellationToken);
     }
 

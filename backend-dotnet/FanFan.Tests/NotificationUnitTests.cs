@@ -19,14 +19,19 @@ public sealed class NotificationUnitTests
     [Fact]
     public void HtmlSanitizerAllowsSafeMarkupAndStripsDangerousContent()
     {
-        var raw = "<p>Привет, <b>мир</b>!</p><p>См. <a href=\"https://example.com\" onclick=\"alert(1)\">ссылку</a></p>"
+        var raw =
+            "<p>Привет, <b>мир</b>!</p><p>См. <a href=\"https://example.com\" onclick=\"alert(1)\">ссылку</a></p>"
             + "<script>alert('xss')</script><style>.x{color:red}</style>"
             + "<a href=\"ja\tva script:alert(1)\">bad</a><img src=x onerror=alert(1)>";
 
         var sanitized = NotificationHtml.Sanitize(raw);
 
         Assert.Contains("<b>мир</b>", sanitized, StringComparison.Ordinal);
-        Assert.Contains("<a href=\"https://example.com\">ссылку</a>", sanitized, StringComparison.Ordinal);
+        Assert.Contains(
+            "<a href=\"https://example.com\">ссылку</a>",
+            sanitized,
+            StringComparison.Ordinal
+        );
         Assert.Contains("<a>bad</a>", sanitized, StringComparison.Ordinal);
         Assert.DoesNotContain("script", sanitized, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("onclick", sanitized, StringComparison.OrdinalIgnoreCase);
@@ -41,7 +46,10 @@ public sealed class NotificationUnitTests
     [InlineData("<b><i>Привет", "<b><i>Привет</i></b>")]
     [InlineData("<b><i>Привет</b> мир</i>", "<b><i>Привет</i></b> мир")]
     [InlineData("</b><i>ok</i></b>", "<i>ok</i>")]
-    [InlineData("<a href=\"https://example.com\">ссылка", "<a href=\"https://example.com\">ссылка</a>")]
+    [InlineData(
+        "<a href=\"https://example.com\">ссылка",
+        "<a href=\"https://example.com\">ссылка</a>"
+    )]
     public void HtmlSanitizerBalancesUnmatchedAndMisnestedTags(string raw, string expected)
     {
         Assert.Equal(expected, NotificationHtml.Sanitize(raw));
@@ -64,27 +72,35 @@ public sealed class NotificationUnitTests
         using var http = new HttpClient(handler);
 
         var ex = await Assert.ThrowsAsync<HttpRequestException>(async () =>
-            await http.GetAsync($"https://{host}/push"));
+            await http.GetAsync($"https://{host}/push")
+        );
         Assert.IsType<UserNotReachableException>(ex.InnerException);
     }
 
     [Fact]
     public async Task ResolveCheckedPublicAddressesReturnsLiteralPublicIp()
     {
-        var addresses = await WebPushClient.ResolveCheckedPublicAddressesAsync("93.184.216.34", CancellationToken.None);
+        var addresses = await WebPushClient.ResolveCheckedPublicAddressesAsync(
+            "93.184.216.34",
+            CancellationToken.None
+        );
         Assert.Equal([IPAddress.Parse("93.184.216.34")], addresses);
     }
 
     [Fact]
     public void PlainAndVkTextExpandLinksAndDecodeEntities()
     {
-        const string html = "Откройте <a href=\"https://fan.example/a\">программу</a> и <a href=\"https://fan.example/b\">https://fan.example/b</a> &amp; приходите!<br>Ждём.";
+        const string html =
+            "Откройте <a href=\"https://fan.example/a\">программу</a> и <a href=\"https://fan.example/b\">https://fan.example/b</a> &amp; приходите!<br>Ждём.";
 
         var plain = NotificationHtml.ToPlainText(html);
         var vk = NotificationHtml.ToVkText(html);
 
         Assert.Equal("Откройте программу и https://fan.example/b & приходите!\nЖдём.", plain);
-        Assert.Equal("Откройте программу (https://fan.example/a) и https://fan.example/b & приходите!\nЖдём.", vk);
+        Assert.Equal(
+            "Откройте программу (https://fan.example/a) и https://fan.example/b & приходите!\nЖдём.",
+            vk
+        );
     }
 
     [Theory]
@@ -124,10 +140,15 @@ public sealed class NotificationUnitTests
 
         public byte[] LastBody { get; private set; } = [];
 
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             LastRequest = request;
-            LastBody = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(cancellationToken);
+            LastBody = request.Content is null
+                ? []
+                : await request.Content.ReadAsByteArrayAsync(cancellationToken);
             return new HttpResponseMessage(HttpStatusCode.Created);
         }
     }
@@ -146,7 +167,11 @@ public sealed class NotificationUnitTests
         using var vapidKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var privatePem = vapidKey.ExportPkcs8PrivateKeyPem();
         var publicKey = VapidKeyReader.DeriveApplicationServerKeyFromPrivatePem(privatePem);
-        var vapid = WebPushClient.BuildVapidAuthentication(privatePem, publicKey, "ops@example.org");
+        var vapid = WebPushClient.BuildVapidAuthentication(
+            privatePem,
+            publicKey,
+            "ops@example.org"
+        );
 
         using var handler = new CapturingHandler();
         using var http = new HttpClient(handler);
@@ -168,22 +193,39 @@ public sealed class NotificationUnitTests
 
         Assert.NotNull(handler.LastRequest);
         Assert.NotEmpty(handler.LastBody);
-        Assert.Contains("aes128gcm", handler.LastRequest!.Content!.Headers.ContentEncoding);
+        Assert.Contains(
+            "aes128gcm",
+            handler.LastRequest!.Content!.Headers.ContentEncoding,
+            StringComparer.Ordinal
+        );
         Assert.Equal("600", handler.LastRequest.Headers.GetValues("TTL").Single());
         Assert.Equal("high", handler.LastRequest.Headers.GetValues("Urgency").Single());
         Assert.Equal("schedule", handler.LastRequest.Headers.GetValues("Topic").Single());
 
         var authHeader = handler.LastRequest.Headers.Authorization!;
         Assert.Equal("vapid", authHeader.Scheme);
-        var token = authHeader.Parameter!.Split(',').Select(p => p.Trim()).Single(p => p.StartsWith("t=", StringComparison.Ordinal))[2..];
+        var token = authHeader
+            .Parameter!.Split(',')
+            .Select(p => p.Trim())
+            .Single(p => p.StartsWith("t=", StringComparison.Ordinal))[2..];
         var parts = token.Split('.');
         Assert.Equal(3, parts.Length);
         var signingInput = Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}");
         var signature = Base64Url.DecodeFromChars(parts[2]);
-        Assert.True(vapidKey.VerifyData(signingInput, signature, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
+        Assert.True(
+            vapidKey.VerifyData(
+                signingInput,
+                signature,
+                HashAlgorithmName.SHA256,
+                DSASignatureFormat.IeeeP1363FixedFieldConcatenation
+            )
+        );
 
         using var claims = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[1]));
-        Assert.Equal("https://fcm.googleapis.com", claims.RootElement.GetProperty("aud").GetString());
+        Assert.Equal(
+            "https://fcm.googleapis.com",
+            claims.RootElement.GetProperty("aud").GetString()
+        );
         Assert.Equal("mailto:ops@example.org", claims.RootElement.GetProperty("sub").GetString());
     }
 
@@ -205,16 +247,44 @@ public sealed class NotificationUnitTests
     [Fact]
     public void ScheduleNotificationBodiesHtmlEncodeTitles()
     {
-        var current = new ScheduleEntryEntity { Type = ScheduleEntryType.Event, Number = 1, Title = "A <B> & \"C\"" };
-        var next = new ScheduleEntryEntity { Type = ScheduleEntryType.Event, Number = 2, Title = "<i>X</i>" };
+        var current = new ScheduleEntryEntity
+        {
+            Type = ScheduleEntryType.Event,
+            Number = 1,
+            Title = "A <B> & \"C\"",
+        };
+        var next = new ScheduleEntryEntity
+        {
+            Type = ScheduleEntryType.Event,
+            Number = 2,
+            Title = "<i>X</i>",
+        };
 
-        var announcement = NotificationHtml.Sanitize(ScheduleChangeNotifications.FormatGlobalAnnouncement(current, next));
-        var started = NotificationHtml.Sanitize(ScheduleChangeNotifications.FormatSubscriptionBody("started", current, null, null, null));
-        var changed = NotificationHtml.Sanitize(ScheduleChangeNotifications.FormatSubscriptionBody("changed", current, 1, 5, "Выступление «A <B>» перенесено"));
+        var announcement = NotificationHtml.Sanitize(
+            ScheduleChangeNotifications.FormatGlobalAnnouncement(current, next)
+        );
+        var started = NotificationHtml.Sanitize(
+            ScheduleChangeNotifications.FormatSubscriptionBody("started", current, null, null, null)
+        );
+        var changed = NotificationHtml.Sanitize(
+            ScheduleChangeNotifications.FormatSubscriptionBody(
+                "changed",
+                current,
+                1,
+                5,
+                "Выступление «A <B>» перенесено"
+            )
+        );
 
-        Assert.Equal("<b>Сейчас:</b> №001 <b>A &lt;B&gt; &amp; &quot;C&quot;</b>\n<b>Затем:</b> №002 &lt;i&gt;X&lt;/i&gt;", announcement);
+        Assert.Equal(
+            "<b>Сейчас:</b> №001 <b>A &lt;B&gt; &amp; &quot;C&quot;</b>\n<b>Затем:</b> №002 &lt;i&gt;X&lt;/i&gt;",
+            announcement
+        );
         Assert.Equal("<b>Выступление №001 «A &lt;B&gt; &amp; &quot;C&quot;» началось</b>", started);
-        Assert.Equal("Выступление «A &lt;B&gt;» перенесено\nДо него осталось <b>1 выступление</b>, примерно 5 минут", changed);
+        Assert.Equal(
+            "Выступление «A &lt;B&gt;» перенесено\nДо него осталось <b>1 выступление</b>, примерно 5 минут",
+            changed
+        );
     }
 
     [Theory]
@@ -224,9 +294,17 @@ public sealed class NotificationUnitTests
     [InlineData(5, 3, null, false)]
     [InlineData(5, 3, 300, true)]
     [InlineData(5, 3, 301, false)]
-    public void ReminderDueMatchesPythonRule(int leadMinutes, int positionsAhead, int? secondsAhead, bool expected)
+    public void ReminderDueMatchesPythonRule(
+        int leadMinutes,
+        int positionsAhead,
+        int? secondsAhead,
+        bool expected
+    )
     {
-        Assert.Equal(expected, ScheduleChangeNotifications.IsReminderDue(leadMinutes, positionsAhead, secondsAhead));
+        Assert.Equal(
+            expected,
+            ScheduleChangeNotifications.IsReminderDue(leadMinutes, positionsAhead, secondsAhead)
+        );
     }
 
     [Theory]

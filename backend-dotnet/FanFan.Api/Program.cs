@@ -38,17 +38,25 @@ builder.WebHost.ConfigureKestrel(kestrel =>
     kestrel.Limits.MaxRequestBodySize = RequestSizeLimitMiddleware.MaxBodySizeBytes;
 });
 
-builder.Services.ConfigureHttpJsonOptions(options => FanFanJson.Configure(options.SerializerOptions));
+builder.Services.ConfigureHttpJsonOptions(options =>
+    FanFanJson.Configure(options.SerializerOptions)
+);
 
 builder.Services.AddFanFanOptions(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 
-builder.Services.AddSingleton(sp => Npgsql.NpgsqlDataSource.Create(
-    sp.GetRequiredService<IOptions<DatabaseOptions>>().Value.BuildConnectionString()));
-builder.Services.AddDbContextWithWolverineIntegration<FanFanDbContext>((sp, options) =>
-{
-    options.UseNpgsql(sp.GetRequiredService<Npgsql.NpgsqlDataSource>());
-}, BackgroundJobs.Schema);
+builder.Services.AddSingleton(sp =>
+    Npgsql.NpgsqlDataSource.Create(
+        sp.GetRequiredService<IOptions<DatabaseOptions>>().Value.BuildConnectionString()
+    )
+);
+builder.Services.AddDbContextWithWolverineIntegration<FanFanDbContext>(
+    (sp, options) =>
+    {
+        options.UseNpgsql(sp.GetRequiredService<Npgsql.NpgsqlDataSource>());
+    },
+    BackgroundJobs.Schema
+);
 
 builder.Services.AddSingleton(sp =>
 {
@@ -60,30 +68,41 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddDataProtection();
 builder.Services.AddSingleton<PostgresDataProtectionXmlRepository>();
-builder.Services.AddOptions<KeyManagementOptions>()
-    .Configure<PostgresDataProtectionXmlRepository>((options, repository) =>
-    {
-        options.XmlRepository = repository;
-    });
-
-builder.Services.AddOptions<ForwardedHeadersOptions>()
-    .Configure<IOptions<FanFanOptions>>((forwarded, fanFanOptions) =>
-    {
-        forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        forwarded.ForwardLimit = 1;
-        foreach (var rawProxy in fanFanOptions.Value.Web.TrustedProxies.Where(p => !string.IsNullOrWhiteSpace(p)))
+builder
+    .Services.AddOptions<KeyManagementOptions>()
+    .Configure<PostgresDataProtectionXmlRepository>(
+        (options, repository) =>
         {
-            var trimmed = rawProxy.Trim();
-            if (IPAddress.TryParse(trimmed, out var ip))
+            options.XmlRepository = repository;
+        }
+    );
+
+builder
+    .Services.AddOptions<ForwardedHeadersOptions>()
+    .Configure<IOptions<FanFanOptions>>(
+        (forwarded, fanFanOptions) =>
+        {
+            forwarded.ForwardedHeaders =
+                ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            forwarded.ForwardLimit = 1;
+            foreach (
+                var rawProxy in fanFanOptions.Value.Web.TrustedProxies.Where(p =>
+                    !string.IsNullOrWhiteSpace(p)
+                )
+            )
             {
-                forwarded.KnownProxies.Add(ip);
-            }
-            else if (System.Net.IPNetwork.TryParse(trimmed, out var network))
-            {
-                forwarded.KnownIPNetworks.Add(network);
+                var trimmed = rawProxy.Trim();
+                if (IPAddress.TryParse(trimmed, out var ip))
+                {
+                    forwarded.KnownProxies.Add(ip);
+                }
+                else if (System.Net.IPNetwork.TryParse(trimmed, out var network))
+                {
+                    forwarded.KnownIPNetworks.Add(network);
+                }
             }
         }
-    });
+    );
 
 builder.Services.AddSingleton<Argon2idHasher>();
 builder.Services.AddSingleton<ExpiringStateStore>();
@@ -91,37 +110,46 @@ builder.Services.AddSingleton<ICodeDelivery, CodeDelivery>();
 builder.Services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(
     new ConfigurationManager<OpenIdConnectConfiguration>(
         "https://oauth.telegram.org/.well-known/openid-configuration",
-        new OpenIdConnectConfigurationRetriever()));
-builder.Services.AddHttpClient<ISocialProviders, SocialProviders>()
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-    });
+        new OpenIdConnectConfigurationRetriever()
+    )
+);
+builder
+    .Services.AddHttpClient<ISocialProviders, SocialProviders>()
+    .ConfigurePrimaryHttpMessageHandler(() =>
+        new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
+    );
 
 builder.Services.AddHttpClient<ITicketsCloudClient, TicketsCloudClient>(client =>
 {
     client.BaseAddress = new Uri("https://ticketscloud.com/v2/");
     client.Timeout = TimeSpan.FromSeconds(30);
 });
-builder.Services.AddHttpClient<ICosplay2Client, Cosplay2Client>(client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(30);
-}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-{
-    AllowAutoRedirect = false,
-    ConnectTimeout = TimeSpan.FromSeconds(10),
-});
-builder.Services.AddHttpClient<IWebPushClient, WebPushClient>(client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(30);
-}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-{
-    AllowAutoRedirect = false,
-    UseCookies = false,
-    ConnectTimeout = TimeSpan.FromSeconds(10),
-    ConnectCallback = WebPushClient.ConnectToPublicAddressAsync,
-});
+builder
+    .Services.AddHttpClient<ICosplay2Client, Cosplay2Client>(client =>
+    {
+        client.Timeout = TimeSpan.FromSeconds(30);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() =>
+        new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            ConnectTimeout = TimeSpan.FromSeconds(10),
+        }
+    );
+builder
+    .Services.AddHttpClient<IWebPushClient, WebPushClient>(client =>
+    {
+        client.Timeout = TimeSpan.FromSeconds(30);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() =>
+        new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            ConnectTimeout = TimeSpan.FromSeconds(10),
+            ConnectCallback = WebPushClient.ConnectToPublicAddressAsync,
+        }
+    );
 builder.Services.AddSingleton<TelegramSendLimiter>();
 builder.Services.AddHttpClient<ITelegramBotClient, TelegramBotClient>(client =>
 {
@@ -161,69 +189,92 @@ builder.Services.AddScoped<SyncExecutor>();
 builder.Services.AddScoped<SyncService>();
 
 builder.Services.AddCors();
-builder.Services.AddOptions<CorsOptions>()
-    .Configure<IOptions<FanFanOptions>>((cors, fanFanOptions) =>
-    {
-        var origins = fanFanOptions.Value.Web.GetCorsOrigins().ToArray();
-        cors.AddDefaultPolicy(policy =>
+builder
+    .Services.AddOptions<CorsOptions>()
+    .Configure<IOptions<FanFanOptions>>(
+        (cors, fanFanOptions) =>
         {
-            policy.WithOrigins(origins)
-                .AllowAnyHeader()
-                .AllowAnyMethod()
-                .AllowCredentials();
-        });
-    });
+            var origins = fanFanOptions.Value.Web.GetCorsOrigins().ToArray();
+            cors.AddDefaultPolicy(policy =>
+            {
+                policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
+            });
+        }
+    );
 
-builder.Services
-    .AddAuthentication(SessionAuthenticationHandler.SchemeName)
+builder
+    .Services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(
         SessionAuthenticationHandler.SchemeName,
-        _ => { });
+        _ => { }
+    );
 
-builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
-builder.Services.AddAuthorizationBuilder()
-    .AddPolicy(AuthorizationPolicies.ScheduleSetup, policy => policy.RequireAssertion(ctx =>
-        ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.ScheduleSetup)))
-    .AddPolicy(AuthorizationPolicies.ScheduleManage, policy => policy.RequireAssertion(ctx =>
-        ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.ScheduleManage)))
-    .AddPolicy(AuthorizationPolicies.NotificationsSend, policy => policy.RequireAssertion(ctx =>
-        ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.NotificationsSend)))
-    .AddPolicy(
-        AuthorizationPolicies.SettingsManage,
-        policy => policy.RequireAssertion(ctx =>
-            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.SettingsManage)))
-    .AddPolicy(
-        AuthorizationPolicies.TicketsManage,
-        policy => policy.RequireAssertion(ctx =>
-            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.TicketsManage)))
-    .AddPolicy(
-        AuthorizationPolicies.SyncRun,
-        policy => policy.RequireAssertion(ctx =>
-            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.SyncRun)))
-    .AddPolicy(
-        AuthorizationPolicies.UsersRead,
-        policy => policy.RequireAssertion(ctx =>
-            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.UsersRead)))
-    .AddPolicy(
-        AuthorizationPolicies.UsersManage,
-        policy => policy.RequireAssertion(ctx =>
-            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.UsersManage)))
-    .AddPolicy(
-        AuthorizationPolicies.VotingManage,
-        policy => policy.RequireAssertion(ctx =>
-            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.VotingManage)))
-    .AddPolicy(
-        AuthorizationPolicies.QuestAward,
-        policy => policy.RequireAssertion(ctx =>
-            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.QuestAward)))
-    .AddPolicy(
-        AuthorizationPolicies.QuestManage,
-        policy => policy.RequireAssertion(ctx =>
-            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.QuestManage)))
-    .AddPolicy(
-        AuthorizationPolicies.Wildcard,
-        policy => policy.RequireAssertion(ctx =>
-            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.Wildcard)));
+builder.Services.AddSingleton<
+    IAuthorizationMiddlewareResultHandler,
+    ProblemAuthorizationResultHandler
+>();
+builder
+    .Services.AddAuthorizationBuilder()
+    .AddPolicy(AuthorizationPolicies.ScheduleSetup, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.ScheduleSetup)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.ScheduleManage, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.ScheduleManage)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.NotificationsSend, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.NotificationsSend)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.SettingsManage, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.SettingsManage)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.TicketsManage, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.TicketsManage)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.SyncRun, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.SyncRun)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.UsersRead, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.UsersRead)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.UsersManage, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.UsersManage)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.VotingManage, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.VotingManage)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.QuestAward, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.QuestAward)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.QuestManage, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.QuestManage)
+        )
+    )
+    .AddPolicy(AuthorizationPolicies.Wildcard, policy =>
+        policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.Wildcard)
+        )
+    );
 
 builder.Services.AddFanFanOpenApi();
 builder.Services.AddHostedService<DatabaseInitializer>();
@@ -256,24 +307,32 @@ app.UseStatusCodePages(async statusContext =>
         httpContext,
         httpContext.Response.StatusCode,
         ErrorCodes.HttpError,
-        cancellationToken: httpContext.RequestAborted);
+        cancellationToken: httpContext.RequestAborted
+    );
 });
 
-app.Use(async (context, next) =>
-{
-    var request = context.Request;
-    if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) &&
-        request.Headers.Origin is { Count: > 0 } origin)
+app.Use(
+    async (context, next) =>
     {
-        var web = context.RequestServices.GetRequiredService<IOptions<FanFanOptions>>().Value.Web;
-        if (!web.GetCorsOrigins().Contains(origin.ToString(), StringComparer.OrdinalIgnoreCase))
+        var request = context.Request;
+        if (
+            !HttpMethods.IsGet(request.Method)
+            && !HttpMethods.IsHead(request.Method)
+            && request.Headers.Origin is { Count: > 0 } origin
+        )
         {
-            throw new AccessDeniedException();
+            var web = context
+                .RequestServices.GetRequiredService<IOptions<FanFanOptions>>()
+                .Value.Web;
+            if (!web.GetCorsOrigins().Contains(origin.ToString(), StringComparer.OrdinalIgnoreCase))
+            {
+                throw new AccessDeniedException();
+            }
         }
-    }
 
-    await next(context);
-});
+        await next(context);
+    }
+);
 
 app.UseAuthentication();
 app.UseMiddleware<ExpectedUserIdMiddleware>();
@@ -285,7 +344,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapGet("/events", (HttpContext context, LiveEvents events, IHostApplicationLifetime lifetime) =>
-    events.StreamAsync(context, lifetime))
+        events.StreamAsync(context, lifetime)
+    )
     .WithName("stream_events")
     .WithTags("SSE")
     .Produces(200, contentType: "text/event-stream")

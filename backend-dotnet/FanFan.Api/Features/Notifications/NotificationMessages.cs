@@ -11,14 +11,16 @@ public sealed record NewNotificationItem(
     NotificationType Type,
     string? Path,
     Guid? MailingId,
-    Guid? EventId = null);
+    Guid? EventId = null
+);
 
 public sealed record CreateNotificationCommand(NewNotificationItem Notification);
 
 public sealed record ProcessBroadcastCommand(
     Guid MailingId,
     string Body,
-    IReadOnlyList<UserRole> Roles);
+    IReadOnlyList<UserRole> Roles
+);
 
 public sealed record CancelMailingCommand(Guid MailingId);
 

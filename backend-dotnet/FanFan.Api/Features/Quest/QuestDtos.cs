@@ -9,28 +9,30 @@ public sealed record QuestPlayerDto(
     int Number,
     string Username,
     string AvatarSeed,
-    int Points);
+    int Points
+);
 
-public sealed record LeaderboardEntryDto(
-    int Rank,
-    QuestPlayerDto Player);
+public sealed record LeaderboardEntryDto(int Rank, QuestPlayerDto Player);
 
 public sealed record GetQuestOutput(
     int Points,
     int? Rank,
     IReadOnlyList<LeaderboardEntryDto> LeaderboardEntries,
-    LeaderboardEntryDto? OwnEntry);
+    LeaderboardEntryDto? OwnEntry
+);
 
 public sealed record QuestHistoryItemDto(
     Guid Id,
     int Amount,
     string Message,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? CancelledAt);
+    DateTimeOffset? CancelledAt
+);
 
 public sealed record ListQuestHistoryOutput(
     IReadOnlyList<QuestHistoryItemDto> Awards,
-    string? NextCursor);
+    string? NextCursor
+);
 
 public sealed record FindQuestPlayersOutput(IReadOnlyList<QuestPlayerDto> Players);
 
@@ -66,8 +68,10 @@ public sealed record QuestAwardItemDto(
     DateTimeOffset? CancelledAt,
     UserRefDto User,
     UserRefDto? AwardedBy,
-    bool CanCancel);
+    bool CanCancel
+);
 
 public sealed record ListQuestAwardsOutput(
     IReadOnlyList<QuestAwardItemDto> Awards,
-    string? NextCursor);
+    string? NextCursor
+);

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -13,15 +14,24 @@ public static partial class InputModelBinder
 {
     private static readonly NullabilityInfoContext Nullability = new();
 
-    [GeneratedRegex(@"The JSON property '([^']+)' could not be mapped", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"The JSON property '(?<property>[^']+)' could not be mapped",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex UnmappedPropertyRegex();
 
-    [GeneratedRegex(@"missing required properties[^:]*:\s*(.+)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"missing required properties[^:]*:\s*(?<properties>.+)$",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex MissingPropertiesRegex();
 
     public static async Task<T> BindAndValidateAsync<T>(
         HttpContext httpContext,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
         where T : class, IInputModel
     {
         JsonDocument document;
@@ -30,12 +40,17 @@ public static partial class InputModelBinder
             document = await JsonDocument.ParseAsync(
                 httpContext.Request.Body,
                 new JsonDocumentOptions { AllowTrailingCommas = false },
-                cancellationToken);
+                cancellationToken
+            );
         }
         catch (JsonException)
         {
             throw new InputValidationException([
-                new ValidationErrorDetail(["body"], "json_invalid", new Dictionary<string, object>())
+                new ValidationErrorDetail(
+                    ["body"],
+                    "json_invalid",
+                    new Dictionary<string, object>(StringComparer.Ordinal)
+                ),
             ]);
         }
 
@@ -44,7 +59,11 @@ public static partial class InputModelBinder
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
                 throw new InputValidationException([
-                    new ValidationErrorDetail(["body"], "model_type", new Dictionary<string, object>())
+                    new ValidationErrorDetail(
+                        ["body"],
+                        "model_type",
+                        new Dictionary<string, object>(StringComparer.Ordinal)
+                    ),
                 ]);
             }
 
@@ -54,9 +73,13 @@ public static partial class InputModelBinder
             try
             {
                 model = document.RootElement.Deserialize<T>(FanFanJson.StrictInputOptions)
-                        ?? throw new InputValidationException([
-                            new ValidationErrorDetail(["body"], "model_type", new Dictionary<string, object>())
-                        ]);
+                    ?? throw new InputValidationException([
+                        new ValidationErrorDetail(
+                            ["body"],
+                            "model_type",
+                            new Dictionary<string, object>(StringComparer.Ordinal)
+                        ),
+                    ]);
             }
             catch (JsonException ex)
             {
@@ -79,7 +102,10 @@ public static partial class InputModelBinder
         foreach (var prop in typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             var snakeName = FanFanJson.ToSnakeCase(prop.Name);
-            if (!root.TryGetProperty(snakeName, out var element) || element.ValueKind != JsonValueKind.Null)
+            if (
+                !root.TryGetProperty(snakeName, out var element)
+                || element.ValueKind != JsonValueKind.Null
+            )
             {
                 continue;
             }
@@ -87,11 +113,18 @@ public static partial class InputModelBinder
             if (IsOptional(prop.PropertyType))
             {
                 var info = Nullability.Create(prop);
-                var innerNullable = info.GenericTypeArguments.Length == 1 &&
-                                    info.GenericTypeArguments[0].ReadState == NullabilityState.Nullable;
+                var innerNullable =
+                    info.GenericTypeArguments.Length == 1
+                    && info.GenericTypeArguments[0].ReadState == NullabilityState.Nullable;
                 if (!innerNullable)
                 {
-                    errors.Add(new ValidationErrorDetail(["body", snakeName], "value_error", new Dictionary<string, object>()));
+                    errors.Add(
+                        new ValidationErrorDetail(
+                            ["body", snakeName],
+                            "value_error",
+                            new Dictionary<string, object>(StringComparer.Ordinal)
+                        )
+                    );
                 }
             }
             else
@@ -99,7 +132,13 @@ public static partial class InputModelBinder
                 var info = Nullability.Create(prop);
                 if (info.WriteState != NullabilityState.Nullable)
                 {
-                    errors.Add(new ValidationErrorDetail(["body", snakeName], "value_error", new Dictionary<string, object>()));
+                    errors.Add(
+                        new ValidationErrorDetail(
+                            ["body", snakeName],
+                            "value_error",
+                            new Dictionary<string, object>(StringComparer.Ordinal)
+                        )
+                    );
                 }
             }
         }
@@ -112,7 +151,8 @@ public static partial class InputModelBinder
 
     public static IReadOnlyList<ValidationErrorDetail> ValidateAttributes<T>(
         T model,
-        IServiceProvider? services = null)
+        IServiceProvider? services = null
+    )
         where T : class
     {
         var errors = new List<ValidationErrorDetail>();
@@ -143,7 +183,13 @@ public static partial class InputModelBinder
                 IReadOnlyList<object> loc = string.IsNullOrEmpty(field)
                     ? ["body"]
                     : ["body", FanFanJson.ToSnakeCase(field)];
-                errors.Add(new ValidationErrorDetail(loc, "value_error", new Dictionary<string, object>()));
+                errors.Add(
+                    new ValidationErrorDetail(
+                        loc,
+                        "value_error",
+                        new Dictionary<string, object>(StringComparer.Ordinal)
+                    )
+                );
             }
         }
 
@@ -155,7 +201,8 @@ public static partial class InputModelBinder
         PropertyInfo prop,
         object? value,
         IServiceProvider? services,
-        List<ValidationErrorDetail> errors)
+        List<ValidationErrorDetail> errors
+    )
     {
         var snakeName = FanFanJson.ToSnakeCase(prop.Name);
         var attributes = prop.GetCustomAttributes<ValidationAttribute>(inherit: true);
@@ -176,58 +223,101 @@ public static partial class InputModelBinder
         }
     }
 
-    private static (string Type, IReadOnlyDictionary<string, object> Ctx) ClassifyValidationAttribute(
-        ValidationAttribute attribute,
-        object? value)
+    private static (
+        string Type,
+        IReadOnlyDictionary<string, object> Ctx
+    ) ClassifyValidationAttribute(ValidationAttribute attribute, object? value)
     {
         return attribute switch
         {
-            RequiredAttribute => ("missing", new Dictionary<string, object>()),
+            RequiredAttribute => (
+                "missing",
+                new Dictionary<string, object>(StringComparer.Ordinal)
+            ),
             MinLengthAttribute min => (
                 "string_too_short",
-                new Dictionary<string, object> { ["min_length"] = min.Length }),
+                new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["min_length"] = min.Length,
+                }
+            ),
             MaxLengthAttribute max => (
                 "string_too_long",
-                new Dictionary<string, object> { ["max_length"] = max.Length }),
+                new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["max_length"] = max.Length,
+                }
+            ),
             StringLengthAttribute strLen => ClassifyStringLength(strLen, value as string),
             RangeAttribute range => ClassifyRange(range, value),
-            RegularExpressionAttribute => ("string_pattern_mismatch", new Dictionary<string, object>()),
-            EmailAddressAttribute => ("value_error", new Dictionary<string, object>()),
-            _ => ("value_error", new Dictionary<string, object>()),
+            RegularExpressionAttribute => (
+                "string_pattern_mismatch",
+                new Dictionary<string, object>(StringComparer.Ordinal)
+            ),
+            EmailAddressAttribute => (
+                "value_error",
+                new Dictionary<string, object>(StringComparer.Ordinal)
+            ),
+            _ => ("value_error", new Dictionary<string, object>(StringComparer.Ordinal)),
         };
     }
 
     private static (string Type, IReadOnlyDictionary<string, object> Ctx) ClassifyStringLength(
         StringLengthAttribute attr,
-        string? value)
+        string? value
+    )
     {
         if (value is not null && attr.MinimumLength > 0 && value.Length < attr.MinimumLength)
         {
-            return ("string_too_short", new Dictionary<string, object> { ["min_length"] = attr.MinimumLength });
+            return (
+                "string_too_short",
+                new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["min_length"] = attr.MinimumLength,
+                }
+            );
         }
 
-        return ("string_too_long", new Dictionary<string, object> { ["max_length"] = attr.MaximumLength });
+        return (
+            "string_too_long",
+            new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["max_length"] = attr.MaximumLength,
+            }
+        );
     }
 
     private static (string Type, IReadOnlyDictionary<string, object> Ctx) ClassifyRange(
         RangeAttribute range,
-        object? value)
+        object? value
+    )
     {
-        if (value is IConvertible convertible &&
-            range.Minimum is IConvertible minConv &&
-            range.Maximum is IConvertible maxConv)
+        if (
+            value is IConvertible convertible
+            && range.Minimum is IConvertible minConv
+            && range.Maximum is IConvertible maxConv
+        )
         {
             var actual = convertible.ToDouble(System.Globalization.CultureInfo.InvariantCulture);
             var min = minConv.ToDouble(System.Globalization.CultureInfo.InvariantCulture);
             if (actual < min)
             {
-                return ("greater_than_equal", new Dictionary<string, object> { ["ge"] = range.Minimum });
+                return (
+                    "greater_than_equal",
+                    new Dictionary<string, object>(StringComparer.Ordinal)
+                    {
+                        ["ge"] = range.Minimum,
+                    }
+                );
             }
 
-            return ("less_than_equal", new Dictionary<string, object> { ["le"] = range.Maximum });
+            return (
+                "less_than_equal",
+                new Dictionary<string, object>(StringComparer.Ordinal) { ["le"] = range.Maximum }
+            );
         }
 
-        return ("value_error", new Dictionary<string, object>());
+        return ("value_error", new Dictionary<string, object>(StringComparer.Ordinal));
     }
 
     private static ValidationErrorDetail[] TranslateJsonException<T>(JsonException ex)
@@ -235,33 +325,50 @@ public static partial class InputModelBinder
         var unmappedMatch = UnmappedPropertyRegex().Match(ex.Message);
         if (unmappedMatch.Success)
         {
-            return [
+            return
+            [
                 new ValidationErrorDetail(
-                    ["body", unmappedMatch.Groups[1].Value],
+                    ["body", unmappedMatch.Groups["property"].Value],
                     "extra_forbidden",
-                    new Dictionary<string, object>())
+                    new Dictionary<string, object>(StringComparer.Ordinal)
+                ),
             ];
         }
 
         var missingMatch = MissingPropertiesRegex().Match(ex.Message);
         if (missingMatch.Success)
         {
-            var fields = missingMatch.Groups[1].Value
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            var fields = missingMatch
+                .Groups["properties"]
+                .Value.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
                 .Select(f => f.Trim(' ', '.', '\'', '"'))
                 .Where(f => f.Length > 0)
                 .ToArray();
             if (fields.Length > 0)
             {
                 return fields
-                    .Select(f => new ValidationErrorDetail(["body", f], "missing", new Dictionary<string, object>()))
+                    .Select(f => new ValidationErrorDetail(
+                        ["body", f],
+                        "missing",
+                        new Dictionary<string, object>(StringComparer.Ordinal)
+                    ))
                     .ToArray();
             }
         }
 
         var pathSegments = ParseJsonPath(ex.Path);
         var errorType = ResolveJsonErrorType<T>(ex, pathSegments);
-        return [new ValidationErrorDetail(pathSegments, errorType, new Dictionary<string, object>())];
+        return
+        [
+            new ValidationErrorDetail(
+                pathSegments,
+                errorType,
+                new Dictionary<string, object>(StringComparer.Ordinal)
+            ),
+        ];
     }
 
     private static List<object> ParseJsonPath(string? jsonPath)
@@ -291,7 +398,14 @@ public static partial class InputModelBinder
             }
 
             var indexText = part[(bracketIdx + 1)..].TrimEnd(']');
-            if (int.TryParse(indexText, out var idx))
+            if (
+                int.TryParse(
+                    indexText,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out var idx
+                )
+            )
             {
                 loc.Add(idx);
             }
@@ -320,12 +434,20 @@ public static partial class InputModelBinder
             if (prop is not null)
             {
                 var targetType = UnwrapPropertyType(prop.PropertyType);
-                if (targetType == typeof(int) || targetType == typeof(long) || targetType == typeof(short))
+                if (
+                    targetType == typeof(int)
+                    || targetType == typeof(long)
+                    || targetType == typeof(short)
+                )
                 {
                     return "int_parsing";
                 }
 
-                if (targetType == typeof(double) || targetType == typeof(float) || targetType == typeof(decimal))
+                if (
+                    targetType == typeof(double)
+                    || targetType == typeof(float)
+                    || targetType == typeof(decimal)
+                )
                 {
                     return "float_parsing";
                 }

@@ -8,7 +8,8 @@ namespace FanFan.Api.Common;
 public sealed record ValidationErrorDetail(
     IReadOnlyList<object> Loc,
     string Type,
-    IReadOnlyDictionary<string, object> Ctx);
+    IReadOnlyDictionary<string, object> Ctx
+);
 
 public sealed class FanFanProblemDetails
 {
@@ -44,15 +45,22 @@ public static class ProblemResponseWriter
         int statusCode,
         string code,
         string? requestId = null,
-        IReadOnlyDictionary<string, object?>? extensions = null)
+        IReadOnlyDictionary<string, object?>? extensions = null
+    )
     {
         Dictionary<string, JsonElement>? serializedExtensions = null;
         if (extensions is { Count: > 0 })
         {
-            serializedExtensions = new Dictionary<string, JsonElement>(extensions.Count);
+            serializedExtensions = new Dictionary<string, JsonElement>(
+                extensions.Count,
+                StringComparer.Ordinal
+            );
             foreach (var (key, value) in extensions)
             {
-                serializedExtensions[key] = JsonSerializer.SerializeToElement(value, FanFanJson.DefaultOptions);
+                serializedExtensions[key] = JsonSerializer.SerializeToElement(
+                    value,
+                    FanFanJson.DefaultOptions
+                );
             }
         }
 
@@ -73,11 +81,14 @@ public static class ProblemResponseWriter
         string code,
         string? requestId = null,
         IReadOnlyDictionary<string, object?>? extensions = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
-        if (extensions is not null &&
-            extensions.TryGetValue("retry_after", out var retryAfterObj) &&
-            retryAfterObj is int retryAfter)
+        if (
+            extensions is not null
+            && extensions.TryGetValue("retry_after", out var retryAfterObj)
+            && retryAfterObj is int retryAfter
+        )
         {
             context.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
         }
@@ -89,20 +100,26 @@ public static class ProblemResponseWriter
             context.Response.Body,
             problem,
             FanFanJson.DefaultOptions,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     public static Task WriteValidationAsync(
         HttpContext context,
         IReadOnlyList<ValidationErrorDetail> errors,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
-        var extensions = new Dictionary<string, object?> { ["errors"] = errors };
+        var extensions = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["errors"] = errors,
+        };
         return WriteAsync(
             context,
             StatusCodes.Status422UnprocessableEntity,
             ErrorCodes.ValidationError,
             extensions: extensions,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken
+        );
     }
 }

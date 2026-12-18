@@ -10,16 +10,45 @@ public sealed partial class UserAdminService(
     FanFanDbContext db,
     CurrentUserProvider currentUser,
     TimeProvider clock,
-    ILogger<UserAdminService> logger)
+    ILogger<UserAdminService> logger
+)
 {
-    [LoggerMessage(1, LogLevel.Information, "User {UserId} role changed from {PreviousRole} to {Role} by {ActorId}")]
-    private static partial void LogRoleChanged(ILogger logger, Guid userId, Guid actorId, string previousRole, string role);
+    [LoggerMessage(
+        1,
+        LogLevel.Information,
+        "User {UserId} role changed from {PreviousRole} to {Role} by {ActorId}"
+    )]
+    private static partial void LogRoleChanged(
+        ILogger logger,
+        Guid userId,
+        Guid actorId,
+        string previousRole,
+        string role
+    );
 
-    [LoggerMessage(2, LogLevel.Information, "Permission {Permission} granted to {UserId} by {ActorId}")]
-    private static partial void LogPermissionGranted(ILogger logger, Guid userId, Guid actorId, string permission);
+    [LoggerMessage(
+        2,
+        LogLevel.Information,
+        "Permission {Permission} granted to {UserId} by {ActorId}"
+    )]
+    private static partial void LogPermissionGranted(
+        ILogger logger,
+        Guid userId,
+        Guid actorId,
+        string permission
+    );
 
-    [LoggerMessage(3, LogLevel.Information, "Permission {Permission} revoked from {UserId} by {ActorId}")]
-    private static partial void LogPermissionRevoked(ILogger logger, Guid userId, Guid actorId, string permission);
+    [LoggerMessage(
+        3,
+        LogLevel.Information,
+        "Permission {Permission} revoked from {UserId} by {ActorId}"
+    )]
+    private static partial void LogPermissionRevoked(
+        ILogger logger,
+        Guid userId,
+        Guid actorId,
+        string permission
+    );
 
     [LoggerMessage(4, LogLevel.Information, "Ticket unlinked from {UserId} by {ActorId}")]
     private static partial void LogTicketUnlinked(ILogger logger, Guid userId, Guid actorId);
@@ -30,7 +59,8 @@ public sealed partial class UserAdminService(
         string? q,
         UserRole? role,
         bool? hasTicket,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         KeysetCursor.ValidatePageQuery(limit, cursor, q);
 
@@ -54,18 +84,22 @@ public sealed partial class UserAdminService(
         {
             var pattern = KeysetCursor.EscapeLikePattern(q);
             query = query.Where(u =>
-                EF.Functions.ILike(u.Username, pattern, "\\") ||
-                (u.Email != null && EF.Functions.ILike(u.Email, pattern, "\\")) ||
-                (u.Ticket != null && EF.Functions.ILike(u.Ticket.Barcode, pattern, "\\")));
+                EF.Functions.ILike(u.Username, pattern, "\\")
+                || (u.Email != null && EF.Functions.ILike(u.Email, pattern, "\\"))
+                || (u.Ticket != null && EF.Functions.ILike(u.Ticket.Barcode, pattern, "\\"))
+            );
         }
 
         var countQuery = query;
         if (cursor is not null)
         {
             var after = KeysetCursor.Decode(cursor);
-            query = query.Where(u => EF.Functions.LessThan(
-                ValueTuple.Create(u.CreatedAt, u.Id),
-                ValueTuple.Create(after.T, after.Id)));
+            query = query.Where(u =>
+                EF.Functions.LessThan(
+                    ValueTuple.Create(u.CreatedAt, u.Id),
+                    ValueTuple.Create(after.T, after.Id)
+                )
+            );
         }
 
         var rows = await query
@@ -94,18 +128,29 @@ public sealed partial class UserAdminService(
 
         var total = await countQuery.CountAsync(ct);
         var items = rows.Select(r =>
-        {
-            var parsedRole = UserRoles.TryParse(r.Role, out var parsed) ? parsed : UserRole.Visitor;
-            return new UserListItemDto(r.Id, r.Username, parsedRole, r.Email, r.AvatarSeed, r.TicketBarcode, r.CreatedAt);
-        }).ToList();
+            {
+                var parsedRole = UserRoles.TryParse(r.Role, out var parsed)
+                    ? parsed
+                    : UserRole.Visitor;
+                return new UserListItemDto(
+                    r.Id,
+                    r.Username,
+                    parsedRole,
+                    r.Email,
+                    r.AvatarSeed,
+                    r.TicketBarcode,
+                    r.CreatedAt
+                );
+            })
+            .ToList();
 
         return new ListUsersOutput(items, total, nextCursor);
     }
 
     public async Task<UserDetailsDto> GetAsync(Guid userId, CancellationToken ct)
     {
-        var user = await db.Users
-            .AsNoTracking()
+        var user = await db
+            .Users.AsNoTracking()
             .Where(u => u.Id == userId)
             .Select(u => new
             {
@@ -116,12 +161,12 @@ public sealed partial class UserAdminService(
                 u.AvatarSeed,
                 TicketBarcode = u.Ticket == null ? null : u.Ticket.Barcode,
                 u.CreatedAt,
-                SocialLinks = u.SocialIdentities
-                    .OrderBy(s => s.Provider)
+                SocialLinks = u
+                    .SocialIdentities.OrderBy(s => s.Provider)
                     .Select(s => new { s.Provider, s.ProviderUserId })
                     .ToList(),
-                Permissions = u.Permissions
-                    .OrderBy(p => p.Permission)
+                Permissions = u
+                    .Permissions.OrderBy(p => p.Permission)
                     .Select(p => p.Permission)
                     .ToList(),
             })
@@ -134,7 +179,12 @@ public sealed partial class UserAdminService(
         {
             if (SocialProvidersCatalog.TryParse(link.Provider, out var provider))
             {
-                socialLinks.Add(new UserSocialLinkDto(provider, link.ProviderUserId.ToString(CultureInfo.InvariantCulture)));
+                socialLinks.Add(
+                    new UserSocialLinkDto(
+                        provider,
+                        link.ProviderUserId.ToString(CultureInfo.InvariantCulture)
+                    )
+                );
             }
         }
 
@@ -156,7 +206,8 @@ public sealed partial class UserAdminService(
             user.TicketBarcode,
             user.CreatedAt,
             socialLinks,
-            permissions);
+            permissions
+        );
     }
 
     public async Task SetRoleAsync(Guid userId, UserRole role, CancellationToken ct)
@@ -168,8 +219,8 @@ public sealed partial class UserAdminService(
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var user = await db.Users
-            .FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
+        var user = await db
+            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
 
@@ -183,7 +234,12 @@ public sealed partial class UserAdminService(
         LogRoleChanged(logger, userId, actorId, previousRole, nextRole);
     }
 
-    public async Task SetPermissionAsync(Guid userId, PermissionGrant permission, bool granted, CancellationToken ct)
+    public async Task SetPermissionAsync(
+        Guid userId,
+        PermissionGrant permission,
+        bool granted,
+        CancellationToken ct
+    )
     {
         var actorId = currentUser.RequireId();
         if (permission == PermissionGrant.Wildcard)
@@ -199,24 +255,28 @@ public sealed partial class UserAdminService(
         var permissionWire = Permissions.ToWireValue(permission);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var exists = await db.Users
-            .FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
+        var exists = await db
+            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
             .AnyAsync(ct);
         if (!exists)
         {
             throw new NotFoundException(ErrorCodes.UserNotFound);
         }
 
-        var existing = await db.UserPermissions
-            .SingleOrDefaultAsync(p => p.UserId == userId && p.Permission == permissionWire, ct);
+        var existing = await db.UserPermissions.SingleOrDefaultAsync(
+            p => p.UserId == userId && p.Permission == permissionWire,
+            ct
+        );
         if (granted && existing is null)
         {
-            db.UserPermissions.Add(new UserPermissionEntity
-            {
-                UserId = userId,
-                Permission = permissionWire,
-                CreatedAt = clock.GetUtcNow(),
-            });
+            db.UserPermissions.Add(
+                new UserPermissionEntity
+                {
+                    UserId = userId,
+                    Permission = permissionWire,
+                    CreatedAt = clock.GetUtcNow(),
+                }
+            );
         }
         else if (!granted && existing is not null)
         {
@@ -245,8 +305,10 @@ public sealed partial class UserAdminService(
         var actorId = currentUser.RequireId();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var ticket = await db.Tickets
-            .FromSql($"SELECT * FROM \"Tickets\" WHERE \"UsedByUserId\" = {userId} FOR UPDATE")
+        var ticket = await db
+            .Tickets.FromSql(
+                $"SELECT * FROM \"Tickets\" WHERE \"UsedByUserId\" = {userId} FOR UPDATE"
+            )
             .SingleOrDefaultAsync(ct);
         if (ticket is not null)
         {
@@ -255,9 +317,7 @@ public sealed partial class UserAdminService(
             await db.SaveChangesAsync(ct);
         }
 
-        await db.Votes
-            .Where(v => v.UserId == userId)
-            .ExecuteDeleteAsync(ct);
+        await db.Votes.Where(v => v.UserId == userId).ExecuteDeleteAsync(ct);
 
         await tx.CommitAsync(ct);
         LogTicketUnlinked(logger, userId, actorId);

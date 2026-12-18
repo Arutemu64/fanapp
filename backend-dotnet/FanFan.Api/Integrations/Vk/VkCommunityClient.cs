@@ -18,7 +18,13 @@ public interface IVkCommunityClient
 {
     Task<bool> IsMessagesFromGroupAllowedAsync(long userId, CancellationToken ct);
 
-    Task<long> SendMessageAsync(long peerId, string message, int randomId, object keyboard, CancellationToken ct);
+    Task<long> SendMessageAsync(
+        long peerId,
+        string message,
+        int randomId,
+        object keyboard,
+        CancellationToken ct
+    );
 
     Task DeleteMessageAsync(long messageId, CancellationToken ct);
 }
@@ -29,7 +35,8 @@ public sealed partial class VkCommunityClient(
     HttpClient httpClient,
     IOptions<FanFanOptions> options,
     VkSendLimiter limiter,
-    ILogger<VkCommunityClient> logger) : IVkCommunityClient
+    ILogger<VkCommunityClient> logger
+) : IVkCommunityClient
 {
     private const string VkApiVersion = "5.199";
     private const string MethodBaseUrl = "https://api.vk.ru/method/";
@@ -44,7 +51,11 @@ public sealed partial class VkCommunityClient(
     private static readonly HashSet<int> FloodCodes = [6, 9];
     private static readonly HashSet<int> AuthCodes = [5, 27, 28];
 
-    [LoggerMessage(1, LogLevel.Error, "VK group token is invalid or unauthorized (error {ErrorCode})")]
+    [LoggerMessage(
+        1,
+        LogLevel.Error,
+        "VK group token is invalid or unauthorized (error {ErrorCode})"
+    )]
     private static partial void LogAuthError(ILogger logger, int errorCode);
 
     [LoggerMessage(2, LogLevel.Error, "VK rejected notification keyboard (error {ErrorCode})")]
@@ -60,12 +71,22 @@ public sealed partial class VkCommunityClient(
                 new("group_id", vk.GroupId!.Value.ToString(CultureInfo.InvariantCulture)),
                 new("user_id", userId.ToString(CultureInfo.InvariantCulture)),
             ],
-            ct);
+            ct
+        );
         return result.TryGetProperty("is_allowed", out var allowed)
-            && (allowed.ValueKind == JsonValueKind.True || (allowed.ValueKind == JsonValueKind.Number && allowed.GetInt32() != 0));
+            && (
+                allowed.ValueKind == JsonValueKind.True
+                || (allowed.ValueKind == JsonValueKind.Number && allowed.GetInt32() != 0)
+            );
     }
 
-    public async Task<long> SendMessageAsync(long peerId, string message, int randomId, object keyboard, CancellationToken ct)
+    public async Task<long> SendMessageAsync(
+        long peerId,
+        string message,
+        int randomId,
+        object keyboard,
+        CancellationToken ct
+    )
     {
         var vk = RequireConfigured();
         var keyboardJson = JsonSerializer.Serialize(keyboard, KeyboardJsonOptions);
@@ -79,7 +100,8 @@ public sealed partial class VkCommunityClient(
                 new("keyboard", keyboardJson),
                 new("dont_parse_links", "1"),
             ],
-            ct);
+            ct
+        );
         return result.GetInt64();
     }
 
@@ -93,7 +115,8 @@ public sealed partial class VkCommunityClient(
                 new("message_ids", messageId.ToString(CultureInfo.InvariantCulture)),
                 new("delete_for_all", "0"),
             ],
-            ct);
+            ct
+        );
     }
 
     private VkOptions RequireConfigured()
@@ -101,7 +124,9 @@ public sealed partial class VkCommunityClient(
         var vk = options.Value.Vk;
         if (!vk.NotificationsReady)
         {
-            throw new NotificationChannelUnavailableException("VK community credentials are not configured.");
+            throw new NotificationChannelUnavailableException(
+                "VK community credentials are not configured."
+            );
         }
 
         return vk;
@@ -111,7 +136,8 @@ public sealed partial class VkCommunityClient(
         string token,
         string method,
         IReadOnlyList<KeyValuePair<string, string>> parameters,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         await limiter.WaitAsync(ct);
 
@@ -126,12 +152,21 @@ public sealed partial class VkCommunityClient(
         using var response = await httpClient.PostAsync($"{MethodBaseUrl}{method}", content, ct);
         response.EnsureSuccessStatusCode();
 
-        using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        using var document = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(ct),
+            cancellationToken: ct
+        );
         var root = document.RootElement;
         if (root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
         {
-            var code = error.TryGetProperty("error_code", out var c) && c.TryGetInt32(out var parsedCode) ? parsedCode : 0;
-            var message = error.TryGetProperty("error_msg", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() ?? string.Empty : string.Empty;
+            var code =
+                error.TryGetProperty("error_code", out var c) && c.TryGetInt32(out var parsedCode)
+                    ? parsedCode
+                    : 0;
+            var message =
+                error.TryGetProperty("error_msg", out var m) && m.ValueKind == JsonValueKind.String
+                    ? m.GetString() ?? string.Empty
+                    : string.Empty;
             ThrowForVkError(code, message);
         }
 

@@ -15,20 +15,27 @@ public sealed class OpenApiContractTests
     public async Task ImplementedOperationsMatchReferenceContract()
     {
         await using var root = new WebApplicationFactory<Program>();
-        await using var app = root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.DisableAllWolverineMessagePersistence();
-            services.PostConfigure<DatabaseOptions>(options =>
+        await using var app = root.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
             {
-                options.MigrateOnStartup = false;
-                options.Password = "test";
-            });
-        }));
+                services.DisableAllWolverineMessagePersistence();
+                services.PostConfigure<DatabaseOptions>(options =>
+                {
+                    options.MigrateOnStartup = false;
+                    options.Password = "test";
+                });
+            })
+        );
         using var client = app.CreateClient();
         var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
-        using var reference = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "openapi.json")));
+        using var reference = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "openapi.json"))
+        );
         CompareModels(reference.RootElement, document);
-        CompareOperations(reference.RootElement.GetProperty("paths"), document.GetProperty("paths"));
+        CompareOperations(
+            reference.RootElement.GetProperty("paths"),
+            document.GetProperty("paths")
+        );
     }
 
     private static void CompareModels(JsonElement reference, JsonElement document)
@@ -36,7 +43,21 @@ public sealed class OpenApiContractTests
         var schemas = document.GetProperty("components").GetProperty("schemas");
         var expected = reference.GetProperty("components").GetProperty("schemas");
 
-        string[] enumModels = ["InvalidScheduleFileReason", "ScheduleEntryType", "ScheduleChangeType", "SSEEventName", "UserRole", "Permission", "SocialProvider", "SyncSource", "SyncRunStatus", "VotingStatus", "MailingStatus", "NotificationType"];
+        string[] enumModels =
+        [
+            "InvalidScheduleFileReason",
+            "ScheduleEntryType",
+            "ScheduleChangeType",
+            "SSEEventName",
+            "UserRole",
+            "Permission",
+            "SocialProvider",
+            "SyncSource",
+            "SyncRunStatus",
+            "VotingStatus",
+            "MailingStatus",
+            "NotificationType",
+        ];
         foreach (var enumModel in enumModels)
         {
             var actualEnum = schemas.GetProperty(enumModel);
@@ -149,10 +170,15 @@ public sealed class OpenApiContractTests
             var actual = schemas.GetProperty(actualName);
             var contract = expected.GetProperty(model);
             Assert.Equal(Text(contract, "type"), Text(actual, "type"));
-            if (contract.TryGetProperty("additionalProperties", out var addProps) && addProps.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            if (
+                contract.TryGetProperty("additionalProperties", out var addProps)
+                && addProps.ValueKind is JsonValueKind.True or JsonValueKind.False
+            )
             {
                 // JSON Schema allows additional properties by default.
-                var allowsExtra = !actual.TryGetProperty("additionalProperties", out var extra) || extra.GetBoolean();
+                var allowsExtra =
+                    !actual.TryGetProperty("additionalProperties", out var extra)
+                    || extra.GetBoolean();
                 Assert.Equal(addProps.GetBoolean(), allowsExtra);
             }
 
@@ -161,7 +187,10 @@ public sealed class OpenApiContractTests
             foreach (var field in contract.GetProperty("properties").EnumerateObject())
             {
                 var property = actual.GetProperty("properties").GetProperty(field.Name);
-                Assert.Equal(Types(field.Value).Order(StringComparer.Ordinal), Types(property).Order(StringComparer.Ordinal));
+                Assert.Equal(
+                    Types(field.Value).Order(StringComparer.Ordinal),
+                    Types(property).Order(StringComparer.Ordinal)
+                );
                 Assert.Equal(Format(field.Value), Format(property));
                 Assert.Equal(RawJson(field.Value, "const"), RawJson(property, "const"));
                 Assert.Equal(Text(field.Value, "pattern"), Text(property, "pattern"));
@@ -178,25 +207,27 @@ public sealed class OpenApiContractTests
 
     private static void CompareOperations(JsonElement reference, JsonElement paths)
     {
-        var implementedRoutes = reference.EnumerateObject()
+        var implementedRoutes = reference
+            .EnumerateObject()
             .Select(p => p.Name)
             .Where(name =>
-                name is "/events" or "/config" or "/settings" or "/debug/health" ||
-                name.StartsWith("/schedule", StringComparison.Ordinal) ||
-                name.StartsWith("/auth/", StringComparison.Ordinal) ||
-                name.StartsWith("/me", StringComparison.Ordinal) ||
-                name.StartsWith("/tickets", StringComparison.Ordinal) ||
-                name == "/ticket-batches" ||
-                name == "/webhooks/tcloud/{token}" ||
-                name.StartsWith("/users", StringComparison.Ordinal) ||
-                name.StartsWith("/sync/", StringComparison.Ordinal) ||
-                name.StartsWith("/voting/", StringComparison.Ordinal) ||
-                name == "/quest" ||
-                name.StartsWith("/quest/", StringComparison.Ordinal) ||
-                name == "/notifications" ||
-                name.StartsWith("/notifications/", StringComparison.Ordinal) ||
-                name == "/push-subscriptions" ||
-                name.StartsWith("/push-subscriptions/", StringComparison.Ordinal))
+                name is "/events" or "/config" or "/settings" or "/debug/health"
+                || name.StartsWith("/schedule", StringComparison.Ordinal)
+                || name.StartsWith("/auth/", StringComparison.Ordinal)
+                || name.StartsWith("/me", StringComparison.Ordinal)
+                || name.StartsWith("/tickets", StringComparison.Ordinal)
+                || name == "/ticket-batches"
+                || name == "/webhooks/tcloud/{token}"
+                || name.StartsWith("/users", StringComparison.Ordinal)
+                || name.StartsWith("/sync/", StringComparison.Ordinal)
+                || name.StartsWith("/voting/", StringComparison.Ordinal)
+                || name == "/quest"
+                || name.StartsWith("/quest/", StringComparison.Ordinal)
+                || name == "/notifications"
+                || name.StartsWith("/notifications/", StringComparison.Ordinal)
+                || name == "/push-subscriptions"
+                || name.StartsWith("/push-subscriptions/", StringComparison.Ordinal)
+            )
             .ToArray();
 
         foreach (var route in implementedRoutes)
@@ -204,39 +235,67 @@ public sealed class OpenApiContractTests
             foreach (var method in reference.GetProperty(route).EnumerateObject())
             {
                 var operation = paths.GetProperty(route).GetProperty(method.Name);
-                Assert.Equal(method.Value.GetProperty("operationId").GetString(), operation.GetProperty("operationId").GetString());
+                Assert.Equal(
+                    method.Value.GetProperty("operationId").GetString(),
+                    operation.GetProperty("operationId").GetString()
+                );
                 if (method.Value.TryGetProperty("parameters", out var expectedParams))
                 {
-                    var actualParams = operation.GetProperty("parameters").EnumerateArray().ToDictionary(p => p.GetProperty("name").GetString()!);
+                    var actualParams = operation
+                        .GetProperty("parameters")
+                        .EnumerateArray()
+                        .ToDictionary(
+                            p => p.GetProperty("name").GetString()!,
+                            StringComparer.Ordinal
+                        );
                     foreach (var expectedParam in expectedParams.EnumerateArray())
                     {
                         var paramName = expectedParam.GetProperty("name").GetString()!;
-                        Assert.True(actualParams.TryGetValue(paramName, out var actualParam), $"{route} {method.Name} missing parameter {paramName}");
-                        Assert.Equal(expectedParam.GetProperty("in").GetString(), actualParam.GetProperty("in").GetString());
+                        Assert.True(
+                            actualParams.TryGetValue(paramName, out var actualParam),
+                            $"{route} {method.Name} missing parameter {paramName}"
+                        );
                         Assert.Equal(
-                            expectedParam.TryGetProperty("required", out var expReq) && expReq.GetBoolean(),
-                            actualParam.TryGetProperty("required", out var actReq) && actReq.GetBoolean());
+                            expectedParam.GetProperty("in").GetString(),
+                            actualParam.GetProperty("in").GetString()
+                        );
                         Assert.Equal(
-                            Types(expectedParam.GetProperty("schema")).Order(StringComparer.Ordinal),
-                            Types(actualParam.GetProperty("schema")).Order(StringComparer.Ordinal));
+                            expectedParam.TryGetProperty("required", out var expReq)
+                                && expReq.GetBoolean(),
+                            actualParam.TryGetProperty("required", out var actReq)
+                                && actReq.GetBoolean()
+                        );
+                        Assert.Equal(
+                            Types(expectedParam.GetProperty("schema"))
+                                .Order(StringComparer.Ordinal),
+                            Types(actualParam.GetProperty("schema")).Order(StringComparer.Ordinal)
+                        );
                     }
                 }
 
                 if (method.Value.TryGetProperty("requestBody", out var body))
                 {
                     var request = operation.GetProperty("requestBody");
-                    Assert.Equal(body.GetProperty("required").GetBoolean(), request.GetProperty("required").GetBoolean());
+                    Assert.Equal(
+                        body.GetProperty("required").GetBoolean(),
+                        request.GetProperty("required").GetBoolean()
+                    );
                     CompareContent(body, request);
                 }
 
                 Assert.Equal(Names(method.Value, "responses"), Names(operation, "responses"));
                 foreach (var response in method.Value.GetProperty("responses").EnumerateObject())
                 {
-                    var actualResponse = operation.GetProperty("responses").GetProperty(response.Name);
+                    var actualResponse = operation
+                        .GetProperty("responses")
+                        .GetProperty(response.Name);
                     CompareContent(response.Value, actualResponse);
                     if (response.Value.TryGetProperty("headers", out var expectedHeaders))
                     {
-                        Assert.Equal(Names(expectedHeaders), Names(actualResponse.GetProperty("headers")));
+                        Assert.Equal(
+                            Names(expectedHeaders),
+                            Names(actualResponse.GetProperty("headers"))
+                        );
                     }
                 }
             }
@@ -250,8 +309,12 @@ public sealed class OpenApiContractTests
         {
             if (media == "text/event-stream")
             {
-                Assert.True(JsonElement.DeepEquals(expected.GetProperty("content").GetProperty(media),
-                    actual.GetProperty("content").GetProperty(media)));
+                Assert.True(
+                    JsonElement.DeepEquals(
+                        expected.GetProperty("content").GetProperty(media),
+                        actual.GetProperty("content").GetProperty(media)
+                    )
+                );
                 continue;
             }
 
@@ -273,9 +336,10 @@ public sealed class OpenApiContractTests
             return [];
         }
 
-        var names = value.ValueKind == JsonValueKind.Array
-            ? value.EnumerateArray().Select(item => item.GetString()!)
-            : value.EnumerateObject().Select(item => item.Name);
+        var names =
+            value.ValueKind == JsonValueKind.Array
+                ? value.EnumerateArray().Select(item => item.GetString()!)
+                : value.EnumerateObject().Select(item => item.Name);
         return names.Order(StringComparer.Ordinal).ToArray();
     }
 
@@ -285,7 +349,10 @@ public sealed class OpenApiContractTests
     // Python emits nullable fields as anyOf, ASP.NET Core uses a type array or oneOf.
     private static IEnumerable<string> Types(JsonElement schema)
     {
-        if (schema.TryGetProperty("anyOf", out var alternatives) || schema.TryGetProperty("oneOf", out alternatives))
+        if (
+            schema.TryGetProperty("anyOf", out var alternatives)
+            || schema.TryGetProperty("oneOf", out alternatives)
+        )
         {
             return alternatives.EnumerateArray().SelectMany(Types);
         }
@@ -309,8 +376,12 @@ public sealed class OpenApiContractTests
     }
 
     private static string? Format(JsonElement schema) =>
-        schema.TryGetProperty("anyOf", out var alternatives) || schema.TryGetProperty("oneOf", out alternatives)
-            ? alternatives.EnumerateArray().Select(Format).SingleOrDefault(value => value is not null)
+        schema.TryGetProperty("anyOf", out var alternatives)
+        || schema.TryGetProperty("oneOf", out alternatives)
+            ? alternatives
+                .EnumerateArray()
+                .Select(Format)
+                .SingleOrDefault(value => value is not null)
             : Text(schema, "format");
 
     private static string? Text(JsonElement schema, string key)
@@ -320,9 +391,15 @@ public sealed class OpenApiContractTests
             return value.GetString();
         }
 
-        if (schema.TryGetProperty("anyOf", out var alternatives) || schema.TryGetProperty("oneOf", out alternatives))
+        if (
+            schema.TryGetProperty("anyOf", out var alternatives)
+            || schema.TryGetProperty("oneOf", out alternatives)
+        )
         {
-            return alternatives.EnumerateArray().Select(item => Text(item, key)).SingleOrDefault(v => v is not null);
+            return alternatives
+                .EnumerateArray()
+                .Select(item => Text(item, key))
+                .SingleOrDefault(v => v is not null);
         }
 
         return null;
@@ -338,9 +415,15 @@ public sealed class OpenApiContractTests
             return value.GetDecimal();
         }
 
-        if (schema.TryGetProperty("anyOf", out var alternatives) || schema.TryGetProperty("oneOf", out alternatives))
+        if (
+            schema.TryGetProperty("anyOf", out var alternatives)
+            || schema.TryGetProperty("oneOf", out alternatives)
+        )
         {
-            return alternatives.EnumerateArray().Select(item => Limit(item, key)).SingleOrDefault(v => v is not null);
+            return alternatives
+                .EnumerateArray()
+                .Select(item => Limit(item, key))
+                .SingleOrDefault(v => v is not null);
         }
 
         return null;

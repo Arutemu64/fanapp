@@ -10,39 +10,76 @@ public sealed class ScheduleChanges(FanFanDbContext db)
 {
     private sealed record Cursor(DateTimeOffset T, Guid Id);
 
-    public async Task<ListScheduleChangesOutput> ListAsync(int limit, string? cursor, CancellationToken ct)
+    public async Task<ListScheduleChangesOutput> ListAsync(
+        int limit,
+        string? cursor,
+        CancellationToken ct
+    )
     {
         if (limit is < 1 or > 100 || cursor?.Length > 200)
         {
             var field = cursor?.Length > 200 ? "cursor" : "limit";
-            throw new InputValidationException([new(["query", field], "value_error", new Dictionary<string, object>())]);
+            throw new InputValidationException([
+                new(
+                    ["query", field],
+                    "value_error",
+                    new Dictionary<string, object>(StringComparer.Ordinal)
+                ),
+            ]);
         }
 
         var query = db.ScheduleChanges.AsNoTracking();
         if (cursor != null)
         {
             var after = DecodeCursor(cursor);
-            query = query.Where(c => EF.Functions.LessThan(
-                ValueTuple.Create(c.CreatedAt, c.Id), ValueTuple.Create(after.T, after.Id)));
+            query = query.Where(c =>
+                EF.Functions.LessThan(
+                    ValueTuple.Create(c.CreatedAt, c.Id),
+                    ValueTuple.Create(after.T, after.Id)
+                )
+            );
         }
 
-        var changes = await query.OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
+        var changes = await query
+            .OrderByDescending(c => c.CreatedAt)
+            .ThenByDescending(c => c.Id)
             .Take(limit + 1)
             .Select(c => new ScheduleChangeFullDto(
-                c.Id, c.Type, c.MailingId, c.NextEventChanged,
-                c.ChangedEvent == null ? null : new ScheduleChangeEntryDto(
-                    c.ChangedEvent.Id, c.ChangedEvent.Type, c.ChangedEvent.Number, c.ChangedEvent.Title),
-                c.RelatedEntry == null ? null : new ScheduleChangeEntryDto(
-                    c.RelatedEntry.Id, c.RelatedEntry.Type, c.RelatedEntry.Number, c.RelatedEntry.Title),
-                c.User == null ? null : new UserRefDto(c.User.Id, c.User.Username), c.CreatedAt))
+                c.Id,
+                c.Type,
+                c.MailingId,
+                c.NextEventChanged,
+                c.ChangedEvent == null
+                    ? null
+                    : new ScheduleChangeEntryDto(
+                        c.ChangedEvent.Id,
+                        c.ChangedEvent.Type,
+                        c.ChangedEvent.Number,
+                        c.ChangedEvent.Title
+                    ),
+                c.RelatedEntry == null
+                    ? null
+                    : new ScheduleChangeEntryDto(
+                        c.RelatedEntry.Id,
+                        c.RelatedEntry.Type,
+                        c.RelatedEntry.Number,
+                        c.RelatedEntry.Title
+                    ),
+                c.User == null ? null : new UserRefDto(c.User.Id, c.User.Username),
+                c.CreatedAt
+            ))
             .ToListAsync(ct);
         string? next = null;
         if (changes.Count > limit)
         {
             changes.RemoveAt(limit);
             var last = changes[^1];
-            next = WebEncoders.Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(
-                new Cursor(last.CreatedAt, last.Id), FanFanJson.DefaultOptions));
+            next = WebEncoders.Base64UrlEncode(
+                JsonSerializer.SerializeToUtf8Bytes(
+                    new Cursor(last.CreatedAt, last.Id),
+                    FanFanJson.DefaultOptions
+                )
+            );
         }
 
         return new ListScheduleChangesOutput(changes, next);
@@ -59,7 +96,10 @@ public sealed class ScheduleChanges(FanFanDbContext db)
                 throw new ConstraintViolationException(ErrorCodes.InvalidPageCursor);
             }
 
-            return cursor with { T = cursor.T.ToUniversalTime() };
+            return cursor with
+            {
+                T = cursor.T.ToUniversalTime(),
+            };
         }
         catch (Exception ex) when (ex is FormatException or JsonException)
         {

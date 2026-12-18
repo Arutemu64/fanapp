@@ -21,7 +21,13 @@ public sealed class CodeDeliveryTests
     public void BuildMessageUsesDefaultSenderNameForBareAddress()
     {
         var mail = CreateMailOptions(sender: "fan@example.org");
-        using var message = CodeDelivery.BuildMessage("user@example.org", "Алиса", "123456", confirmation: false, mail);
+        using var message = CodeDelivery.BuildMessage(
+            "user@example.org",
+            "Алиса",
+            "123456",
+            confirmation: false,
+            mail
+        );
 
         var from = Assert.Single(message.From.Mailboxes);
         Assert.Equal("ФАН ФАН", from.Name);
@@ -34,7 +40,13 @@ public sealed class CodeDeliveryTests
     public void BuildMessagePreservesExplicitSenderDisplayName()
     {
         var mail = CreateMailOptions(sender: "Fan <noreply@fanfan.example>");
-        using var message = CodeDelivery.BuildMessage("user@example.org", "Алиса", "654321", confirmation: true, mail);
+        using var message = CodeDelivery.BuildMessage(
+            "user@example.org",
+            "Алиса",
+            "654321",
+            confirmation: true,
+            mail
+        );
 
         var from = Assert.Single(message.From.Mailboxes);
         Assert.Equal("Fan", from.Name);
@@ -46,7 +58,13 @@ public sealed class CodeDeliveryTests
     public void BuildMessageKeepsCodeInSubjectAndOrdersPlainTextBeforeHtml()
     {
         var mail = CreateMailOptions(sender: "fan@example.org");
-        using var message = CodeDelivery.BuildMessage("user@example.org", "<script>alert(1)</script>", "482910", confirmation: false, mail);
+        using var message = CodeDelivery.BuildMessage(
+            "user@example.org",
+            "<script>alert(1)</script>",
+            "482910",
+            confirmation: false,
+            mail
+        );
 
         Assert.Equal("482910\u00A0— код входа в ФАН ФАН", message.Subject);
         var alternative = Assert.IsType<MultipartAlternative>(message.Body);
@@ -58,7 +76,11 @@ public sealed class CodeDeliveryTests
         Assert.Contains("482910", plain.Text, StringComparison.Ordinal);
         Assert.Contains("482910", html.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("<script>", html.Text, StringComparison.Ordinal);
-        Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt;", html.Text, StringComparison.Ordinal);
+        Assert.Contains(
+            "&lt;script&gt;alert(1)&lt;/script&gt;",
+            html.Text,
+            StringComparison.Ordinal
+        );
     }
 
     [Theory]
@@ -84,7 +106,11 @@ public sealed class CodeDeliveryTests
             using var client = await listener.AcceptTcpClientAsync();
             await using var stream = client.GetStream();
             using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
-            await using var writer = new StreamWriter(stream, Encoding.ASCII, leaveOpen: true) { NewLine = "\r\n", AutoFlush = true };
+            await using var writer = new StreamWriter(stream, Encoding.ASCII, leaveOpen: true)
+            {
+                NewLine = "\r\n",
+                AutoFlush = true,
+            };
 
             await writer.WriteLineAsync("220 loopback ESMTP");
             while (await reader.ReadLineAsync() is { } line)
@@ -94,8 +120,10 @@ public sealed class CodeDeliveryTests
                     await writer.WriteLineAsync("250-loopback");
                     await writer.WriteLineAsync("250 AUTH PLAIN");
                 }
-                else if (line.StartsWith("AUTH", StringComparison.OrdinalIgnoreCase) ||
-                    line.StartsWith("MAIL", StringComparison.OrdinalIgnoreCase))
+                else if (
+                    line.StartsWith("AUTH", StringComparison.OrdinalIgnoreCase)
+                    || line.StartsWith("MAIL", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     sawAuthOrMail = true;
                     await writer.WriteLineAsync("503 TLS required");
@@ -109,17 +137,30 @@ public sealed class CodeDeliveryTests
             }
         });
 
-        var mail = CreateMailOptions(sender: "fan@example.org", host: "127.0.0.1", port: port, password: "super-secret-smtp-password");
+        var mail = CreateMailOptions(
+            sender: "fan@example.org",
+            host: "127.0.0.1",
+            port: port,
+            password: "super-secret-smtp-password"
+        );
         var logger = new CapturingLogger<CodeDelivery>();
         var delivery = new CodeDelivery(
             Options.Create(new FanFanOptions { Mail = mail }),
             new FakeWebHostEnvironment(Environments.Production),
-            logger);
+            logger
+        );
 
         const string otpCode = "739104";
         const string recipient = "secret-user@example.org";
         var error = await Assert.ThrowsAsync<UpstreamServiceException>(() =>
-            delivery.SendAsync(recipient, "Алиса", otpCode, confirmation: false, CancellationToken.None));
+            delivery.SendAsync(
+                recipient,
+                "Алиса",
+                otpCode,
+                confirmation: false,
+                CancellationToken.None
+            )
+        );
 
         await serverTask;
 
@@ -129,7 +170,11 @@ public sealed class CodeDeliveryTests
         var entry = Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
         Assert.Null(entry.Exception);
         Assert.Contains("127.0.0.1", entry.Message, StringComparison.Ordinal);
-        Assert.Contains(port.ToString(System.Globalization.CultureInfo.InvariantCulture), entry.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            entry.Message,
+            StringComparison.Ordinal
+        );
         Assert.Contains(nameof(NotSupportedException), entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(otpCode, entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(recipient, entry.Message, StringComparison.Ordinal);
@@ -148,7 +193,9 @@ public sealed class CodeDeliveryTests
         string sender,
         string host = "smtp.example.org",
         int port = 587,
-        string password = "smtp-password") => new()
+        string password = "smtp-password"
+    ) =>
+        new()
         {
             Host = host,
             Port = port,
@@ -160,7 +207,12 @@ public sealed class CodeDeliveryTests
 
     private sealed class CapturingLogger<T> : ILogger<T>
     {
-        public List<(LogLevel Level, string Message, Exception? Exception, IReadOnlyList<KeyValuePair<string, object?>> State)> Entries { get; } = [];
+        public List<(
+            LogLevel Level,
+            string Message,
+            Exception? Exception,
+            IReadOnlyList<KeyValuePair<string, object?>> State
+        )> Entries { get; } = [];
 
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
@@ -172,7 +224,8 @@ public sealed class CodeDeliveryTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            Func<TState, Exception?, string> formatter
+        )
         {
             var properties = state is IEnumerable<KeyValuePair<string, object?>> pairs
                 ? pairs.ToArray()

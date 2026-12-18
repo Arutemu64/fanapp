@@ -7,18 +7,32 @@ public sealed class AppSettingsEntity
 {
     public const int SingletonId = 1;
 
-    public static readonly DateTimeOffset DefaultFestivalStartsAt =
-        new(2027, 3, 13, 11, 30, 0, TimeSpan.FromHours(3));
+    public static readonly DateTimeOffset DefaultFestivalStartsAt = new(
+        2027,
+        3,
+        13,
+        11,
+        30,
+        0,
+        TimeSpan.FromHours(3)
+    );
 
-    public static readonly DateTimeOffset DefaultFestivalEndsAt =
-        new(2027, 3, 13, 19, 30, 0, TimeSpan.FromHours(3));
+    public static readonly DateTimeOffset DefaultFestivalEndsAt = new(
+        2027,
+        3,
+        13,
+        19,
+        30,
+        0,
+        TimeSpan.FromHours(3)
+    );
 
-    public static readonly DateTimeOffset SeedUpdatedAt =
-        new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    public static readonly DateTimeOffset SeedUpdatedAt = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     public int Id { get; set; } = SingletonId;
 
-    public DateTimeOffset FestivalStartsAt { get; set; } = DefaultFestivalStartsAt.ToUniversalTime();
+    public DateTimeOffset FestivalStartsAt { get; set; } =
+        DefaultFestivalStartsAt.ToUniversalTime();
 
     public DateTimeOffset FestivalEndsAt { get; set; } = DefaultFestivalEndsAt.ToUniversalTime();
 

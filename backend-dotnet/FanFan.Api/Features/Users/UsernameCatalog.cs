@@ -62,28 +62,103 @@ public static partial class UsernameCatalog
 
     private static readonly string[] MasculineNouns =
     [
-        "Барсук", "Ворон", "Вихрь", "Волк", "Герой", "Гром", "Грифон", "Дракон",
-        "Енот", "Капитан", "Кит", "Кот", "Кракен", "Леденец", "Лис", "Маг",
-        "Мечник", "Метеор", "Ниндзя", "Пиксель", "Пилот", "Пингвин", "Пончик", "Призрак",
-        "Пудинг", "Рамен", "Ронин", "Рыцарь", "Самурай", "Сокол", "Страж", "Сурок",
-        "Сыщик", "Тайфун", "Тануки", "Тигр", "Феникс", "Филин", "Хомяк", "Шторм",
+        "Барсук",
+        "Ворон",
+        "Вихрь",
+        "Волк",
+        "Герой",
+        "Гром",
+        "Грифон",
+        "Дракон",
+        "Енот",
+        "Капитан",
+        "Кит",
+        "Кот",
+        "Кракен",
+        "Леденец",
+        "Лис",
+        "Маг",
+        "Мечник",
+        "Метеор",
+        "Ниндзя",
+        "Пиксель",
+        "Пилот",
+        "Пингвин",
+        "Пончик",
+        "Призрак",
+        "Пудинг",
+        "Рамен",
+        "Ронин",
+        "Рыцарь",
+        "Самурай",
+        "Сокол",
+        "Страж",
+        "Сурок",
+        "Сыщик",
+        "Тайфун",
+        "Тануки",
+        "Тигр",
+        "Феникс",
+        "Филин",
+        "Хомяк",
+        "Шторм",
     ];
 
     private static readonly string[] FeminineNouns =
     [
-        "Акула", "Буря", "Ведунья", "Виверна", "Вишня", "Волна", "Волчица", "Вспышка",
-        "Вьюга", "Героиня", "Гроза", "Дриада", "Звезда", "Ириска", "Искра", "Касатка",
-        "Катана", "Кобра", "Комета", "Кошка", "Лань", "Лиса", "Лучница", "Медуза",
-        "Метель", "Молния", "Панда", "Пантера", "Пастила", "Пчела", "Ракета", "Русалка",
-        "Рысь", "Сакура", "Сирена", "Сова", "Сойка", "Тень", "Химера", "Чайка",
+        "Акула",
+        "Буря",
+        "Ведунья",
+        "Виверна",
+        "Вишня",
+        "Волна",
+        "Волчица",
+        "Вспышка",
+        "Вьюга",
+        "Героиня",
+        "Гроза",
+        "Дриада",
+        "Звезда",
+        "Ириска",
+        "Искра",
+        "Касатка",
+        "Катана",
+        "Кобра",
+        "Комета",
+        "Кошка",
+        "Лань",
+        "Лиса",
+        "Лучница",
+        "Медуза",
+        "Метель",
+        "Молния",
+        "Панда",
+        "Пантера",
+        "Пастила",
+        "Пчела",
+        "Ракета",
+        "Русалка",
+        "Рысь",
+        "Сакура",
+        "Сирена",
+        "Сова",
+        "Сойка",
+        "Тень",
+        "Химера",
+        "Чайка",
     ];
 
-    private static readonly HashSet<string> ExactProfanity =
-        LoadWordList("ldnoobw_ru").Concat(LoadWordList("ldnoobw_en")).ToHashSet(StringComparer.Ordinal);
+    private static readonly HashSet<string> ExactProfanity = LoadWordList("ldnoobw_ru")
+        .Concat(LoadWordList("ldnoobw_en"))
+        .ToHashSet(StringComparer.Ordinal);
 
     private static readonly string[] ProfanityRoots = LoadWordList("roots_ru").ToArray();
 
-    [GeneratedRegex(@"\A[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9_]{2,24}\z")]
+    [GeneratedRegex(
+        @"\A[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9_]{2,24}\z",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex ValidUsernamePattern();
 
     public static bool IsValidFormat(string username) =>
@@ -92,8 +167,10 @@ public static partial class UsernameCatalog
     public static void EnsureClean(string username)
     {
         var folded = Fold(username);
-        if (ExactProfanity.Contains(folded) ||
-            ProfanityRoots.Any(root => folded.Contains(root, StringComparison.Ordinal)))
+        if (
+            ExactProfanity.Contains(folded)
+            || ProfanityRoots.Any(root => folded.Contains(root, StringComparison.Ordinal))
+        )
         {
             throw new ConstraintViolationException(ErrorCodes.UsernameProfanity);
         }
@@ -101,7 +178,9 @@ public static partial class UsernameCatalog
 
     public static string GenerateCandidate()
     {
-        var (masculine, feminine) = RussianAdjectives[RandomNumberGenerator.GetInt32(RussianAdjectives.Length)];
+        var (masculine, feminine) = RussianAdjectives[
+            RandomNumberGenerator.GetInt32(RussianAdjectives.Length)
+        ];
         string adjective;
         string[] nouns;
         if (RandomNumberGenerator.GetInt32(2) == 1)
@@ -116,18 +195,23 @@ public static partial class UsernameCatalog
         }
 
         var noun = nouns[RandomNumberGenerator.GetInt32(nouns.Length)];
-        var suffix = RandomNumberGenerator.GetInt32(100).ToString("D2", CultureInfo.InvariantCulture);
+        var suffix = RandomNumberGenerator
+            .GetInt32(100)
+            .ToString("D2", CultureInfo.InvariantCulture);
         return string.Concat(adjective, noun, suffix);
     }
 
-    public static async Task<string> SuggestAvailableAsync(FanFanDbContext db, CancellationToken cancellationToken)
+    public static async Task<string> SuggestAvailableAsync(
+        FanFanDbContext db,
+        CancellationToken cancellationToken
+    )
     {
         for (var attempt = 0; attempt < MaxSuggestionAttempts; attempt++)
         {
             var candidate = GenerateCandidate();
             var lower = candidate.ToLowerInvariant();
-            var taken = await db.Users
-                .FromSql($"SELECT * FROM \"Users\" WHERE lower(\"Username\") = {lower}")
+            var taken = await db
+                .Users.FromSql($"SELECT * FROM \"Users\" WHERE lower(\"Username\") = {lower}")
                 .AsNoTracking()
                 .AnyAsync(cancellationToken);
             if (!taken)
@@ -143,7 +227,8 @@ public static partial class UsernameCatalog
         FanFanDbContext db,
         UserEntity user,
         TimeProvider clock,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var now = clock.GetUtcNow();
         user.CreatedAt = now;
@@ -166,21 +251,42 @@ public static partial class UsernameCatalog
                 await db.SaveChangesAsync(cancellationToken);
                 return;
             }
-            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg)
+            catch (DbUpdateException ex)
+                when (ex.InnerException
+                        is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
+                )
             {
                 db.Entry(user).State = EntityState.Detached;
 
-                if (string.Equals(pg.ConstraintName, "IX_Users_Number", StringComparison.OrdinalIgnoreCase))
+                if (
+                    string.Equals(
+                        pg.ConstraintName,
+                        "IX_Users_Number",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     continue;
                 }
 
-                if (string.Equals(pg.ConstraintName, "IX_Users_Email", StringComparison.OrdinalIgnoreCase))
+                if (
+                    string.Equals(
+                        pg.ConstraintName,
+                        "IX_Users_Email",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     throw new ConflictException(ErrorCodes.EmailAlreadyExists);
                 }
 
-                if (string.Equals(pg.ConstraintName, "IX_Users_Username_Lower", StringComparison.OrdinalIgnoreCase))
+                if (
+                    string.Equals(
+                        pg.ConstraintName,
+                        "IX_Users_Username_Lower",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     throw new ConflictException(ErrorCodes.UsernameAlreadyTaken);
                 }
@@ -210,9 +316,12 @@ public static partial class UsernameCatalog
 
     private static IEnumerable<string> LoadWordList(string resourceName)
     {
-        using var stream = typeof(UsernameCatalog).Assembly
-            .GetManifestResourceStream($"FanFan.Api.Features.Auth.Words.{resourceName}.txt")
-            ?? throw new InvalidOperationException($"Missing embedded profanity wordlist '{resourceName}'.");
+        using var stream = typeof(UsernameCatalog).Assembly.GetManifestResourceStream(
+            $"FanFan.Api.Features.Auth.Words.{resourceName}.txt"
+        )
+            ?? throw new InvalidOperationException(
+                $"Missing embedded profanity wordlist '{resourceName}'."
+            );
         using var reader = new StreamReader(stream, Encoding.UTF8);
         while (reader.ReadLine() is { } line)
         {

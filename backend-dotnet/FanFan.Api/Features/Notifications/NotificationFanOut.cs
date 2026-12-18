@@ -11,7 +11,8 @@ namespace FanFan.Api.Features.Notifications;
 public sealed record SubscriptionReminderUpdates(
     IReadOnlyList<Guid> RemindedIds,
     IReadOnlyList<Guid> RearmedIds,
-    Guid ChangeId);
+    Guid ChangeId
+);
 
 /// <summary>
 /// Persists a notification audience and stages delivery rows and outbox commands in one transaction.
@@ -19,7 +20,8 @@ public sealed record SubscriptionReminderUpdates(
 public sealed class NotificationFanOut(
     FanFanDbContext db,
     IDbContextOutbox<FanFanDbContext> outbox,
-    TimeProvider clock)
+    TimeProvider clock
+)
 {
     private const int ChunkSize = 500;
 
@@ -27,19 +29,25 @@ public sealed class NotificationFanOut(
         IReadOnlyList<NewNotificationItem> notifications,
         Guid? mailingId = null,
         SubscriptionReminderUpdates? reminderUpdates = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (notifications.Any(n => n.MailingId != mailingId))
         {
-            throw new ArgumentException("A fan-out delivers the notifications of one mailing.", nameof(notifications));
+            throw new ArgumentException(
+                "A fan-out delivers the notifications of one mailing.",
+                nameof(notifications)
+            );
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         MailingEntity? mailing = null;
         if (mailingId is { } targetMailingId)
         {
-            mailing = await db.Mailings
-                .FromSql($"SELECT * FROM \"Mailings\" WHERE \"Id\" = {targetMailingId} FOR UPDATE")
+            mailing = await db
+                .Mailings.FromSql(
+                    $"SELECT * FROM \"Mailings\" WHERE \"Id\" = {targetMailingId} FOR UPDATE"
+                )
                 .SingleOrDefaultAsync(ct)
                 ?? throw new NotFoundException(ErrorCodes.MailingNotFound);
 
@@ -64,16 +72,22 @@ public sealed class NotificationFanOut(
         {
             if (reminderUpdates.RemindedIds.Count > 0)
             {
-                await db.ScheduleSubscriptions
-                    .Where(s => reminderUpdates.RemindedIds.Contains(s.Id))
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.RemindedByChangeId, reminderUpdates.ChangeId), ct);
+                await db
+                    .ScheduleSubscriptions.Where(s => reminderUpdates.RemindedIds.Contains(s.Id))
+                    .ExecuteUpdateAsync(
+                        s => s.SetProperty(x => x.RemindedByChangeId, reminderUpdates.ChangeId),
+                        ct
+                    );
             }
 
             if (reminderUpdates.RearmedIds.Count > 0)
             {
-                await db.ScheduleSubscriptions
-                    .Where(s => reminderUpdates.RearmedIds.Contains(s.Id))
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.RemindedByChangeId, (Guid?)null), ct);
+                await db
+                    .ScheduleSubscriptions.Where(s => reminderUpdates.RearmedIds.Contains(s.Id))
+                    .ExecuteUpdateAsync(
+                        s => s.SetProperty(x => x.RemindedByChangeId, (Guid?)null),
+                        ct
+                    );
             }
         }
 
@@ -99,8 +113,8 @@ public sealed class NotificationFanOut(
 
         var newlyInserted = chunk.Where(item => insertedIds.Contains(item.Id)).ToList();
         var userIds = newlyInserted.Select(item => item.UserId).Distinct().ToList();
-        var subscriptions = await db.PushSubscriptions
-            .AsNoTracking()
+        var subscriptions = await db
+            .PushSubscriptions.AsNoTracking()
             .Where(s => userIds.Contains(s.UserId))
             .Select(s => new { s.UserId, s.Id })
             .ToListAsync(ct);
@@ -111,19 +125,29 @@ public sealed class NotificationFanOut(
 
         var batchId = Guid.CreateVersion7();
         var now = clock.GetUtcNow();
-        var stagedChannels = new List<DeliveryChannel> { DeliveryChannel.Telegram, DeliveryChannel.Vk };
+        var stagedChannels = new List<DeliveryChannel>
+        {
+            DeliveryChannel.Telegram,
+            DeliveryChannel.Vk,
+        };
         var hasPush = false;
 
         foreach (var item in newlyInserted)
         {
-            db.NotificationDeliveries.Add(NewDelivery(batchId, item.Id, DeliveryChannel.Telegram, item.UserId, now));
-            db.NotificationDeliveries.Add(NewDelivery(batchId, item.Id, DeliveryChannel.Vk, item.UserId, now));
+            db.NotificationDeliveries.Add(
+                NewDelivery(batchId, item.Id, DeliveryChannel.Telegram, item.UserId, now)
+            );
+            db.NotificationDeliveries.Add(
+                NewDelivery(batchId, item.Id, DeliveryChannel.Vk, item.UserId, now)
+            );
             if (devicesByUser.TryGetValue(item.UserId, out var deviceIds))
             {
                 hasPush = true;
                 foreach (var deviceId in deviceIds)
                 {
-                    db.NotificationDeliveries.Add(NewDelivery(batchId, item.Id, DeliveryChannel.Push, deviceId, now));
+                    db.NotificationDeliveries.Add(
+                        NewDelivery(batchId, item.Id, DeliveryChannel.Push, deviceId, now)
+                    );
                 }
             }
         }
@@ -144,7 +168,10 @@ public sealed class NotificationFanOut(
         }
     }
 
-    private async Task<HashSet<Guid>> InsertNotificationsAsync(NewNotificationItem[] chunk, CancellationToken ct)
+    private async Task<HashSet<Guid>> InsertNotificationsAsync(
+        NewNotificationItem[] chunk,
+        CancellationToken ct
+    )
     {
         var now = clock.GetUtcNow();
         await db.Database.OpenConnectionAsync(ct);
@@ -164,7 +191,9 @@ public sealed class NotificationFanOut(
             cmd.Parameters.Add(new NpgsqlParameter($"b{i}", sanitizedBody));
             cmd.Parameters.Add(new NpgsqlParameter($"ty{i}", item.Type.ToString()));
             cmd.Parameters.Add(new NpgsqlParameter($"p{i}", (object?)item.Path ?? DBNull.Value));
-            cmd.Parameters.Add(new NpgsqlParameter($"m{i}", (object?)item.MailingId ?? DBNull.Value));
+            cmd.Parameters.Add(
+                new NpgsqlParameter($"m{i}", (object?)item.MailingId ?? DBNull.Value)
+            );
             cmd.Parameters.Add(new NpgsqlParameter($"e{i}", (object?)item.EventId ?? DBNull.Value));
         }
 
@@ -192,7 +221,9 @@ public sealed class NotificationFanOut(
         Guid notificationId,
         DeliveryChannel channel,
         Guid destinationId,
-        DateTimeOffset now) => new()
+        DateTimeOffset now
+    ) =>
+        new()
         {
             BatchId = batchId,
             NotificationId = notificationId,

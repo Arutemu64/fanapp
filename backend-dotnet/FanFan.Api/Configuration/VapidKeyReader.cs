@@ -17,7 +17,8 @@ public static partial class VapidKeyReader
     public static string? TryLoadPublicKey(
         PushOptions pushOptions,
         string baseDirectory,
-        ILogger? logger = null)
+        ILogger? logger = null
+    )
     {
         var privatePath = ResolvePath(pushOptions.PrivateKeyPath, baseDirectory);
         var publicPath = ResolvePath(pushOptions.PublicKeyPath, baseDirectory);
@@ -28,7 +29,14 @@ public static partial class VapidKeyReader
             VerifyPublicPem(File.ReadAllText(publicPath), derived);
             return derived;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException or InvalidOperationException)
+        catch (Exception ex)
+            when (ex
+                    is IOException
+                        or UnauthorizedAccessException
+                        or CryptographicException
+                        or ArgumentException
+                        or InvalidOperationException
+            )
         {
             if (logger is not null)
             {
@@ -43,7 +51,9 @@ public static partial class VapidKeyReader
         using var ecdsa = ECDsa.Create();
         ecdsa.ImportFromPem(privatePem);
         EnsureP256(ecdsa);
-        return EncodeUncompressedPublicPoint(ecdsa.ExportParameters(includePrivateParameters: false));
+        return EncodeUncompressedPublicPoint(
+            ecdsa.ExportParameters(includePrivateParameters: false)
+        );
     }
 
     public static void VerifyPublicPem(string publicPem, string expectedKey)
@@ -51,7 +61,9 @@ public static partial class VapidKeyReader
         using var ecdsa = ECDsa.Create();
         ecdsa.ImportFromPem(publicPem);
         EnsureP256(ecdsa);
-        var actual = EncodeUncompressedPublicPoint(ecdsa.ExportParameters(includePrivateParameters: false));
+        var actual = EncodeUncompressedPublicPoint(
+            ecdsa.ExportParameters(includePrivateParameters: false)
+        );
         if (!string.Equals(actual, expectedKey, StringComparison.Ordinal))
         {
             throw new InvalidOperationException("VAPID public and private keys disagree.");
@@ -63,19 +75,22 @@ public static partial class VapidKeyReader
         var parameters = ecdsa.ExportParameters(includePrivateParameters: false);
         var oid = parameters.Curve.Oid?.Value;
         var friendly = parameters.Curve.Oid?.FriendlyName;
-        var isP256 = string.Equals(oid, NistP256Oid, StringComparison.Ordinal) ||
-            string.Equals(friendly, "nistP256", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(friendly, "ECDSA_P256", StringComparison.OrdinalIgnoreCase);
+        var isP256 =
+            string.Equals(oid, NistP256Oid, StringComparison.Ordinal)
+            || string.Equals(friendly, "nistP256", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(friendly, "ECDSA_P256", StringComparison.OrdinalIgnoreCase);
         if (!isP256)
         {
-            throw new ArgumentException("Expected a P-256 VAPID key.");
+            throw new ArgumentException("Expected a P-256 VAPID key.", nameof(ecdsa));
         }
     }
 
     private static string EncodeUncompressedPublicPoint(ECParameters parameters)
     {
-        if (parameters.Q.X is not { Length: CoordinateSize } x ||
-            parameters.Q.Y is not { Length: CoordinateSize } y)
+        if (
+            parameters.Q.X is not { Length: CoordinateSize } x
+            || parameters.Q.Y is not { Length: CoordinateSize } y
+        )
         {
             throw new CryptographicException("Invalid P-256 public key coordinates.");
         }

@@ -10,13 +10,11 @@ public sealed record SyncRunDto(
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt,
     string? Result,
-    string? Error);
+    string? Error
+);
 
 /// <summary>Availability and latest run for one sync source.</summary>
-public sealed record SyncSourceStatusDto(
-    SyncSource Source,
-    bool Available,
-    SyncRunDto? LastRun);
+public sealed record SyncSourceStatusDto(SyncSource Source, bool Available, SyncRunDto? LastRun);
 
 /// <summary>Status of all supported vendor sync sources.</summary>
 public sealed record ListSyncSourcesOutput(IReadOnlyList<SyncSourceStatusDto> Sources);

@@ -13,7 +13,8 @@ public sealed partial class VotingService(
     IDbContextOutbox<FanFanDbContext> outbox,
     CurrentUserProvider currentUser,
     TimeProvider clock,
-    ILogger<VotingService> logger)
+    ILogger<VotingService> logger
+)
 {
     private sealed class DashboardNominationRow
     {
@@ -45,17 +46,53 @@ public sealed partial class VotingService(
         public int PoolSize { get; init; }
     }
 
-    [LoggerMessage(1, LogLevel.Information, "Vote {VoteId} added by {ActorId} for participant {ParticipantId}")]
-    private static partial void LogVoteAdded(ILogger logger, Guid voteId, Guid actorId, Guid participantId);
+    [LoggerMessage(
+        1,
+        LogLevel.Information,
+        "Vote {VoteId} added by {ActorId} for participant {ParticipantId}"
+    )]
+    private static partial void LogVoteAdded(
+        ILogger logger,
+        Guid voteId,
+        Guid actorId,
+        Guid participantId
+    );
 
-    [LoggerMessage(2, LogLevel.Information, "Vote {VoteId} cancelled by {ActorId} for participant {ParticipantId}")]
-    private static partial void LogVoteCancelled(ILogger logger, Guid voteId, Guid actorId, Guid participantId);
+    [LoggerMessage(
+        2,
+        LogLevel.Information,
+        "Vote {VoteId} cancelled by {ActorId} for participant {ParticipantId}"
+    )]
+    private static partial void LogVoteCancelled(
+        ILogger logger,
+        Guid voteId,
+        Guid actorId,
+        Guid participantId
+    );
 
-    [LoggerMessage(3, LogLevel.Information, "Nomination {NominationId} votable set to {IsVotable} by {ActorId}")]
-    private static partial void LogNominationVotableChanged(ILogger logger, Guid nominationId, bool isVotable, Guid actorId);
+    [LoggerMessage(
+        3,
+        LogLevel.Information,
+        "Nomination {NominationId} votable set to {IsVotable} by {ActorId}"
+    )]
+    private static partial void LogNominationVotableChanged(
+        ILogger logger,
+        Guid nominationId,
+        bool isVotable,
+        Guid actorId
+    );
 
-    [LoggerMessage(4, LogLevel.Information, "Voting time range updated to {Start} - {End} by {ActorId}")]
-    private static partial void LogVotingTimeRangeUpdated(ILogger logger, DateTimeOffset? start, DateTimeOffset? end, Guid actorId);
+    [LoggerMessage(
+        4,
+        LogLevel.Information,
+        "Voting time range updated to {Start} - {End} by {ActorId}"
+    )]
+    private static partial void LogVotingTimeRangeUpdated(
+        ILogger logger,
+        DateTimeOffset? start,
+        DateTimeOffset? end,
+        Guid actorId
+    );
 
     public async Task<GetVotingStatusOutput> GetStatusAsync(CancellationToken ct)
     {
@@ -67,7 +104,8 @@ public sealed partial class VotingService(
                 false,
                 VotingStatus.NotAuthenticated,
                 settings.VotingStartsAt,
-                settings.VotingEndsAt);
+                settings.VotingEndsAt
+            );
         }
 
         var status = await ComputeStatusAsync(userId.Value, settings, ct);
@@ -75,7 +113,8 @@ public sealed partial class VotingService(
             status == VotingStatus.Open,
             status,
             settings.VotingStartsAt,
-            settings.VotingEndsAt);
+            settings.VotingEndsAt
+        );
     }
 
     public async Task<ListVotingNominationsOutput> ListNominationsAsync(CancellationToken ct)
@@ -85,15 +124,18 @@ public sealed partial class VotingService(
         return new ListVotingNominationsOutput(nominations);
     }
 
-    public async Task<GetVotingNominationOutput> GetNominationAsync(string nominationCode, CancellationToken ct)
+    public async Task<GetVotingNominationOutput> GetNominationAsync(
+        string nominationCode,
+        CancellationToken ct
+    )
     {
         var userId = currentUser.Id;
         var nominations = await QueryVotableNominationsAsync(nominationCode, userId, ct);
         var nomination = nominations.FirstOrDefault()
             ?? throw new NotFoundException(ErrorCodes.NominationNotFound);
 
-        var participants = await db.Participants
-            .AsNoTracking()
+        var participants = await db
+            .Participants.AsNoTracking()
             .Where(p => p.NominationId == nomination.Id)
             .OrderBy(p => p.VotingNumber)
             .Select(p => new
@@ -104,8 +146,8 @@ public sealed partial class VotingService(
                 VotesCount = db.Votes.Count(v => v.ParticipantId == p.Id),
                 UserVoteId = userId == null
                     ? (Guid?)null
-                    : db.Votes
-                        .Where(v => v.ParticipantId == p.Id && v.UserId == userId.Value)
+                    : db
+                        .Votes.Where(v => v.ParticipantId == p.Id && v.UserId == userId.Value)
                         .Select(v => (Guid?)v.Id)
                         .FirstOrDefault(),
             })
@@ -117,7 +159,8 @@ public sealed partial class VotingService(
                 p.Title,
                 p.VotingNumber,
                 p.VotesCount,
-                p.UserVoteId is { } voteId ? new ParticipantVoteDto(voteId) : null))
+                p.UserVoteId is { } voteId ? new ParticipantVoteDto(voteId) : null
+            ))
             .ToList();
 
         return new GetVotingNominationOutput(
@@ -127,7 +170,8 @@ public sealed partial class VotingService(
             nomination.WorksUrl,
             nomination.ParticipantsCount,
             nomination.UserVote,
-            participantDtos);
+            participantDtos
+        );
     }
 
     public async Task<AddVoteOutput> AddVoteAsync(AddVoteInput input, CancellationToken ct)
@@ -137,17 +181,21 @@ public sealed partial class VotingService(
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Match TicketService.LinkAsync lock order (Users -> Tickets -> Votes) so FK checks on insert cannot deadlock.
         await db.Database.ExecuteSqlAsync(
-            $"SELECT 1 FROM \"Users\" WHERE \"Id\" = {userId} FOR KEY SHARE", ct);
+            $"SELECT 1 FROM \"Users\" WHERE \"Id\" = {userId} FOR KEY SHARE",
+            ct
+        );
         // Lock the linked ticket until commit so UnlinkTicketAsync cannot release it and clear votes underneath this insert.
         await EnsureUserCanVoteLockedAsync(userId, ct);
 
-        var participant = await db.Participants
-            .FromSql($"SELECT * FROM \"Participants\" WHERE \"Id\" = {input.ParticipantId} FOR UPDATE")
+        var participant = await db
+            .Participants.FromSql(
+                $"SELECT * FROM \"Participants\" WHERE \"Id\" = {input.ParticipantId} FOR UPDATE"
+            )
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.ParticipantNotFound);
 
-        var nomination = await db.Nominations
-            .AsNoTracking()
+        var nomination = await db
+            .Nominations.AsNoTracking()
             .SingleOrDefaultAsync(n => n.Id == participant.NominationId, ct)
             ?? throw new NotFoundException(ErrorCodes.NominationNotFound);
         if (!nomination.IsVotable)
@@ -155,12 +203,14 @@ public sealed partial class VotingService(
             throw new AccessDeniedException(ErrorCodes.NominationNotVotable);
         }
 
-        var existing = await db.Votes
-            .FromSql($"""
+        var existing = await db
+            .Votes.FromSql(
+                $"""
                 SELECT * FROM "Votes"
                 WHERE "NominationId" = {participant.NominationId} AND "UserId" = {userId}
                 FOR UPDATE
-                """)
+                """
+            )
             .AnyAsync(ct);
         if (existing)
         {
@@ -182,11 +232,17 @@ public sealed partial class VotingService(
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
+            )
         {
             throw new ConflictException(ErrorCodes.AlreadyVotedInThisNomination);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation }
+            )
         {
             throw new NotFoundException(ErrorCodes.ParticipantNotFound);
         }
@@ -202,8 +258,8 @@ public sealed partial class VotingService(
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await EnsureUserCanVoteLockedAsync(userId, ct);
 
-        var vote = await db.Votes
-            .FromSql($"SELECT * FROM \"Votes\" WHERE \"Id\" = {voteId} FOR UPDATE")
+        var vote = await db
+            .Votes.FromSql($"SELECT * FROM \"Votes\" WHERE \"Id\" = {voteId} FOR UPDATE")
             .SingleOrDefaultAsync(ct);
         if (vote is null || vote.UserId != userId)
         {
@@ -220,63 +276,78 @@ public sealed partial class VotingService(
     public async Task<GetVotingDashboardOutput> GetDashboardAsync(CancellationToken ct)
     {
         var settings = await GetSettingsAsync(ct);
-        var rows = await db.Database.SqlQuery<DashboardNominationRow>($"""
-            WITH ranked AS (
+        var rows = await db
+            .Database.SqlQuery<DashboardNominationRow>(
+                $"""
+                WITH ranked AS (
+                    SELECT
+                        p."Id" AS "ParticipantId",
+                        p."Title" AS "ParticipantTitle",
+                        p."NominationId" AS "NominationId",
+                        COUNT(v."Id")::int AS "VotesCount",
+                        ROW_NUMBER() OVER (
+                            PARTITION BY p."NominationId"
+                            ORDER BY COUNT(v."Id") DESC, p."VotingNumber" ASC
+                        ) AS "Rank"
+                    FROM "Participants" p
+                    LEFT JOIN "Votes" v ON v."ParticipantId" = p."Id"
+                    GROUP BY p."Id"
+                )
                 SELECT
-                    p."Id" AS "ParticipantId",
-                    p."Title" AS "ParticipantTitle",
-                    p."NominationId" AS "NominationId",
-                    COUNT(v."Id")::int AS "VotesCount",
-                    ROW_NUMBER() OVER (
-                        PARTITION BY p."NominationId"
-                        ORDER BY COUNT(v."Id") DESC, p."VotingNumber" ASC
-                    ) AS "Rank"
-                FROM "Participants" p
-                LEFT JOIN "Votes" v ON v."ParticipantId" = p."Id"
-                GROUP BY p."Id"
+                    n."Id",
+                    n."Code",
+                    n."Title",
+                    n."IsVotable",
+                    (
+                        SELECT COUNT(v."Id")::int
+                        FROM "Votes" v
+                        INNER JOIN "Participants" p ON v."ParticipantId" = p."Id"
+                        WHERE p."NominationId" = n."Id"
+                    ) AS "TotalVotes",
+                    r."ParticipantId" AS "LeaderId",
+                    r."ParticipantTitle" AS "LeaderTitle",
+                    r."VotesCount" AS "LeaderVotesCount"
+                FROM "Nominations" n
+                LEFT JOIN ranked r ON r."NominationId" = n."Id" AND r."Rank" = 1
+                ORDER BY n."Title"
+                """
             )
-            SELECT
-                n."Id",
-                n."Code",
-                n."Title",
-                n."IsVotable",
-                (
-                    SELECT COUNT(v."Id")::int
-                    FROM "Votes" v
-                    INNER JOIN "Participants" p ON v."ParticipantId" = p."Id"
-                    WHERE p."NominationId" = n."Id"
-                ) AS "TotalVotes",
-                r."ParticipantId" AS "LeaderId",
-                r."ParticipantTitle" AS "LeaderTitle",
-                r."VotesCount" AS "LeaderVotesCount"
-            FROM "Nominations" n
-            LEFT JOIN ranked r ON r."NominationId" = n."Id" AND r."Rank" = 1
-            ORDER BY n."Title"
-            """).ToListAsync(ct);
+            .ToListAsync(ct);
 
         var poolSize = await CountContestPoolAsync(ct);
         var nominations = rows.Select(row =>
-        {
-            ContenderDto? leader = null;
-            if (row.LeaderId is { } leaderId && row.LeaderVotesCount is > 0 && row.LeaderTitle is not null)
             {
-                leader = new ContenderDto(leaderId, row.LeaderTitle, row.LeaderVotesCount.Value);
-            }
+                ContenderDto? leader = null;
+                if (
+                    row.LeaderId is { } leaderId
+                    && row.LeaderVotesCount is > 0
+                    && row.LeaderTitle is not null
+                )
+                {
+                    leader = new ContenderDto(
+                        leaderId,
+                        row.LeaderTitle,
+                        row.LeaderVotesCount.Value
+                    );
+                }
 
-            return new VotingDashboardNominationDto(
-                row.Id,
-                row.Code,
-                row.Title,
-                row.IsVotable,
-                row.TotalVotes,
-                leader);
-        }).ToList();
+                return new VotingDashboardNominationDto(
+                    row.Id,
+                    row.Code,
+                    row.Title,
+                    row.IsVotable,
+                    row.TotalVotes,
+                    leader
+                );
+            })
+            .ToList();
 
         return new GetVotingDashboardOutput(
             settings.VotingStartsAt,
             settings.VotingEndsAt,
             poolSize,
-            nominations);
+            nominations
+        );
     }
 
     public async Task SetTimeRangeAsync(SetVotingTimeRangeInput input, CancellationToken ct)
@@ -286,8 +357,10 @@ public sealed partial class VotingService(
         var end = input.VotingEndsAt?.ToUniversalTime();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var settings = await db.AppSettings
-            .FromSql($"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE")
+        var settings = await db
+            .AppSettings.FromSql(
+                $"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE"
+            )
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);
 
@@ -313,13 +386,19 @@ public sealed partial class VotingService(
         LogVotingTimeRangeUpdated(logger, start, end, actorId);
     }
 
-    public async Task SetNominationVotableAsync(Guid nominationId, bool isVotable, CancellationToken ct)
+    public async Task SetNominationVotableAsync(
+        Guid nominationId,
+        bool isVotable,
+        CancellationToken ct
+    )
     {
         var actorId = currentUser.RequireId();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var nomination = await db.Nominations
-            .FromSql($"SELECT * FROM \"Nominations\" WHERE \"Id\" = {nominationId} FOR UPDATE")
+        var nomination = await db
+            .Nominations.FromSql(
+                $"SELECT * FROM \"Nominations\" WHERE \"Id\" = {nominationId} FOR UPDATE"
+            )
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.NominationNotFound);
 
@@ -338,31 +417,35 @@ public sealed partial class VotingService(
 
     public async Task<DrawVotingContestWinnerOutput> DrawContestWinnerAsync(CancellationToken ct)
     {
-        var row = await db.Database.SqlQuery<ContestWinnerRow>($"""
-            WITH votable AS (
-                SELECT COUNT(*)::int AS "Count"
-                FROM "Nominations"
-                WHERE "IsVotable" = true
-            ),
-            pool AS (
-                SELECT v."UserId"
-                FROM "Votes" v
-                INNER JOIN "Participants" p ON v."ParticipantId" = p."Id"
-                INNER JOIN "Nominations" n ON p."NominationId" = n."Id"
-                WHERE n."IsVotable" = true
-                GROUP BY v."UserId"
-                HAVING COUNT(DISTINCT p."NominationId") >= (SELECT "Count" FROM votable)
+        var row = await db
+            .Database.SqlQuery<ContestWinnerRow>(
+                $"""
+                WITH votable AS (
+                    SELECT COUNT(*)::int AS "Count"
+                    FROM "Nominations"
+                    WHERE "IsVotable" = true
+                ),
+                pool AS (
+                    SELECT v."UserId"
+                    FROM "Votes" v
+                    INNER JOIN "Participants" p ON v."ParticipantId" = p."Id"
+                    INNER JOIN "Nominations" n ON p."NominationId" = n."Id"
+                    WHERE n."IsVotable" = true
+                    GROUP BY v."UserId"
+                    HAVING COUNT(DISTINCT p."NominationId") >= (SELECT "Count" FROM votable)
+                )
+                SELECT
+                    u."Id",
+                    u."Username",
+                    u."Role",
+                    COUNT(*) OVER()::int AS "PoolSize"
+                FROM "Users" u
+                INNER JOIN pool ON pool."UserId" = u."Id"
+                ORDER BY random()
+                LIMIT 1
+                """
             )
-            SELECT
-                u."Id",
-                u."Username",
-                u."Role",
-                COUNT(*) OVER()::int AS "PoolSize"
-            FROM "Users" u
-            INNER JOIN pool ON pool."UserId" = u."Id"
-            ORDER BY random()
-            LIMIT 1
-            """).FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(ct);
 
         if (row is null)
         {
@@ -370,13 +453,17 @@ public sealed partial class VotingService(
         }
 
         var role = UserRoles.TryParse(row.Role, out var parsed) ? parsed : UserRole.Visitor;
-        return new DrawVotingContestWinnerOutput(new UserBaseDto(row.Id, row.Username, role), row.PoolSize);
+        return new DrawVotingContestWinnerOutput(
+            new UserBaseDto(row.Id, row.Username, role),
+            row.PoolSize
+        );
     }
 
     private async Task<List<NominationVotingDto>> QueryVotableNominationsAsync(
         string? nominationCode,
         Guid? userId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var query = db.Nominations.AsNoTracking().Where(n => n.IsVotable);
         if (nominationCode is not null)
@@ -395,54 +482,62 @@ public sealed partial class VotingService(
                 ParticipantsCount = n.Participants.Count,
                 UserVote = userId == null
                     ? null
-                    : db.Votes
-                        .Where(v => v.UserId == userId.Value && v.NominationId == n.Id)
+                    : db
+                        .Votes.Where(v => v.UserId == userId.Value && v.NominationId == n.Id)
                         .Select(v => new { v.Id, v.ParticipantId })
                         .FirstOrDefault(),
             })
             .ToListAsync(ct);
 
-        return rows
-            .Select(n => new NominationVotingDto(
+        return rows.Select(n => new NominationVotingDto(
                 n.Id,
                 n.Code,
                 n.Title,
                 n.WorksUrl,
                 n.ParticipantsCount,
-                n.UserVote is null ? null : new NominationVoteDto(n.UserVote.Id, n.UserVote.ParticipantId)))
+                n.UserVote is null
+                    ? null
+                    : new NominationVoteDto(n.UserVote.Id, n.UserVote.ParticipantId)
+            ))
             .ToList();
     }
 
     private async Task<int> CountContestPoolAsync(CancellationToken ct) =>
-        await db.Database.SqlQuery<int>($"""
-            WITH votable AS (
-                SELECT COUNT(*)::int AS "Count"
-                FROM "Nominations"
-                WHERE "IsVotable" = true
-            ),
-            pool AS (
-                SELECT v."UserId"
-                FROM "Votes" v
-                INNER JOIN "Participants" p ON v."ParticipantId" = p."Id"
-                INNER JOIN "Nominations" n ON p."NominationId" = n."Id"
-                WHERE n."IsVotable" = true
-                GROUP BY v."UserId"
-                HAVING COUNT(DISTINCT p."NominationId") >= (SELECT "Count" FROM votable)
+        await db
+            .Database.SqlQuery<int>(
+                $"""
+                WITH votable AS (
+                    SELECT COUNT(*)::int AS "Count"
+                    FROM "Nominations"
+                    WHERE "IsVotable" = true
+                ),
+                pool AS (
+                    SELECT v."UserId"
+                    FROM "Votes" v
+                    INNER JOIN "Participants" p ON v."ParticipantId" = p."Id"
+                    INNER JOIN "Nominations" n ON p."NominationId" = n."Id"
+                    WHERE n."IsVotable" = true
+                    GROUP BY v."UserId"
+                    HAVING COUNT(DISTINCT p."NominationId") >= (SELECT "Count" FROM votable)
+                )
+                SELECT COUNT(*)::int AS "Value" FROM pool
+                """
             )
-            SELECT COUNT(*)::int AS "Value" FROM pool
-            """).SingleAsync(ct);
+            .SingleAsync(ct);
 
     private async Task<AppSettingsEntity> GetSettingsAsync(CancellationToken ct) =>
-        await db.AppSettings
-            .AsNoTracking()
+        await db
+            .AppSettings.AsNoTracking()
             .SingleOrDefaultAsync(s => s.Id == AppSettingsEntity.SingletonId, ct)
-            ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);
+        ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);
 
     private async Task EnsureUserCanVoteLockedAsync(Guid userId, CancellationToken ct)
     {
         var settings = await GetSettingsAsync(ct);
-        var ticket = await db.Tickets
-            .FromSql($"SELECT * FROM \"Tickets\" WHERE \"UsedByUserId\" = {userId} FOR UPDATE")
+        var ticket = await db
+            .Tickets.FromSql(
+                $"SELECT * FROM \"Tickets\" WHERE \"UsedByUserId\" = {userId} FOR UPDATE"
+            )
             .SingleOrDefaultAsync(ct);
         var status = EvaluateStatus(ticket is not null, settings);
         if (status == VotingStatus.NoTicket)
@@ -456,11 +551,13 @@ public sealed partial class VotingService(
         }
     }
 
-    private async Task<VotingStatus> ComputeStatusAsync(Guid userId, AppSettingsEntity settings, CancellationToken ct)
+    private async Task<VotingStatus> ComputeStatusAsync(
+        Guid userId,
+        AppSettingsEntity settings,
+        CancellationToken ct
+    )
     {
-        var hasTicket = await db.Tickets
-            .AsNoTracking()
-            .AnyAsync(t => t.UsedByUserId == userId, ct);
+        var hasTicket = await db.Tickets.AsNoTracking().AnyAsync(t => t.UsedByUserId == userId, ct);
         return EvaluateStatus(hasTicket, settings);
     }
 
