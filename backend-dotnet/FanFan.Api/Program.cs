@@ -1,13 +1,20 @@
+using System.Net;
 using FanFan.Api.Common;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
+using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
 using FanFan.Api.Features.Settings;
+using FanFan.Api.Features.Users;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,29 +23,15 @@ builder.WebHost.ConfigureKestrel(kestrel =>
     kestrel.Limits.MaxRequestBodySize = RequestSizeLimitMiddleware.MaxBodySizeBytes;
 });
 
-builder.Services.AddOptions<DatabaseOptions>()
-    .BindConfiguration("Database")
-    .Validate(db => !string.IsNullOrWhiteSpace(db.Password), "Database:Password is required.")
-    .Validate(db => !string.IsNullOrWhiteSpace(db.Name), "Database:Name is required.")
-    .Validate(db => db.Port is >= 1 and <= 65535, "Invalid Database:Port.")
-    .ValidateOnStart();
-builder.Services.AddSingleton<IValidateOptions<FanFanOptions>, FanFanOptionsValidator>();
-builder.Services
-    .AddOptions<FanFanOptions>()
-    .Bind(builder.Configuration)
-    .ValidateOnStart();
+builder.Services.ConfigureHttpJsonOptions(options => FanFanJson.Configure(options.SerializerOptions));
 
-builder.Services.ConfigureHttpJsonOptions(httpJson =>
-{
-    FanFanJson.Configure(httpJson.SerializerOptions, disallowUnmapped: false);
-});
-
+builder.Services.AddFanFanOptions(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 
-builder.Services.AddDbContext<FanFanDbContext>((sp, dbOptions) =>
+builder.Services.AddDbContext<FanFanDbContext>((sp, options) =>
 {
-    var database = sp.GetRequiredService<IOptions<DatabaseOptions>>().Value;
-    dbOptions.UseNpgsql(database.BuildConnectionString());
+    var dbOptions = sp.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+    options.UseNpgsql(dbOptions.BuildConnectionString());
 });
 
 builder.Services.AddSingleton(sp =>
@@ -49,13 +42,61 @@ builder.Services.AddSingleton(sp =>
     return PublicDeploymentBuilder.Build(options, baseDirectory, logger);
 });
 
+builder.Services.AddDataProtection();
+builder.Services.AddSingleton<PostgresDataProtectionXmlRepository>();
+builder.Services.AddOptions<KeyManagementOptions>()
+    .Configure<PostgresDataProtectionXmlRepository>((options, repository) =>
+    {
+        options.XmlRepository = repository;
+    });
+
+builder.Services.AddOptions<ForwardedHeadersOptions>()
+    .Configure<IOptions<FanFanOptions>>((forwarded, fanFanOptions) =>
+    {
+        forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        forwarded.ForwardLimit = 1;
+        foreach (var rawProxy in fanFanOptions.Value.Web.TrustedProxies.Where(p => !string.IsNullOrWhiteSpace(p)))
+        {
+            var trimmed = rawProxy.Trim();
+            if (IPAddress.TryParse(trimmed, out var ip))
+            {
+                forwarded.KnownProxies.Add(ip);
+            }
+            else if (System.Net.IPNetwork.TryParse(trimmed, out var network))
+            {
+                forwarded.KnownIPNetworks.Add(network);
+            }
+        }
+    });
+
+builder.Services.AddSingleton<Argon2idHasher>();
+builder.Services.AddSingleton<ExpiringStateStore>();
+builder.Services.AddSingleton<ICodeDelivery, CodeDelivery>();
+builder.Services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(
+    new ConfigurationManager<OpenIdConnectConfiguration>(
+        "https://oauth.telegram.org/.well-known/openid-configuration",
+        new OpenIdConnectConfigurationRetriever()));
+builder.Services.AddHttpClient<ISocialProviders, SocialProviders>()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+    });
+
 builder.Services.AddScoped<SettingsService>();
+builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<CurrentUserProvider>();
+builder.Services.AddScoped<CaptchaService>();
+builder.Services.AddScoped<PasswordAuthService>();
+builder.Services.AddScoped<EmailCodeService>();
+builder.Services.AddScoped<SocialAuthService>();
+builder.Services.AddScoped<CurrentUserService>();
 
 builder.Services.AddCors();
 builder.Services.AddOptions<CorsOptions>()
-    .Configure<IOptions<FanFanOptions>>((cors, options) =>
+    .Configure<IOptions<FanFanOptions>>((cors, fanFanOptions) =>
     {
-        var origins = options.Value.Web.GetCorsOrigins().ToArray();
+        var origins = fanFanOptions.Value.Web.GetCorsOrigins().ToArray();
         cors.AddDefaultPolicy(policy =>
         {
             policy.WithOrigins(origins)
@@ -66,29 +107,34 @@ builder.Services.AddOptions<CorsOptions>()
     });
 
 builder.Services
-    .AddAuthentication(SessionPlaceholderAuthenticationHandler.SchemeName)
-    .AddScheme<AuthenticationSchemeOptions, SessionPlaceholderAuthenticationHandler>(
-        SessionPlaceholderAuthenticationHandler.SchemeName,
+    .AddAuthentication(SessionAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(
+        SessionAuthenticationHandler.SchemeName,
         _ => { });
 
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy(AuthorizationPolicies.SettingsManage, policy =>
-        policy.RequireAssertion(ctx =>
+    .AddPolicy(
+        AuthorizationPolicies.SettingsManage,
+        policy => policy.RequireAssertion(ctx =>
             ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.SettingsManage)));
 
 builder.Services.AddFanFanOpenApi();
-
 builder.Services.AddHostedService<DatabaseInitializer>();
 
 var app = builder.Build();
+if (OperatorCli.IsCliInvocation(args))
+{
+    Environment.ExitCode = await OperatorCli.RunAsync(app.Services, args);
+    return;
+}
 
+app.UseForwardedHeaders();
 app.UseMiddleware<RequestContextMiddleware>();
 app.UseMiddleware<ResponseHardeningMiddleware>();
 app.UseCors();
 app.UseMiddleware<RequestSizeLimitMiddleware>();
 app.UseMiddleware<ProblemExceptionMiddleware>();
-
 app.UseStatusCodePages(async statusContext =>
 {
     var httpContext = statusContext.HttpContext;
@@ -104,7 +150,24 @@ app.UseStatusCodePages(async statusContext =>
         cancellationToken: httpContext.RequestAborted);
 });
 
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) &&
+        request.Headers.Origin is { Count: > 0 } origin)
+    {
+        var web = context.RequestServices.GetRequiredService<IOptions<FanFanOptions>>().Value.Web;
+        if (!web.GetCorsOrigins().Contains(origin.ToString(), StringComparer.OrdinalIgnoreCase))
+        {
+            throw new AccessDeniedException();
+        }
+    }
+
+    await next(context);
+});
+
 app.UseAuthentication();
+app.UseMiddleware<ExpectedUserIdMiddleware>();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
@@ -114,6 +177,8 @@ if (app.Environment.IsDevelopment())
 
 app.MapDebugEndpoints();
 app.MapSettingsEndpoints();
+app.MapAuthEndpoints();
+app.MapCurrentUserEndpoints();
 
 await app.RunAsync();
 

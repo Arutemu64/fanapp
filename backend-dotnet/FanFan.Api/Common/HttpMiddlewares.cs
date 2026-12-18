@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.RegularExpressions;
 
 namespace FanFan.Api.Common;
@@ -88,6 +89,28 @@ public sealed class RequestSizeLimitMiddleware(RequestDelegate next)
         }
 
         await next(context);
+    }
+}
+
+/// <summary>
+/// Enforces ADR-0038 offline account isolation when a queued mutation supplies X-Expected-User-Id.
+/// </summary>
+public sealed class ExpectedUserIdMiddleware(RequestDelegate next)
+{
+    public const string HeaderName = "X-Expected-User-Id";
+
+    public Task InvokeAsync(HttpContext context)
+    {
+        if (context.User.Identity?.IsAuthenticated == true &&
+            context.Request.Headers.TryGetValue(HeaderName, out var expected) &&
+            (!Guid.TryParse(expected, out var id) ||
+                !Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var currentId) ||
+                currentId != id))
+        {
+            throw new AccessDeniedException(ErrorCodes.AccessDenied);
+        }
+
+        return next(context);
     }
 }
 

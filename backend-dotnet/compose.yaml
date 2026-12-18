@@ -18,6 +18,8 @@ services:
       Database__Password: ${Database__Password:-local-only}
       DOTNET_ENVIRONMENT: Development
       Web__PublicUrl: ${Web__PublicUrl:-http://localhost:3000/}
+      Web__SecretKey: ${Web__SecretKey:-}
+      Altcha__HmacKey: ${Altcha__HmacKey:-}
     ports:
       - "127.0.0.1:18080:8080"
     depends_on:

@@ -139,11 +139,11 @@ Use ASP.NET Core authentication with application-specific user entities and stan
 
 **The operator will transfer user data manually using DBeaver.** Migration scripts, import utilities and production data handling are outside the implementation scope.
 
-Keep table names, column names and data types compatible with the Python database. EF Core creates the destination tables. Allow the operator to copy rows by name without conversion or conflicts with bootstrap accounts.
+Use standard EF Core PascalCase table and column names with one-to-one column correspondence and compatible PostgreSQL data types. EF Core creates the destination tables (`Users`, `SocialIdentities`, `UserPermissions`). Bootstrap accounts (`system` with number `0` and `festengine-bot` with number `1`) stay outside the 6-digit user number range (`100000..999999`), allowing the operator to map `old_table_name -> new_table_name` in DBeaver without data conversion or conflicts.
 
-1. Copy `users` first. Preserve UUIDs, numbers, roles and `hashed_password` exactly, including nulls for passwordless accounts.
-2. Copy `social_identities` with the original `user_id`, `provider`, `subject` and `provider_user_id`. With the same OAuth apps configured, Telegram and VK sign-in must resolve to the original user UUID without relinking.
-3. Optionally copy selected `user_permissions` rows to retain individual grants. Review imported roles and grants before opening access to the new festival.
+1. Copy `users` to `Users` first. Preserve UUIDs, numbers, roles and `HashedPassword` (`hashed_password`) exactly, including nulls for passwordless accounts.
+2. Copy `social_identities` to `SocialIdentities` with the original `UserId` (`user_id`), `Provider` (`provider`), `Subject` (`subject`) and `ProviderUserId` (`provider_user_id`). With the same OAuth apps configured, Telegram and VK sign-in must resolve to the original user UUID without relinking.
+3. Optionally copy selected `user_permissions` rows to `UserPermissions` to retain individual grants. Review imported roles and grants before opening access to the new festival.
 
 ## 7. Background processing
 
@@ -189,7 +189,7 @@ See the [inventory](INVENTORY.md) and [verification notes](README.md). Hosted CI
 
 ### Batch 2 — Authentication and user accounts
 
-Implement the following tasks in order. Introduce only the Wolverine infrastructure needed for transactional email here.
+Implement the following tasks in order. Both login and confirmation OTP emails send synchronously so SMTP errors surface immediately as `502 EMAIL_DELIVERY_FAILED`; Wolverine background processing begins in Batch 3.
 
 1. User entities, permissions, migrations and administrative bootstrap.
 2. Argon2id hashing and verification of Python-generated hashes.
@@ -203,6 +203,13 @@ Implement the following tasks in order. Introduce only the Wolverine infrastruct
 10. Integrated login and account management tests and independent review.
 
 - [ ] All login methods and account workflows work through the frontend. After a direct copy of synthetic Python rows, password and OAuth sign-ins resolve to the original UUIDs, stored hashes remain unchanged, revoked cookies fail and authorization tests pass.
+
+[Account integration tests](FanFan.Tests/AccountTests.cs) cover legacy credentials,
+revocation, account isolation, permissions, linking and profile changes.
+[Provider tests](FanFan.Tests/SocialProviderTests.cs) use synthetic responses.
+The [browser check](README.md#check-the-frontend) covers email OTP and password
+login. Verify live provider and SMTP configuration and obtain independent review
+before closing this batch.
 
 ### Batch 3 — Background processing and realtime
 

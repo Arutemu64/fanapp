@@ -30,8 +30,12 @@ For a port, find the behavior in the [inventory](INVENTORY.md) and check the
 - Await database and network calls. Pass the request's `CancellationToken`
   through to the operation so work can stop when the client disconnects.
   Use `AsNoTracking()` for entities you only read.
+- Stick to C#, ASP.NET Core and EF Core defaults and naming conventions unless
+  OpenAPI or wire compatibility requires otherwise. The .NET API starts on a
+  fresh database with [manual user data transfer](PLAN.md#user-data-compatibility),
+  so tables, columns and configuration follow standard .NET naming from the start.
 - Check [API conventions](../docs/api.md) before changing a response.
-  Preserve field names, missing versus null values, error codes and permissions.
+  Preserve JSON field names, missing versus null values, error codes and permissions.
   Keep the full frontend client while the .NET contract covers only part of the API.
 
 ## Choose a skill

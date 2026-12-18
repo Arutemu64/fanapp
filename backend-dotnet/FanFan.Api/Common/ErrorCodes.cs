@@ -5,11 +5,36 @@ public static class ErrorCodes
     public const string AccessDenied = "ACCESS_DENIED";
     public const string AppSettingsNotFound = "APP_SETTINGS_NOT_FOUND";
     public const string AuthenticationError = "AUTHENTICATION_ERROR";
+    public const string CannotRemoveLastSignInMethod = "CANNOT_REMOVE_LAST_SIGN_IN_METHOD";
+    public const string CaptchaVerificationFailed = "CAPTCHA_VERIFICATION_FAILED";
+    public const string EmailAlreadyExists = "EMAIL_ALREADY_EXISTS";
+    public const string EmailCodeRequestTooFast = "EMAIL_CODE_REQUEST_TOO_FAST";
+    public const string EmailDeliveryFailed = "EMAIL_DELIVERY_FAILED";
     public const string HttpError = "HTTP_ERROR";
+    public const string IncorrectPassword = "INCORRECT_PASSWORD";
     public const string InternalError = "INTERNAL_ERROR";
+    public const string InvalidCredentials = "INVALID_CREDENTIALS";
+    public const string InvalidEmail = "INVALID_EMAIL";
     public const string InvalidFestivalTimeRange = "INVALID_FESTIVAL_TIME_RANGE";
+    public const string InvalidOtpCode = "INVALID_OTP_CODE";
+    public const string InvalidTelegramAuthPayload = "INVALID_TELEGRAM_AUTH_PAYLOAD";
+    public const string LinkInitiatorMismatch = "LINK_INITIATOR_MISMATCH";
+    public const string SocialAccountLinkedToAnotherUser = "SOCIAL_ACCOUNT_LINKED_TO_ANOTHER_USER";
+    public const string SocialAccountNotLinked = "SOCIAL_ACCOUNT_NOT_LINKED";
+    public const string TelegramBotBlocked = "TELEGRAM_BOT_BLOCKED";
+    public const string TooManyAttempts = "TOO_MANY_ATTEMPTS";
+    public const string TooManyLoginAttempts = "TOO_MANY_LOGIN_ATTEMPTS";
+    public const string TooManyLoginCodeRequests = "TOO_MANY_LOGIN_CODE_REQUESTS";
+    public const string TooManyOtpAttempts = "TOO_MANY_OTP_ATTEMPTS";
+    public const string UsernameAlreadyTaken = "USERNAME_ALREADY_TAKEN";
+    public const string UsernameProfanity = "USERNAME_PROFANITY";
+    public const string UserAlreadyExists = "USER_ALREADY_EXISTS";
+    public const string UserAlreadyHasProviderLinked = "USER_ALREADY_HAS_PROVIDER_LINKED";
+    public const string UserHasNoEmail = "USER_HAS_NO_EMAIL";
     public const string UserNotAuthenticated = "USER_NOT_AUTHENTICATED";
+    public const string UserNotFound = "USER_NOT_FOUND";
     public const string ValidationError = "VALIDATION_ERROR";
+    public const string VkMessagesNotAllowed = "VK_MESSAGES_NOT_ALLOWED";
 
     /// <summary>
     /// Closed set of client-facing error codes published on ProblemDetails.code in OpenAPI.

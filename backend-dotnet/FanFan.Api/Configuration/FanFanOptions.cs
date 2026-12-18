@@ -3,11 +3,33 @@ using Npgsql;
 
 namespace FanFan.Api.Configuration;
 
+public static class FanFanOptionsRegistration
+{
+    public static void AddFanFanOptions(this IServiceCollection services, IConfiguration configuration)
+    {
+        services
+            .AddOptions<DatabaseOptions>()
+            .BindConfiguration("Database")
+            .Validate(db => !string.IsNullOrWhiteSpace(db.Password), "Database:Password is required.")
+            .Validate(db => !string.IsNullOrWhiteSpace(db.Name), "Database:Name is required.")
+            .Validate(db => db.Port is >= 1 and <= 65535, "Invalid Database:Port.")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<FanFanOptions>()
+            .Bind(configuration)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<FanFanOptions>, FanFanOptionsValidator>();
+    }
+}
+
 public sealed class FanFanOptions
 {
     public string Timezone { get; set; } = "Europe/Moscow";
 
     public WebOptions Web { get; set; } = new();
+
+    public AltchaOptions Altcha { get; set; } = new();
 
     public PushOptions Push { get; set; } = new();
 
@@ -76,6 +98,8 @@ public sealed class WebOptions
 
     public List<string> EnabledOAuthProviders { get; set; } = [];
 
+    public List<string> TrustedProxies { get; set; } = [];
+
     public string NormalizedPublicUrl() =>
         PublicUrl.EndsWith('/') ? PublicUrl : PublicUrl + "/";
 
@@ -109,6 +133,15 @@ public sealed class WebOptions
         var uri = new Uri(NormalizedPublicUrl());
         return [uri.GetLeftPart(UriPartial.Authority)];
     }
+}
+
+public sealed class AltchaOptions
+{
+    public string HmacKey { get; set; } = string.Empty;
+
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(HmacKey) &&
+        !string.Equals(HmacKey.Trim(), "replace-with-random-64-char-hex-string", StringComparison.Ordinal);
 }
 
 public sealed class PushOptions
@@ -236,6 +269,16 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IVali
 
         ValidateWeb(options, failures);
         ValidateIntegrations(options, failures);
+        if (!environment.IsDevelopment() && string.IsNullOrWhiteSpace(options.Web.SecretKey))
+        {
+            failures.Add("Web:SecretKey is required outside Development for email codes.");
+        }
+
+        if (!environment.IsDevelopment() && !options.Altcha.IsConfigured)
+        {
+            failures.Add("Altcha:HmacKey is required outside Development.");
+        }
+
         if (!environment.IsDevelopment() && !options.Mail.IsConfigured)
         {
             failures.Add("Configure the Mail section outside Development to avoid logging login codes.");
@@ -259,6 +302,15 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IVali
             if (!AllowedProviders.Contains(provider.Trim()))
             {
                 failures.Add($"Unsupported OAuth provider '{provider}'.");
+            }
+        }
+
+        foreach (var proxy in options.Web.TrustedProxies.Where(p => !string.IsNullOrWhiteSpace(p)))
+        {
+            var trimmed = proxy.Trim();
+            if (!System.Net.IPAddress.TryParse(trimmed, out _) && !System.Net.IPNetwork.TryParse(trimmed, out _))
+            {
+                failures.Add($"Invalid Web:TrustedProxies entry '{proxy}'. Supply an IP address or CIDR network.");
             }
         }
     }

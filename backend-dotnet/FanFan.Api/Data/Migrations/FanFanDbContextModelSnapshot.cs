@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216181606_InitialSettings";
+    public override string LastMigrationId => "20261218024347_Accounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -30,6 +30,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("FanFan.Api.Data.AppSettingsEntity", b =>
             {
                 b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
                     .HasDefaultValue(1)
                     .HasColumnName("id");
@@ -114,6 +115,361 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                         TcloudEventRolesJson = "{}",
                         UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                     });
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.AuthCodeEntity", b =>
+            {
+                b.Property<string>("Purpose")
+                    .HasColumnType("text");
+
+                b.Property<string>("Subject")
+                    .HasColumnType("text");
+
+                b.Property<string>("CodeHash")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Purpose", "Subject");
+
+                b.HasIndex("ExpiresAt");
+
+                b.ToTable("AuthCodes");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.AuthSessionEntity", b =>
+            {
+                b.Property<string>("TokenHash")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("TokenHash");
+
+                b.HasIndex("ExpiresAt");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("AuthSessions");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.CooldownEntity", b =>
+            {
+                b.Property<string>("Key")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Token")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Key");
+
+                b.HasIndex("ExpiresAt");
+
+                b.ToTable("Cooldowns");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.DataProtectionKeyEntity", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("FriendlyName")
+                    .HasColumnType("text");
+
+                b.Property<string>("Xml")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.ToTable("DataProtectionKeys");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.RateLimitEntity", b =>
+            {
+                b.Property<string>("Key")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Hits")
+                    .HasColumnType("integer");
+
+                b.HasKey("Key");
+
+                b.HasIndex("ExpiresAt");
+
+                b.ToTable("RateLimits", t =>
+                    {
+                        t.HasCheckConstraint("CK_RateLimits_Hits_NonNegative", "\"Hits\" >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.SocialIdentityEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("Provider")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<long>("ProviderUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Provider", "Subject")
+                    .IsUnique();
+
+                b.HasIndex("UserId", "Provider")
+                    .IsUnique();
+
+                b.ToTable("SocialIdentities", t =>
+                    {
+                        t.HasCheckConstraint("CK_SocialIdentities_Provider", "\"Provider\" IN ('telegram', 'vk')");
+                    });
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.UserEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AvatarSeed")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("Email")
+                    .HasColumnType("text");
+
+                b.Property<string>("HashedPassword")
+                    .HasColumnType("text");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("ReceiveAllAnnouncements")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
+                b.Property<bool>("ReceiveTelegramNotifications")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true);
+
+                b.Property<bool>("ReceiveVkNotifications")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasDefaultValue("visitor");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("Username")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Email")
+                    .IsUnique();
+
+                b.HasIndex("Number")
+                    .IsUnique();
+
+                b.HasIndex("Role");
+
+                b.HasIndex("CreatedAt", "Id");
+
+                b.ToTable("Users", t =>
+                    {
+                        t.HasCheckConstraint("CK_Users_Role", "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')");
+                    });
+
+                b.HasData(
+                    new
+                    {
+                        Id = new Guid("00000000-0000-0000-0000-000000000000"),
+                        AvatarSeed = "system",
+                        CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Number = 0,
+                        ReceiveAllAnnouncements = false,
+                        ReceiveTelegramNotifications = true,
+                        ReceiveVkNotifications = false,
+                        Role = "organizer",
+                        UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Username = "system"
+                    },
+                    new
+                    {
+                        Id = new Guid("00000000-0000-0000-0000-000000000001"),
+                        AvatarSeed = "festengine",
+                        CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Number = 1,
+                        ReceiveAllAnnouncements = false,
+                        ReceiveTelegramNotifications = false,
+                        ReceiveVkNotifications = false,
+                        Role = "organizer",
+                        UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Username = "festengine-bot"
+                    });
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.UserPermissionEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("Permission")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Permission");
+
+                b.HasIndex("UserId", "Permission")
+                    .IsUnique();
+
+                b.ToTable("UserPermissions", t =>
+                    {
+                        t.HasCheckConstraint("CK_UserPermissions_Permission", "\"Permission\" IN ('*', 'schedule:manage', 'schedule:setup', 'notifications:send', 'settings:manage', 'tickets:manage', 'sync:run', 'demo:seed', 'feedback:read', 'voting:manage', 'users:read', 'users:manage', 'quest:award', 'quest:manage')");
+                    });
+
+                b.HasData(
+                    new
+                    {
+                        Id = new Guid("00000000-0000-0000-0000-000000000002"),
+                        CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Permission = "schedule:manage",
+                        UserId = new Guid("00000000-0000-0000-0000-000000000001")
+                    });
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.AuthSessionEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.UserEntity", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.SocialIdentityEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.UserEntity", "User")
+                    .WithMany("SocialIdentities")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.UserPermissionEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.UserEntity", "User")
+                    .WithMany("Permissions")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.UserEntity", b =>
+            {
+                b.Navigation("Permissions");
+
+                b.Navigation("SocialIdentities");
             });
 #pragma warning restore 612, 618
     }

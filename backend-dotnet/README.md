@@ -4,6 +4,10 @@ This is the **experimental backend** for the FAN FAN convention app. We're
 rebuilding the API in C# with ASP.NET Core and PostgreSQL. The
 [Python backend](../backend/) remains the reference for how the app should behave.
 
+The API serves health, configuration, settings, authentication and current
+account routes. Python still serves the rest of the product. Ticket details
+remain null until Batch 5. Social notification activation stays disabled until Batch 7.
+
 Development is in progress. Some frontend features still depend on Python.
 See the [migration plan](PLAN.md) for milestones and the
 [feature inventory](INVENTORY.md) for the scope of the rewrite.
@@ -25,7 +29,7 @@ lists the available routes and their request and response formats.
 
 The API applies database migrations on startup in Development. **Keep the
 development database separate from the Python database.** To override the
-local password or public URL, copy [.env.example](.env.example) to `.env`
+local password, ALTCHA HMAC key or public URL, copy [.env.example](.env.example) to `.env`
 beside [compose.yaml](compose.yaml). Changing the initial password requires
 recreating the disposable database.
 
@@ -116,9 +120,66 @@ supply `Database__Name`, `Database__Password`, `Mail__Host`, `Mail__Port`,
 through the deployment secret manager. Startup validates these settings
 before applying any migrations. Keep credentials out of tracked JSON files.
 
+## Read identity in interactors
+
+Inject the scoped `CurrentUserProvider` from `FanFan.Api.Features.Auth`.
+Use `RequireId()` or `RequireUser()` for authenticated operations. Both raise
+`USER_NOT_AUTHENTICATED` (401) for anonymous callers. Use `Id` or `User` when
+anonymous access is allowed. The provider reuses the tracked account loaded
+during cookie authentication. Keep authorization policies on the endpoints.
+
+## Create an organizer and manage permissions
+
+Apply migrations first. From a Bash terminal in `backend-dotnet`, run the
+following against the disposable Compose stack. `users create` reads one
+password line from standard input when `--password` is omitted. Choose 10 to
+128 characters. Replace `organizer@example.org` with the organizer's own
+sign-in address.
+
+```sh
+read -rs password
+printf '%s\n' "$password" | docker compose exec -T api dotnet FanFan.Api.dll users create Organizer organizer@example.org --role organizer
+unset password
+docker compose exec -T api dotnet FanFan.Api.dll permissions grant Organizer "*"
+docker compose exec -T api dotnet FanFan.Api.dll permissions list Organizer
+```
+
+Use `permissions revoke <username> <permission>` to remove a grant. Access
+checks read the account's permissions on each request. New accounts receive
+random 6-digit user numbers (`100000..999999`), while seeded system accounts
+use `0` (`system`) and `1` (`festengine-bot`). When transferring production
+accounts in DBeaver, map `users` -> `Users`, `social_identities` ->
+`SocialIdentities` and `user_permissions` -> `UserPermissions`.
+
+## Configure login
+
+Use the frontend origin for `Web__PublicUrl`. Allow any additional trusted
+origins explicitly in `Web__CorsAllowOrigins`. When running behind Caddy or
+another reverse proxy outside loopback, list proxy IPs or CIDRs in
+`Web__TrustedProxies__0` so client IP rate limits read `X-Forwarded-For` only
+from trusted hops. ASP.NET Core Data Protection keys persist in PostgreSQL
+(`DataProtectionKeys`), and sessions, rate limits and cooldowns use PostgreSQL
+tables (`AuthSessions`, `RateLimits`, `Cooldowns`).
+
+Development logs codes when SMTP is absent. Only use synthetic addresses in
+that mode. Outside Development, set independent random secrets for
+`Web__SecretKey` (email codes) and `Altcha__HmacKey` (proof-of-work challenges).
+Generate each with `openssl rand -hex 32`. Development allows an empty
+`Altcha__HmacKey` to disable challenges. Both code flows wait for STARTTLS
+delivery and return 502 on delivery failure without a background queue.
+
+For a host process, set `Web__EnabledOAuthProviders__0=telegram` and
+`Web__EnabledOAuthProviders__1=vk` as needed. Supply the corresponding
+`Bot__ClientId`, `Bot__ClientSecret`, `Vk__ClientId` and `Vk__ClientSecret`
+through secure configuration. Register each callback at
+`/api/auth/oauth/{provider}/callback` under the public site URL.
+See [ADR-0059](../docs/adr/0059-dotnet-authentication.md).
+
 ## Check the frontend
 
-From `frontend`, run in PowerShell with the Compose stack running.
+Set `Web__PublicUrl=http://127.0.0.1:15173/` and a non-empty `Altcha__HmacKey`
+in the disposable stack's `.env` before starting Compose. From `frontend`,
+run in PowerShell with the Compose stack running.
 
 ```powershell
 $env:PUBLIC_SITE_URL = 'http://127.0.0.1:15173'
@@ -126,8 +187,19 @@ $env:VITE_API_PROXY_TARGET = 'http://127.0.0.1:18080'
 pnpm dev --host 127.0.0.1 --port 15173 --strictPort
 ```
 
-Open the home page in a fresh browser profile. In the browser's Network tab,
-check requests under `/api/` against the routes in the local OpenAPI document.
-Routes that haven't been ported yet can return HTTP 404. Protected routes
-can return HTTP 401 while [session authentication](FanFan.Api/Common/AuthorizationInfrastructure.cs)
-is still a placeholder.
+Open the home page in a fresh browser profile. Check that the network response
+for `/api/config` has status 200 and includes `deployment.timezone`.
+Other features can return 404 during the migration.
+
+For an unmocked browser test, capture the isolated Development API log in
+a private temporary file while the test runs. With frontend dependencies and
+Playwright Chromium installed, run the following from `backend-dotnet`.
+Pass a Chromium executable path as the third argument to use system Chromium.
+
+```sh
+node check-login.mjs http://127.0.0.1:15173 /path/to/development.log
+```
+
+The script uses the latest logged code. Run it alone. It provisions a synthetic
+account, logs in by code, sets a password, signs in from a new browser context
+and checks logout. Discard the temporary log after testing.
