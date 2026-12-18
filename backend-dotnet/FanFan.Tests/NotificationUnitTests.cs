@@ -1,10 +1,12 @@
 using System.Buffers.Text;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using FanFan.Api.Configuration;
 using FanFan.Api.Features.Notifications;
+using FanFan.Api.Integrations.Messaging;
 using FanFan.Api.Integrations.Push;
 using Lib.Net.Http.WebPush;
 using Xunit;
@@ -30,6 +32,46 @@ public sealed class NotificationUnitTests
         Assert.DoesNotContain("onerror", sanitized, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("<img", sanitized, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("color:red", sanitized, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("<b>Встреча", "<b>Встреча</b>")]
+    [InlineData("Встреча</b>", "Встреча")]
+    [InlineData("<b><i>Привет", "<b><i>Привет</i></b>")]
+    [InlineData("<b><i>Привет</b> мир</i>", "<b><i>Привет</i></b> мир")]
+    [InlineData("</b><i>ok</i></b>", "<i>ok</i>")]
+    [InlineData("<a href=\"https://example.com\">ссылка", "<a href=\"https://example.com\">ссылка</a>")]
+    public void HtmlSanitizerBalancesUnmatchedAndMisnestedTags(string raw, string expected)
+    {
+        Assert.Equal(expected, NotificationHtml.Sanitize(raw));
+    }
+
+    [Theory]
+    [InlineData("localhost")]
+    [InlineData("sub.localhost")]
+    [InlineData("127.0.0.1")]
+    [InlineData("169.254.169.254")]
+    [InlineData("10.0.0.5")]
+    [InlineData("[::1]")]
+    public async Task ConnectToPublicAddressRejectsNonPublicTargets(string host)
+    {
+        using var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            ConnectCallback = WebPushClient.ConnectToPublicAddressAsync,
+        };
+        using var http = new HttpClient(handler);
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(async () =>
+            await http.GetAsync($"https://{host}/push"));
+        Assert.IsType<UserNotReachableException>(ex.InnerException);
+    }
+
+    [Fact]
+    public async Task ResolveCheckedPublicAddressesReturnsLiteralPublicIp()
+    {
+        var addresses = await WebPushClient.ResolveCheckedPublicAddressesAsync("93.184.216.34", CancellationToken.None);
+        Assert.Equal([IPAddress.Parse("93.184.216.34")], addresses);
     }
 
     [Fact]

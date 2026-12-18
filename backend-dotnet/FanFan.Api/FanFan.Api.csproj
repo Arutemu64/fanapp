@@ -7,7 +7,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Features/Auth/Words/*.txt" />
+    <InternalsVisibleTo Include="FanFan.Tests" />
     <PackageReference Include="Lib.Net.Http.WebPush" />
+    <PackageReference Include="MailKit" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />

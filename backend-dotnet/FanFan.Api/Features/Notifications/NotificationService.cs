@@ -222,7 +222,7 @@ public sealed partial class NotificationService(
 
         try
         {
-            await fanOut.ExecuteAsync(notifications, command.MailingId, ct);
+            await fanOut.ExecuteAsync(notifications, command.MailingId, ct: ct);
         }
         catch (ConflictException ex) when (ex.Code == ErrorCodes.MailingCancelled)
         {
@@ -295,6 +295,16 @@ public sealed partial class NotificationService(
         await outbox.FlushOutgoingMessagesAsync();
 
         LogMailingCancelRequested(logger, mailing.Id, actorId);
+    }
+
+    public async Task MarkMailingFailedAsync(Guid mailingId, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        await db.Mailings
+            .Where(m => m.Id == mailingId && m.Status == MailingStatus.Pending)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.Status, MailingStatus.Failed)
+                .SetProperty(m => m.UpdatedAt, now), ct);
     }
 
     public async Task DeleteMailingNotificationsAsync(Guid mailingId, CancellationToken ct)

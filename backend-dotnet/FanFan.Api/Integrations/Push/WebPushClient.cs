@@ -1,5 +1,6 @@
 using System.Buffers.Text;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
 using FanFan.Api.Configuration;
@@ -59,11 +60,6 @@ public sealed partial class WebPushClient(
             throw new UserNotReachableException("Invalid push subscription endpoint URL.");
         }
 
-        if (!await ResolvesToPublicAddressesAsync(endpointUri, ct))
-        {
-            throw new UserNotReachableException("Push subscription endpoint resolves to a non-public address.");
-        }
-
         var pushSubscription = new PushSubscription
         {
             Endpoint = endpointUri.AbsoluteUri,
@@ -93,6 +89,82 @@ public sealed partial class WebPushClient(
         {
             return new WebPushResult((int)ex.StatusCode, ParseRetryAfter(ex));
         }
+        catch (HttpRequestException ex) when (ex.InnerException is UserNotReachableException unreachable)
+        {
+            throw unreachable;
+        }
+    }
+
+    /// <summary>
+    /// Resolves the destination once and connects directly to a verified public IP to prevent DNS rebinding.
+    /// </summary>
+    public static async ValueTask<Stream> ConnectToPublicAddressAsync(
+        SocketsHttpConnectionContext context,
+        CancellationToken ct)
+    {
+        var host = context.DnsEndPoint.Host;
+        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UserNotReachableException("Push subscription endpoint targets localhost.");
+        }
+
+        var addresses = await ResolveCheckedPublicAddressesAsync(host, ct);
+        Exception? lastError = null;
+        foreach (var address in addresses)
+        {
+            var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp)
+            {
+                NoDelay = true,
+            };
+            try
+            {
+                await socket.ConnectAsync(address, context.DnsEndPoint.Port, ct);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch (Exception ex) when (ex is SocketException && !ct.IsCancellationRequested)
+            {
+                socket.Dispose();
+                lastError = ex;
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+
+        throw new HttpRequestException("Failed to connect to push service.", lastError);
+    }
+
+    internal static async Task<IPAddress[]> ResolveCheckedPublicAddressesAsync(string host, CancellationToken ct)
+    {
+        if (IPAddress.TryParse(host, out var literalIp))
+        {
+            if (IsNonPublicIp(literalIp))
+            {
+                throw new UserNotReachableException("Push subscription endpoint targets a non-public address.");
+            }
+
+            return [literalIp];
+        }
+
+        IPAddress[] addresses;
+        try
+        {
+            addresses = await Dns.GetHostAddressesAsync(host, ct);
+        }
+        catch (Exception ex) when (ex is SocketException or ArgumentException)
+        {
+            throw new UserNotReachableException("Push subscription endpoint DNS lookup failed.", ex);
+        }
+
+        if (addresses.Length == 0 || addresses.Any(IsNonPublicIp))
+        {
+            throw new UserNotReachableException("Push subscription endpoint resolves to a non-public address.");
+        }
+
+        return addresses;
     }
 
     public static bool IsSafeEndpointSyntax(string endpoint, out Uri uri)
@@ -120,26 +192,6 @@ public sealed partial class WebPushClient(
 
         uri = parsed;
         return true;
-    }
-
-    private static async Task<bool> ResolvesToPublicAddressesAsync(Uri endpointUri, CancellationToken ct)
-    {
-        if (IPAddress.TryParse(endpointUri.Host, out var literalIp))
-        {
-            return !IsNonPublicIp(literalIp);
-        }
-
-        IPAddress[] addresses;
-        try
-        {
-            addresses = await Dns.GetHostAddressesAsync(endpointUri.Host, ct);
-        }
-        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ArgumentException)
-        {
-            return false;
-        }
-
-        return addresses.Length > 0 && addresses.All(addr => !IsNonPublicIp(addr));
     }
 
     private static bool IsNonPublicIp(IPAddress address)

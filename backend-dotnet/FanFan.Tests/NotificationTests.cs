@@ -9,6 +9,7 @@ using FanFan.Api.Data;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Quest;
+using FanFan.Api.Features.Realtime;
 using FanFan.Api.Features.Schedule;
 using FanFan.Api.Integrations.Messaging;
 using FanFan.Api.Integrations.Push;
@@ -20,6 +21,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace FanFan.Tests;
@@ -758,5 +760,113 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
                 }
             }
         });
+    }
+
+    [Fact]
+    public async Task CancelledScheduleChangeLeavesRemindedByChangeIdUnset()
+    {
+        await using var root = new WebApplicationFactory<Program>();
+        await using var app = CreateApp(root);
+
+        var (_, userId, _, _) = await SignInAsync(app);
+        Guid subscriptionId;
+        Guid changeId;
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            var act1 = new ScheduleEntryEntity { Type = ScheduleEntryType.Event, SortOrder = 2001, Number = 951, Title = "Акт 1", DurationSeconds = 180, IsCurrent = true };
+            var act2 = new ScheduleEntryEntity { Type = ScheduleEntryType.Event, SortOrder = 2002, Number = 952, Title = "Акт 2", DurationSeconds = 180 };
+            var sub = new ScheduleSubscriptionEntity { UserId = userId, EventId = act2.Id, LeadMinutes = 10 };
+            var change = new ScheduleChangeEntity
+            {
+                Type = ScheduleChangeType.SetAsCurrent,
+                ChangedEventId = act1.Id,
+                UserId = userId,
+                NextEventChanged = true,
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
+            db.ScheduleEntries.AddRange(act1, act2);
+            db.ScheduleSubscriptions.Add(sub);
+            db.Mailings.Add(new MailingEntity
+            {
+                Id = change.MailingId,
+                Status = MailingStatus.Cancelled,
+                ByUserId = userId,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow,
+            });
+            db.ScheduleChanges.Add(change);
+            await db.SaveChangesAsync();
+            subscriptionId = sub.Id;
+            changeId = change.Id;
+        }
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var notifier = scope.ServiceProvider.GetRequiredService<ScheduleChangeNotifications>();
+            await notifier.SendAsync(changeId, DateTimeOffset.UtcNow, CancellationToken.None);
+        }
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            var refreshed = await db.ScheduleSubscriptions.AsNoTracking().SingleAsync(s => s.Id == subscriptionId);
+            Assert.Null(refreshed.RemindedByChangeId);
+        }
+    }
+
+    [Fact]
+    public async Task AbandonedBroadcastAndScheduleMailingsAreMarkedFailed()
+    {
+        await using var root = new WebApplicationFactory<Program>();
+        await using var app = CreateApp(root);
+
+        var (_, userId, _, _) = await SignInAsync(app);
+        var pendingBroadcastId = Guid.CreateVersion7();
+        var cancelledBroadcastId = Guid.CreateVersion7();
+        var scheduleMailingId = Guid.CreateVersion7();
+        Guid scheduleChangeId;
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            var now = DateTimeOffset.UtcNow;
+            var change = new ScheduleChangeEntity
+            {
+                Type = ScheduleChangeType.SetAsCurrent,
+                UserId = userId,
+                MailingId = scheduleMailingId,
+                CreatedAt = now,
+            };
+            db.Mailings.AddRange(
+                new MailingEntity { Id = pendingBroadcastId, Status = MailingStatus.Pending, ByUserId = userId, Body = "Hi", RolesJson = "[\"visitor\"]", CreatedAt = now, UpdatedAt = now },
+                new MailingEntity { Id = cancelledBroadcastId, Status = MailingStatus.Cancelled, ByUserId = userId, Body = "Bye", RolesJson = "[\"visitor\"]", CreatedAt = now, UpdatedAt = now },
+                new MailingEntity { Id = scheduleMailingId, Status = MailingStatus.Pending, ByUserId = userId, CreatedAt = now, UpdatedAt = now });
+            db.ScheduleChanges.Add(change);
+            await db.SaveChangesAsync();
+            scheduleChangeId = change.Id;
+        }
+
+        await BackgroundJobs.MarkAbandonedMessageAsync(
+            new ProcessBroadcastCommand(pendingBroadcastId, "Hi", [UserRole.Visitor]),
+            app.Services,
+            NullLogger.Instance);
+        await BackgroundJobs.MarkAbandonedMessageAsync(
+            new ProcessBroadcastCommand(cancelledBroadcastId, "Bye", [UserRole.Visitor]),
+            app.Services,
+            NullLogger.Instance);
+        await BackgroundJobs.MarkAbandonedMessageAsync(
+            new ScheduleUpdated(ChangeId: scheduleChangeId),
+            app.Services,
+            NullLogger.Instance);
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            Assert.Equal(MailingStatus.Failed, (await db.Mailings.FindAsync(pendingBroadcastId))!.Status);
+            Assert.Equal(MailingStatus.Cancelled, (await db.Mailings.FindAsync(cancelledBroadcastId))!.Status);
+            Assert.Equal(MailingStatus.Failed, (await db.Mailings.FindAsync(scheduleMailingId))!.Status);
+        }
     }
 }

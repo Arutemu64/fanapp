@@ -202,7 +202,7 @@ public static class NotificationJobHandler
     {
         await using var scope = scopes.CreateAsyncScope();
         var fanOut = scope.ServiceProvider.GetRequiredService<NotificationFanOut>();
-        await fanOut.ExecuteAsync([command.Notification], mailingId: null, ct);
+        await fanOut.ExecuteAsync([command.Notification], mailingId: null, ct: ct);
     }
 
     public static async Task Handle(

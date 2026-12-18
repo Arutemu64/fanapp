@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using MimeKit;
 using Npgsql;
 
 namespace FanFan.Api.Configuration;
@@ -284,9 +285,25 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IVali
             failures.Add("Configure the Mail section outside Development to avoid logging login codes.");
         }
 
+        ValidateMail(options.Mail, failures);
+
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static void ValidateMail(MailOptions mail, List<string> failures)
+    {
+        if (mail.Timeout is < 1 or > 300)
+        {
+            failures.Add("Mail:Timeout must be between 1 and 300 seconds.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(mail.Sender) &&
+            !MailboxAddress.TryParse(ParserOptions.Default, mail.Sender, out _))
+        {
+            failures.Add("Mail:Sender must be a valid email address or 'Name <address>'.");
+        }
     }
 
     private static void ValidateWeb(FanFanOptions options, List<string> failures)

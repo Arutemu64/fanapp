@@ -120,6 +120,7 @@ builder.Services.AddHttpClient<IWebPushClient, WebPushClient>(client =>
     AllowAutoRedirect = false,
     UseCookies = false,
     ConnectTimeout = TimeSpan.FromSeconds(10),
+    ConnectCallback = WebPushClient.ConnectToPublicAddressAsync,
 });
 builder.Services.AddSingleton<TelegramSendLimiter>();
 builder.Services.AddHttpClient<ITelegramBotClient, TelegramBotClient>(client =>

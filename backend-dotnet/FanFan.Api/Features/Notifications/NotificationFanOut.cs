@@ -8,6 +8,11 @@ using Wolverine.EntityFrameworkCore;
 
 namespace FanFan.Api.Features.Notifications;
 
+public sealed record SubscriptionReminderUpdates(
+    IReadOnlyList<Guid> RemindedIds,
+    IReadOnlyList<Guid> RearmedIds,
+    Guid ChangeId);
+
 /// <summary>
 /// Persists a notification audience and stages delivery rows and outbox commands in one transaction.
 /// </summary>
@@ -21,6 +26,7 @@ public sealed class NotificationFanOut(
     public async Task ExecuteAsync(
         IReadOnlyList<NewNotificationItem> notifications,
         Guid? mailingId = null,
+        SubscriptionReminderUpdates? reminderUpdates = null,
         CancellationToken ct = default)
     {
         if (notifications.Any(n => n.MailingId != mailingId))
@@ -52,6 +58,23 @@ public sealed class NotificationFanOut(
         foreach (var chunk in notifications.Chunk(ChunkSize))
         {
             await StageChunkAsync(chunk, ct);
+        }
+
+        if (reminderUpdates is not null)
+        {
+            if (reminderUpdates.RemindedIds.Count > 0)
+            {
+                await db.ScheduleSubscriptions
+                    .Where(s => reminderUpdates.RemindedIds.Contains(s.Id))
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.RemindedByChangeId, reminderUpdates.ChangeId), ct);
+            }
+
+            if (reminderUpdates.RearmedIds.Count > 0)
+            {
+                await db.ScheduleSubscriptions
+                    .Where(s => reminderUpdates.RearmedIds.Contains(s.Id))
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.RemindedByChangeId, (Guid?)null), ct);
+            }
         }
 
         if (mailing is not null)

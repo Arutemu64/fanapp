@@ -54,13 +54,14 @@ public sealed partial class ScheduleChangeNotifications(
         var reasonMsg = FormatReason(change);
         var notifications = new List<NewNotificationItem>();
 
+        SubscriptionReminderUpdates? reminderUpdates = null;
         if (change.ChangedEvent is not null)
         {
             var changeoverSeconds = await db.AppSettings
                 .AsNoTracking()
                 .Select(s => s.ScheduleChangeoverSeconds)
                 .SingleAsync(ct);
-            await AppendSubscriptionNotificationsAsync(
+            reminderUpdates = await AppendSubscriptionNotificationsAsync(
                 change,
                 entries,
                 positions,
@@ -80,7 +81,7 @@ public sealed partial class ScheduleChangeNotifications(
 
         try
         {
-            await fanOut.ExecuteAsync(notifications, change.MailingId, ct);
+            await fanOut.ExecuteAsync(notifications, change.MailingId, reminderUpdates, ct);
         }
         catch (ConflictException ex) when (ex.Code == ErrorCodes.MailingCancelled)
         {
@@ -88,7 +89,7 @@ public sealed partial class ScheduleChangeNotifications(
         }
     }
 
-    private async Task AppendSubscriptionNotificationsAsync(
+    private async Task<SubscriptionReminderUpdates> AppendSubscriptionNotificationsAsync(
         ScheduleChangeEntity change,
         List<ScheduleEntryEntity> entries,
         Dictionary<Guid, int> positions,
@@ -157,19 +158,7 @@ public sealed partial class ScheduleChangeNotifications(
                 EventId: sub.EventId));
         }
 
-        if (remindedIds.Count > 0)
-        {
-            await db.ScheduleSubscriptions
-                .Where(s => remindedIds.Contains(s.Id))
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RemindedByChangeId, change.Id), ct);
-        }
-
-        if (rearmedIds.Count > 0)
-        {
-            await db.ScheduleSubscriptions
-                .Where(s => rearmedIds.Contains(s.Id))
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RemindedByChangeId, (Guid?)null), ct);
-        }
+        return new SubscriptionReminderUpdates(remindedIds, rearmedIds, change.Id);
     }
 
     private async Task AppendGlobalAnnouncementsAsync(

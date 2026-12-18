@@ -49,6 +49,7 @@ public static partial class NotificationHtml
         normalized = ParagraphTagRegex().Replace(normalized, string.Empty);
 
         var output = new StringBuilder(normalized.Length);
+        var openTags = new Stack<string>();
         var position = 0;
         var dropDepth = 0;
         string? dropTagName = null;
@@ -96,7 +97,7 @@ public static partial class NotificationHtml
 
             if (isClosing)
             {
-                output.Append("</").Append(tagName).Append('>');
+                CloseMatchingTag(output, openTags, tagName);
                 continue;
             }
 
@@ -106,14 +107,18 @@ public static partial class NotificationHtml
                 if (safeHref is not null)
                 {
                     output.Append("<a href=\"").Append(WebUtility.HtmlEncode(safeHref)).Append("\">");
-                    continue;
+                }
+                else
+                {
+                    output.Append("<a>");
                 }
 
-                output.Append("<a>");
+                openTags.Push(tagName);
                 continue;
             }
 
             output.Append('<').Append(tagName).Append('>');
+            openTags.Push(tagName);
         }
 
         if (dropDepth == 0 && position < normalized.Length)
@@ -121,13 +126,36 @@ public static partial class NotificationHtml
             AppendSafeText(output, normalized.AsSpan(position));
         }
 
+        while (openTags.TryPop(out var unclosed))
+        {
+            output.Append("</").Append(unclosed).Append('>');
+        }
+
         return output.ToString().Trim();
+    }
+
+    private static void CloseMatchingTag(StringBuilder output, Stack<string> openTags, string tagName)
+    {
+        if (!openTags.Contains(tagName))
+        {
+            return;
+        }
+
+        while (openTags.TryPop(out var open))
+        {
+            output.Append("</").Append(open).Append('>');
+            if (string.Equals(open, tagName, StringComparison.Ordinal))
+            {
+                break;
+            }
+        }
     }
 
     public static string ToPlainText(string html)
     {
         var normalized = BrTagRegex().Replace(html, "\n");
         var output = new StringBuilder(normalized.Length);
+        var openTags = new Stack<string>();
         var position = 0;
         var dropDepth = 0;
         string? dropTagName = null;
