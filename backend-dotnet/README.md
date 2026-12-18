@@ -43,6 +43,8 @@ unskipped performances. A block heading can be a move destination.
 - Grant `schedule:setup` to import the [template](../frontend/static/schedule-template.xlsx)
   and edit timings. Upload an `.xlsx` file of at most 5 MiB. The reader uses
   the first sheet, reads shared and inline strings and uses stored cell values.
+  Use numeric cells for `number` and `duration_seconds`. Date and time formats
+  produce an `invalid_number` error with the row and column.
   It never evaluates formulas. Each expanded XML part is limited to
   8,388,608 characters.
 - Import replaces the programme. Numbered performances keep their IDs,

@@ -230,7 +230,9 @@ check cell diagnostics. The [browser check](README.md#check-live-schedule-update
 verified import, skip, undo and the current event in a separate visitor session.
 A direct comparison with Python used the same template and checked public
 entries, ETag revalidation, the current-event change and malformed uploads.
-Independent model review remains open. Reminder delivery belongs to Batch 7.
+[Independent review](https://github.com/Arutemu64/fanapp/pull/1360#discussion_r4974912892)
+found that Excel date serials could pass as integers. Regression tests now
+cover built-in and custom date formats. Reminder delivery belongs to Batch 7.
 
 ### Batch 5 — Tickets and user administration
 

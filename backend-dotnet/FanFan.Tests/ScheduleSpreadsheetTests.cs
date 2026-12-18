@@ -49,7 +49,35 @@ public sealed class ScheduleSpreadsheetTests
         Assert.Equal("duration_seconds", Assert.Single(Assert.IsType<string[]>(exception.Extensions["columns"])));
     }
 
-    private static async Task<MemoryStream> ModifyCellAsync(string address, string value, string? type)
+    [Theory]
+    [InlineData("D4", 14, null, "duration_seconds")]
+    [InlineData("B4", 20, null, "number")]
+    [InlineData("B4", 164, "yyyy-mm-dd", "number")]
+    [InlineData("D4", 165, "[h]", "duration_seconds")]
+    public async Task DateSerialsKeepExcelRowAndColumn(string address, int formatId, string? code, string column)
+    {
+        await using var sheet = await ModifyCellAsync(address, "45678", "n", formatId, code);
+        var exception = await Assert.ThrowsAsync<ConstraintViolationException>(() =>
+            ScheduleSpreadsheet.ParseAsync(sheet, CancellationToken.None));
+        Assert.Equal("INVALID_SCHEDULE_FILE", exception.Code);
+        Assert.Equal(InvalidScheduleFileReason.InvalidNumber, exception.Extensions["reason"]);
+        Assert.Equal(column, exception.Extensions["column"]);
+        Assert.Equal(4, exception.Extensions["row"]);
+    }
+
+    [Theory]
+    [InlineData("[Red]0 \"seconds\"")]
+    [InlineData(@"0\s")]
+    [InlineData("0.00E+00")]
+    public async Task NumericFormatsStillAcceptWholeNumbers(string code)
+    {
+        await using var sheet = await ModifyCellAsync("D4", "45", null, 164, code);
+        var rows = await ScheduleSpreadsheet.ParseAsync(sheet, CancellationToken.None);
+        Assert.Equal(45, rows[2].DurationSeconds);
+    }
+
+    private static async Task<MemoryStream> ModifyCellAsync(string address, string value, string? type,
+        int? formatId = null, string? code = null)
     {
         var stream = new MemoryStream();
         await using var template = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "schedule-template.xlsx"));
@@ -65,6 +93,28 @@ public sealed class ScheduleSpreadsheetTests
             {
                 cell = new XElement(ns + "c", new XAttribute("r", address));
                 row.Add(cell);
+            }
+
+            if (formatId.HasValue)
+            {
+                await using var styles = archive.GetEntry("xl/styles.xml")!.Open();
+                var root = await XElement.LoadAsync(styles, LoadOptions.None, CancellationToken.None);
+                if (code != null)
+                {
+                    root.AddFirst(new XElement(ns + "numFmts", new XAttribute("count", 1),
+                        new XElement(ns + "numFmt", new XAttribute("numFmtId", formatId.Value),
+                            new XAttribute("formatCode", code))));
+                }
+
+                var formats = root.Element(ns + "cellXfs")!;
+                var index = formats.Elements().Count();
+                formats.Add(new XElement(ns + "xf", new XAttribute("numFmtId", formatId.Value),
+                    new XAttribute("applyNumberFormat", 1)));
+                formats.SetAttributeValue("count", index + 1);
+                cell.SetAttributeValue("s", index);
+                styles.SetLength(0);
+                styles.Position = 0;
+                await root.SaveAsync(styles, SaveOptions.None, CancellationToken.None);
             }
 
             cell.SetAttributeValue("t", type);

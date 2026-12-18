@@ -34,6 +34,7 @@ internal static class XlsxReader
                 strings = shared.Elements(Sheet + "si").Select(ReadText).ToArray();
             }
 
+            var dateStyles = await ReadDateStylesAsync(archive, ct);
             var sheet = await ReadPartAsync(archive, path, ct);
             var data = sheet.Element(Sheet + "sheetData") ?? throw new InvalidDataException();
             var rows = new List<Row>();
@@ -47,7 +48,7 @@ internal static class XlsxReader
                 {
                     var address = (string?)cell.Attribute("r") ?? throw new InvalidDataException();
                     var key = address.TrimEnd(Digits);
-                    var value = ReadCell(cell, strings);
+                    var value = ReadCell(cell, strings, dateStyles);
                     if (value is not (null or ""))
                     {
                         cells[key] = value;
@@ -87,7 +88,87 @@ internal static class XlsxReader
     private static string ReadText(XElement element) =>
         string.Concat(element.Descendants(Sheet + "t").Select(t => t.Value));
 
-    private static object? ReadCell(XElement cell, string[] strings)
+    private static async Task<bool[]> ReadDateStylesAsync(ZipArchive archive, CancellationToken ct)
+    {
+        const string path = "xl/styles.xml";
+        if (archive.GetEntry(path) is null)
+        {
+            return [];
+        }
+
+        var styles = await ReadPartAsync(archive, path, ct);
+        var custom = new Dictionary<int, bool>();
+        foreach (var format in styles.Element(Sheet + "numFmts")?.Elements(Sheet + "numFmt") ?? [])
+        {
+            var id = (int?)format.Attribute("numFmtId") ?? throw new InvalidDataException();
+            custom[id] = IsDateFormat((string?)format.Attribute("formatCode") ?? throw new InvalidDataException());
+        }
+
+        // A cell's s attribute indexes cellXfs, not the number format table.
+        var result = new List<bool>();
+        foreach (var style in styles.Element(Sheet + "cellXfs")?.Elements(Sheet + "xf") ?? [])
+        {
+            var id = (int?)style.Attribute("numFmtId") ?? 0;
+            // ECMA-376 §18.8.30, including locale-specific date and time formats.
+            var builtIn = id is >= 14 and <= 22 or >= 27 and <= 36 or >= 45 and <= 47 or >= 50 and <= 58;
+            result.Add(custom.GetValueOrDefault(id, builtIn));
+        }
+
+        return result.ToArray();
+    }
+
+    private static bool IsDateFormat(string code)
+    {
+        // Follow Calamine's first format section. Quoted units and color names are literals.
+        for (var i = 0; i < code.Length; i++)
+        {
+            switch (char.ToLowerInvariant(code[i]))
+            {
+                case ';':
+                    return false;
+                case '\\' or '_' or '*':
+                    i++;
+                    break;
+                case '"':
+                    i = code.IndexOf('"', i + 1);
+                    if (i < 0)
+                    {
+                        return false;
+                    }
+
+                    break;
+                case '[':
+                    var end = code.IndexOf(']', i + 1);
+                    if (end < 0)
+                    {
+                        return false;
+                    }
+
+                    var token = code[(i + 1)..end].ToLowerInvariant();
+                    if (token is "h" or "hh" or "m" or "mm" or "s" or "ss")
+                    {
+                        return true;
+                    }
+
+                    i = end;
+                    break;
+                case 'g' when code.AsSpan(i).StartsWith("General", StringComparison.OrdinalIgnoreCase):
+                    i += "General".Length - 1;
+                    break;
+                case 'e' when i + 1 < code.Length && code[i + 1] is '+' or '-':
+                    break;
+                case 'y' or 'm' or 'd' or 'h' or 's' or 'b' or 'e' or 'g':
+                    return true;
+                case 'a' when code.AsSpan(i).StartsWith("A/P", StringComparison.OrdinalIgnoreCase)
+                    || code.AsSpan(i).StartsWith("aaa", StringComparison.OrdinalIgnoreCase):
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static object? ReadCell(XElement cell, string[] strings, bool[] dateStyles)
     {
         var type = (string?)cell.Attribute("t");
         if (type == "inlineStr")
@@ -110,6 +191,12 @@ internal static class XlsxReader
                 return raw;
             case null:
             case "n":
+                var style = (int?)cell.Attribute("s") ?? 0;
+                if (style >= 0 && style < dateStyles.Length && dateStyles[style])
+                {
+                    return false;
+                }
+
                 return decimal.Parse(raw, NumberStyles.Float, CultureInfo.InvariantCulture);
             default:
                 // A boolean, date or error is neither a numeric cell nor a label.
