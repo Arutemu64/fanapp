@@ -9,6 +9,7 @@ using FanFan.Api.Common;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Auth;
+using FanFan.Api.Features.Realtime;
 using FanFan.Api.Features.Users;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -540,6 +541,38 @@ public sealed class AccountTests(AccountDatabaseFixture database) : IClassFixtur
         Assert.Equal(ErrorCodes.InvalidOtpCode, problem.GetProperty("code").GetString());
         Assert.False(response.Headers.Contains("Set-Cookie"));
         Assert.False(await db.AuthSessions.AnyAsync(s => s.UserId == user.Id));
+    }
+
+    [Fact]
+    public async Task CleanupDeletesOnlyCodesExpiringAtOrBeforeTheCutoff()
+    {
+        var cutoff = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+        var clock = new ManualTimeProvider(cutoff);
+        await using var host = CreateTestApp(clock: clock);
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        static AuthCodeEntity Code(string subject, DateTimeOffset expiresAt) => new()
+        {
+            Purpose = "cleanup-test",
+            Subject = subject,
+            CodeHash = "synthetic",
+            Value = "synthetic",
+            ExpiresAt = expiresAt,
+        };
+
+        db.AuthCodes.AddRange(
+            Code("expired", cutoff.AddSeconds(-1)),
+            Code("at-cutoff", cutoff),
+            Code("usable", cutoff.AddSeconds(1)));
+        await db.SaveChangesAsync();
+
+        await RemoveExpiredCodesHandler.Handle(new RemoveExpiredCodes(), db, clock, CancellationToken.None);
+
+        var remaining = await db.AuthCodes.Where(code => code.Purpose == "cleanup-test")
+            .Select(code => code.Subject).ToListAsync();
+        Assert.Equal(["usable"], remaining);
     }
 
     [Fact]
