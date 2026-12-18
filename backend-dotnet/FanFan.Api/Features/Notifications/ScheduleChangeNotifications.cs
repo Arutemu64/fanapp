@@ -206,7 +206,9 @@ public sealed partial class ScheduleChangeNotifications(
             .Distinct()
             .ToListAsync(ct);
 
-        var body = $"@{change.User.Username} сделал изменение в программе: {reasonMsg}";
+        var encodedUsername = EscapeHtml(change.User.Username);
+        var encodedReason = EscapeHtml(reasonMsg ?? string.Empty);
+        var body = $"@{encodedUsername} сделал изменение в программе: {encodedReason}";
         foreach (var editorId in editorIds)
         {
             notifications.Add(new NewNotificationItem(
@@ -371,7 +373,7 @@ public sealed partial class ScheduleChangeNotifications(
         };
     }
 
-    private static string FormatGlobalAnnouncement(ScheduleEntryEntity current, ScheduleEntryEntity? next)
+    internal static string FormatGlobalAnnouncement(ScheduleEntryEntity current, ScheduleEntryEntity? next)
     {
         var builder = new StringBuilder();
         builder.Append("<b>Сейчас:</b> ");
@@ -380,7 +382,7 @@ public sealed partial class ScheduleChangeNotifications(
             builder.Append(CultureInfo.InvariantCulture, $"№{currentNum:000} ");
         }
 
-        builder.Append(CultureInfo.InvariantCulture, $"<b>{current.Title}</b>");
+        builder.Append(CultureInfo.InvariantCulture, $"<b>{EscapeHtml(current.Title)}</b>");
         if (next is not null)
         {
             builder.Append("\n<b>Затем:</b> ");
@@ -389,22 +391,23 @@ public sealed partial class ScheduleChangeNotifications(
                 builder.Append(CultureInfo.InvariantCulture, $"№{nextNum:000} ");
             }
 
-            builder.Append(next.Title);
+            builder.Append(EscapeHtml(next.Title));
         }
 
         return builder.ToString();
     }
 
-    private static string FormatSubscriptionBody(
+    internal static string FormatSubscriptionBody(
         string kind,
         ScheduleEntryEntity entry,
         int? positionsAhead,
         int? minutesAhead,
         string? reasonMsg)
     {
+        var encodedTitle = EscapeHtml(entry.Title);
         var label = entry.Number is { } num
-            ? $"№{num.ToString("000", CultureInfo.InvariantCulture)} «{entry.Title}»"
-            : $"«{entry.Title}»";
+            ? $"№{num.ToString("000", CultureInfo.InvariantCulture)} «{encodedTitle}»"
+            : $"«{encodedTitle}»";
 
         if (kind == "started")
         {
@@ -416,13 +419,23 @@ public sealed partial class ScheduleChangeNotifications(
             return $"До выступления <b>{label}</b> {FormatWait(ahead, minutesAhead)}";
         }
 
+        var encodedReason = EscapeHtml(reasonMsg ?? string.Empty);
         if (positionsAhead is { } remaining && remaining > 0)
         {
-            return $"{reasonMsg}\nДо него {FormatWait(remaining, minutesAhead)}";
+            return $"{encodedReason}\nДо него {FormatWait(remaining, minutesAhead)}";
         }
 
-        return reasonMsg ?? string.Empty;
+        return encodedReason;
     }
+
+    // Escape only HTML metacharacters so Russian guillemets («») stay literal, matching Jinja2.
+    private static string EscapeHtml(string value) =>
+        value
+            .Replace("&", "&amp;", StringComparison.Ordinal)
+            .Replace("<", "&lt;", StringComparison.Ordinal)
+            .Replace(">", "&gt;", StringComparison.Ordinal)
+            .Replace("\"", "&quot;", StringComparison.Ordinal)
+            .Replace("'", "&#39;", StringComparison.Ordinal);
 
     private static string FormatWait(int positionsAhead, int? minutesAhead)
     {

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using FanFan.Api.Configuration;
+using FanFan.Api.Data;
 using FanFan.Api.Features.Notifications;
 using FanFan.Api.Integrations.Messaging;
 using FanFan.Api.Integrations.Push;
@@ -199,6 +200,21 @@ public sealed class NotificationUnitTests
     public void PushEndpointSyntaxGuardBlocksSsrfTargets(string endpoint, bool expected)
     {
         Assert.Equal(expected, WebPushClient.IsSafeEndpointSyntax(endpoint, out _));
+    }
+
+    [Fact]
+    public void ScheduleNotificationBodiesHtmlEncodeTitles()
+    {
+        var current = new ScheduleEntryEntity { Type = ScheduleEntryType.Event, Number = 1, Title = "A <B> & \"C\"" };
+        var next = new ScheduleEntryEntity { Type = ScheduleEntryType.Event, Number = 2, Title = "<i>X</i>" };
+
+        var announcement = NotificationHtml.Sanitize(ScheduleChangeNotifications.FormatGlobalAnnouncement(current, next));
+        var started = NotificationHtml.Sanitize(ScheduleChangeNotifications.FormatSubscriptionBody("started", current, null, null, null));
+        var changed = NotificationHtml.Sanitize(ScheduleChangeNotifications.FormatSubscriptionBody("changed", current, 1, 5, "Выступление «A <B>» перенесено"));
+
+        Assert.Equal("<b>Сейчас:</b> №001 <b>A &lt;B&gt; &amp; &quot;C&quot;</b>\n<b>Затем:</b> №002 &lt;i&gt;X&lt;/i&gt;", announcement);
+        Assert.Equal("<b>Выступление №001 «A &lt;B&gt; &amp; &quot;C&quot;» началось</b>", started);
+        Assert.Equal("Выступление «A &lt;B&gt;» перенесено\nДо него осталось <b>1 выступление</b>, примерно 5 минут", changed);
     }
 
     [Theory]

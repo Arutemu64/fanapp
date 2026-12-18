@@ -21,7 +21,9 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace FanFan.Tests;
@@ -867,6 +869,58 @@ public sealed class NotificationTests(AccountDatabaseFixture database) : IClassF
             Assert.Equal(MailingStatus.Failed, (await db.Mailings.FindAsync(pendingBroadcastId))!.Status);
             Assert.Equal(MailingStatus.Cancelled, (await db.Mailings.FindAsync(cancelledBroadcastId))!.Status);
             Assert.Equal(MailingStatus.Failed, (await db.Mailings.FindAsync(scheduleMailingId))!.Status);
+        }
+    }
+
+    [Fact]
+    public async Task LiveEventsClosesClientStreamsWhenBatchDispatchFails()
+    {
+        await using var root = new WebApplicationFactory<Program>();
+        await using var app = CreateApp(root);
+
+        var dbOptions = Options.Create(new DatabaseOptions
+        {
+            Host = database.Container.Hostname,
+            Port = database.Container.GetMappedPublicPort(5432),
+            User = "postgres",
+            Name = "postgres",
+            Password = "postgres",
+        });
+        // Omit FanFanDbContext from this scope factory so batch reads fail deterministically.
+        await using var brokenServices = new ServiceCollection().BuildServiceProvider();
+        using var liveEvents = new LiveEvents(
+            dbOptions,
+            brokenServices.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<LiveEvents>.Instance);
+
+        using var stopCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await liveEvents.StartAsync(stopCts.Token);
+        try
+        {
+            var httpContext = new DefaultHttpContext
+            {
+                RequestAborted = stopCts.Token,
+            };
+            httpContext.Response.Body = new MemoryStream();
+            var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
+            var streamTask = liveEvents.StreamAsync(httpContext, lifetime);
+
+            await WaitUntilAsync(() => Task.FromResult(httpContext.Response.Body.Length > 0));
+
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+                var signal = JsonSerializer.Serialize(new { batch_id = Guid.CreateVersion7() });
+                await db.Database.ExecuteSqlAsync($"SELECT pg_notify('fanfan_live', {signal})");
+            }
+
+            var completed = await Task.WhenAny(streamTask, Task.Delay(TimeSpan.FromSeconds(5), stopCts.Token));
+            Assert.Same(streamTask, completed);
+            await streamTask;
+        }
+        finally
+        {
+            await liveEvents.StopAsync(CancellationToken.None);
         }
     }
 }

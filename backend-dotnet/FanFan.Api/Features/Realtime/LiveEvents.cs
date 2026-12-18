@@ -67,10 +67,7 @@ public sealed partial class LiveEvents(
                     // A LISTEN gap can lose signals. Reconnecting triggers the SPA's catch-up.
                     lock (gate)
                     {
-                        foreach (var client in clients.Keys)
-                        {
-                            client.Writer.TryComplete();
-                        }
+                        CloseAllClientsLocked();
 
                         if (ready.Task.IsCompleted)
                         {
@@ -133,6 +130,8 @@ public sealed partial class LiveEvents(
                 catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                 {
                     BatchDispatchFailed(logger, batchId, ex);
+                    // Close open streams so clients reconnect and fetch missed notifications.
+                    CloseAllClients();
                 }
             }
         }
@@ -168,13 +167,7 @@ public sealed partial class LiveEvents(
             {
                 if (!batchSignals.Writer.TryWrite(batchId))
                 {
-                    lock (gate)
-                    {
-                        foreach (var client in clients.Keys)
-                        {
-                            client.Writer.TryComplete();
-                        }
-                    }
+                    CloseAllClients();
                 }
             }
         }
@@ -187,6 +180,22 @@ public sealed partial class LiveEvents(
     // Only trusted application code can supply a notification and its recipient.
     public void NotifyUser(Guid recipient, JsonElement notification) =>
         Publish(recipient, $"event: notification_created\ndata: {JsonSerializer.Serialize(notification)}\n\n");
+
+    private void CloseAllClients()
+    {
+        lock (gate)
+        {
+            CloseAllClientsLocked();
+        }
+    }
+
+    private void CloseAllClientsLocked()
+    {
+        foreach (var client in clients.Keys)
+        {
+            client.Writer.TryComplete();
+        }
+    }
 
     private void Publish(Guid? recipient, string frame)
     {
