@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
 using FanFan.Api.Features.Schedule;
+using FanFan.Api.Features.Tickets;
 using FanFan.Api.Features.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
@@ -48,9 +49,11 @@ public static class OpenApiConfiguration
         {
             schema.Type = JsonSchemaType.String;
         }
-        else if (clrType == typeof(DateTimeOffset))
+        else if (clrType == typeof(DateTimeOffset) || clrType == typeof(DateTimeOffset?))
         {
-            schema.Type = JsonSchemaType.String;
+            schema.Type = clrType == typeof(DateTimeOffset?)
+                ? JsonSchemaType.String | JsonSchemaType.Null
+                : JsonSchemaType.String;
             schema.Format = "date-time";
         }
         else if (clrType == typeof(int) || clrType == typeof(int?))
@@ -70,9 +73,15 @@ public static class OpenApiConfiguration
                 AdditionalPropertiesAllowed = true,
             };
         }
-        else if (clrType == typeof(CurrentUserDto) && schema.Properties?["email"] is OpenApiSchema emailProp)
+        else if ((clrType == typeof(CurrentUserDto) || clrType == typeof(UserListItemDto) || clrType == typeof(UserDetailsDto)) &&
+            schema.Properties?["email"] is OpenApiSchema emailProp)
         {
             emailProp.Format = "email";
+        }
+        else if (clrType == typeof(GenerateTicketsInput) && schema.Properties?["batch_id"] is OpenApiSchema batchIdProp)
+        {
+            TransformInputModelSchema(schema, clrType);
+            batchIdProp.Format = "uuid7";
         }
         else if (clrType == typeof(InvalidScheduleFileProblem) && schema.Properties?["code"] is OpenApiSchema code)
         {
@@ -190,7 +199,14 @@ public static class OpenApiConfiguration
 
         if (prop.GetCustomAttribute<MaxLengthAttribute>() is { } maxLen)
         {
-            target.MaxLength = maxLen.Length;
+            if (target.Type is { } schemaType && (schemaType & JsonSchemaType.Array) != 0)
+            {
+                target.MaxItems = maxLen.Length;
+            }
+            else
+            {
+                target.MaxLength = maxLen.Length;
+            }
         }
 
         if (prop.GetCustomAttribute<StringLengthAttribute>() is { } strLen)
@@ -271,6 +287,29 @@ public static class OpenApiConfiguration
                 if (operation.Parameters[i] is OpenApiParameter { Name: "provider", In: ParameterLocation.Path } providerParam)
                 {
                     providerParam.Schema = new OpenApiSchemaReference("SocialProvider", context.Document);
+                }
+                else if (operation.Parameters[i] is OpenApiParameter { Name: "permission", In: ParameterLocation.Path } permissionParam)
+                {
+                    permissionParam.Schema = new OpenApiSchemaReference("Permission", context.Document);
+                }
+                else if (operation.Parameters[i] is OpenApiParameter { Name: "source", In: ParameterLocation.Path } sourceParam)
+                {
+                    sourceParam.Schema = new OpenApiSchemaReference("SyncSource", context.Document);
+                }
+                else if (operation.Parameters[i] is OpenApiParameter { Name: "role", In: ParameterLocation.Query } roleParam)
+                {
+                    roleParam.Schema = new OpenApiSchema
+                    {
+                        AnyOf =
+                        [
+                            new OpenApiSchemaReference("UserRole", context.Document),
+                            new OpenApiSchema { Type = JsonSchemaType.Null },
+                        ],
+                    };
+                }
+                else if (operation.Parameters[i] is OpenApiParameter { Name: "has_ticket", In: ParameterLocation.Query } hasTicketParam)
+                {
+                    hasTicketParam.Schema = new OpenApiSchema { Type = JsonSchemaType.Boolean | JsonSchemaType.Null };
                 }
                 else if (operation.Parameters[i] is OpenApiParameter { In: ParameterLocation.Query, Required: false, Schema: OpenApiSchema { Type: JsonSchemaType.String } querySchema })
                 {
@@ -438,6 +477,43 @@ public static class OpenApiConfiguration
                 responses.TryAdd("404", ProblemRefResponse("No social account is linked.", "ProblemDetails", doc));
                 responses.TryAdd("409", ProblemRefResponse("Messenger delivery is not permitted yet.", "ProblemDetails", doc));
                 responses.TryAdd("429", ProblemRefResponse("Checked too recently.", "ProblemDetails", doc));
+                break;
+
+            case "link_ticket":
+                responses.TryAdd("404", ProblemRefResponse("Ticket not found.", "ProblemDetails", doc));
+                responses.TryAdd("409", ProblemRefResponse("Ticket cannot be linked.", "ProblemDetails", doc));
+                break;
+
+            case "create_ticket_batch":
+                responses.TryAdd("409", ProblemRefResponse("The batch ID belongs to a different batch.", "ProblemDetails", doc));
+                break;
+
+            case "process_tcloud_order":
+                responses.TryAdd("400", ProblemRefResponse("Invalid webhook payload.", "ProblemDetails", doc));
+                responses.TryAdd("404", new OpenApiResponse { Description = "Unknown endpoint." });
+                break;
+
+            case "get_user":
+                responses.TryAdd("404", ProblemRefResponse("User not found.", "ProblemDetails", doc));
+                break;
+
+            case "set_user_role":
+            case "grant_user_permission":
+            case "revoke_user_permission":
+                responses.TryAdd("400", ProblemRefResponse("Invalid access change.", "ProblemDetails", doc));
+                responses.TryAdd("404", ProblemRefResponse("User not found.", "ProblemDetails", doc));
+                break;
+
+            case "request_sync":
+                responses.TryAdd("409", ProblemRefResponse("A sync for this source is already running.", "ProblemDetails", doc));
+                if (responses.TryGetValue("202", out var acceptedRaw) && acceptedRaw is OpenApiResponse accepted)
+                {
+                    accepted.Headers = new Dictionary<string, IOpenApiHeader>
+                    {
+                        ["Location"] = StringHeader("The status resource to re-read for progress."),
+                    };
+                }
+
                 break;
         }
     }

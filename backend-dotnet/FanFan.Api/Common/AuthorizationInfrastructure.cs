@@ -85,6 +85,10 @@ public static class Permissions
     public const string ScheduleManage = "schedule:manage";
     public const string ScheduleSetup = "schedule:setup";
     public const string SettingsManage = "settings:manage";
+    public const string TicketsManage = "tickets:manage";
+    public const string SyncRun = "sync:run";
+    public const string UsersRead = "users:read";
+    public const string UsersManage = "users:manage";
 
     private static readonly Dictionary<string, PermissionGrant> ByWireValue = new(StringComparer.Ordinal)
     {
@@ -188,6 +192,11 @@ public static class AuthorizationPolicies
     public const string SettingsManage = "Permission:" + Permissions.SettingsManage;
     public const string ScheduleManage = "Permission:" + Permissions.ScheduleManage;
     public const string ScheduleSetup = "Permission:" + Permissions.ScheduleSetup;
+    public const string TicketsManage = "Permission:" + Permissions.TicketsManage;
+    public const string SyncRun = "Permission:" + Permissions.SyncRun;
+    public const string UsersRead = "Permission:" + Permissions.UsersRead;
+    public const string UsersManage = "Permission:" + Permissions.UsersManage;
+    public const string Wildcard = "Permission:" + Permissions.Wildcard;
 }
 
 public sealed class SessionAuthenticationHandler(

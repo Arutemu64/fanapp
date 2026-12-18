@@ -40,6 +40,8 @@ public sealed class SessionService(
             .ThenInclude(u => u.Permissions)
             .Include(s => s.User)
             .ThenInclude(u => u.SocialIdentities)
+            .Include(s => s.User)
+            .ThenInclude(u => u.Ticket)
             .SingleOrDefaultAsync(s => s.TokenHash == tokenHash && s.ExpiresAt > now, cancellationToken);
 
         if (session is null)

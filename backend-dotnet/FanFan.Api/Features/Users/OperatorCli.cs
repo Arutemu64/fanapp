@@ -2,6 +2,7 @@ using System.Text;
 using FanFan.Api.Common;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Auth;
+using FanFan.Api.Features.Sync;
 using Microsoft.EntityFrameworkCore;
 
 namespace FanFan.Api.Features.Users;
@@ -9,7 +10,7 @@ namespace FanFan.Api.Features.Users;
 public static class OperatorCli
 {
     public static bool IsCliInvocation(string[] args) =>
-        args.Length > 0 && args[0] is "users" or "permissions";
+        args.Length > 0 && args[0] is "users" or "permissions" or "sync";
 
     public static async Task<int> RunAsync(
         IServiceProvider services,
@@ -31,7 +32,8 @@ public static class OperatorCli
                 ["permissions", "grant", var username, var permission] => await RunGrantPermissionAsync(services, username, permission, stdout, cancellationToken),
                 ["permissions", "revoke", var username, var permission] => await RunRevokePermissionAsync(services, username, permission, stdout, cancellationToken),
                 ["permissions", "list", var username] => await RunListPermissionsAsync(services, username, stdout, cancellationToken),
-                _ => WriteUsageError(stderr, "Usage: users create <username> <email> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>]"),
+                ["sync", "tcloud"] => await RunSyncTcloudAsync(services, stdout, cancellationToken),
+                _ => WriteUsageError(stderr, "Usage: users create <username> <email> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>] | sync tcloud"),
             };
         }
         catch (AppException ex)
@@ -304,6 +306,23 @@ public static class OperatorCli
             stdout.WriteLine(grant);
         }
 
+        return 0;
+    }
+
+    private static async Task<int> RunSyncTcloudAsync(
+        IServiceProvider services,
+        TextWriter stdout,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var sync = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
+        var ok = await sync.ExecuteTicketsSyncAsync(runId: null, UserEntity.SystemUserId, cancellationToken);
+        if (!ok)
+        {
+            return 1;
+        }
+
+        stdout.WriteLine("TicketsCloud sync finished");
         return 0;
     }
 

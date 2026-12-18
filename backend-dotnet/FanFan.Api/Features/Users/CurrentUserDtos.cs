@@ -4,7 +4,7 @@ using FanFan.Api.Features.Auth;
 
 namespace FanFan.Api.Features.Users;
 
-/// <summary>Ticket summary linked to the current user (populated in Batch 5).</summary>
+/// <summary>Ticket summary linked to the current user.</summary>
 public sealed record UserTicketDto(
     Guid Id,
     string Barcode,

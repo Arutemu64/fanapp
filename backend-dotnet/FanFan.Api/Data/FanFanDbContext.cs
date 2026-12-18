@@ -31,6 +31,12 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
 
     public DbSet<ScheduleSubscriptionEntity> ScheduleSubscriptions => Set<ScheduleSubscriptionEntity>();
 
+    public DbSet<TicketBatchEntity> TicketBatches => Set<TicketBatchEntity>();
+
+    public DbSet<TicketEntity> Tickets => Set<TicketEntity>();
+
+    public DbSet<SyncRunEntity> SyncRuns => Set<SyncRunEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureAppSettings(modelBuilder);
@@ -40,6 +46,78 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         ConfigureExpiringState(modelBuilder);
         ConfigureDataProtectionKeys(modelBuilder);
         ConfigureSchedule(modelBuilder);
+        ConfigureTicketsAndSync(modelBuilder);
+    }
+
+    private static void ConfigureTicketsAndSync(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<TicketBatchEntity>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_TicketBatches_Role",
+                    "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')");
+                table.HasCheckConstraint("CK_TicketBatches_Amount_Positive", "\"Amount\" > 0");
+            });
+
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Role).HasMaxLength(32);
+            entity.HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.IssuedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<TicketEntity>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Tickets_Role",
+                    "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')");
+            });
+
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Role).HasMaxLength(32).HasDefaultValue("visitor");
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.IssuedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.UsedByUser)
+                .WithOne(u => u.Ticket)
+                .HasForeignKey<TicketEntity>(x => x.UsedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.Batch)
+                .WithMany(b => b.Tickets)
+                .HasForeignKey(x => x.BatchId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<SyncRunEntity>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_SyncRuns_ValidTimeRange",
+                    "\"FinishedAt\" IS NULL OR \"StartedAt\" IS NULL OR \"FinishedAt\" >= \"StartedAt\"");
+            });
+
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Source).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(x => x.Source).IsUnique().HasFilter("\"FinishedAt\" IS NULL");
+
+            entity.HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.ByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
     }
 
     private static void ConfigureSchedule(ModelBuilder modelBuilder)

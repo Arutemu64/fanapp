@@ -7,7 +7,10 @@ using FanFan.Api.Features.Debug;
 using FanFan.Api.Features.Realtime;
 using FanFan.Api.Features.Schedule;
 using FanFan.Api.Features.Settings;
+using FanFan.Api.Features.Sync;
+using FanFan.Api.Features.Tickets;
 using FanFan.Api.Features.Users;
+using FanFan.Api.Integrations.TicketsCloud;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors.Infrastructure;
@@ -88,6 +91,13 @@ builder.Services.AddHttpClient<ISocialProviders, SocialProviders>()
         UseCookies = false,
     });
 
+builder.Services.AddHttpClient<ITicketsCloudClient, TicketsCloudClient>(client =>
+{
+    client.BaseAddress = new Uri("https://ticketscloud.com/v2/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+builder.Services.AddSingleton<SyncRunTracker>();
+
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<ScheduleEditor>();
@@ -100,6 +110,11 @@ builder.Services.AddScoped<PasswordAuthService>();
 builder.Services.AddScoped<EmailCodeService>();
 builder.Services.AddScoped<SocialAuthService>();
 builder.Services.AddScoped<CurrentUserService>();
+builder.Services.AddScoped<UserAdminService>();
+builder.Services.AddScoped<TicketService>();
+builder.Services.AddScoped<TicketImportService>();
+builder.Services.AddScoped<SyncExecutor>();
+builder.Services.AddScoped<SyncService>();
 
 builder.Services.AddCors();
 builder.Services.AddOptions<CorsOptions>()
@@ -130,13 +145,33 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         AuthorizationPolicies.SettingsManage,
         policy => policy.RequireAssertion(ctx =>
-            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.SettingsManage)));
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.SettingsManage)))
+    .AddPolicy(
+        AuthorizationPolicies.TicketsManage,
+        policy => policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.TicketsManage)))
+    .AddPolicy(
+        AuthorizationPolicies.SyncRun,
+        policy => policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.SyncRun)))
+    .AddPolicy(
+        AuthorizationPolicies.UsersRead,
+        policy => policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.UsersRead)))
+    .AddPolicy(
+        AuthorizationPolicies.UsersManage,
+        policy => policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.UsersManage)))
+    .AddPolicy(
+        AuthorizationPolicies.Wildcard,
+        policy => policy.RequireAssertion(ctx =>
+            ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.Wildcard)));
 
 builder.Services.AddFanFanOpenApi();
 builder.Services.AddHostedService<DatabaseInitializer>();
 builder.Services.AddSingleton<LiveEvents>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<LiveEvents>());
-builder.Services.AddWolverine(BackgroundJobs.Configure);
+builder.Services.AddWolverine(options => BackgroundJobs.Configure(options, builder.Configuration));
 
 var app = builder.Build();
 if (OperatorCli.IsCliInvocation(args))
@@ -202,6 +237,9 @@ app.MapSettingsEndpoints();
 app.MapScheduleEndpoints();
 app.MapAuthEndpoints();
 app.MapCurrentUserEndpoints();
+app.MapTicketEndpoints();
+app.MapUserAdminEndpoints();
+app.MapSyncEndpoints();
 
 await app.RunAsync();
 
