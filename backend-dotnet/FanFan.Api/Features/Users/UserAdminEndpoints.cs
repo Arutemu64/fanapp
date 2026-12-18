@@ -49,6 +49,7 @@ public static class UserAdminEndpoints
                 ) => TypedResults.Ok(await service.GetAsync(userId, ct))
             )
             .WithName("get_user")
+            .WithContract(UsersResponses.GetUser)
             .WithSummary("Get user details")
             .WithDescription(
                 "Profile basics, linked external accounts and granted permissions for one user. Requires users:read."
@@ -76,6 +77,7 @@ public static class UserAdminEndpoints
             .Accepts<SetUserRoleBody>("application/json")
             .Produces(StatusCodes.Status204NoContent)
             .WithName("set_user_role")
+            .WithContract(UsersResponses.SetUserRole)
             .WithSummary("Change a user's role")
             .WithDescription(
                 "Sets another user's role. Requires users:manage; an organizer cannot change their own role."
@@ -119,6 +121,7 @@ public static class UserAdminEndpoints
             )
             .Produces(StatusCodes.Status204NoContent)
             .WithName("grant_user_permission")
+            .WithContract(UsersResponses.SetUserRole)
             .WithSummary("Grant a permission")
             .WithDescription(
                 "Grants one permission to another user; idempotent. Requires the superuser grant."
@@ -141,6 +144,7 @@ public static class UserAdminEndpoints
             )
             .Produces(StatusCodes.Status204NoContent)
             .WithName("revoke_user_permission")
+            .WithContract(UsersResponses.SetUserRole)
             .WithSummary("Revoke a permission")
             .WithDescription(
                 "Revokes one permission from another user; idempotent. Requires the superuser grant."

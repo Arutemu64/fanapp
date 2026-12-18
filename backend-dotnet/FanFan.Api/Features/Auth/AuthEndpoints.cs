@@ -1,5 +1,4 @@
 using FanFan.Api.Common;
-using FanFan.Api.Features.Users;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FanFan.Api.Features.Auth;
@@ -14,17 +13,26 @@ public static class AuthEndpoints
                 "/login",
                 async (
                     HttpContext httpContext,
+                    SessionService sessions,
                     PasswordAuthService passwords,
                     CancellationToken ct
                 ) =>
                 {
-                    await passwords.LoginAsync(httpContext, ct);
+                    var (email, password) = await LoginFormReader.ReadAsync(httpContext, ct);
+                    var token = await passwords.LoginAsync(
+                        email,
+                        password,
+                        ClientIpResolver.GetClientIp(httpContext),
+                        ct
+                    );
+                    sessions.SetSessionCookie(httpContext, token);
                     return TypedResults.NoContent();
                 }
             )
             .Accepts<EmailPasswordLoginForm>("application/x-www-form-urlencoded")
             .Produces(StatusCodes.Status204NoContent)
             .WithName("login")
+            .WithContract(AuthResponses.Login)
             .WithSummary("Login and create session")
             .WithDescription(
                 "Authenticates user with email and password. Sets an HttpOnly cookie with an opaque session id."
@@ -42,6 +50,7 @@ public static class AuthEndpoints
                     )
             )
             .WithName("get_captcha_challenge")
+            .WithContract(AuthResponses.GetCaptchaChallenge)
             .WithSummary("Get a captcha challenge")
             .WithDescription(
                 "Issues a single-use ALTCHA proof-of-work challenge for the login-code request."
@@ -60,13 +69,18 @@ public static class AuthEndpoints
                         httpContext,
                         ct
                     );
-                    await emailCodes.RequestLoginCodeAsync(httpContext, input, ct);
+                    await emailCodes.RequestLoginCodeAsync(
+                        ClientIpResolver.GetClientIp(httpContext),
+                        input,
+                        ct
+                    );
                     return TypedResults.NoContent();
                 }
             )
             .Accepts<RequestLoginCodeBody>("application/json")
             .Produces(StatusCodes.Status204NoContent)
             .WithName("request_login_code")
+            .WithContract(AuthResponses.RequestLoginCode)
             .WithSummary("Request email login code")
             .WithDescription(
                 "Sends a one-time six-digit sign-in code to the requested email address."
@@ -77,6 +91,7 @@ public static class AuthEndpoints
                 "/login-with-code",
                 async (
                     HttpContext httpContext,
+                    SessionService sessions,
                     EmailCodeService emailCodes,
                     CancellationToken ct
                 ) =>
@@ -85,13 +100,15 @@ public static class AuthEndpoints
                         httpContext,
                         ct
                     );
-                    await emailCodes.LoginWithCodeAsync(httpContext, input, ct);
+                    var token = await emailCodes.LoginWithCodeAsync(input, ct);
+                    sessions.SetSessionCookie(httpContext, token);
                     return TypedResults.NoContent();
                 }
             )
             .Accepts<LoginWithCodeInput>("application/json")
             .Produces(StatusCodes.Status204NoContent)
             .WithName("login_with_code")
+            .WithContract(AuthResponses.LoginWithCode)
             .WithSummary("Login with email code")
             .WithDescription("Consumes a one-time email code and sets session cookie.")
             .AllowAnonymous();
@@ -116,6 +133,7 @@ public static class AuthEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization()
             .WithName("confirm_email_code")
+            .WithContract(AuthResponses.LoginWithCode)
             .WithSummary("Confirm user email with code")
             .WithDescription(
                 "Confirms the new email address using a one-time code received at that address."
@@ -156,12 +174,13 @@ public static class AuthEndpoints
                     SocialAuthService social
                 ) =>
                 {
-                    var parsed = CurrentUserEndpoints.ParseProviderPathParameter(provider);
+                    var parsed = SocialProvidersCatalog.ParseProviderPathParameter(provider);
                     return social.StartLogin(httpContext, parsed, next);
                 }
             )
             .Produces(StatusCodes.Status302Found)
             .WithName("start_social_login")
+            .WithContract(AuthResponses.StartSocialLogin)
             .WithSummary("Start social login")
             .WithDescription(
                 "Redirects the browser to the provider's OAuth page to begin signing in."
@@ -177,7 +196,7 @@ public static class AuthEndpoints
                     CancellationToken ct
                 ) =>
                 {
-                    var parsed = CurrentUserEndpoints.ParseProviderPathParameter(provider);
+                    var parsed = SocialProvidersCatalog.ParseProviderPathParameter(provider);
                     return await social.FinishCallbackAsync(httpContext, parsed, ct);
                 }
             )

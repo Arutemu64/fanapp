@@ -157,8 +157,6 @@ public sealed class NotificationFanOut(
             stagedChannels.Add(DeliveryChannel.Push);
         }
 
-        await db.SaveChangesAsync(ct);
-
         var signal = JsonSerializer.Serialize(new { batch_id = batchId });
         await db.Database.ExecuteSqlAsync($"SELECT pg_notify('fanfan_live', {signal})", ct);
 
@@ -166,6 +164,8 @@ public sealed class NotificationFanOut(
         {
             await outbox.PublishAsync(new DeliverBatchCommand(batchId, channel));
         }
+
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task<HashSet<Guid>> InsertNotificationsAsync(

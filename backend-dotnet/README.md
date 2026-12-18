@@ -121,15 +121,29 @@ recreating the disposable database.
 
 1. [Program.cs](FanFan.Api/Program.cs) starts the server and connects HTTP
    routes to their handlers. Look for the `Map…Endpoints()` calls near the end.
+   [Bootstrap/](FanFan.Api/Bootstrap/) groups service registrations, OpenAPI
+   transformers and HTTP middleware. Keep options and their validators in
+   [Configuration/](FanFan.Api/Configuration/).
 2. [Common/](FanFan.Api/Common/) contains code shared across routes, including
    authorization, input validation and error responses.
 3. [Features/](FanFan.Api/Features/) groups code by feature. Start with the
    feature's `*Endpoints.cs` file to find the handler for a URL. Follow the
    service call to see the business logic. Files named `*Dtos.cs` describe
-   the data the API accepts or returns.
+   the data the API accepts or returns. Keep endpoint-specific OpenAPI
+   responses and schema adjustments in the feature. Use
+   [operation transformers](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/customize-openapi?view=aspnetcore-11.0)
+   through `WithContract` for custom responses.
 4. [Data/](FanFan.Api/Data/) contains the database models and migrations.
    Services use [FanFanDbContext](FanFan.Api/Data/FanFanDbContext.cs) to read
    and write PostgreSQL data through Entity Framework Core (EF).
+   [Entities/](FanFan.Api/Data/Entities/) holds the stored types.
+   [Configurations/](FanFan.Api/Data/Configurations/) holds their
+   [EF mappings](https://learn.microsoft.com/en-us/ef/core/modeling/).
+5. [Jobs/](FanFan.Api/Jobs/) configures Wolverine queues, schedules and retries.
+   Feature folders hold the handlers. Keep existing message namespaces stable
+   so workers can read persisted messages. Stage commands before the final
+   EF save, commit the transaction, then flush the outbox.
+6. [Cli/](FanFan.Api/Cli/) dispatches operator commands and handles console I/O.
 
 ## Build and test
 
@@ -177,7 +191,16 @@ dotnet ef migrations has-pending-model-changes --project FanFan.Api --configurat
 ```
 
 [FanFan.Tests](FanFan.Tests/) covers configuration, HTTP behavior and API
-compatibility. The [contract tests](FanFan.Tests/OpenApiContractTests.cs)
+compatibility. [Infrastructure/](FanFan.Tests/Infrastructure/) provides a
+PostgreSQL fixture per test class and a shared web application factory.
+Use `WithWebHostBuilder` for feature-specific overrides.
+
+[Feature dependency tests](FanFan.Tests/Architecture/FeatureDependencyTests.cs)
+check public constructors and static Wolverine `Handle` parameters for cycles
+between features. Users must stay independent of Auth. The check cannot see
+services resolved inside method bodies.
+
+The [contract tests](FanFan.Tests/Contracts/OpenApiContractTests.cs)
 compare implemented routes and models with the [reference OpenAPI document](../shared/openapi/openapi.json).
 Keep the frontend client generated from the full reference while the migration
 is in progress.
@@ -219,13 +242,27 @@ supply `Database__Name`, `Database__Password`, `Mail__Host`, `Mail__Port`,
 through the deployment secret manager. Startup validates these settings
 before applying any migrations. Keep credentials out of tracked JSON files.
 
+## Authentication and accounts
+
+[Auth](FanFan.Api/Features/Auth/) verifies credentials, runs OAuth flows and
+manages sessions. [Users](FanFan.Api/Features/Users/) owns registration,
+social account links, profiles, preferences and administration. Both features
+map routes on the authorized `/me` group in [Program.cs](FanFan.Api/Program.cs).
+
+Auth calls [UserRegistrationService](FanFan.Api/Features/Users/UserRegistrationService.cs)
+for email sign-in and passes verified provider identities to
+[SocialAccountService](FanFan.Api/Features/Users/SocialAccountService.cs).
+A new social account and its first identity share a transaction. Email
+registration retries uniqueness conflicts in separate scopes.
+
 ## Read identity in interactors
 
-Inject the scoped `CurrentUserProvider` from `FanFan.Api.Features.Auth`.
+Inject the scoped `CurrentUserProvider` from `FanFan.Api.Common.Identity`.
 Use `RequireId()` or `RequireUser()` for authenticated operations. Both raise
 `USER_NOT_AUTHENTICATED` (401) for anonymous callers. Use `Id` or `User` when
 anonymous access is allowed. The provider reuses the tracked account loaded
-during cookie authentication. Keep authorization policies on the endpoints.
+during cookie authentication. SessionService clears the identity on logout
+and before each authentication attempt. Keep authorization policies on the endpoints.
 
 ## Create an organizer and manage permissions
 

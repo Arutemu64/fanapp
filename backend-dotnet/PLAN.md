@@ -55,12 +55,19 @@ backend-dotnet/
 │   │   ├── Notifications/
 │   │   ├── Feedback/
 │   │   └── Settings/
+│   ├── Bootstrap/
+│   ├── Cli/
+│   ├── Common/
+│   ├── Configuration/
+│   ├── Jobs/
 │   ├── Data/
+│   │   ├── Configurations/
+│   │   ├── Entities/
 │   │   └── Migrations/
 │   ├── Integrations/
 │   ├── Program.cs
-│   ├── appsettings.json
-│   └── Dockerfile
+│   └── appsettings.json
+├── Dockerfile
 ├── FanFan.Tests/
 ├── Directory.Packages.props
 └── global.json
@@ -204,9 +211,9 @@ Implement the following tasks in order. Both login and confirmation OTP emails s
 
 - [ ] All login methods and account workflows work through the frontend. After a direct copy of synthetic Python rows, password and OAuth sign-ins resolve to the original UUIDs, stored hashes remain unchanged, revoked cookies fail and authorization tests pass.
 
-[Account integration tests](FanFan.Tests/AccountTests.cs) cover legacy credentials,
+[Account integration tests](FanFan.Tests/Features/Auth/AccountTests.cs) cover legacy credentials,
 revocation, account isolation, permissions, linking and profile changes.
-[Provider tests](FanFan.Tests/SocialProviderTests.cs) use synthetic responses.
+[Provider tests](FanFan.Tests/Features/Auth/SocialProviderTests.cs) use synthetic responses.
 The [browser check](README.md#check-the-frontend) covers email OTP and password
 login. Verify live provider and SMTP configuration and obtain independent review
 before closing this batch.
@@ -223,9 +230,9 @@ Port schedule ordering, programme browsing, spreadsheet import, editing, reorder
 
 - [ ] An organizer can import and edit the programme, change the current stage event and verify that visitors see live updates.
 
-[Schedule integration tests](FanFan.Tests/ScheduleTests.cs) cover PostgreSQL
+[Schedule integration tests](FanFan.Tests/Features/Schedule/ScheduleTests.cs) cover PostgreSQL
 ordering, permissions, concurrent retries, undo, pagination, re-import and
-subscription ownership. [Spreadsheet tests](FanFan.Tests/ScheduleSpreadsheetTests.cs)
+subscription ownership. [Spreadsheet tests](FanFan.Tests/Features/Schedule/ScheduleSpreadsheetTests.cs)
 check cell diagnostics. The [browser check](README.md#check-live-schedule-updates)
 verified import, skip, undo and the current event in a separate visitor session.
 A direct comparison with Python used the same template and checked public
@@ -240,14 +247,14 @@ Implement ticket batches, linking and unlinking, user administration, roles, per
 
 - [ ] Ticket and administration workflows pass end to end, including concurrent ticket claims and denied access.
 
-[Ticket integration tests](FanFan.Tests/TicketTests.cs) cover UUIDv7 idempotent
+[Ticket integration tests](FanFan.Tests/Features/Tickets/TicketTests.cs) cover UUIDv7 idempotent
 batch creation, Crockford normalization, role elevation, `GET /me` ticket
 details, concurrent claim races, escaped search pagination, event role mapping,
 the constant-time webhook, legacy order-ID backfill, resale and revocation.
-[User administration tests](FanFan.Tests/UserAdminTests.cs) cover `users:read`,
+[User administration tests](FanFan.Tests/Features/Users/UserAdminTests.cs) cover `users:read`,
 `users:manage` and superuser `*` separation, filtering, self-edit and wildcard
 guards, and idempotent unlinking (preserving the user role as in Python; vote
-deletion arrives in Batch 6). [Sync tests](FanFan.Tests/TicketsCloudAndSyncTests.cs)
+deletion arrives in Batch 6). [Sync tests](FanFan.Tests/Features/Sync/TicketsCloudAndSyncTests.cs)
 cover TicketsCloud retries, `POST /sync/tcloud` queueing, stale-run reaping,
 active-run conflicts and the `sync tcloud` CLI command. Frontend verification
 and independent review remain open.
@@ -258,14 +265,14 @@ Port nominations, participants, Cosplay2 synchronization, voting windows, vote s
 
 - [ ] Voting and quest rules hold under concurrent requests and offline retries. Eligibility matches the ticket and permission rules from batch 5.
 
-[Voting tests](FanFan.Tests/VotingTests.cs) cover voting status, public
+[Voting tests](FanFan.Tests/Features/Voting/VotingTests.cs) cover voting status, public
 nomination browsing, concurrent double-vote races, vote cancellation, ticket
 unlink cleanup, time-range validation, dashboard leader tie-breaking, contest
-draws and `voting:manage` checks. [Quest tests](FanFan.Tests/QuestTests.cs)
+draws and `voting:manage` checks. [Quest tests](FanFan.Tests/Features/Quest/QuestTests.cs)
 cover disabled guards, prefix/number lookup with escaped LIKE patterns, UUIDv7
 idempotent replays and conflict detection, leaderboard tie-breaking beyond the
 top ten, keyset history and cancel windows for `quest:award` versus
-`quest:manage`. [Cosplay2 sync tests](FanFan.Tests/Cosplay2SyncTests.cs) cover
+`quest:manage`. [Cosplay2 sync tests](FanFan.Tests/Features/Sync/Cosplay2SyncTests.cs) cover
 request filtering, deferrable uniqueness swaps, atomic vote movement and
 conflict rollback, empty-participant retention and the `sync cosplay2` CLI
 command. `RunSyncCommandHandler` resolves `SyncExecutor` from an explicit scope
@@ -279,11 +286,11 @@ Implement in-app notifications, broadcasts and cancellation, schedule reminders,
 
 - [ ] Only intended recipients receive notifications. Failure and recovery tests cover duplicate delivery prevention and out-of-order retries.
 
-[Notification unit tests](FanFan.Tests/NotificationUnitTests.cs) cover HTML
+[Notification unit tests](FanFan.Tests/Features/Notifications/NotificationUnitTests.cs) cover HTML
 sanitization, plain and VK text formatting, Russian plurals, deterministic
 UUIDv5 IDs, `Lib.Net.Http.WebPush` `aes128gcm` and VAPID ES256 headers, push
 endpoint SSRF guards, reminder timing and wait rounding. [Notification
-integration tests](FanFan.Tests/NotificationTests.cs) cover feed keyset pagination, unread
+integration tests](FanFan.Tests/Features/Notifications/NotificationTests.cs) cover feed keyset pagination, unread
 counts, user-scoped read marking, role-targeted broadcasts with UUIDv7 replay
 and conflict detection, cancellation, test cooldowns, push subscription
 ownership, messenger activation with cooldowns, delivery worker retries,

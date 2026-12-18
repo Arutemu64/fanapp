@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using FanFan.Api.Common;
+using FanFan.Api.Common.Identity;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Users;
@@ -17,6 +18,7 @@ public sealed class EmailCodeService(
     FanFanDbContext db,
     IServiceScopeFactory scopes,
     TimeProvider clock,
+    UserRegistrationService registration,
     SessionService sessions,
     CurrentUserProvider currentUser,
     CaptchaService captcha,
@@ -42,12 +44,11 @@ public sealed class EmailCodeService(
     );
 
     public async Task RequestLoginCodeAsync(
-        HttpContext context,
+        string? clientIp,
         RequestLoginCodeBody input,
         CancellationToken cancellationToken
     )
     {
-        var clientIp = ClientIpResolver.GetClientIp(context);
         if (!string.IsNullOrEmpty(clientIp))
         {
             await stateStore.HitRateLimitAsync(
@@ -71,7 +72,7 @@ public sealed class EmailCodeService(
 
         try
         {
-            var user = await GetOrCreateVisitorByEmailAsync(email, cancellationToken);
+            var user = await registration.GetOrCreateVisitorByEmailAsync(email, cancellationToken);
             var code = GenerateSixDigitCode();
             await IssueCodeAsync(
                 PurposeLogin,
@@ -96,8 +97,7 @@ public sealed class EmailCodeService(
         }
     }
 
-    public async Task LoginWithCodeAsync(
-        HttpContext context,
+    public async Task<string> LoginWithCodeAsync(
         LoginWithCodeInput input,
         CancellationToken cancellationToken
     )
@@ -127,16 +127,15 @@ public sealed class EmailCodeService(
 
         var token = await sessions.SaveSessionAsync(user.Id, cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        sessions.SetSessionCookie(context, token);
+        return token;
     }
 
     public async Task RequestEmailChangeAsync(
-        HttpContext context,
+        string? clientIp,
         ChangeEmailInput input,
         CancellationToken cancellationToken
     )
     {
-        var clientIp = ClientIpResolver.GetClientIp(context);
         if (!string.IsNullOrEmpty(clientIp))
         {
             await stateStore.HitRateLimitAsync(
@@ -243,59 +242,6 @@ public sealed class EmailCodeService(
         {
             throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
         }
-    }
-
-    private async Task<UserEntity> GetOrCreateVisitorByEmailAsync(
-        string email,
-        CancellationToken cancellationToken
-    )
-    {
-        var existing = await db
-            .Users.AsNoTracking()
-            .SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
-        if (existing is not null)
-        {
-            return existing;
-        }
-
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            await using var scope = scopes.CreateAsyncScope();
-            var createDb = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var candidate = new UserEntity
-            {
-                Username = await UsernameCatalog.SuggestAvailableAsync(createDb, cancellationToken),
-                Email = email,
-                Role = UserRoles.ToWireValue(UserRole.Visitor),
-            };
-
-            try
-            {
-                await UsernameCatalog.InsertWithUniqueNumberAsync(
-                    createDb,
-                    candidate,
-                    clock,
-                    cancellationToken
-                );
-                return candidate;
-            }
-            catch (ConflictException ex) when (ex.Code == ErrorCodes.EmailAlreadyExists)
-            {
-                var raced = await createDb
-                    .Users.AsNoTracking()
-                    .SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
-                if (raced is not null)
-                {
-                    return raced;
-                }
-            }
-            catch (ConflictException ex) when (ex.Code == ErrorCodes.UsernameAlreadyTaken)
-            {
-                // Retry with another random username candidate.
-            }
-        }
-
-        throw new InvalidOperationException("Could not provision user account for login code.");
     }
 
     private async Task IssueCodeAsync(

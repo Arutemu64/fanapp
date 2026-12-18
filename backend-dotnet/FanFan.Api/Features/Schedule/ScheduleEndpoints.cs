@@ -14,6 +14,7 @@ public static class ScheduleEndpoints
             .MapGet("", GetScheduleAsync)
             .AllowAnonymous()
             .WithName("get_schedule")
+            .WithContract(ScheduleResponses.GetSchedule)
             .Produces<ScheduleDto>()
             .Produces(StatusCodes.Status304NotModified);
 
@@ -105,7 +106,8 @@ public static class ScheduleEndpoints
                 }
             )
             .Accepts<SetCurrentScheduleEventBody>("application/json")
-            .WithName("set_current_event");
+            .WithName("set_current_event")
+            .WithContract(ScheduleResponses.SetCurrentEvent);
 
         manage
             .MapDelete("/current", async (ScheduleEditor editor, CancellationToken ct) =>
@@ -113,7 +115,8 @@ public static class ScheduleEndpoints
                 await editor.SetCurrentAsync(null, ct);
                 return TypedResults.NoContent();
             })
-            .WithName("clear_current_event");
+            .WithName("clear_current_event")
+            .WithContract(ScheduleResponses.ClearCurrentEvent);
 
         manage
             .MapPatch(
@@ -135,7 +138,8 @@ public static class ScheduleEndpoints
                 }
             )
             .Accepts<UpdateScheduleEventBody>("application/json")
-            .WithName("update_schedule_event");
+            .WithName("update_schedule_event")
+            .WithContract(ScheduleResponses.SetCurrentEvent);
 
         manage
             .MapGet(
@@ -162,7 +166,8 @@ public static class ScheduleEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .WithName("undo_schedule_change");
+            .WithName("undo_schedule_change")
+            .WithContract(ScheduleResponses.UndoScheduleChange);
     }
 
     private static void MapSubscriptions(RouteGroupBuilder subscriptions)
@@ -187,7 +192,8 @@ public static class ScheduleEndpoints
                 );
             })
             .Accepts<CreateSubscriptionInput>("application/json")
-            .WithName("create_subscription");
+            .WithName("create_subscription")
+            .WithContract(ScheduleResponses.CreateSubscription);
 
         subscriptions
             .MapDelete(
@@ -202,6 +208,7 @@ public static class ScheduleEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .WithName("delete_subscription");
+            .WithName("delete_subscription")
+            .WithContract(ScheduleResponses.UndoScheduleChange);
     }
 }

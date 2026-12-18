@@ -1,6 +1,6 @@
 using FanFan.Api.Common;
+using FanFan.Api.Common.Identity;
 using FanFan.Api.Data;
-using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Notifications;
 using FanFan.Api.Integrations.Messaging;
 using FanFan.Api.Integrations.Vk;
@@ -200,40 +200,6 @@ public sealed partial class CurrentUserService(
 
         user.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
-    }
-
-    public async Task UnlinkSocialAccountAsync(
-        SocialProvider provider,
-        CancellationToken cancellationToken
-    )
-    {
-        var userId = currentUser.RequireId();
-        var providerWire = SocialProvidersCatalog.ToWireValue(provider);
-
-        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        var lockedUser = await db
-            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
-            .SingleOrDefaultAsync(cancellationToken)
-            ?? throw new NotFoundException(ErrorCodes.UserNotFound);
-
-        var identities = await db
-            .SocialIdentities.Where(s => s.UserId == userId)
-            .ToListAsync(cancellationToken);
-
-        var target = identities.SingleOrDefault(s => s.Provider == providerWire);
-        if (target is null)
-        {
-            return;
-        }
-
-        if (lockedUser.Email is null && identities.Count <= 1)
-        {
-            throw new ConflictException(ErrorCodes.CannotRemoveLastSignInMethod);
-        }
-
-        db.SocialIdentities.Remove(target);
-        await db.SaveChangesAsync(cancellationToken);
-        await tx.CommitAsync(cancellationToken);
     }
 
     public async Task EnableVkNotificationsAsync(CancellationToken ct)

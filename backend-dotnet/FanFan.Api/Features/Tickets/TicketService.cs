@@ -1,8 +1,8 @@
 using System.Text.Json;
 using FanFan.Api.Common;
+using FanFan.Api.Common.Identity;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
-using FanFan.Api.Features.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;

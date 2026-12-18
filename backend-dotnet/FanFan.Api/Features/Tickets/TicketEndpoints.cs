@@ -29,6 +29,7 @@ public static class TicketEndpoints
             .WithTags("Current user")
             .RequireAuthorization()
             .WithName("link_ticket")
+            .WithContract(TicketsResponses.LinkTicket)
             .WithSummary("Link ticket")
             .WithDescription("Links provided ticket to current user.");
 
@@ -102,6 +103,7 @@ public static class TicketEndpoints
             .WithTags("Tickets")
             .RequireAuthorization(AuthorizationPolicies.TicketsManage)
             .WithName("create_ticket_batch")
+            .WithContract(TicketsResponses.CreateTicketBatch)
             .WithSummary("Generate a batch of tickets")
             .WithDescription(
                 "Generates a batch of new tickets for the given role. Repeating the same batch_id returns the existing barcodes."
@@ -114,6 +116,7 @@ public static class TicketEndpoints
             .WithTags("Webhooks")
             .AllowAnonymous()
             .WithName("process_tcloud_order")
+            .WithContract(TicketsResponses.ProcessTcloudOrder)
             .WithSummary("Process TicketsCloud webhook")
             .WithDescription("Handles incoming webhook events from TicketsCloud ticketing system.");
 

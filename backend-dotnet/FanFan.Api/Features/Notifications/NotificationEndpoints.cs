@@ -82,6 +82,7 @@ public static class NotificationEndpoints
             })
             .Produces(StatusCodes.Status204NoContent)
             .WithName("send_test_notification")
+            .WithContract(NotificationsResponses.SendTestNotification)
             .WithSummary("Send test notification")
             .WithDescription(
                 "Creates a test notification for the authenticated user and sends it through all connected channels."
@@ -106,6 +107,7 @@ public static class NotificationEndpoints
             .RequireAuthorization(AuthorizationPolicies.NotificationsSend)
             .Accepts<SendBroadcastInput>("application/json")
             .WithName("send_broadcast")
+            .WithContract(NotificationsResponses.SendBroadcast)
             .WithSummary("Send broadcast notification")
             .WithDescription("Creates a new mailing broadcast for specified user roles.");
 
@@ -136,6 +138,7 @@ public static class NotificationEndpoints
             .RequireAuthorization(AuthorizationPolicies.NotificationsSend)
             .Produces(StatusCodes.Status204NoContent)
             .WithName("cancel_broadcast")
+            .WithContract(NotificationsResponses.CancelBroadcast)
             .WithSummary("Cancel a mailing")
             .WithDescription("Cancels a mailing and deletes its stored notifications.");
 
@@ -164,6 +167,7 @@ public static class NotificationEndpoints
             .Accepts<CreatePushSubscriptionInput>("application/json")
             .Produces(StatusCodes.Status204NoContent)
             .WithName("create_push_subscription")
+            .WithContract(NotificationsResponses.CreatePushSubscription)
             .WithSummary("Subscribe to push notifications")
             .WithDescription(
                 "Registers a push subscription endpoint for the authenticated user's device."
@@ -212,6 +216,7 @@ public static class NotificationEndpoints
             .Accepts<DeletePushSubscriptionInput>("application/json")
             .Produces(StatusCodes.Status204NoContent)
             .WithName("delete_push_subscription")
+            .WithContract(NotificationsResponses.DeletePushSubscription)
             .WithSummary("Unsubscribe from push notifications")
             .WithDescription("Removes a push subscription endpoint for the authenticated user.");
 
