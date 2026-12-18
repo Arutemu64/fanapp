@@ -133,11 +133,12 @@ during cookie authentication. Keep authorization policies on the endpoints.
 Apply migrations first. From a Bash terminal in `backend-dotnet`, run the
 following against the disposable Compose stack. `users create` reads one
 password line from standard input when `--password` is omitted. Choose 10 to
-128 characters.
+128 characters. Replace `organizer@example.org` with the organizer's own
+sign-in address.
 
 ```sh
 read -rs password
-printf '%s\n' "$password" | docker compose exec -T api dotnet FanFan.Api.dll users create Organizer --role organizer
+printf '%s\n' "$password" | docker compose exec -T api dotnet FanFan.Api.dll users create Organizer organizer@example.org --role organizer
 unset password
 docker compose exec -T api dotnet FanFan.Api.dll permissions grant Organizer "*"
 docker compose exec -T api dotnet FanFan.Api.dll permissions list Organizer
@@ -161,10 +162,11 @@ from trusted hops. ASP.NET Core Data Protection keys persist in PostgreSQL
 tables (`AuthSessions`, `RateLimits`, `Cooldowns`).
 
 Development logs codes when SMTP is absent. Only use synthetic addresses in
-that mode. Set `Altcha__HmacKey` to a secret string to enable stateless HMAC
-proof-of-work challenges; leave it empty in Development to return disabled
-challenges. Both code flows wait for STARTTLS delivery and return 502 on
-delivery failure without a background queue.
+that mode. Outside Development, set independent random secrets for
+`Web__SecretKey` (email codes) and `Altcha__HmacKey` (proof-of-work challenges).
+Generate each with `openssl rand -hex 32`. Development allows an empty
+`Altcha__HmacKey` to disable challenges. Both code flows wait for STARTTLS
+delivery and return 502 on delivery failure without a background queue.
 
 For a host process, set `Web__EnabledOAuthProviders__0=telegram` and
 `Web__EnabledOAuthProviders__1=vk` as needed. Supply the corresponding

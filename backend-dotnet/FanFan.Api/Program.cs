@@ -25,20 +25,7 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 
 builder.Services.ConfigureHttpJsonOptions(options => FanFanJson.Configure(options.SerializerOptions));
 
-builder.Services
-    .AddOptions<DatabaseOptions>()
-    .BindConfiguration("Database")
-    .Validate(db => !string.IsNullOrWhiteSpace(db.Password), "Database:Password is required.")
-    .Validate(db => !string.IsNullOrWhiteSpace(db.Name), "Database:Name is required.")
-    .Validate(db => db.Port is >= 1 and <= 65535, "Invalid Database:Port.")
-    .ValidateOnStart();
-
-builder.Services
-    .AddOptions<FanFanOptions>()
-    .Bind(builder.Configuration)
-    .ValidateOnStart();
-builder.Services.AddSingleton<IValidateOptions<FanFanOptions>, FanFanOptionsValidator>();
-
+builder.Services.AddFanFanOptions(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddDbContext<FanFanDbContext>((sp, options) =>
@@ -161,6 +148,22 @@ app.UseStatusCodePages(async statusContext =>
         httpContext.Response.StatusCode,
         ErrorCodes.HttpError,
         cancellationToken: httpContext.RequestAborted);
+});
+
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) &&
+        request.Headers.Origin is { Count: > 0 } origin)
+    {
+        var web = context.RequestServices.GetRequiredService<IOptions<FanFanOptions>>().Value.Web;
+        if (!web.GetCorsOrigins().Contains(origin.ToString(), StringComparer.OrdinalIgnoreCase))
+        {
+            throw new AccessDeniedException();
+        }
+    }
+
+    await next(context);
 });
 
 app.UseAuthentication();

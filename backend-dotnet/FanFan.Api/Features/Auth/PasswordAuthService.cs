@@ -13,7 +13,7 @@ public sealed class PasswordAuthService(
     TimeProvider clock)
 {
     private const int MaxPasswordLength = 128;
-    private const int EmailAttemptLimit = 5;
+    private const int AccountAttemptLimit = 5;
     private const int IpAttemptLimit = 20;
     private const int AttemptWindowSeconds = 900;
 
@@ -33,7 +33,7 @@ public sealed class PasswordAuthService(
         var emailBucket = $"login:email:{email}";
         await stateStore.HitRateLimitAsync(
             emailBucket,
-            EmailAttemptLimit,
+            AccountAttemptLimit,
             AttemptWindowSeconds,
             ErrorCodes.TooManyLoginAttempts,
             cancellationToken);
@@ -65,13 +65,23 @@ public sealed class PasswordAuthService(
             throw new AuthenticationAppException(ErrorCodes.InvalidCredentials);
         }
 
-        await stateStore.ResetRateLimitAsync(emailBucket, cancellationToken);
-        if (ipBucket is not null)
+        // Recheck after hashing so we only hold the row lock during session issuance.
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        var locked = await db.Users
+            .FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {user.Id} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+        if (locked?.Email != email || locked.HashedPassword != user.HashedPassword)
         {
-            await stateStore.ResetRateLimitAsync(ipBucket, cancellationToken);
+            throw new AuthenticationAppException(ErrorCodes.InvalidCredentials);
         }
 
-        await sessions.CreateSessionAsync(context, user.Id, cancellationToken);
+        var token = await sessions.SaveSessionAsync(user.Id, cancellationToken);
+        await db.RateLimits
+            .Where(r => r.Key == emailBucket || r.Key == ipBucket)
+            .ExecuteDeleteAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        sessions.SetSessionCookie(context, token);
     }
 
     public async Task ChangePasswordAsync(
@@ -80,6 +90,9 @@ public sealed class PasswordAuthService(
         CancellationToken cancellationToken)
     {
         var userId = currentUser.RequireId();
+        var bucket = $"password-change:{userId}";
+        await stateStore.HitRateLimitAsync(
+            bucket, AccountAttemptLimit, AttemptWindowSeconds, ErrorCodes.TooManyLoginAttempts, cancellationToken);
 
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var user = await db.Users
@@ -87,6 +100,8 @@ public sealed class PasswordAuthService(
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
 
+        // Authentication already tracked this user before the row lock was acquired.
+        await db.Entry(user).ReloadAsync(cancellationToken);
         if (user.HashedPassword is not null)
         {
             if (string.IsNullOrEmpty(input.OldPassword) ||
@@ -98,11 +113,11 @@ public sealed class PasswordAuthService(
 
         user.HashedPassword = await hasher.HashAsync(input.NewPassword, cancellationToken);
         user.UpdatedAt = clock.GetUtcNow();
-        await db.SaveChangesAsync(cancellationToken);
-        await tx.CommitAsync(cancellationToken);
-
         await sessions.RevokeUserSessionsAsync(user.Id, cancellationToken);
-        await sessions.CreateSessionAsync(context, user.Id, cancellationToken);
+        var token = await sessions.SaveSessionAsync(user.Id, cancellationToken);
+        await db.RateLimits.Where(r => r.Key == bucket).ExecuteDeleteAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        sessions.SetSessionCookie(context, token);
     }
 
     private static (string Email, string Password) ValidateLoginForm(IFormCollection form)

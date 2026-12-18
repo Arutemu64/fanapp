@@ -3,6 +3,26 @@ using Npgsql;
 
 namespace FanFan.Api.Configuration;
 
+public static class FanFanOptionsRegistration
+{
+    public static void AddFanFanOptions(this IServiceCollection services, IConfiguration configuration)
+    {
+        services
+            .AddOptions<DatabaseOptions>()
+            .BindConfiguration("Database")
+            .Validate(db => !string.IsNullOrWhiteSpace(db.Password), "Database:Password is required.")
+            .Validate(db => !string.IsNullOrWhiteSpace(db.Name), "Database:Name is required.")
+            .Validate(db => db.Port is >= 1 and <= 65535, "Invalid Database:Port.")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<FanFanOptions>()
+            .Bind(configuration)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<FanFanOptions>, FanFanOptionsValidator>();
+    }
+}
+
 public sealed class FanFanOptions
 {
     public string Timezone { get; set; } = "Europe/Moscow";
@@ -249,6 +269,16 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IVali
 
         ValidateWeb(options, failures);
         ValidateIntegrations(options, failures);
+        if (!environment.IsDevelopment() && string.IsNullOrWhiteSpace(options.Web.SecretKey))
+        {
+            failures.Add("Web:SecretKey is required outside Development for email codes.");
+        }
+
+        if (!environment.IsDevelopment() && !options.Altcha.IsConfigured)
+        {
+            failures.Add("Altcha:HmacKey is required outside Development.");
+        }
+
         if (!environment.IsDevelopment() && !options.Mail.IsConfigured)
         {
             failures.Add("Configure the Mail section outside Development to avoid logging login codes.");

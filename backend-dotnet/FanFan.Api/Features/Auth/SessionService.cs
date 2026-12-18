@@ -76,37 +76,35 @@ public sealed class SessionService(
         return CurrentUser;
     }
 
-    public async Task<string> CreateSessionAsync(HttpContext context, Guid userId, CancellationToken cancellationToken)
+    public async Task CreateSessionAsync(HttpContext context, Guid userId, CancellationToken cancellationToken)
+    {
+        var token = await SaveSessionAsync(userId, cancellationToken);
+        SetSessionCookie(context, token);
+    }
+
+    internal async Task<string> SaveSessionAsync(Guid userId, CancellationToken cancellationToken)
     {
         var token = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
         var now = clock.GetUtcNow();
-
-        await using (var scope = scopes.CreateAsyncScope())
+        db.AuthSessions.Add(new AuthSessionEntity
         {
-            var sessionDb = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            sessionDb.AuthSessions.Add(new AuthSessionEntity
-            {
-                TokenHash = HashToken(token),
-                UserId = userId,
-                ExpiresAt = now.AddSeconds(_web.SessionTtlSeconds),
-                CreatedAt = now,
-            });
-            await sessionDb.SaveChangesAsync(cancellationToken);
-        }
-
-        _cookieMutated = true;
-        AppendCookie(context, token);
+            TokenHash = HashToken(token),
+            UserId = userId,
+            ExpiresAt = now.AddSeconds(_web.SessionTtlSeconds),
+            CreatedAt = now,
+        });
+        await db.SaveChangesAsync(cancellationToken);
         return token;
     }
 
-    public async Task RevokeUserSessionsAsync(Guid userId, CancellationToken cancellationToken)
+    internal void SetSessionCookie(HttpContext context, string token)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var sessionDb = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await sessionDb.AuthSessions
-            .Where(s => s.UserId == userId)
-            .ExecuteDeleteAsync(cancellationToken);
+        _cookieMutated = true;
+        AppendCookie(context, token);
     }
+
+    public Task RevokeUserSessionsAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.AuthSessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken);
 
     public async Task LogoutAsync(HttpContext context, CancellationToken cancellationToken)
     {

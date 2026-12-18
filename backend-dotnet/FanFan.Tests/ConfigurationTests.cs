@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -26,17 +27,27 @@ public sealed class ConfigurationTests
     }
 
     [Theory]
-    [InlineData("Database:Password", "Database:Password")]
-    [InlineData("Mail:Password", "Mail")]
-    [InlineData("Web:PublicUrl", "Web:PublicUrl")]
-    public async Task MissingSettingsFailBeforeMigration(string key, string expected)
+    [InlineData("Database:Password", "", "Database:Password")]
+    [InlineData("Altcha:HmacKey", "", "Altcha:HmacKey")]
+    [InlineData("Altcha:HmacKey", "replace-with-random-64-char-hex-string", "Altcha:HmacKey")]
+    [InlineData("Web:SecretKey", "", "Web:SecretKey")]
+    [InlineData("Mail:Password", "", "Mail")]
+    [InlineData("Web:PublicUrl", "", "Web:PublicUrl")]
+    [InlineData("Web:TrustedProxies:0", "not-an-ip-or-cidr", "Web:TrustedProxies")]
+    public async Task InvalidProductionSettingsFailOnStartup(string key, string value, string expected)
     {
-        await using var app = CreateHost("Production", new Dictionary<string, string?>
+        // Own the host lifetime so a startup failure cannot race WebApplicationFactory disposal.
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
-            [key] = "",
-            ["Database:MigrateOnStartup"] = "true",
+            EnvironmentName = Environments.Production,
+            DisableDefaults = true,
         });
-        var error = Assert.Throws<OptionsValidationException>(() => app.CreateClient());
+        var settings = ValidSettings();
+        settings[key] = value;
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.Services.AddFanFanOptions(builder.Configuration);
+        using var host = builder.Build();
+        var error = await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync());
         Assert.Contains(expected, error.Message, StringComparison.Ordinal);
     }
 
@@ -58,7 +69,7 @@ public sealed class ConfigurationTests
     }
 
     [Fact]
-    public async Task TrustedProxiesAcceptIpAndCidrAndRejectInvalidEntries()
+    public async Task TrustedProxiesAcceptIpAndCidr()
     {
         await using var validApp = CreateHost("Development", new Dictionary<string, string?>
         {
@@ -70,14 +81,23 @@ public sealed class ConfigurationTests
         var options = validApp.Services.GetRequiredService<IOptions<FanFanOptions>>().Value;
         Assert.True(options.Altcha.IsConfigured);
         Assert.Equal(2, options.Web.TrustedProxies.Count);
-
-        await using var invalidApp = CreateHost("Production", new Dictionary<string, string?>
-        {
-            ["Web:TrustedProxies:0"] = "not-an-ip-or-cidr",
-        });
-        var error = Assert.Throws<OptionsValidationException>(() => invalidApp.CreateClient());
-        Assert.Contains("Web:TrustedProxies", error.Message, StringComparison.Ordinal);
     }
+
+    private static Dictionary<string, string?> ValidSettings() => new()
+    {
+        ["Database:Host"] = "127.0.0.1",
+        ["Database:Port"] = "1",
+        ["Database:Name"] = "test",
+        ["Database:Password"] = "test",
+        ["Web:PublicUrl"] = "https://test.example",
+        ["Web:SecretKey"] = "test-email-secret",
+        ["Altcha:HmacKey"] = "test-altcha-secret",
+        ["Mail:Host"] = "smtp.example",
+        ["Mail:Port"] = "587",
+        ["Mail:Username"] = "test",
+        ["Mail:Password"] = "test",
+        ["Mail:Sender"] = "test@example.org",
+    };
 
     private static WebApplicationFactory<Program> CreateHost(
         string environment, Dictionary<string, string?>? overrides = null, string[]? args = null)
@@ -87,19 +107,7 @@ public sealed class ConfigurationTests
             builder.UseEnvironment(environment);
             builder.ConfigureAppConfiguration((_, config) =>
             {
-                config.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["Database:Host"] = "127.0.0.1",
-                    ["Database:Port"] = "1",
-                    ["Database:Name"] = "test",
-                    ["Database:Password"] = "test",
-                    ["Web:PublicUrl"] = "https://test.example",
-                    ["Mail:Host"] = "smtp.example",
-                    ["Mail:Port"] = "587",
-                    ["Mail:Username"] = "test",
-                    ["Mail:Password"] = "test",
-                    ["Mail:Sender"] = "test@example.org",
-                });
+                config.AddInMemoryCollection(ValidSettings());
                 if (overrides is not null)
                 {
                     config.AddInMemoryCollection(overrides);

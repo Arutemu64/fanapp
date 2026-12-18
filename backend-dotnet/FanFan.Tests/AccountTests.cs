@@ -303,10 +303,35 @@ public sealed class AccountTests(AccountDatabaseFixture database) : IClassFixtur
             .SingleAsync();
         Assert.StartsWith("$argon2id$", socialHash, StringComparison.Ordinal);
 
+        // A second request authenticates before the first commits its password change.
+        await using var staleScope = host.App.Services.CreateAsyncScope();
+        var staleRequest = new DefaultHttpContext();
+        staleRequest.Request.Headers.Cookie = setPw.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+        var staleSessions = staleScope.ServiceProvider.GetRequiredService<SessionService>();
+        Assert.NotNull(await staleSessions.AuthenticateAsync(staleRequest, CancellationToken.None));
+
         using var changePw = await socialClient.PostAsJsonAsync(
             "/me/password",
             new { old_password = "SocialOnlyPassword1!", new_password = "SocialOnlyPassword2!" });
         Assert.Equal(HttpStatusCode.NoContent, changePw.StatusCode);
+        Assert.Equal(1, await db.AuthSessions.CountAsync(s => s.UserId == importedSocialOnlyUserId));
+
+        var stalePasswords = staleScope.ServiceProvider.GetRequiredService<PasswordAuthService>();
+        var staleInput = new ChangePasswordInput { OldPassword = "SocialOnlyPassword1!", NewPassword = "OtherPassword!" };
+        var error = await Assert.ThrowsAsync<ConstraintViolationException>(() =>
+            stalePasswords.ChangePasswordAsync(staleRequest, staleInput, CancellationToken.None));
+        Assert.Equal(ErrorCodes.IncorrectPassword, error.Code);
+
+        for (var attempt = 1; attempt < 5; attempt++)
+        {
+            using var failed = await socialClient.PostAsJsonAsync(
+                "/me/password", new { old_password = "wrong", new_password = "OtherPassword!" });
+            Assert.Equal(HttpStatusCode.BadRequest, failed.StatusCode);
+        }
+
+        using var blocked = await socialClient.PostAsJsonAsync(
+            "/me/password", new { old_password = "SocialOnlyPassword2!", new_password = "OtherPassword!" });
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
     }
 
     [Fact]
@@ -528,6 +553,35 @@ public sealed class AccountTests(AccountDatabaseFixture database) : IClassFixtur
     }
 
     [Fact]
+    public async Task FailedIdentityInsertRollsBackNewSocialUser()
+    {
+        var provider = new ConfigurableSocialProviders { Subject = "rejected-subject" };
+        await using var host = CreateTestApp(socialProviders: provider);
+        using var client = host.App.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "SocialIdentities" ADD CONSTRAINT reject_test_subject
+            CHECK ("Subject" <> 'rejected-subject')
+            """);
+        try
+        {
+            var before = await db.Users.CountAsync();
+            using var start = await client.GetAsync("/auth/oauth/telegram/start");
+            var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"].ToString();
+            using var finish = await client.GetAsync($"/auth/oauth/telegram/callback?state={state}&code=ok");
+            Assert.Equal("/login?oauthLoginError=failed", finish.Headers.Location?.OriginalString);
+            Assert.Equal(before, await db.Users.CountAsync());
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE "SocialIdentities" DROP CONSTRAINT reject_test_subject
+                """);
+        }
+    }
+
+    [Fact]
     public async Task ProfileValidationUnlinkIdempotencyOAuthRedirectsAndOperatorCliConformToSpec()
     {
         await using var host = CreateTestApp(enabledProviders: ["telegram"]);
@@ -611,11 +665,28 @@ public sealed class AccountTests(AccountDatabaseFixture database) : IClassFixtur
         var stderr = new StringWriter();
         var createExit = await OperatorCli.RunAsync(
             host.App.Services,
-            ["users", "create", "ОргКли"],
+            ["users", "create", "ОргКли", "Organizer@Example.org"],
             input: new StringReader("CliOrganizerPass123\n"),
             output: stdout,
             error: stderr);
         Assert.Equal(0, createExit);
+
+        using var organizer = host.App.CreateClient();
+        using var loginForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["email"] = "organizer@example.org",
+            ["password"] = "CliOrganizerPass123",
+        });
+        using var foreignLogin = new HttpRequestMessage(HttpMethod.Post, "/auth/login") { Content = loginForm };
+        foreignLogin.Headers.Add("Origin", "https://untrusted.example");
+        using var denied = await organizer.SendAsync(foreignLogin);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.False(denied.Headers.Contains("Set-Cookie"));
+
+        using var login = await organizer.PostAsync("/auth/login", loginForm);
+        Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+        var profile = await organizer.GetFromJsonAsync<JsonElement>("/me");
+        Assert.Equal("ОргКли", profile.GetProperty("username").GetString());
 
         var listEmptyOut = new StringWriter();
         Assert.Equal(0, await OperatorCli.RunAsync(host.App.Services, ["permissions", "list", "ОргКли"], output: listEmptyOut, error: stderr));

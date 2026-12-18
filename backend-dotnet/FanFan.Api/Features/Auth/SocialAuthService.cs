@@ -257,6 +257,7 @@ public sealed class SocialAuthService(
         }
         else
         {
+            await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
             var now = clock.GetUtcNow();
             var user = new UserEntity
             {
@@ -275,6 +276,7 @@ public sealed class SocialAuthService(
                 UpdatedAt = now,
             });
             await db.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
             userId = user.Id;
         }
 

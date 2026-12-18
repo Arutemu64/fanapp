@@ -31,7 +31,7 @@ public static class OperatorCli
                 ["permissions", "grant", var username, var permission] => await RunGrantPermissionAsync(services, username, permission, stdout, cancellationToken),
                 ["permissions", "revoke", var username, var permission] => await RunRevokePermissionAsync(services, username, permission, stdout, cancellationToken),
                 ["permissions", "list", var username] => await RunListPermissionsAsync(services, username, stdout, cancellationToken),
-                _ => WriteUsageError(stderr, "Usage: users create <username> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>]"),
+                _ => WriteUsageError(stderr, "Usage: users create <username> <email> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>]"),
             };
         }
         catch (AppException ex)
@@ -54,7 +54,7 @@ public static class OperatorCli
         bool hasExplicitReader,
         CancellationToken cancellationToken)
     {
-        var (username, role, passwordOption) = ParseCreateUserArgs(args);
+        var (username, email, role, passwordOption) = ParseCreateUserArgs(args);
 
         if (!UsernameCatalog.IsValidFormat(username))
         {
@@ -77,6 +77,7 @@ public static class OperatorCli
         var user = new UserEntity
         {
             Username = username,
+            Email = email,
             HashedPassword = await hasher.HashAsync(password, cancellationToken),
             Role = UserRoles.ToWireValue(role),
         };
@@ -86,9 +87,10 @@ public static class OperatorCli
         return 0;
     }
 
-    private static (string Username, UserRole Role, string? Password) ParseCreateUserArgs(string[] args)
+    private static (string Username, string Email, UserRole Role, string? Password) ParseCreateUserArgs(string[] args)
     {
         string? username = null;
+        string? rawEmail = null;
         var role = UserRole.Organizer;
         string? password = null;
 
@@ -126,6 +128,10 @@ public static class OperatorCli
             {
                 username = arg;
             }
+            else if (!arg.StartsWith('-') && rawEmail is null)
+            {
+                rawEmail = arg;
+            }
             else
             {
                 throw new ArgumentException($"Unexpected argument '{arg}'.");
@@ -137,7 +143,12 @@ public static class OperatorCli
             throw new ArgumentException("username: required argument missing.");
         }
 
-        return (username, role, password);
+        if (!EmailNormalizer.TryNormalize(rawEmail, out var email))
+        {
+            throw new ArgumentException("email: a valid sign-in address is required.");
+        }
+
+        return (username, email, role, password);
     }
 
     private static async Task<string> ReadPasswordAsync(
