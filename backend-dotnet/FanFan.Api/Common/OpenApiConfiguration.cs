@@ -1,6 +1,10 @@
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Nodes;
+using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
+using FanFan.Api.Features.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -20,6 +24,10 @@ public static class OpenApiConfiguration
         {
             // Keep OpenAPI 3.1 to match shared/openapi/openapi.json and @hey-api/openapi-ts (.NET 11 defaults to 3.2).
             options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
+            options.CreateSchemaReferenceId = typeInfo =>
+                typeInfo.Type == typeof(PermissionGrant)
+                    ? "Permission"
+                    : OpenApiOptions.CreateDefaultSchemaReferenceId(typeInfo);
             options.AddSchemaTransformer(TransformSchemasAsync);
             options.AddDocumentTransformer(TransformDocumentAsync);
             options.AddOperationTransformer(TransformOperationAsync);
@@ -35,9 +43,11 @@ public static class OpenApiConfiguration
     {
         var clrType = context.JsonTypeInfo.Type;
 
-        // The custom timestamp converter emits strings. Web defaults also allow reading
-        // quoted integers, but responses always serialize them as numbers.
-        if (clrType == typeof(DateTimeOffset))
+        if (clrType.IsEnum && schema.Enum is { Count: > 0 })
+        {
+            schema.Type = JsonSchemaType.String;
+        }
+        else if (clrType == typeof(DateTimeOffset))
         {
             schema.Type = JsonSchemaType.String;
             schema.Format = "date-time";
@@ -50,6 +60,18 @@ public static class OpenApiConfiguration
         else if (clrType == typeof(HealthCheckOutput) && schema.Properties?["status"] is OpenApiSchema status)
         {
             status.Const = "healthy";
+        }
+        else if (clrType == typeof(CaptchaChallengeDto) && schema.Properties is not null)
+        {
+            schema.Properties["challenge"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object | JsonSchemaType.Null,
+                AdditionalPropertiesAllowed = true,
+            };
+        }
+        else if (clrType == typeof(CurrentUserDto) && schema.Properties?["email"] is OpenApiSchema emailProp)
+        {
+            emailProp.Format = "email";
         }
         else if (typeof(IInputModel).IsAssignableFrom(clrType))
         {
@@ -71,27 +93,45 @@ public static class OpenApiConfiguration
 
         foreach (var prop in clrType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (!prop.PropertyType.IsGenericType ||
-                prop.PropertyType.GetGenericTypeDefinition() != typeof(PatchField<>))
+            var snakeName = FanFanJson.ToSnakeCase(prop.Name);
+
+            if (prop.PropertyType.IsGenericType &&
+                prop.PropertyType.GetGenericTypeDefinition() == typeof(PatchField<>))
             {
+                schema.Required?.Remove(snakeName);
+
+                var innerType = prop.PropertyType.GetGenericArguments()[0];
+                var underlying = Nullable.GetUnderlyingType(innerType) ?? innerType;
+                var info = Nullability.Create(prop);
+                var isNullable = Nullable.GetUnderlyingType(innerType) is not null ||
+                    (info.GenericTypeArguments.Length == 1 &&
+                        info.GenericTypeArguments[0].ReadState == NullabilityState.Nullable);
+
+                schema.Properties[snakeName] = BuildPropertySchema(underlying, prop, isNullable);
                 continue;
             }
 
-            var snakeName = FanFanJson.ToSnakeCase(prop.Name);
-            schema.Required?.Remove(snakeName);
+            if (schema.Properties.TryGetValue(snakeName, out var propSchema) && propSchema is OpenApiSchema mutableProp)
+            {
+                ApplyValidationMetadata(mutableProp, prop);
+            }
+        }
 
-            var innerType = prop.PropertyType.GetGenericArguments()[0];
-            var underlying = Nullable.GetUnderlyingType(innerType) ?? innerType;
-            var info = Nullability.Create(prop);
-            var isNullable = Nullable.GetUnderlyingType(innerType) is not null ||
-                (info.GenericTypeArguments.Length == 1 &&
-                    info.GenericTypeArguments[0].ReadState == NullabilityState.Nullable);
+        if (clrType == typeof(UpdateUserSettingsInput))
+        {
+            if (schema.Properties.ContainsKey("receive_telegram_notifications"))
+            {
+                schema.Properties["receive_telegram_notifications"] = new FalseConstBooleanSchema();
+            }
 
-            schema.Properties[snakeName] = BuildPrimitiveOrDateTimeSchema(underlying, prop, isNullable);
+            if (schema.Properties.ContainsKey("receive_vk_notifications"))
+            {
+                schema.Properties["receive_vk_notifications"] = new FalseConstBooleanSchema();
+            }
         }
     }
 
-    private static OpenApiSchema BuildPrimitiveOrDateTimeSchema(Type underlying, PropertyInfo prop, bool isNullable)
+    private static OpenApiSchema BuildPropertySchema(Type underlying, PropertyInfo prop, bool isNullable)
     {
         var baseType = underlying switch
         {
@@ -109,14 +149,48 @@ public static class OpenApiConfiguration
                 : underlying == typeof(int) ? "int32" : null,
         };
 
-        var range = prop.GetCustomAttribute<System.ComponentModel.DataAnnotations.RangeAttribute>();
-        if (range is not null)
+        ApplyValidationMetadata(result, prop);
+        return result;
+    }
+
+    private static void ApplyValidationMetadata(OpenApiSchema target, PropertyInfo prop)
+    {
+        if (prop.GetCustomAttribute<StrictEmailAddressAttribute>() is not null ||
+            prop.GetCustomAttribute<EmailAddressAttribute>() is not null)
         {
-            result.Minimum = Convert.ToString(range.Minimum, System.Globalization.CultureInfo.InvariantCulture);
-            result.Maximum = Convert.ToString(range.Maximum, System.Globalization.CultureInfo.InvariantCulture);
+            target.Format = "email";
         }
 
-        return result;
+        if (prop.GetCustomAttribute<RangeAttribute>() is { } range)
+        {
+            target.Minimum = Convert.ToString(range.Minimum, CultureInfo.InvariantCulture);
+            target.Maximum = Convert.ToString(range.Maximum, CultureInfo.InvariantCulture);
+        }
+
+        if (prop.GetCustomAttribute<MinLengthAttribute>() is { } minLen)
+        {
+            target.MinLength = minLen.Length;
+        }
+
+        if (prop.GetCustomAttribute<MaxLengthAttribute>() is { } maxLen)
+        {
+            target.MaxLength = maxLen.Length;
+        }
+
+        if (prop.GetCustomAttribute<StringLengthAttribute>() is { } strLen)
+        {
+            if (strLen.MinimumLength > 0)
+            {
+                target.MinLength = strLen.MinimumLength;
+            }
+
+            target.MaxLength = strLen.MaximumLength;
+        }
+
+        if (prop.GetCustomAttribute<RegularExpressionAttribute>() is { } regex)
+        {
+            target.Pattern = regex.Pattern;
+        }
     }
 
     private static Task TransformDocumentAsync(
@@ -149,6 +223,8 @@ public static class OpenApiConfiguration
         };
 
         document.Components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
+        document.Components.Schemas.Remove("JsonObject");
+        document.Components.Schemas.Remove("JsonNode");
         document.Components.Schemas["ProblemDetails"] = BuildProblemDetailsSchema();
         document.Components.Schemas["ValidationErrorDetail"] = BuildValidationErrorDetailSchema();
         document.Components.Schemas["ValidationProblem"] = BuildValidationProblemSchema();
@@ -162,6 +238,25 @@ public static class OpenApiConfiguration
         CancellationToken cancellationToken)
     {
         operation.Responses ??= new OpenApiResponses();
+
+        StripEmptyStatusBodyContent(operation.Responses, "204");
+        StripEmptyStatusBodyContent(operation.Responses, "302");
+        StripEmptyStatusBodyContent(operation.Responses, "303");
+
+        if (operation.Parameters is not null)
+        {
+            for (var i = 0; i < operation.Parameters.Count; i++)
+            {
+                if (operation.Parameters[i] is OpenApiParameter { Name: "provider", In: ParameterLocation.Path } providerParam)
+                {
+                    providerParam.Schema = new OpenApiSchemaReference("SocialProvider", context.Document);
+                }
+                else if (operation.Parameters[i] is OpenApiParameter { In: ParameterLocation.Query, Required: false, Schema: OpenApiSchema { Type: JsonSchemaType.String } querySchema })
+                {
+                    querySchema.Type = JsonSchemaType.String | JsonSchemaType.Null;
+                }
+            }
+        }
 
         var metadata = context.Description.ActionDescriptor.EndpointMetadata;
         var allowAnonymous = metadata.OfType<IAllowAnonymous>().Any();
@@ -179,10 +274,7 @@ public static class OpenApiConfiguration
             operation.Responses.TryAdd("403", ProblemRefResponse("Access denied.", "ProblemDetails", context.Document));
         }
 
-        if (context.Description.RelativePath?.Trim('/') == "settings")
-        {
-            operation.Responses.TryAdd("404", ProblemRefResponse("Settings unavailable.", "ProblemDetails", context.Document));
-        }
+        ApplyOperationSpecificResponses(operation, context);
 
         var takesInput = (operation.Parameters is { Count: > 0 }) || operation.RequestBody is not null;
         if (takesInput)
@@ -195,13 +287,113 @@ public static class OpenApiConfiguration
         return Task.CompletedTask;
     }
 
+    private static void ApplyOperationSpecificResponses(
+        OpenApiOperation operation,
+        OpenApiOperationTransformerContext context)
+    {
+        var doc = context.Document;
+        var responses = operation.Responses!;
+
+        if (context.Description.RelativePath?.Trim('/') == "settings")
+        {
+            responses.TryAdd("404", ProblemRefResponse("Settings unavailable.", "ProblemDetails", doc));
+            return;
+        }
+
+        switch (operation.OperationId)
+        {
+            case "login":
+                responses.TryAdd("401", ProblemRefResponse("Invalid email or password.", "ProblemDetails", doc));
+                responses.TryAdd("429", RateLimitedProblemResponse(doc));
+                break;
+
+            case "get_captcha_challenge":
+                responses.TryAdd("429", RateLimitedProblemResponse(doc));
+                break;
+
+            case "request_login_code":
+                responses.TryAdd("403", ProblemRefResponse("Captcha verification failed.", "ProblemDetails", doc));
+                responses.TryAdd("429", RateLimitedProblemResponse(doc));
+                responses.TryAdd("502", ProblemRefResponse("The email could not be delivered.", "ProblemDetails", doc));
+                break;
+
+            case "login_with_code":
+            case "confirm_email_code":
+                responses.TryAdd("400", ProblemRefResponse("Code is invalid or expired.", "ProblemDetails", doc));
+                responses.TryAdd("404", ProblemRefResponse("User not found.", "ProblemDetails", doc));
+                responses.TryAdd("429", RateLimitedProblemResponse(doc));
+                break;
+
+            case "start_social_login":
+            case "start_account_link":
+                responses.TryAdd("303", new OpenApiResponse { Description = "Redirect on provider error." });
+                break;
+
+            case "update_current_user":
+                responses.TryAdd("409", ProblemRefResponse("Username already taken.", "ProblemDetails", doc));
+                break;
+
+            case "change_current_user_password":
+                responses.TryAdd("400", ProblemRefResponse("Current password is incorrect.", "ProblemDetails", doc));
+                responses.TryAdd("404", ProblemRefResponse("User not found.", "ProblemDetails", doc));
+                break;
+
+            case "change_current_user_email":
+                responses.TryAdd("404", ProblemRefResponse("User not found.", "ProblemDetails", doc));
+                responses.TryAdd("409", ProblemRefResponse("Email already in use by another account.", "ProblemDetails", doc));
+                responses.TryAdd("429", RateLimitedProblemResponse(doc));
+                break;
+
+            case "unlink_social_account":
+                responses.TryAdd("404", ProblemRefResponse("User not found.", "ProblemDetails", doc));
+                responses.TryAdd("409", ProblemRefResponse("Cannot remove the user's last remaining sign-in method.", "ProblemDetails", doc));
+                break;
+
+            case "enable_vk_notifications":
+            case "enable_telegram_notifications":
+                responses.TryAdd("404", ProblemRefResponse("No social account is linked.", "ProblemDetails", doc));
+                responses.TryAdd("409", ProblemRefResponse("Messenger delivery is not permitted yet.", "ProblemDetails", doc));
+                responses.TryAdd("429", ProblemRefResponse("Checked too recently.", "ProblemDetails", doc));
+                break;
+        }
+    }
+
+    private static void StripEmptyStatusBodyContent(OpenApiResponses responses, string statusCode)
+    {
+        if (responses.TryGetValue(statusCode, out var response) && response is OpenApiResponse mutable)
+        {
+            mutable.Content = null;
+        }
+    }
+
+    private static OpenApiResponse RateLimitedProblemResponse(OpenApiDocument? document) =>
+        new()
+        {
+            Description = "Rate limited — too many requests.",
+            Headers = new Dictionary<string, IOpenApiHeader>
+            {
+                ["Retry-After"] = new OpenApiHeader
+                {
+                    Description = "Seconds to wait before retrying.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" },
+                },
+            },
+            Content = new Dictionary<string, IOpenApiMediaType>
+            {
+                [ProblemResponseWriter.MediaType] = new OpenApiMediaType
+                {
+                    Schema = new OpenApiSchemaReference("ProblemDetails", document),
+                },
+            },
+        };
+
     private static OpenApiResponse ProblemRefResponse(string description, string schemaId, OpenApiDocument? document) =>
         new()
         {
             Description = description,
             Content = new Dictionary<string, IOpenApiMediaType>
             {
-                [ProblemResponseWriter.MediaType] = new OpenApiMediaType()
+                [ProblemResponseWriter.MediaType] = new OpenApiMediaType
                 {
                     Schema = new OpenApiSchemaReference(schemaId, document),
                 },
@@ -281,4 +473,20 @@ public static class OpenApiConfiguration
                 },
             },
         };
+
+    private sealed class FalseConstBooleanSchema : OpenApiSchema
+    {
+        public FalseConstBooleanSchema()
+        {
+            Type = JsonSchemaType.Boolean;
+        }
+
+        public override void SerializeAsV31(IOpenApiWriter writer)
+        {
+            writer.WriteStartObject();
+            writer.WriteProperty("type", "boolean");
+            writer.WriteProperty("const", false);
+            writer.WriteEndObject();
+        }
+    }
 }

@@ -9,6 +9,8 @@ public sealed class FanFanOptions
 
     public WebOptions Web { get; set; } = new();
 
+    public AltchaOptions Altcha { get; set; } = new();
+
     public PushOptions Push { get; set; } = new();
 
     public TelegramOptions Bot { get; set; } = new();
@@ -76,6 +78,8 @@ public sealed class WebOptions
 
     public List<string> EnabledOAuthProviders { get; set; } = [];
 
+    public List<string> TrustedProxies { get; set; } = [];
+
     public string NormalizedPublicUrl() =>
         PublicUrl.EndsWith('/') ? PublicUrl : PublicUrl + "/";
 
@@ -109,6 +113,15 @@ public sealed class WebOptions
         var uri = new Uri(NormalizedPublicUrl());
         return [uri.GetLeftPart(UriPartial.Authority)];
     }
+}
+
+public sealed class AltchaOptions
+{
+    public string HmacKey { get; set; } = string.Empty;
+
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(HmacKey) &&
+        !string.Equals(HmacKey.Trim(), "replace-with-random-64-char-hex-string", StringComparison.Ordinal);
 }
 
 public sealed class PushOptions
@@ -259,6 +272,15 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IVali
             if (!AllowedProviders.Contains(provider.Trim()))
             {
                 failures.Add($"Unsupported OAuth provider '{provider}'.");
+            }
+        }
+
+        foreach (var proxy in options.Web.TrustedProxies.Where(p => !string.IsNullOrWhiteSpace(p)))
+        {
+            var trimmed = proxy.Trim();
+            if (!System.Net.IPAddress.TryParse(trimmed, out _) && !System.Net.IPNetwork.TryParse(trimmed, out _))
+            {
+                failures.Add($"Invalid Web:TrustedProxies entry '{proxy}'. Supply an IP address or CIDR network.");
             }
         }
     }

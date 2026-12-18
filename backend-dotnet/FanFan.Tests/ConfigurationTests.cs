@@ -57,6 +57,28 @@ public sealed class ConfigurationTests
         Assert.False(app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup);
     }
 
+    [Fact]
+    public async Task TrustedProxiesAcceptIpAndCidrAndRejectInvalidEntries()
+    {
+        await using var validApp = CreateHost("Development", new Dictionary<string, string?>
+        {
+            ["Database:MigrateOnStartup"] = "false",
+            ["Web:TrustedProxies:0"] = "172.18.0.1",
+            ["Web:TrustedProxies:1"] = "172.16.0.0/12",
+            ["Altcha:HmacKey"] = "0123456789abcdef0123456789abcdef",
+        });
+        var options = validApp.Services.GetRequiredService<IOptions<FanFanOptions>>().Value;
+        Assert.True(options.Altcha.IsConfigured);
+        Assert.Equal(2, options.Web.TrustedProxies.Count);
+
+        await using var invalidApp = CreateHost("Production", new Dictionary<string, string?>
+        {
+            ["Web:TrustedProxies:0"] = "not-an-ip-or-cidr",
+        });
+        var error = Assert.Throws<OptionsValidationException>(() => invalidApp.CreateClient());
+        Assert.Contains("Web:TrustedProxies", error.Message, StringComparison.Ordinal);
+    }
+
     private static WebApplicationFactory<Program> CreateHost(
         string environment, Dictionary<string, string?>? overrides = null, string[]? args = null)
     {

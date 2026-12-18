@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using FanFan.Api.Common;
 using FanFan.Api.Configuration;
 using FanFan.Api.Features.Auth;
 using Microsoft.Extensions.Options;
@@ -45,21 +46,24 @@ public sealed class SocialProviderTests
         var key = new RsaSecurityKey(rsa) { KeyId = "test" };
         var metadata = new OpenIdConnectConfiguration();
         metadata.SigningKeys.Add(key);
-        var token = new JwtSecurityToken("https://oauth.telegram.org", "client",
+        var token = new JwtSecurityToken(
+            "https://oauth.telegram.org",
+            "client",
             [new Claim("sub", "subject"), new Claim("id", "321"), new Claim("nonce", "nonce")],
-            expires: DateTime.UtcNow.AddMinutes(2), signingCredentials: new SigningCredentials(key, SecurityAlgorithms.RsaSha256));
+            expires: DateTime.UtcNow.AddMinutes(2),
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.RsaSha256));
         using var http = new HttpClient(new ProviderHandler(new JwtSecurityTokenHandler().WriteToken(token)));
         var config = new FanFanOptions();
         config.Bot.ClientId = "client";
         var service = new SocialProviders(http, Options.Create(config), new StaticConfigurationManager<OpenIdConnectConfiguration>(metadata));
-        var flow = new OAuthFlow("telegram", "state", "verifier", "nonce", null, "/");
+        var flow = new OAuthFlow(SocialProvider.Telegram, "state", "verifier", "nonce", null, "/");
         var telegram = await service.ExchangeAsync(flow, "code", "", CancellationToken.None);
         Assert.Equal("subject", telegram.Subject);
-        Assert.Equal(321, telegram.ProviderId);
+        Assert.Equal(321, telegram.ProviderUserId);
         await Assert.ThrowsAsync<SecurityTokenException>(() =>
             service.ExchangeAsync(flow with { Nonce = "other" }, "code", "", CancellationToken.None));
-        var vk = await service.ExchangeAsync(flow with { Provider = "vk" }, "code", "device", CancellationToken.None);
+        var vk = await service.ExchangeAsync(flow with { Provider = SocialProvider.Vk }, "code", "device", CancellationToken.None);
         Assert.Equal("123", vk.Subject);
-        Assert.Equal(123, vk.ProviderId);
+        Assert.Equal(123, vk.ProviderUserId);
     }
 }

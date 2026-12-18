@@ -29,7 +29,7 @@ lists the available routes and their request and response formats.
 
 The API applies database migrations on startup in Development. **Keep the
 development database separate from the Python database.** To override the
-local password, CAPTCHA setting or public URL, copy [.env.example](.env.example) to `.env`
+local password, ALTCHA HMAC key or public URL, copy [.env.example](.env.example) to `.env`
 beside [compose.yaml](compose.yaml). Changing the initial password requires
 recreating the disposable database.
 
@@ -128,34 +128,43 @@ Use `RequireId()` or `RequireUser()` for authenticated operations. Both raise
 anonymous access is allowed. The provider reuses the tracked account loaded
 during cookie authentication. Keep authorization policies on the endpoints.
 
-## Create an organizer
+## Create an organizer and manage permissions
 
 Apply migrations first. From a Bash terminal in `backend-dotnet`, run the
-following against the disposable Compose stack. The CLI reads one password
-line from standard input. Choose 10 to 128 characters.
+following against the disposable Compose stack. `users create` reads one
+password line from standard input when `--password` is omitted. Choose 10 to
+128 characters.
 
 ```sh
 read -rs password
-printf '%s\n' "$password" | docker compose exec -T api dotnet FanFan.Api.dll users create Organizer admin@example.org --role organizer
+printf '%s\n' "$password" | docker compose exec -T api dotnet FanFan.Api.dll users create Organizer --role organizer
 unset password
+docker compose exec -T api dotnet FanFan.Api.dll permissions grant Organizer "*"
+docker compose exec -T api dotnet FanFan.Api.dll permissions list Organizer
 ```
 
-The command creates a new account. It grants the wildcard permission only to
-organizers. Access checks read the account's permissions on each request.
-After transferring existing numbers manually, advance the PostgreSQL identity
-sequence past the largest transferred number before creating more accounts.
+Use `permissions revoke <username> <permission>` to remove a grant. Access
+checks read the account's permissions on each request. New accounts receive
+random 6-digit user numbers (`100000..999999`), while seeded system accounts
+use `0` (`system`) and `1` (`festengine-bot`). When transferring production
+accounts in DBeaver, map `users` -> `Users`, `social_identities` ->
+`SocialIdentities` and `user_permissions` -> `UserPermissions`.
 
 ## Configure login
 
 Use the frontend origin for `Web__PublicUrl`. Allow any additional trusted
-origins explicitly in `Web__CorsAllowOrigins`. Keep the Data Protection key
-ring persistent and private. OAuth state cookies and pending email codes
-depend on those keys. Sessions use opaque cookies and PostgreSQL revocation.
+origins explicitly in `Web__CorsAllowOrigins`. When running behind Caddy or
+another reverse proxy outside loopback, list proxy IPs or CIDRs in
+`Web__TrustedProxies__0` so client IP rate limits read `X-Forwarded-For` only
+from trusted hops. ASP.NET Core Data Protection keys persist in PostgreSQL
+(`DataProtectionKeys`), and sessions, rate limits and cooldowns use PostgreSQL
+tables (`AuthSessions`, `RateLimits`, `Cooldowns`).
 
 Development logs codes when SMTP is absent. Only use synthetic addresses in
-that mode. Set `Altcha__Enabled=true` to exercise proof of work locally.
-It defaults to enabled outside Development. Both code flows wait for STARTTLS
-delivery and return 502 on delivery failure. Neither needs a background queue.
+that mode. Set `Altcha__HmacKey` to a secret string to enable stateless HMAC
+proof-of-work challenges; leave it empty in Development to return disabled
+challenges. Both code flows wait for STARTTLS delivery and return 502 on
+delivery failure without a background queue.
 
 For a host process, set `Web__EnabledOAuthProviders__0=telegram` and
 `Web__EnabledOAuthProviders__1=vk` as needed. Supply the corresponding
@@ -166,7 +175,7 @@ See [ADR-0059](../docs/adr/0059-dotnet-authentication.md).
 
 ## Check the frontend
 
-Set `Web__PublicUrl=http://127.0.0.1:15173/` and `Altcha__Enabled=true`
+Set `Web__PublicUrl=http://127.0.0.1:15173/` and a non-empty `Altcha__HmacKey`
 in the disposable stack's `.env` before starting Compose. From `frontend`,
 run in PowerShell with the Compose stack running.
 

@@ -106,6 +106,7 @@ export default defineConfig((config) => {
 				'/api': {
 					target: env.VITE_API_PROXY_TARGET ?? 'http://localhost:8000',
 					changeOrigin: true,
+					xfwd: true,
 					rewrite: (path) => path.replace(/^\/api/, '')
 				}
 			}
