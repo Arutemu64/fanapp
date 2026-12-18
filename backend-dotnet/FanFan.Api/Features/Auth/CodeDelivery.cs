@@ -19,13 +19,15 @@ public interface ICodeDelivery
         string? username,
         string code,
         bool confirmation,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 }
 
 internal sealed partial class CodeDelivery(
     IOptions<FanFanOptions> options,
     IWebHostEnvironment host,
-    ILogger<CodeDelivery> logger) : ICodeDelivery
+    ILogger<CodeDelivery> logger
+) : ICodeDelivery
 {
     private const int ImplicitTlsPort = 465;
     private const int DisconnectTimeoutSeconds = 5;
@@ -37,27 +39,28 @@ internal sealed partial class CodeDelivery(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Email delivery failed via {Host}:{Port} ({ErrorType}, smtp status {StatusCode})")]
+        Message = "Email delivery failed via {Host}:{Port} ({ErrorType}, smtp status {StatusCode})"
+    )]
     private partial void LogDeliveryFailure(
         string host,
         int port,
         string errorType,
-        string statusCode);
+        string statusCode
+    );
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "SMTP disconnect failed after message acceptance via {Host}:{Port} ({ErrorType})")]
-    private partial void LogDisconnectFailure(
-        string host,
-        int port,
-        string errorType);
+        Message = "SMTP disconnect failed after message acceptance via {Host}:{Port} ({ErrorType})"
+    )]
+    private partial void LogDisconnectFailure(string host, int port, string errorType);
 
     public async Task SendAsync(
         string email,
         string? username,
         string code,
         bool confirmation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var mail = options.Value.Mail;
         if (host.IsDevelopment() && !mail.IsConfigured)
@@ -67,10 +70,7 @@ internal sealed partial class CodeDelivery(
         }
 
         using var message = BuildMessage(email, username, code, confirmation, mail);
-        using var client = new SmtpClient
-        {
-            Timeout = mail.Timeout * 1000,
-        };
+        using var client = new SmtpClient { Timeout = mail.Timeout * 1000 };
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(mail.Timeout));
 
@@ -114,7 +114,8 @@ internal sealed partial class CodeDelivery(
         string? username,
         string code,
         bool confirmation,
-        MailOptions mail)
+        MailOptions mail
+    )
     {
         var minutes = confirmation ? 60 : 15;
         var subjectSuffix = confirmation ? "подтверди почту в ФАН ФАН" : "код входа в ФАН ФАН";
@@ -138,27 +139,33 @@ internal sealed partial class CodeDelivery(
     }
 
     private static bool IsDeliveryFailure(Exception ex, CancellationToken callerToken) =>
-        ex is SmtpCommandException
-            or SmtpProtocolException
-            or AuthenticationException
-            or SslHandshakeException
-            or NotSupportedException
-            or IOException
-            or SocketException
-            || (ex is OperationCanceledException && !callerToken.IsCancellationRequested);
+        ex
+            is SmtpCommandException
+                or SmtpProtocolException
+                or AuthenticationException
+                or SslHandshakeException
+                or NotSupportedException
+                or IOException
+                or SocketException
+        || (ex is OperationCanceledException && !callerToken.IsCancellationRequested);
 
     private async Task DisconnectSafelyAsync(SmtpClient client, MailOptions mail)
     {
-        using var disconnectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(DisconnectTimeoutSeconds));
+        using var disconnectTimeout = new CancellationTokenSource(
+            TimeSpan.FromSeconds(DisconnectTimeoutSeconds)
+        );
         try
         {
             await client.DisconnectAsync(quit: true, disconnectTimeout.Token);
         }
-        catch (Exception ex) when (ex is SmtpCommandException
-            or SmtpProtocolException
-            or IOException
-            or SocketException
-            or OperationCanceledException)
+        catch (Exception ex)
+            when (ex
+                    is SmtpCommandException
+                        or SmtpProtocolException
+                        or IOException
+                        or SocketException
+                        or OperationCanceledException
+            )
         {
             LogDisconnectFailure(mail.Host, mail.Port, ex.GetType().Name);
         }
@@ -181,7 +188,12 @@ internal sealed partial class CodeDelivery(
         };
     }
 
-    internal static string BuildPlainTextBody(string? username, string code, int minutes, bool confirmation)
+    internal static string BuildPlainTextBody(
+        string? username,
+        string code,
+        int minutes,
+        bool confirmation
+    )
     {
         var greeting = string.IsNullOrWhiteSpace(username) ? "Привет!" : $"Привет, {username}!";
         var instruction = confirmation
@@ -203,10 +215,16 @@ internal sealed partial class CodeDelivery(
             string.Empty,
             "—",
             "Приложение ФАН ФАН",
-            "Это автоматическое письмо, отвечать на него не нужно.");
+            "Это автоматическое письмо, отвечать на него не нужно."
+        );
     }
 
-    internal static string BuildHtmlBody(string? username, string code, int minutes, bool confirmation)
+    internal static string BuildHtmlBody(
+        string? username,
+        string code,
+        int minutes,
+        bool confirmation
+    )
     {
         var title = confirmation ? "Подтверждение почты" : "Вход в ФАН ФАН";
         var codeLabel = confirmation ? "Код подтверждения" : "Код входа";

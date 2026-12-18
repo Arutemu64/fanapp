@@ -9,8 +9,12 @@ public static class KeysetCursor
     public sealed record Token(DateTimeOffset T, Guid Id);
 
     public static string Encode(DateTimeOffset createdAt, Guid id) =>
-        WebEncoders.Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(
-            new Token(createdAt.ToUniversalTime(), id), FanFanJson.DefaultOptions));
+        WebEncoders.Base64UrlEncode(
+            JsonSerializer.SerializeToUtf8Bytes(
+                new Token(createdAt.ToUniversalTime(), id),
+                FanFanJson.DefaultOptions
+            )
+        );
 
     public static Token Decode(string raw)
     {
@@ -23,7 +27,10 @@ public static class KeysetCursor
                 throw new ConstraintViolationException(ErrorCodes.InvalidPageCursor);
             }
 
-            return cursor with { T = cursor.T.ToUniversalTime() };
+            return cursor with
+            {
+                T = cursor.T.ToUniversalTime(),
+            };
         }
         catch (Exception ex) when (ex is FormatException or JsonException)
         {
@@ -36,42 +43,61 @@ public static class KeysetCursor
         if (limit is < 1 or > 100)
         {
             throw new InputValidationException([
-                new ValidationErrorDetail(["query", "limit"], "value_error", new Dictionary<string, object>())
+                new ValidationErrorDetail(
+                    ["query", "limit"],
+                    "value_error",
+                    new Dictionary<string, object>(StringComparer.Ordinal)
+                ),
             ]);
         }
 
         if (cursor?.Length > 200)
         {
             throw new InputValidationException([
-                new ValidationErrorDetail(["query", "cursor"], "string_too_long", new Dictionary<string, object> { ["max_length"] = 200 })
+                new ValidationErrorDetail(
+                    ["query", "cursor"],
+                    "string_too_long",
+                    new Dictionary<string, object>(StringComparer.Ordinal) { ["max_length"] = 200 }
+                ),
             ]);
         }
 
         if (q?.Length > 100)
         {
             throw new InputValidationException([
-                new ValidationErrorDetail(["query", "q"], "string_too_long", new Dictionary<string, object> { ["max_length"] = 100 })
+                new ValidationErrorDetail(
+                    ["query", "q"],
+                    "string_too_long",
+                    new Dictionary<string, object>(StringComparer.Ordinal) { ["max_length"] = 100 }
+                ),
             ]);
         }
     }
 
     public static string EscapeLikePattern(string term) =>
-        "%" + term.Trim()
+        "%"
+        + term.Trim()
             .Replace("\\", "\\\\", StringComparison.Ordinal)
             .Replace("%", "\\%", StringComparison.Ordinal)
-            .Replace("_", "\\_", StringComparison.Ordinal) + "%";
+            .Replace("_", "\\_", StringComparison.Ordinal)
+        + "%";
 }
 
 public static class SyncSourcesCatalog
 {
     public static readonly IReadOnlyList<SyncSource> All = [SyncSource.Cosplay2, SyncSource.Tcloud];
 
-    public static string ToWireValue(SyncSource source) => source switch
-    {
-        SyncSource.Cosplay2 => "cosplay2",
-        SyncSource.Tcloud => "tcloud",
-        _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown sync source."),
-    };
+    public static string ToWireValue(SyncSource source) =>
+        source switch
+        {
+            SyncSource.Cosplay2 => "cosplay2",
+            SyncSource.Tcloud => "tcloud",
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(source),
+                source,
+                "Unknown sync source."
+            ),
+        };
 
     public static bool TryParse(string? raw, out SyncSource source)
     {

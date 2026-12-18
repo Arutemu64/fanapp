@@ -16,7 +16,49 @@ csharp_prefer_braces = true
 dotnet_diagnostic.IDE0161.severity = warning
 dotnet_diagnostic.IDE0065.severity = warning
 dotnet_diagnostic.IDE0011.severity = warning
-dotnet_diagnostic.IDE0055.severity = warning
+# CSharpier owns whitespace and line wrapping.
+dotnet_diagnostic.IDE0055.severity = none
+
+# Require _camelCase for private instance fields (exclude const and static readonly).
+dotnet_naming_rule.const_fields_pascal.severity = warning
+dotnet_naming_rule.const_fields_pascal.symbols = const_fields
+dotnet_naming_rule.const_fields_pascal.style = pascal_case
+
+dotnet_naming_rule.static_readonly_fields_pascal.severity = warning
+dotnet_naming_rule.static_readonly_fields_pascal.symbols = static_readonly_fields
+dotnet_naming_rule.static_readonly_fields_pascal.style = pascal_case
+
+dotnet_naming_rule.private_instance_fields_underscore.severity = warning
+dotnet_naming_rule.private_instance_fields_underscore.symbols = private_instance_fields
+dotnet_naming_rule.private_instance_fields_underscore.style = underscore_camel_case
+
+dotnet_naming_symbols.const_fields.applicable_kinds = field
+dotnet_naming_symbols.const_fields.applicable_accessibilities = *
+dotnet_naming_symbols.const_fields.required_modifiers = const
+
+dotnet_naming_symbols.static_readonly_fields.applicable_kinds = field
+dotnet_naming_symbols.static_readonly_fields.applicable_accessibilities = *
+dotnet_naming_symbols.static_readonly_fields.required_modifiers = static, readonly
+
+dotnet_naming_symbols.private_instance_fields.applicable_kinds = field
+dotnet_naming_symbols.private_instance_fields.applicable_accessibilities = private
+
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
+
+# Meziantou.Analyzer tuning for an ASP.NET Core app with grouped feature files.
+# ASP.NET Core has no SynchronizationContext, so ConfigureAwait(false) only adds noise.
+dotnet_diagnostic.MA0004.severity = none
+# string == / != is already ordinal and null-safe in C#, and reads more clearly.
+dotnet_diagnostic.MA0006.severity = none
+# App code (not a public library); concrete List<T>/Dictionary<K,V> match EF, options and DTOs.
+dotnet_diagnostic.MA0016.severity = none
+# Grouped DTO/exception/options files are intentional; SA1402 enforces one type per file in Data/.
+dotnet_diagnostic.MA0048.severity = none
+# Route registration and EF Core configuration methods legitimately exceed 60 lines.
+dotnet_diagnostic.MA0051.severity = none
 
 # Disable StyleCop rules globally; enforce SA1402 only in Data/ entities.
 dotnet_analyzer_diagnostic.category-StyleCop.CSharp.DocumentationRules.severity = none
@@ -31,3 +73,6 @@ dotnet_diagnostic.SA0001.severity = none
 
 [FanFan.Api/Data/*.cs]
 dotnet_diagnostic.SA1402.severity = warning
+
+[FanFan.Api/Data/Migrations/*.cs]
+generated_code = true

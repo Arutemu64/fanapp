@@ -7,7 +7,11 @@ public static partial class WebhookLogRedaction
 {
     private const string RedactedSegment = "/webhooks/tcloud/[redacted]";
 
-    [GeneratedRegex(@"/webhooks/tcloud/[^/?#\s]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"/webhooks/tcloud/[^/?#\s]+",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex TcloudWebhookPathRegex();
 
     public static string Redact(string value) =>
@@ -21,17 +25,24 @@ public static partial class WebhookLogRedaction
         for (var i = 0; i < services.Count; i++)
         {
             var descriptor = services[i];
-            if (descriptor.ServiceType == typeof(ILoggerProvider) &&
-                descriptor.ImplementationType == typeof(ConsoleLoggerProvider))
+            if (
+                descriptor.ServiceType == typeof(ILoggerProvider)
+                && descriptor.ImplementationType == typeof(ConsoleLoggerProvider)
+            )
             {
-                services[i] = ServiceDescriptor.Singleton<ILoggerProvider>(sp =>
-                    new RedactingLoggerProvider(ActivatorUtilities.CreateInstance<ConsoleLoggerProvider>(sp)));
+                services[i] = ServiceDescriptor.Singleton<ILoggerProvider>(
+                    sp => new RedactingLoggerProvider(
+                        ActivatorUtilities.CreateInstance<ConsoleLoggerProvider>(sp)
+                    )
+                );
             }
         }
     }
 }
 
-public sealed class RedactingLoggerProvider(ConsoleLoggerProvider inner) : ILoggerProvider, ISupportExternalScope
+public sealed class RedactingLoggerProvider(ConsoleLoggerProvider inner)
+    : ILoggerProvider,
+        ISupportExternalScope
 {
     public ILogger CreateLogger(string categoryName) => inner.CreateLogger(categoryName);
 
@@ -45,10 +56,13 @@ public sealed class RedactingScopeProvider(IExternalScopeProvider inner) : IExte
 {
     public void ForEachScope<TState>(Action<object?, TState> callback, TState state)
     {
-        inner.ForEachScope((scope, innerState) =>
-        {
-            innerState.Callback(RedactScope(scope), innerState.State);
-        }, (Callback: callback, State: state));
+        inner.ForEachScope(
+            (scope, innerState) =>
+            {
+                innerState.Callback(RedactScope(scope), innerState.State);
+            },
+            (Callback: callback, State: state)
+        );
     }
 
     public IDisposable Push(object? state) => inner.Push(state);
@@ -93,9 +107,11 @@ public sealed class RedactingScopeProvider(IExternalScopeProvider inner) : IExte
 
         public int Count => entries.Count;
 
-        public IEnumerator<KeyValuePair<string, object?>> GetEnumerator() => entries.GetEnumerator();
+        public IEnumerator<KeyValuePair<string, object?>> GetEnumerator() =>
+            entries.GetEnumerator();
 
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() =>
+            GetEnumerator();
 
         public override string ToString() =>
             string.Join(", ", entries.Select(e => $"{e.Key}:{e.Value}"));

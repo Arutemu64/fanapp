@@ -25,6 +25,9 @@ For a port, find the behavior in the [inventory](INVENTORY.md) and check the
   HTTP handling and service logic. Register services and routes in `Program.cs`.
 - Keep one top-level type per file in `FanFan.Api/Data/`, named after the type.
   `SA1402` enforces this rule during build via `StyleCop.Analyzers`.
+- `Meziantou.Analyzer` runs across both projects with noisy non-app rules tuned
+  in [`.editorconfig`](.editorconfig). Always specify `StringComparer` /
+  `StringComparison` and `IFormatProvider` explicitly, and give regexes a timeout.
 - Prefer composition and concrete services. Use built-in ASP.NET Core and EF
   functionality directly. Add an interface, factory, wrapper, base class or
   shared helper only when you can name a current problem it solves.
@@ -52,8 +55,9 @@ edits and `test-authoring` for tests. Use `csharp-expert` to find other C# guida
 1. Add a regression test for changed behavior. Cover denied access as well as
    success for protected routes.
 2. Run the [build, analyzer, test, migration and formatting checks](README.md#build-and-test)
-   from `backend-dotnet/`. Fix warnings at their source. Never suppress a warning
-   just to pass the build.
+   from `backend-dotnet/` (`dotnet csharpier check .` and `dotnet build`).
+   Run `dotnet csharpier format .` to format code. Fix warnings at their source.
+   Never suppress a warning just to pass the build without explaining why.
 3. After the last Markdown or YAML edit, including batch progress updates,
    run `just root-lint` from the repository root before committing or pushing.
    Follow the [formatting instructions](README.md#build-and-test) for failures.

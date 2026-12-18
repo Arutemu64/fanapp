@@ -10,94 +10,141 @@ public static class UserAdminEndpoints
         var users = endpoints.MapGroup("/users").WithTags("Users");
 
         var readers = users.MapGroup("").RequireAuthorization(AuthorizationPolicies.UsersRead);
-        readers.MapGet("", async (
-                UserAdminService service,
-                CancellationToken ct,
-                int limit = 20,
-                string? cursor = null,
-                string? q = null,
-                string? role = null,
-                [FromQuery(Name = "has_ticket")] string? hasTicket = null) =>
-                TypedResults.Ok(await service.ListAsync(
-                    limit,
-                    cursor,
-                    q,
-                    ParseOptionalRole(role),
-                    ParseOptionalBool(hasTicket, "has_ticket"),
-                    ct)))
+        readers
+            .MapGet(
+                "",
+                async (
+                    UserAdminService service,
+                    CancellationToken ct,
+                    int limit = 20,
+                    string? cursor = null,
+                    string? q = null,
+                    string? role = null,
+                    [FromQuery(Name = "has_ticket")] string? hasTicket = null
+                ) =>
+                    TypedResults.Ok(
+                        await service.ListAsync(
+                            limit,
+                            cursor,
+                            q,
+                            ParseOptionalRole(role),
+                            ParseOptionalBool(hasTicket, "has_ticket"),
+                            ct
+                        )
+                    )
+            )
             .WithName("list_users")
             .WithSummary("List users")
-            .WithDescription("Newest-first, filterable directory of all users. Requires users:read.");
+            .WithDescription(
+                "Newest-first, filterable directory of all users. Requires users:read."
+            );
 
-        readers.MapGet("/{user_id}", async (
-                [FromRoute(Name = "user_id")] Guid userId,
-                UserAdminService service,
-                CancellationToken ct) =>
-                TypedResults.Ok(await service.GetAsync(userId, ct)))
+        readers
+            .MapGet(
+                "/{user_id}",
+                async (
+                    [FromRoute(Name = "user_id")] Guid userId,
+                    UserAdminService service,
+                    CancellationToken ct
+                ) => TypedResults.Ok(await service.GetAsync(userId, ct))
+            )
             .WithName("get_user")
             .WithSummary("Get user details")
-            .WithDescription("Profile basics, linked external accounts and granted permissions for one user. Requires users:read.");
+            .WithDescription(
+                "Profile basics, linked external accounts and granted permissions for one user. Requires users:read."
+            );
 
         var managers = users.MapGroup("").RequireAuthorization(AuthorizationPolicies.UsersManage);
-        managers.MapPut("/{user_id}/role", async (
-                [FromRoute(Name = "user_id")] Guid userId,
-                HttpContext httpContext,
-                UserAdminService service,
-                CancellationToken ct) =>
-            {
-                var input = await InputModelBinder.BindAndValidateAsync<SetUserRoleBody>(httpContext, ct);
-                await service.SetRoleAsync(userId, input.Role, ct);
-                return TypedResults.NoContent();
-            })
+        managers
+            .MapPut(
+                "/{user_id}/role",
+                async (
+                    [FromRoute(Name = "user_id")] Guid userId,
+                    HttpContext httpContext,
+                    UserAdminService service,
+                    CancellationToken ct
+                ) =>
+                {
+                    var input = await InputModelBinder.BindAndValidateAsync<SetUserRoleBody>(
+                        httpContext,
+                        ct
+                    );
+                    await service.SetRoleAsync(userId, input.Role, ct);
+                    return TypedResults.NoContent();
+                }
+            )
             .Accepts<SetUserRoleBody>("application/json")
             .Produces(StatusCodes.Status204NoContent)
             .WithName("set_user_role")
             .WithSummary("Change a user's role")
-            .WithDescription("Sets another user's role. Requires users:manage; an organizer cannot change their own role.");
+            .WithDescription(
+                "Sets another user's role. Requires users:manage; an organizer cannot change their own role."
+            );
 
-        managers.MapDelete("/{user_id}/ticket", async (
-                [FromRoute(Name = "user_id")] Guid userId,
-                UserAdminService service,
-                CancellationToken ct) =>
-            {
-                await service.UnlinkTicketAsync(userId, ct);
-                return TypedResults.NoContent();
-            })
+        managers
+            .MapDelete(
+                "/{user_id}/ticket",
+                async (
+                    [FromRoute(Name = "user_id")] Guid userId,
+                    UserAdminService service,
+                    CancellationToken ct
+                ) =>
+                {
+                    await service.UnlinkTicketAsync(userId, ct);
+                    return TypedResults.NoContent();
+                }
+            )
             .Produces(StatusCodes.Status204NoContent)
             .WithName("unlink_user_ticket")
             .WithSummary("Unlink a user's ticket")
-            .WithDescription("Frees the user's ticket for linking again. The role is left unchanged. Idempotent. Requires users:manage.");
+            .WithDescription(
+                "Frees the user's ticket for linking again. The role is left unchanged. Idempotent. Requires users:manage."
+            );
 
         var superusers = users.MapGroup("").RequireAuthorization(AuthorizationPolicies.Wildcard);
-        superusers.MapPut("/{user_id}/permissions/{permission}", async (
-                [FromRoute(Name = "user_id")] Guid userId,
-                string permission,
-                UserAdminService service,
-                CancellationToken ct) =>
-            {
-                var parsed = ParsePermissionPathParameter(permission);
-                await service.SetPermissionAsync(userId, parsed, granted: true, ct);
-                return TypedResults.NoContent();
-            })
+        superusers
+            .MapPut(
+                "/{user_id}/permissions/{permission}",
+                async (
+                    [FromRoute(Name = "user_id")] Guid userId,
+                    string permission,
+                    UserAdminService service,
+                    CancellationToken ct
+                ) =>
+                {
+                    var parsed = ParsePermissionPathParameter(permission);
+                    await service.SetPermissionAsync(userId, parsed, granted: true, ct);
+                    return TypedResults.NoContent();
+                }
+            )
             .Produces(StatusCodes.Status204NoContent)
             .WithName("grant_user_permission")
             .WithSummary("Grant a permission")
-            .WithDescription("Grants one permission to another user; idempotent. Requires the superuser grant.");
+            .WithDescription(
+                "Grants one permission to another user; idempotent. Requires the superuser grant."
+            );
 
-        superusers.MapDelete("/{user_id}/permissions/{permission}", async (
-                [FromRoute(Name = "user_id")] Guid userId,
-                string permission,
-                UserAdminService service,
-                CancellationToken ct) =>
-            {
-                var parsed = ParsePermissionPathParameter(permission);
-                await service.SetPermissionAsync(userId, parsed, granted: false, ct);
-                return TypedResults.NoContent();
-            })
+        superusers
+            .MapDelete(
+                "/{user_id}/permissions/{permission}",
+                async (
+                    [FromRoute(Name = "user_id")] Guid userId,
+                    string permission,
+                    UserAdminService service,
+                    CancellationToken ct
+                ) =>
+                {
+                    var parsed = ParsePermissionPathParameter(permission);
+                    await service.SetPermissionAsync(userId, parsed, granted: false, ct);
+                    return TypedResults.NoContent();
+                }
+            )
             .Produces(StatusCodes.Status204NoContent)
             .WithName("revoke_user_permission")
             .WithSummary("Revoke a permission")
-            .WithDescription("Revokes one permission from another user; idempotent. Requires the superuser grant.");
+            .WithDescription(
+                "Revokes one permission from another user; idempotent. Requires the superuser grant."
+            );
 
         return endpoints;
     }
@@ -115,7 +162,11 @@ public static class UserAdminEndpoints
         }
 
         throw new InputValidationException([
-            new ValidationErrorDetail(["query", "role"], "enum", new Dictionary<string, object>())
+            new ValidationErrorDetail(
+                ["query", "role"],
+                "enum",
+                new Dictionary<string, object>(StringComparer.Ordinal)
+            ),
         ]);
     }
 
@@ -132,7 +183,11 @@ public static class UserAdminEndpoints
         }
 
         throw new InputValidationException([
-            new ValidationErrorDetail(["query", field], "bool_parsing", new Dictionary<string, object>())
+            new ValidationErrorDetail(
+                ["query", field],
+                "bool_parsing",
+                new Dictionary<string, object>(StringComparer.Ordinal)
+            ),
         ]);
     }
 
@@ -144,7 +199,11 @@ public static class UserAdminEndpoints
         }
 
         throw new InputValidationException([
-            new ValidationErrorDetail(["path", "permission"], "enum", new Dictionary<string, object>())
+            new ValidationErrorDetail(
+                ["path", "permission"],
+                "enum",
+                new Dictionary<string, object>(StringComparer.Ordinal)
+            ),
         ]);
     }
 }

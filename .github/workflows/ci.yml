@@ -492,8 +492,10 @@ jobs:
           cache: false
       - run: editorconfig-checker
       - run: dotnet tool restore
+      - run: dotnet csharpier check .
       - run: dotnet build FanFan.slnx --configuration Release -warnaserror
-      - run: dotnet format FanFan.slnx --no-restore --verify-no-changes
+      - run: dotnet format style FanFan.slnx --no-restore --verify-no-changes
+      - run: dotnet format analyzers FanFan.slnx --no-restore --verify-no-changes
       - run: dotnet test FanFan.slnx --configuration Release --no-build
       - run: dotnet ef migrations has-pending-model-changes --project FanFan.Api --configuration Release --no-build
       - run: docker compose up --build --wait --wait-timeout 90

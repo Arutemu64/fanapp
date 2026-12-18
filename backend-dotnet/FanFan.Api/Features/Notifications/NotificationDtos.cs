@@ -20,11 +20,13 @@ public sealed record NotificationDto(
     string? Path,
     Guid? MailingId,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? SeenAt);
+    DateTimeOffset? SeenAt
+);
 
 public sealed record ListUserNotificationsOutput(
     IReadOnlyList<NotificationDto> Notifications,
-    string? NextCursor);
+    string? NextCursor
+);
 
 public sealed record UnreadNotificationsCountOutput(int Count);
 
@@ -67,11 +69,10 @@ public sealed record MailingDto(
     string? Body,
     IReadOnlyList<UserRole> Roles,
     int TotalCount,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt
+);
 
-public sealed record ListBroadcastsOutput(
-    IReadOnlyList<MailingDto> Mailings,
-    string? NextCursor);
+public sealed record ListBroadcastsOutput(IReadOnlyList<MailingDto> Mailings, string? NextCursor);
 
 public sealed class CreatePushSubscriptionInput : IInputModel
 {

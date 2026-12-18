@@ -17,15 +17,18 @@ public sealed partial class SettingsService(
     IDbContextOutbox<FanFanDbContext> outbox,
     PublicDeploymentDto deployment,
     TimeProvider timeProvider,
-    ILogger<SettingsService> logger)
+    ILogger<SettingsService> logger
+)
 {
     [LoggerMessage(1, LogLevel.Information, "Festival settings updated by actor {ActorId}")]
     private static partial void Updated(ILogger logger, string actorId);
 
-    public async Task<PublicConfigDto> GetPublicConfigAsync(CancellationToken cancellationToken = default)
+    public async Task<PublicConfigDto> GetPublicConfigAsync(
+        CancellationToken cancellationToken = default
+    )
     {
-        var settings = await db.AppSettings
-            .AsNoTracking()
+        var settings = await db
+            .AppSettings.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == AppSettingsEntity.SingletonId, cancellationToken)
             ?? throw new AppSettingsNotFoundException();
 
@@ -34,19 +37,23 @@ public sealed partial class SettingsService(
 
     public static PublicConfigDto ProjectPublicConfig(
         AppSettingsEntity settings,
-        PublicDeploymentDto deployment) =>
+        PublicDeploymentDto deployment
+    ) =>
         new(
             FestivalStartsAt: settings.FestivalStartsAt,
             FestivalEndsAt: settings.FestivalEndsAt,
             QuestEnabled: settings.QuestEnabled,
             QuestMaxAward: settings.QuestMaxAward,
             ScheduleChangeoverSeconds: settings.ScheduleChangeoverSeconds,
-            Deployment: deployment);
+            Deployment: deployment
+        );
 
-    public async Task<AppSettingsDto> GetSettingsAsync(CancellationToken cancellationToken = default)
+    public async Task<AppSettingsDto> GetSettingsAsync(
+        CancellationToken cancellationToken = default
+    )
     {
-        var settings = await db.AppSettings
-            .AsNoTracking()
+        var settings = await db
+            .AppSettings.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == AppSettingsEntity.SingletonId, cancellationToken)
             ?? throw new AppSettingsNotFoundException();
 
@@ -55,18 +62,22 @@ public sealed partial class SettingsService(
             FestivalEndsAt: settings.FestivalEndsAt,
             QuestEnabled: settings.QuestEnabled,
             QuestMaxAward: settings.QuestMaxAward,
-            QuestCancelWindowMinutes: settings.QuestCancelWindowMinutes);
+            QuestCancelWindowMinutes: settings.QuestCancelWindowMinutes
+        );
     }
 
     public async Task UpdateSettingsAsync(
         UpdateAppSettingsInput input,
         string? actorId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        var settings = await db.AppSettings
-            .FromSql($"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE")
+        var settings = await db
+            .AppSettings.FromSql(
+                $"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE"
+            )
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new AppSettingsNotFoundException();
 
@@ -104,7 +115,10 @@ public sealed partial class SettingsService(
         }
     }
 
-    private static bool ApplyFestivalSchedule(AppSettingsEntity settings, UpdateAppSettingsInput input)
+    private static bool ApplyFestivalSchedule(
+        AppSettingsEntity settings,
+        UpdateAppSettingsInput input
+    )
     {
         if (!input.FestivalStartsAt.HasValue && !input.FestivalEndsAt.HasValue)
         {

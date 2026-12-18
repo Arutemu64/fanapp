@@ -17,26 +17,42 @@ public static partial class RequestContextMiddlewareExtensions
 /// </summary>
 public sealed partial class RequestContextMiddleware(
     RequestDelegate next,
-    ILogger<RequestContextMiddleware> logger)
+    ILogger<RequestContextMiddleware> logger
+)
 {
-    [GeneratedRegex(@"^[A-Za-z0-9._\-]{1,128}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"^[A-Za-z0-9._\-]{1,128}$",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
     private static partial Regex ValidRequestIdPattern();
 
     public async Task InvokeAsync(HttpContext context)
     {
-        var incoming = context.Request.Headers[RequestContextMiddlewareExtensions.RequestIdHeader].FirstOrDefault();
-        var requestId = !string.IsNullOrEmpty(incoming) && ValidRequestIdPattern().IsMatch(incoming)
-            ? incoming
-            : Guid.NewGuid().ToString("N");
+        var incoming = context
+            .Request.Headers[RequestContextMiddlewareExtensions.RequestIdHeader]
+            .FirstOrDefault();
+        var requestId =
+            !string.IsNullOrEmpty(incoming) && ValidRequestIdPattern().IsMatch(incoming)
+                ? incoming
+                : Guid.NewGuid().ToString("N");
 
         context.Items[RequestContextMiddlewareExtensions.RequestIdItemKey] = requestId;
         context.Response.OnStarting(() =>
         {
-            context.Response.Headers[RequestContextMiddlewareExtensions.RequestIdHeader] = requestId;
+            context.Response.Headers[RequestContextMiddlewareExtensions.RequestIdHeader] =
+                requestId;
             return Task.CompletedTask;
         });
 
-        using (logger.BeginScope(new Dictionary<string, object?> { ["request_id"] = requestId }))
+        using (
+            logger.BeginScope(
+                new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["request_id"] = requestId,
+                }
+            )
+        )
         {
             await next(context);
         }
@@ -84,7 +100,8 @@ public sealed class RequestSizeLimitMiddleware(RequestDelegate next)
                 context,
                 StatusCodes.Status413PayloadTooLarge,
                 ErrorCodes.HttpError,
-                cancellationToken: context.RequestAborted);
+                cancellationToken: context.RequestAborted
+            );
             return;
         }
 
@@ -101,11 +118,18 @@ public sealed class ExpectedUserIdMiddleware(RequestDelegate next)
 
     public Task InvokeAsync(HttpContext context)
     {
-        if (context.User.Identity?.IsAuthenticated == true &&
-            context.Request.Headers.TryGetValue(HeaderName, out var expected) &&
-            (!Guid.TryParse(expected, out var id) ||
-                !Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var currentId) ||
-                currentId != id))
+        if (
+            context.User.Identity?.IsAuthenticated == true
+            && context.Request.Headers.TryGetValue(HeaderName, out var expected)
+            && (
+                !Guid.TryParse(expected, out var id)
+                || !Guid.TryParse(
+                    context.User.FindFirstValue(ClaimTypes.NameIdentifier),
+                    out var currentId
+                )
+                || currentId != id
+            )
+        )
         {
             throw new AccessDeniedException(ErrorCodes.AccessDenied);
         }
@@ -120,7 +144,8 @@ public sealed class ExpectedUserIdMiddleware(RequestDelegate next)
 /// </summary>
 public sealed partial class ProblemExceptionMiddleware(
     RequestDelegate next,
-    ILogger<ProblemExceptionMiddleware> logger)
+    ILogger<ProblemExceptionMiddleware> logger
+)
 {
     [LoggerMessage(3, LogLevel.Error, "Unhandled exception while handling request")]
     private static partial void Unhandled(ILogger logger, Exception exception);
@@ -133,7 +158,11 @@ public sealed partial class ProblemExceptionMiddleware(
         }
         catch (InputValidationException ex) when (!context.Response.HasStarted)
         {
-            await ProblemResponseWriter.WriteValidationAsync(context, ex.Errors, context.RequestAborted);
+            await ProblemResponseWriter.WriteValidationAsync(
+                context,
+                ex.Errors,
+                context.RequestAborted
+            );
         }
         catch (AppException ex) when (!context.Response.HasStarted)
         {
@@ -148,7 +177,8 @@ public sealed partial class ProblemExceptionMiddleware(
                 ex.StatusCode,
                 ex.Code,
                 extensions: ex.Extensions,
-                cancellationToken: context.RequestAborted);
+                cancellationToken: context.RequestAborted
+            );
         }
         catch (BadHttpRequestException ex) when (!context.Response.HasStarted)
         {
@@ -159,7 +189,8 @@ public sealed partial class ProblemExceptionMiddleware(
                 context,
                 statusCode,
                 ErrorCodes.HttpError,
-                cancellationToken: context.RequestAborted);
+                cancellationToken: context.RequestAborted
+            );
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
@@ -179,6 +210,7 @@ public sealed partial class ProblemExceptionMiddleware(
             StatusCodes.Status500InternalServerError,
             ErrorCodes.InternalError,
             requestId: context.GetRequestId(),
-            cancellationToken: context.RequestAborted);
+            cancellationToken: context.RequestAborted
+        );
     }
 }

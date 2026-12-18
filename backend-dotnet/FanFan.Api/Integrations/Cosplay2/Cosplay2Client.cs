@@ -12,7 +12,8 @@ public sealed record ExternalParticipant(
     int ExternalId,
     int NominationExternalId,
     int? VotingNumber,
-    string VotingTitle);
+    string VotingTitle
+);
 
 public interface ICosplay2Client
 {
@@ -21,9 +22,8 @@ public interface ICosplay2Client
     Task<IReadOnlyList<ExternalParticipant>> FetchParticipantsAsync(CancellationToken ct);
 }
 
-public sealed class Cosplay2Client(
-    HttpClient httpClient,
-    IOptions<FanFanOptions> options) : ICosplay2Client
+public sealed class Cosplay2Client(HttpClient httpClient, IOptions<FanFanOptions> options)
+    : ICosplay2Client
 {
     private const string ApprovedStatus = "approved";
 
@@ -35,28 +35,33 @@ public sealed class Cosplay2Client(
     public async Task<IReadOnlyList<ExternalNomination>> FetchNominationsAsync(CancellationToken ct)
     {
         var topics = await GetAsync<List<TopicPayload>>("topics/get_list", ct);
-        return topics
-            .Select(t => new ExternalNomination(t.Id, t.CardCode, t.Title))
-            .ToList();
+        return topics.Select(t => new ExternalNomination(t.Id, t.CardCode, t.Title)).ToList();
     }
 
-    public async Task<IReadOnlyList<ExternalParticipant>> FetchParticipantsAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<ExternalParticipant>> FetchParticipantsAsync(
+        CancellationToken ct
+    )
     {
         var requests = await GetAsync<List<RequestPayload>>("topics/get_all_requests", ct);
         var participants = new List<ExternalParticipant>();
         foreach (var request in requests)
         {
-            if (!string.Equals(request.Status, ApprovedStatus, StringComparison.Ordinal) ||
-                string.IsNullOrEmpty(request.VotingTitle))
+            if (
+                !string.Equals(request.Status, ApprovedStatus, StringComparison.Ordinal)
+                || string.IsNullOrEmpty(request.VotingTitle)
+            )
             {
                 continue;
             }
 
-            participants.Add(new ExternalParticipant(
-                request.Id,
-                request.TopicId,
-                request.VotingNumber,
-                request.VotingTitle));
+            participants.Add(
+                new ExternalParticipant(
+                    request.Id,
+                    request.TopicId,
+                    request.VotingNumber,
+                    request.VotingTitle
+                )
+            );
         }
 
         return participants;
@@ -75,21 +80,29 @@ public sealed class Cosplay2Client(
         request.Headers.Add("X-API-Key", config.ApiKey);
         request.Headers.Add("X-API-Secret", config.ApiSecret);
 
-        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = await httpClient.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            ct
+        );
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct)
-            ?? throw new InvalidOperationException($"Cosplay2 returned an empty body for {relativePath}.");
+            ?? throw new InvalidOperationException(
+                $"Cosplay2 returned an empty body for {relativePath}."
+            );
     }
 
     private sealed record TopicPayload(
         int Id,
         [property: JsonPropertyName("card_code")] string CardCode,
-        string Title);
+        string Title
+    );
 
     private sealed record RequestPayload(
         int Id,
         [property: JsonPropertyName("topic_id")] int TopicId,
         [property: JsonPropertyName("voting_number")] int? VotingNumber,
         [property: JsonPropertyName("voting_title")] string? VotingTitle,
-        string Status);
+        string Status
+    );
 }

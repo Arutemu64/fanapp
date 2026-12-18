@@ -8,14 +8,15 @@ namespace FanFan.Api.Data;
 /// Persists ASP.NET Core Data Protection keys in PostgreSQL so OAuth flow cookies survive
 /// container restarts and read-only filesystems without volume mounts.
 /// </summary>
-public sealed class PostgresDataProtectionXmlRepository(IServiceScopeFactory scopes) : IXmlRepository
+public sealed class PostgresDataProtectionXmlRepository(IServiceScopeFactory scopes)
+    : IXmlRepository
 {
     public IReadOnlyCollection<XElement> GetAllElements()
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        return db.DataProtectionKeys
-            .AsNoTracking()
+        return db
+            .DataProtectionKeys.AsNoTracking()
             .OrderBy(k => k.Id)
             .Select(k => k.Xml)
             .ToList()
@@ -27,11 +28,13 @@ public sealed class PostgresDataProtectionXmlRepository(IServiceScopeFactory sco
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        db.DataProtectionKeys.Add(new DataProtectionKeyEntity
-        {
-            FriendlyName = friendlyName,
-            Xml = element.ToString(SaveOptions.DisableFormatting),
-        });
+        db.DataProtectionKeys.Add(
+            new DataProtectionKeyEntity
+            {
+                FriendlyName = friendlyName,
+                Xml = element.ToString(SaveOptions.DisableFormatting),
+            }
+        );
         db.SaveChanges();
     }
 }

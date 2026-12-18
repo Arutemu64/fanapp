@@ -19,12 +19,16 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassFixture<AccountDatabaseFixture>
+public sealed class Cosplay2SyncTests(AccountDatabaseFixture database)
+    : IClassFixture<AccountDatabaseFixture>
 {
-    private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
+        : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(responder(request));
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(responder(request));
     }
 
     private sealed class FakeCosplay2Client : ICosplay2Client
@@ -32,40 +36,46 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
         public List<ExternalNomination> Nominations { get; set; } = [];
         public List<ExternalParticipant> Participants { get; set; } = [];
 
-        public Task<IReadOnlyList<ExternalNomination>> FetchNominationsAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<ExternalNomination>>(Nominations.ToList());
+        public Task<IReadOnlyList<ExternalNomination>> FetchNominationsAsync(
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlyList<ExternalNomination>>(Nominations.ToList());
 
-        public Task<IReadOnlyList<ExternalParticipant>> FetchParticipantsAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<ExternalParticipant>>(Participants.ToList());
+        public Task<IReadOnlyList<ExternalParticipant>> FetchParticipantsAsync(
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlyList<ExternalParticipant>>(Participants.ToList());
     }
 
     private WebApplicationFactory<Program> CreateApp(
         WebApplicationFactory<Program> root,
-        ICosplay2Client fakeClient) =>
-        root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.PostConfigure<DatabaseOptions>(options =>
+        ICosplay2Client fakeClient
+    ) =>
+        root.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
             {
-                options.Host = database.Container.Hostname;
-                options.Port = database.Container.GetMappedPublicPort(5432);
-                options.User = "postgres";
-                options.Name = "postgres";
-                options.Password = "postgres";
-            });
-            services.PostConfigure<FanFanOptions>(options =>
-            {
-                options.Cosplay2.EventId = "1";
-                options.Cosplay2.Subdomain = "test-event";
-                options.Cosplay2.ApiKey = "test-key";
-                options.Cosplay2.ApiSecret = "test-secret";
-            });
-            services.RemoveAll<ICosplay2Client>();
-            services.AddSingleton(fakeClient);
-        }));
+                services.PostConfigure<DatabaseOptions>(options =>
+                {
+                    options.Host = database.Container.Hostname;
+                    options.Port = database.Container.GetMappedPublicPort(5432);
+                    options.User = "postgres";
+                    options.Name = "postgres";
+                    options.Password = "postgres";
+                });
+                services.PostConfigure<FanFanOptions>(options =>
+                {
+                    options.Cosplay2.EventId = "1";
+                    options.Cosplay2.Subdomain = "test-event";
+                    options.Cosplay2.ApiKey = "test-key";
+                    options.Cosplay2.ApiSecret = "test-secret";
+                });
+                services.RemoveAll<ICosplay2Client>();
+                services.AddSingleton(fakeClient);
+            })
+        );
 
     private static async Task<(HttpClient Client, Guid UserId)> SignInAsync(
         WebApplicationFactory<Program> app,
-        params string[] permissions)
+        params string[] permissions
+    )
     {
         var client = app.CreateClient();
         var token = Guid.NewGuid().ToString("N");
@@ -78,12 +88,14 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
         }
 
         db.Users.Add(user);
-        db.AuthSessions.Add(new AuthSessionEntity
-        {
-            UserId = user.Id,
-            TokenHash = SessionService.HashToken(token),
-            ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
-        });
+        db.AuthSessions.Add(
+            new AuthSessionEntity
+            {
+                UserId = user.Id,
+                TokenHash = SessionService.HashToken(token),
+                ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
+            }
+        );
         await db.SaveChangesAsync();
         client.DefaultRequestHeaders.Add("Cookie", $"session_id={token}");
         return (client, user.Id);
@@ -118,7 +130,9 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
                         {"id":13,"topic_id":1,"voting_number":null,"voting_title":null,"status":"approved"}
                     ]
                     """,
-                _ => throw new InvalidOperationException($"Unexpected path {request.RequestUri.AbsolutePath}"),
+                _ => throw new InvalidOperationException(
+                    $"Unexpected path {request.RequestUri.AbsolutePath}"
+                ),
             };
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -126,16 +140,18 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
             };
         });
         using var http = new HttpClient(handler);
-        var options = Options.Create(new FanFanOptions
-        {
-            Cosplay2 = new Cosplay2Options
+        var options = Options.Create(
+            new FanFanOptions
             {
-                EventId = "1",
-                Subdomain = "test-event",
-                ApiKey = "test-key",
-                ApiSecret = "test-secret",
-            },
-        });
+                Cosplay2 = new Cosplay2Options
+                {
+                    EventId = "1",
+                    Subdomain = "test-event",
+                    ApiKey = "test-key",
+                    ApiSecret = "test-secret",
+                },
+            }
+        );
         var client = new Cosplay2Client(http, options);
 
         var nominations = await client.FetchNominationsAsync(CancellationToken.None);
@@ -177,7 +193,9 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-            Assert.True(await executor.ExecuteCosplaySyncAsync(null, userId, CancellationToken.None));
+            Assert.True(
+                await executor.ExecuteCosplaySyncAsync(null, userId, CancellationToken.None)
+            );
 
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
             var original = await db.Participants.SingleAsync(p => p.Cosplay2Id == 1);
@@ -199,14 +217,16 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
             db.Votes.Add(vote);
             if (conflict)
             {
-                db.Votes.Add(new VoteEntity
-                {
-                    Id = Guid.CreateVersion7(),
-                    UserId = userId,
-                    ParticipantId = other.Id,
-                    NominationId = other.NominationId,
-                    CreatedAt = DateTimeOffset.UtcNow,
-                });
+                db.Votes.Add(
+                    new VoteEntity
+                    {
+                        Id = Guid.CreateVersion7(),
+                        UserId = userId,
+                        ParticipantId = other.Id,
+                        NominationId = other.NominationId,
+                        CreatedAt = DateTimeOffset.UtcNow,
+                    }
+                );
             }
 
             await db.SaveChangesAsync();
@@ -231,11 +251,14 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
             Assert.Equal(!conflict, ok);
 
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var latestRun = await db.SyncRuns
-                .Where(r => r.Source == SyncSource.Cosplay2)
+            var latestRun = await db
+                .SyncRuns.Where(r => r.Source == SyncSource.Cosplay2)
                 .OrderByDescending(r => r.CreatedAt)
                 .FirstAsync();
-            Assert.Equal(conflict ? SyncRunStatus.Failed : SyncRunStatus.Finished, latestRun.Status);
+            Assert.Equal(
+                conflict ? SyncRunStatus.Failed : SyncRunStatus.Finished,
+                latestRun.Status
+            );
             if (conflict)
             {
                 Assert.Contains("Cosplay2", latestRun.Error, StringComparison.Ordinal);
@@ -245,7 +268,10 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
             Assert.Equal(conflict ? 2 : 1, userVotes.Count);
             var movedVote = userVotes.Single(v => v.Id == voteId);
             Assert.Equal(originalId, movedVote.ParticipantId);
-            Assert.Equal(conflict ? originalNominationId : otherNominationId, movedVote.NominationId);
+            Assert.Equal(
+                conflict ? originalNominationId : otherNominationId,
+                movedVote.NominationId
+            );
             Assert.Equal(otherId, (await db.Participants.SingleAsync(p => p.Cosplay2Id == 2)).Id);
         }
     }
@@ -266,19 +292,37 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
         using var _c = client;
 
         var sources = await client.GetFromJsonAsync<JsonElement>("/sync/sources");
-        var cosplaySource = sources.GetProperty("sources").EnumerateArray()
+        var cosplaySource = sources
+            .GetProperty("sources")
+            .EnumerateArray()
             .Single(s => s.GetProperty("source").GetString() == "cosplay2");
         Assert.True(cosplaySource.GetProperty("available").GetBoolean());
 
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();
-        Assert.Equal(0, await OperatorCli.RunAsync(app.Services, ["sync", "cosplay2"], output: stdout, error: stderr));
+        Assert.Equal(
+            0,
+            await OperatorCli.RunAsync(
+                app.Services,
+                ["sync", "cosplay2"],
+                output: stdout,
+                error: stderr
+            )
+        );
         Assert.Contains("Cosplay2 sync finished", stdout.ToString(), StringComparison.Ordinal);
 
         // Empty participant snapshot preserves existing participant and its nomination.
         fake.Nominations = [new ExternalNomination(2, "b", "Б")];
         fake.Participants = [];
-        Assert.Equal(0, await OperatorCli.RunAsync(app.Services, ["sync", "cosplay2"], output: stdout, error: stderr));
+        Assert.Equal(
+            0,
+            await OperatorCli.RunAsync(
+                app.Services,
+                ["sync", "cosplay2"],
+                output: stdout,
+                error: stderr
+            )
+        );
 
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -315,7 +359,9 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-            Assert.True(await executor.ExecuteCosplaySyncAsync(null, userId, CancellationToken.None));
+            Assert.True(
+                await executor.ExecuteCosplaySyncAsync(null, userId, CancellationToken.None)
+            );
 
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
             var p1 = await db.Participants.SingleAsync(p => p.Cosplay2Id == 1);
@@ -341,7 +387,8 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
                     ParticipantId = p2.Id,
                     NominationId = p2.NominationId,
                     CreatedAt = DateTimeOffset.UtcNow,
-                });
+                }
+            );
             await db.SaveChangesAsync();
         }
 
@@ -355,10 +402,14 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-            Assert.True(await executor.ExecuteCosplaySyncAsync(null, userId, CancellationToken.None));
+            Assert.True(
+                await executor.ExecuteCosplaySyncAsync(null, userId, CancellationToken.None)
+            );
 
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var votes = await db.Votes.Where(v => v.UserId == userId).ToDictionaryAsync(v => v.ParticipantId);
+            var votes = await db
+                .Votes.Where(v => v.UserId == userId)
+                .ToDictionaryAsync(v => v.ParticipantId);
             Assert.Equal(2, votes.Count);
             Assert.Equal(nomBId, votes[p1Id].NominationId);
             Assert.Equal(nomAId, votes[p2Id].NominationId);

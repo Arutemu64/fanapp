@@ -22,7 +22,8 @@ public sealed class EmailCodeService(
     CaptchaService captcha,
     ICodeDelivery delivery,
     ExpiringStateStore stateStore,
-    IOptions<FanFanOptions> options)
+    IOptions<FanFanOptions> options
+)
 {
     private const string PurposeLogin = "email_login";
     private const string PurposeConfirmation = "email_confirmation";
@@ -37,12 +38,14 @@ public sealed class EmailCodeService(
     private readonly byte[] _hmacSecret = Encoding.UTF8.GetBytes(
         string.IsNullOrWhiteSpace(options.Value.Web.SecretKey)
             ? "fanfan-dotnet-dev-otp-hmac-key"
-            : options.Value.Web.SecretKey);
+            : options.Value.Web.SecretKey
+    );
 
     public async Task RequestLoginCodeAsync(
         HttpContext context,
         RequestLoginCodeBody input,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var clientIp = ClientIpResolver.GetClientIp(context);
         if (!string.IsNullOrEmpty(clientIp))
@@ -52,7 +55,8 @@ public sealed class EmailCodeService(
                 RequestIpMaxAttempts,
                 RequestIpWindowSeconds,
                 ErrorCodes.TooManyLoginCodeRequests,
-                cancellationToken);
+                cancellationToken
+            );
         }
 
         await captcha.VerifyAsync(input.CaptchaToken, cancellationToken);
@@ -62,14 +66,28 @@ public sealed class EmailCodeService(
             $"email_code_request:{email}",
             RequestCooldownSeconds,
             ErrorCodes.EmailCodeRequestTooFast,
-            cancellationToken);
+            cancellationToken
+        );
 
         try
         {
             var user = await GetOrCreateVisitorByEmailAsync(email, cancellationToken);
             var code = GenerateSixDigitCode();
-            await IssueCodeAsync(PurposeLogin, email, code, user.Id.ToString(), LoginCodeTtlSeconds, cancellationToken);
-            await delivery.SendAsync(email, user.Username, code, confirmation: false, cancellationToken);
+            await IssueCodeAsync(
+                PurposeLogin,
+                email,
+                code,
+                user.Id.ToString(),
+                LoginCodeTtlSeconds,
+                cancellationToken
+            );
+            await delivery.SendAsync(
+                email,
+                user.Username,
+                code,
+                confirmation: false,
+                cancellationToken
+            );
         }
         catch
         {
@@ -81,10 +99,16 @@ public sealed class EmailCodeService(
     public async Task LoginWithCodeAsync(
         HttpContext context,
         LoginWithCodeInput input,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var email = EmailNormalizer.NormalizeOrThrowDomain(input.Email);
-        var matchedValue = await ConsumeCodeAsync(PurposeLogin, email, input.Code, cancellationToken);
+        var matchedValue = await ConsumeCodeAsync(
+            PurposeLogin,
+            email,
+            input.Code,
+            cancellationToken
+        );
         if (!Guid.TryParse(matchedValue, out var userId))
         {
             throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
@@ -92,8 +116,8 @@ public sealed class EmailCodeService(
 
         // Keep the address valid until session issuance commits, even during an email change.
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        var user = await db.Users
-            .FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
+        var user = await db
+            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
             .AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
         if (user?.Email != email)
@@ -109,7 +133,8 @@ public sealed class EmailCodeService(
     public async Task RequestEmailChangeAsync(
         HttpContext context,
         ChangeEmailInput input,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var clientIp = ClientIpResolver.GetClientIp(context);
         if (!string.IsNullOrEmpty(clientIp))
@@ -119,7 +144,8 @@ public sealed class EmailCodeService(
                 RequestIpMaxAttempts,
                 RequestIpWindowSeconds,
                 ErrorCodes.TooManyLoginCodeRequests,
-                cancellationToken);
+                cancellationToken
+            );
         }
 
         var newEmail = EmailNormalizer.NormalizeOrThrowDomain(input.NewEmail);
@@ -129,8 +155,8 @@ public sealed class EmailCodeService(
             return;
         }
 
-        var emailTaken = await db.Users
-            .AsNoTracking()
+        var emailTaken = await db
+            .Users.AsNoTracking()
             .AnyAsync(u => u.Email == newEmail && u.Id != actor.Id, cancellationToken);
         if (emailTaken)
         {
@@ -141,7 +167,8 @@ public sealed class EmailCodeService(
             $"email_code_request:{newEmail}",
             RequestCooldownSeconds,
             ErrorCodes.EmailCodeRequestTooFast,
-            cancellationToken);
+            cancellationToken
+        );
 
         try
         {
@@ -152,8 +179,15 @@ public sealed class EmailCodeService(
                 code,
                 newEmail,
                 ConfirmationCodeTtlSeconds,
-                cancellationToken);
-            await delivery.SendAsync(newEmail, actor.Username, code, confirmation: true, cancellationToken);
+                cancellationToken
+            );
+            await delivery.SendAsync(
+                newEmail,
+                actor.Username,
+                code,
+                confirmation: true,
+                cancellationToken
+            );
         }
         catch
         {
@@ -164,14 +198,16 @@ public sealed class EmailCodeService(
 
     public async Task ConfirmEmailCodeAsync(
         ConfirmEmailCodeInput input,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var userId = currentUser.RequireId();
         var targetEmailValue = await ConsumeCodeAsync(
             PurposeConfirmation,
             userId.ToString(),
             input.Code,
-            cancellationToken);
+            cancellationToken
+        );
         if (targetEmailValue is null)
         {
             throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
@@ -180,13 +216,13 @@ public sealed class EmailCodeService(
         var targetEmail = EmailNormalizer.NormalizeOrThrowDomain(targetEmailValue);
 
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        var lockedUser = await db.Users
-            .FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
+        var lockedUser = await db
+            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
 
-        var takenByOther = await db.Users
-            .AsNoTracking()
+        var takenByOther = await db
+            .Users.AsNoTracking()
             .AnyAsync(u => u.Email == targetEmail && u.Id != userId, cancellationToken);
         if (takenByOther)
         {
@@ -200,16 +236,22 @@ public sealed class EmailCodeService(
             await db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
+            )
         {
             throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
         }
     }
 
-    private async Task<UserEntity> GetOrCreateVisitorByEmailAsync(string email, CancellationToken cancellationToken)
+    private async Task<UserEntity> GetOrCreateVisitorByEmailAsync(
+        string email,
+        CancellationToken cancellationToken
+    )
     {
-        var existing = await db.Users
-            .AsNoTracking()
+        var existing = await db
+            .Users.AsNoTracking()
             .SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
         if (existing is not null)
         {
@@ -229,13 +271,18 @@ public sealed class EmailCodeService(
 
             try
             {
-                await UsernameCatalog.InsertWithUniqueNumberAsync(createDb, candidate, clock, cancellationToken);
+                await UsernameCatalog.InsertWithUniqueNumberAsync(
+                    createDb,
+                    candidate,
+                    clock,
+                    cancellationToken
+                );
                 return candidate;
             }
             catch (ConflictException ex) when (ex.Code == ErrorCodes.EmailAlreadyExists)
             {
-                var raced = await createDb.Users
-                    .AsNoTracking()
+                var raced = await createDb
+                    .Users.AsNoTracking()
                     .SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
                 if (raced is not null)
                 {
@@ -257,7 +304,8 @@ public sealed class EmailCodeService(
         string code,
         string value,
         int ttlSeconds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var codeHash = HashCode(purpose, subject, code);
         var expiresAt = clock.GetUtcNow().AddSeconds(ttlSeconds);
@@ -290,7 +338,8 @@ public sealed class EmailCodeService(
         string purpose,
         string subject,
         string code,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var attemptsKey = $"{purpose}:attempts:{subject}";
         await stateStore.HitRateLimitAsync(
@@ -298,7 +347,8 @@ public sealed class EmailCodeService(
             OtpMaxAttempts,
             OtpAttemptWindowSeconds,
             ErrorCodes.TooManyOtpAttempts,
-            cancellationToken);
+            cancellationToken
+        );
 
         var codeHash = HashCode(purpose, subject, code);
         await using var scope = scopes.CreateAsyncScope();

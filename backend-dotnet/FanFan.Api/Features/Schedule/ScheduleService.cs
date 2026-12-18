@@ -7,11 +7,17 @@ using Wolverine.EntityFrameworkCore;
 namespace FanFan.Api.Features.Schedule;
 
 public sealed class ScheduleService(
-    FanFanDbContext db, IDbContextOutbox<FanFanDbContext> outbox, TimeProvider clock)
+    FanFanDbContext db,
+    IDbContextOutbox<FanFanDbContext> outbox,
+    TimeProvider clock
+)
 {
     public async Task<ScheduleDto> ReadAsync(CancellationToken ct)
     {
-        var entries = await db.ScheduleEntries.AsNoTracking().OrderBy(e => e.SortOrder).ToListAsync(ct);
+        var entries = await db
+            .ScheduleEntries.AsNoTracking()
+            .OrderBy(e => e.SortOrder)
+            .ToListAsync(ct);
         var programme = new List<ScheduleEntryDto>();
         Guid? current = null;
         var position = 0;
@@ -28,31 +34,48 @@ public sealed class ScheduleService(
                 current = entry.Id;
             }
 
-            programme.Add(new ScheduleEventFullDto(entry.Id, entry.Title, entry.Number,
-                entry.DurationSeconds, entry.IsSkipped, entry.NominationTitle,
-                entry.IsSkipped ? null : ++position));
+            programme.Add(
+                new ScheduleEventFullDto(
+                    entry.Id,
+                    entry.Title,
+                    entry.Number,
+                    entry.DurationSeconds,
+                    entry.IsSkipped,
+                    entry.NominationTitle,
+                    entry.IsSkipped ? null : ++position
+                )
+            );
         }
 
         return new ScheduleDto(current, programme);
     }
 
     public Task<ScheduleSettingsDto> GetSettingsAsync(CancellationToken ct) =>
-        db.AppSettings.AsNoTracking()
-            .Select(s => new ScheduleSettingsDto(s.AnnouncementCooldownSeconds, s.ScheduleChangeoverSeconds))
+        db
+            .AppSettings.AsNoTracking()
+            .Select(s => new ScheduleSettingsDto(
+                s.AnnouncementCooldownSeconds,
+                s.ScheduleChangeoverSeconds
+            ))
             .SingleAsync(ct);
 
     public async Task UpdateSettingsAsync(UpdateScheduleSettingsInput input, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var settings = await db.AppSettings
-            .FromSql($"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE")
+        var settings = await db
+            .AppSettings.FromSql(
+                $"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE"
+            )
             .SingleAsync(ct);
         if (input.AnnouncementCooldownSeconds.HasValue)
         {
             settings.AnnouncementCooldownSeconds = input.AnnouncementCooldownSeconds.Value;
         }
 
-        if (input.ChangeoverSeconds.HasValue && settings.ScheduleChangeoverSeconds != input.ChangeoverSeconds.Value)
+        if (
+            input.ChangeoverSeconds.HasValue
+            && settings.ScheduleChangeoverSeconds != input.ChangeoverSeconds.Value
+        )
         {
             settings.ScheduleChangeoverSeconds = input.ChangeoverSeconds.Value;
             await outbox.PublishAsync(new ConfigUpdated());

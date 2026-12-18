@@ -6,23 +6,57 @@ namespace FanFan.Api.Features.Schedule;
 public sealed record ImportScheduleForm(IFormFile File) : IInputModel;
 
 public sealed record ScheduleRow(
-    ScheduleEntryType Type, string Title, int? Number = null, int DurationSeconds = 0, string? NominationTitle = null);
+    ScheduleEntryType Type,
+    string Title,
+    int? Number = null,
+    int DurationSeconds = 0,
+    string? NominationTitle = null
+);
 
 public enum InvalidScheduleFileReason
 {
-    UnreadableFile, MissingColumns, EmptyFile, EmptyCell, InvalidNumber, DuplicateNumber,
-    DurationNotPositive, InvalidType, BlockRowWithEventData, FileTooLarge, UnsupportedFileType,
+    UnreadableFile,
+    MissingColumns,
+    EmptyFile,
+    EmptyCell,
+    InvalidNumber,
+    DuplicateNumber,
+    DurationNotPositive,
+    InvalidType,
+    BlockRowWithEventData,
+    FileTooLarge,
+    UnsupportedFileType,
 }
 
 public sealed record InvalidScheduleFileProblem(
-    string Type, string Title, int Status, string Code, InvalidScheduleFileReason Reason,
-    string[]? Columns = null, string? Column = null, int? Row = null, int? Number = null);
+    string Type,
+    string Title,
+    int Status,
+    string Code,
+    InvalidScheduleFileReason Reason,
+    string[]? Columns = null,
+    string? Column = null,
+    int? Row = null,
+    int? Number = null
+);
 
 public static class ScheduleSpreadsheet
 {
     private const int MaxBytes = 5 * 1024 * 1024;
-    private static readonly string[] Columns = ["type", "number", "title", "duration_seconds", "nomination_title"];
-    private static readonly string[] EventColumns = ["number", "duration_seconds", "nomination_title"];
+    private static readonly string[] Columns =
+    [
+        "type",
+        "number",
+        "title",
+        "duration_seconds",
+        "nomination_title",
+    ];
+    private static readonly string[] EventColumns =
+    [
+        "number",
+        "duration_seconds",
+        "nomination_title",
+    ];
 
     public static async Task<List<ScheduleRow>> ReadAsync(HttpRequest request, CancellationToken ct)
     {
@@ -51,9 +85,15 @@ public static class ScheduleSpreadsheet
             throw Invalid(InvalidScheduleFileReason.FileTooLarge);
         }
 
-        if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) ||
-            file.ContentType is not ("" or "application/octet-stream" or
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+        if (
+            !file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)
+            || file.ContentType
+                is not (
+                    ""
+                    or "application/octet-stream"
+                    or "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                )
+        )
         {
             throw Invalid(InvalidScheduleFileReason.UnsupportedFileType);
         }
@@ -63,7 +103,13 @@ public static class ScheduleSpreadsheet
     }
 
     private static InputValidationException InvalidForm() =>
-        new([new(["body", "file"], "value_error", new Dictionary<string, object>())]);
+        new([
+            new(
+                ["body", "file"],
+                "value_error",
+                new Dictionary<string, object>(StringComparer.Ordinal)
+            ),
+        ]);
 
     public static async Task<List<ScheduleRow>> ParseAsync(Stream stream, CancellationToken ct)
     {
@@ -94,7 +140,11 @@ public static class ScheduleSpreadsheet
                 continue;
             }
 
-            var row = Columns.ToDictionary(name => name, name => cells.GetValueOrDefault(header[name]));
+            var row = Columns.ToDictionary(
+                name => name,
+                name => cells.GetValueOrDefault(header[name]),
+                StringComparer.Ordinal
+            );
             result.Add(ParseRow(index, row, numbers));
         }
 
@@ -106,7 +156,11 @@ public static class ScheduleSpreadsheet
         return result;
     }
 
-    private static ScheduleRow ParseRow(int index, Dictionary<string, object?> row, HashSet<int> numbers)
+    private static ScheduleRow ParseRow(
+        int index,
+        Dictionary<string, object?> row,
+        HashSet<int> numbers
+    )
     {
         string? ReadText(string column, bool optional = false)
         {
@@ -130,8 +184,11 @@ public static class ScheduleSpreadsheet
                 throw Invalid(InvalidScheduleFileReason.EmptyCell, index, column);
             }
 
-            if (row[column] is not decimal number || number != decimal.Truncate(number) ||
-                number is < int.MinValue or > int.MaxValue)
+            if (
+                row[column] is not decimal number
+                || number != decimal.Truncate(number)
+                || number is < int.MinValue or > int.MaxValue
+            )
             {
                 throw Invalid(InvalidScheduleFileReason.InvalidNumber, index, column);
             }
@@ -170,16 +227,30 @@ public static class ScheduleSpreadsheet
             throw Invalid(InvalidScheduleFileReason.DurationNotPositive, index, "duration_seconds");
         }
 
-        return new ScheduleRow(ScheduleEntryType.Event, ReadText("title")!, number, duration,
-            ReadText("nomination_title", optional: true));
+        return new ScheduleRow(
+            ScheduleEntryType.Event,
+            ReadText("title")!,
+            number,
+            duration,
+            ReadText("nomination_title", optional: true)
+        );
     }
 
-    private static bool IsBlank(object? value) => value is null || (value is string text && string.IsNullOrWhiteSpace(text));
+    private static bool IsBlank(object? value) =>
+        value is null || (value is string text && string.IsNullOrWhiteSpace(text));
 
-    internal static ConstraintViolationException Invalid(InvalidScheduleFileReason reason,
-        int? row = null, string? column = null, int? number = null, string[]? columns = null)
+    internal static ConstraintViolationException Invalid(
+        InvalidScheduleFileReason reason,
+        int? row = null,
+        string? column = null,
+        int? number = null,
+        string[]? columns = null
+    )
     {
-        var details = new Dictionary<string, object?> { ["reason"] = reason };
+        var details = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["reason"] = reason,
+        };
         if (row.HasValue)
         {
             details["row"] = row;

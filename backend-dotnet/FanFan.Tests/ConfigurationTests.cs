@@ -16,13 +16,17 @@ public sealed class ConfigurationTests
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
-    public async Task NonDevelopmentDefaultsProtectCookiesAndDisableMigrationsAndOpenApi(string environment)
+    public async Task NonDevelopmentDefaultsProtectCookiesAndDisableMigrationsAndOpenApi(
+        string environment
+    )
     {
         await using var app = CreateHost(environment);
         using var client = app.CreateClient();
         var options = app.Services.GetRequiredService<IOptions<FanFanOptions>>().Value;
         Assert.True(options.Web.CookieSecure);
-        Assert.False(app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup);
+        Assert.False(
+            app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup
+        );
         using var response = await client.GetAsync("/openapi/v1.json");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -38,14 +42,20 @@ public sealed class ConfigurationTests
     [InlineData("Mail:Timeout", "301", "Mail:Timeout")]
     [InlineData("Web:PublicUrl", "", "Web:PublicUrl")]
     [InlineData("Web:TrustedProxies:0", "not-an-ip-or-cidr", "Web:TrustedProxies")]
-    public async Task InvalidProductionSettingsFailOnStartup(string key, string value, string expected)
+    public async Task InvalidProductionSettingsFailOnStartup(
+        string key,
+        string value,
+        string expected
+    )
     {
         // Own the host lifetime so a startup failure cannot race WebApplicationFactory disposal.
-        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
-        {
-            EnvironmentName = Environments.Production,
-            DisableDefaults = true,
-        });
+        var builder = Host.CreateApplicationBuilder(
+            new HostApplicationBuilderSettings
+            {
+                EnvironmentName = Environments.Production,
+                DisableDefaults = true,
+            }
+        );
         var settings = ValidSettings();
         settings[key] = value;
         builder.Configuration.AddInMemoryCollection(settings);
@@ -58,71 +68,85 @@ public sealed class ConfigurationTests
     [Fact]
     public async Task CommandLineOverridesDevelopmentDefaultsAndSupportsIndexedLists()
     {
-        await using var app = CreateHost("Development", args:
-        [
-            "--Database:MigrateOnStartup=false",
-            "--Web:PublicUrl=https://override.example",
-            "--Web:CorsAllowOrigins:0=https://first.example",
-            "--Web:CorsAllowOrigins:1=https://second.example",
-        ]);
+        await using var app = CreateHost(
+            "Development",
+            args:
+            [
+                "--Database:MigrateOnStartup=false",
+                "--Web:PublicUrl=https://override.example",
+                "--Web:CorsAllowOrigins:0=https://first.example",
+                "--Web:CorsAllowOrigins:1=https://second.example",
+            ]
+        );
         var web = app.Services.GetRequiredService<IOptions<FanFanOptions>>().Value.Web;
         Assert.False(web.CookieSecure);
         Assert.Equal("https://override.example", web.PublicUrl);
         Assert.Equal(["https://first.example", "https://second.example"], web.GetCorsOrigins());
-        Assert.False(app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup);
+        Assert.False(
+            app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup
+        );
     }
 
     [Fact]
     public async Task TrustedProxiesAcceptIpAndCidr()
     {
-        await using var validApp = CreateHost("Development", new Dictionary<string, string?>
-        {
-            ["Database:MigrateOnStartup"] = "false",
-            ["Web:TrustedProxies:0"] = "172.18.0.1",
-            ["Web:TrustedProxies:1"] = "172.16.0.0/12",
-            ["Altcha:HmacKey"] = "0123456789abcdef0123456789abcdef",
-        });
+        await using var validApp = CreateHost(
+            "Development",
+            new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["Database:MigrateOnStartup"] = "false",
+                ["Web:TrustedProxies:0"] = "172.18.0.1",
+                ["Web:TrustedProxies:1"] = "172.16.0.0/12",
+                ["Altcha:HmacKey"] = "0123456789abcdef0123456789abcdef",
+            }
+        );
         var options = validApp.Services.GetRequiredService<IOptions<FanFanOptions>>().Value;
         Assert.True(options.Altcha.IsConfigured);
         Assert.Equal(2, options.Web.TrustedProxies.Count);
     }
 
-    private static Dictionary<string, string?> ValidSettings() => new()
-    {
-        ["Database:Host"] = "127.0.0.1",
-        ["Database:Port"] = "1",
-        ["Database:Name"] = "test",
-        ["Database:Password"] = "test",
-        ["Web:PublicUrl"] = "https://test.example",
-        ["Web:SecretKey"] = "test-email-secret",
-        ["Altcha:HmacKey"] = "test-altcha-secret",
-        ["Mail:Host"] = "smtp.example",
-        ["Mail:Port"] = "587",
-        ["Mail:Username"] = "test",
-        ["Mail:Password"] = "test",
-        ["Mail:Sender"] = "test@example.org",
-    };
+    private static Dictionary<string, string?> ValidSettings() =>
+        new(StringComparer.Ordinal)
+        {
+            ["Database:Host"] = "127.0.0.1",
+            ["Database:Port"] = "1",
+            ["Database:Name"] = "test",
+            ["Database:Password"] = "test",
+            ["Web:PublicUrl"] = "https://test.example",
+            ["Web:SecretKey"] = "test-email-secret",
+            ["Altcha:HmacKey"] = "test-altcha-secret",
+            ["Mail:Host"] = "smtp.example",
+            ["Mail:Port"] = "587",
+            ["Mail:Username"] = "test",
+            ["Mail:Password"] = "test",
+            ["Mail:Sender"] = "test@example.org",
+        };
 
     private static WebApplicationFactory<Program> CreateHost(
-        string environment, Dictionary<string, string?>? overrides = null, string[]? args = null)
+        string environment,
+        Dictionary<string, string?>? overrides = null,
+        string[]? args = null
+    )
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(environment);
             builder.ConfigureServices(services => services.DisableAllWolverineMessagePersistence());
-            builder.ConfigureAppConfiguration((_, config) =>
-            {
-                config.AddInMemoryCollection(ValidSettings());
-                if (overrides is not null)
+            builder.ConfigureAppConfiguration(
+                (_, config) =>
                 {
-                    config.AddInMemoryCollection(overrides);
-                }
+                    config.AddInMemoryCollection(ValidSettings());
+                    if (overrides is not null)
+                    {
+                        config.AddInMemoryCollection(overrides);
+                    }
 
-                if (args is not null)
-                {
-                    config.AddCommandLine(args);
+                    if (args is not null)
+                    {
+                        config.AddCommandLine(args);
+                    }
                 }
-            });
+            );
         });
     }
 }

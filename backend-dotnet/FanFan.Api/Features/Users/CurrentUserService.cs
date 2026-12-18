@@ -16,12 +16,18 @@ public sealed partial class CurrentUserService(
     IVkCommunityClient vkClient,
     ChannelSender channelSender,
     TimeProvider clock,
-    ILogger<CurrentUserService> logger)
+    ILogger<CurrentUserService> logger
+)
 {
     private const int NotificationsCheckCooldownSeconds = 3;
 
-    [LoggerMessage(1, LogLevel.Information, "Messenger notifications enabled for user {UserId} ({Provider})")]
+    [LoggerMessage(
+        1,
+        LogLevel.Information,
+        "Messenger notifications enabled for user {UserId} ({Provider})"
+    )]
     private static partial void LogMessengerEnabled(ILogger logger, Guid userId, string provider);
+
     public CurrentUserDto GetCurrentUser()
     {
         var user = currentUser.RequireUser();
@@ -72,18 +78,25 @@ public sealed partial class CurrentUserService(
             new UserSettingsDto(
                 user.ReceiveAllAnnouncements,
                 user.ReceiveTelegramNotifications,
-                user.ReceiveVkNotifications),
-            identities);
+                user.ReceiveVkNotifications
+            ),
+            identities
+        );
     }
 
-    public async Task<UsernameSuggestionDto> SuggestUsernameAsync(CancellationToken cancellationToken)
+    public async Task<UsernameSuggestionDto> SuggestUsernameAsync(
+        CancellationToken cancellationToken
+    )
     {
         _ = currentUser.RequireId();
         var suggestion = await UsernameCatalog.SuggestAvailableAsync(db, cancellationToken);
         return new UsernameSuggestionDto(suggestion);
     }
 
-    public async Task UpdateProfileAsync(UpdateCurrentUserInput input, CancellationToken cancellationToken)
+    public async Task UpdateProfileAsync(
+        UpdateCurrentUserInput input,
+        CancellationToken cancellationToken
+    )
     {
         var user = currentUser.RequireUser();
         var changed = false;
@@ -111,29 +124,47 @@ public sealed partial class CurrentUserService(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
+            )
         {
             throw new ConflictException(ErrorCodes.UsernameAlreadyTaken);
         }
     }
 
-    public async Task UpdateSettingsAsync(UpdateUserSettingsInput input, CancellationToken cancellationToken)
+    public async Task UpdateSettingsAsync(
+        UpdateUserSettingsInput input,
+        CancellationToken cancellationToken
+    )
     {
         var errors = new List<ValidationErrorDetail>();
         if (input.ReceiveTelegramNotifications.BoxedValue is true)
         {
-            errors.Add(new ValidationErrorDetail(
-                ["body", "receive_telegram_notifications"],
-                "literal_error",
-                new Dictionary<string, object> { ["expected"] = "False" }));
+            errors.Add(
+                new ValidationErrorDetail(
+                    ["body", "receive_telegram_notifications"],
+                    "literal_error",
+                    new Dictionary<string, object>(StringComparer.Ordinal)
+                    {
+                        ["expected"] = "False",
+                    }
+                )
+            );
         }
 
         if (input.ReceiveVkNotifications.BoxedValue is true)
         {
-            errors.Add(new ValidationErrorDetail(
-                ["body", "receive_vk_notifications"],
-                "literal_error",
-                new Dictionary<string, object> { ["expected"] = "False" }));
+            errors.Add(
+                new ValidationErrorDetail(
+                    ["body", "receive_vk_notifications"],
+                    "literal_error",
+                    new Dictionary<string, object>(StringComparer.Ordinal)
+                    {
+                        ["expected"] = "False",
+                    }
+                )
+            );
         }
 
         if (errors.Count > 0)
@@ -171,19 +202,22 @@ public sealed partial class CurrentUserService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task UnlinkSocialAccountAsync(SocialProvider provider, CancellationToken cancellationToken)
+    public async Task UnlinkSocialAccountAsync(
+        SocialProvider provider,
+        CancellationToken cancellationToken
+    )
     {
         var userId = currentUser.RequireId();
         var providerWire = SocialProvidersCatalog.ToWireValue(provider);
 
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        var lockedUser = await db.Users
-            .FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
+        var lockedUser = await db
+            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
 
-        var identities = await db.SocialIdentities
-            .Where(s => s.UserId == userId)
+        var identities = await db
+            .SocialIdentities.Where(s => s.UserId == userId)
             .ToListAsync(cancellationToken);
 
         var target = identities.SingleOrDefault(s => s.Provider == providerWire);
@@ -205,8 +239,8 @@ public sealed partial class CurrentUserService(
     public async Task EnableVkNotificationsAsync(CancellationToken ct)
     {
         var userId = currentUser.RequireId();
-        var providerUserId = await db.SocialIdentities
-            .AsNoTracking()
+        var providerUserId = await db
+            .SocialIdentities.AsNoTracking()
             .Where(s => s.UserId == userId && s.Provider == "vk")
             .Select(s => (long?)s.ProviderUserId)
             .SingleOrDefaultAsync(ct)
@@ -216,7 +250,8 @@ public sealed partial class CurrentUserService(
             $"vk_messages_check:{userId}",
             NotificationsCheckCooldownSeconds,
             ErrorCodes.NotificationsCheckTooFast,
-            ct);
+            ct
+        );
 
         bool allowed;
         try
@@ -225,7 +260,10 @@ public sealed partial class CurrentUserService(
         }
         catch (NotificationRetryAfterException ex)
         {
-            throw new RateLimitedException(ErrorCodes.NotificationsCheckTooFast, ex.RetryAfterSeconds);
+            throw new RateLimitedException(
+                ErrorCodes.NotificationsCheckTooFast,
+                ex.RetryAfterSeconds
+            );
         }
         catch (NotificationChannelUnavailableException)
         {
@@ -251,11 +289,14 @@ public sealed partial class CurrentUserService(
         }
 
         var now = clock.GetUtcNow();
-        var updated = await db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(u => u.ReceiveVkNotifications, true)
-                .SetProperty(u => u.UpdatedAt, now), ct);
+        var updated = await db
+            .Users.Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(u => u.ReceiveVkNotifications, true)
+                        .SetProperty(u => u.UpdatedAt, now),
+                ct
+            );
         if (updated == 0)
         {
             throw new NotFoundException(ErrorCodes.UserNotFound);
@@ -267,8 +308,8 @@ public sealed partial class CurrentUserService(
     public async Task EnableTelegramNotificationsAsync(CancellationToken ct)
     {
         var userId = currentUser.RequireId();
-        var linked = await db.SocialIdentities
-            .AsNoTracking()
+        var linked = await db
+            .SocialIdentities.AsNoTracking()
             .AnyAsync(s => s.UserId == userId && s.Provider == "telegram", ct);
         if (!linked)
         {
@@ -279,7 +320,8 @@ public sealed partial class CurrentUserService(
             $"telegram_messages_check:{userId}",
             NotificationsCheckCooldownSeconds,
             ErrorCodes.NotificationsCheckTooFast,
-            ct);
+            ct
+        );
 
         try
         {
@@ -287,7 +329,10 @@ public sealed partial class CurrentUserService(
         }
         catch (NotificationRetryAfterException ex)
         {
-            throw new RateLimitedException(ErrorCodes.NotificationsCheckTooFast, ex.RetryAfterSeconds);
+            throw new RateLimitedException(
+                ErrorCodes.NotificationsCheckTooFast,
+                ex.RetryAfterSeconds
+            );
         }
         catch (NotificationChannelUnavailableException)
         {
@@ -308,11 +353,14 @@ public sealed partial class CurrentUserService(
         }
 
         var now = clock.GetUtcNow();
-        var updated = await db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(u => u.ReceiveTelegramNotifications, true)
-                .SetProperty(u => u.UpdatedAt, now), ct);
+        var updated = await db
+            .Users.Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(u => u.ReceiveTelegramNotifications, true)
+                        .SetProperty(u => u.UpdatedAt, now),
+                ct
+            );
         if (updated == 0)
         {
             throw new NotFoundException(ErrorCodes.UserNotFound);

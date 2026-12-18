@@ -11,7 +11,9 @@ public static class NotificationFormatting
     private static readonly Guid UrlNamespace = new("6ba7b811-9dad-11d1-80b4-00c04fd430c8");
 
     // Keep labels within VK's 40-character button limit.
-    private static readonly Dictionary<string, string> ButtonLabelsByPath = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> ButtonLabelsByPath = new(
+        StringComparer.Ordinal
+    )
     {
         ["/schedule"] = "📅 Открыть программу",
         ["/schedule/changes"] = "📅 Изменения в программе",
@@ -47,8 +49,15 @@ public static class NotificationFormatting
     public static Guid NotificationIdForMailing(Guid mailingId, Guid userId) =>
         CreateUuidV5(UrlNamespace, $"notification:{mailingId}:{userId}");
 
-    public static Guid ScheduleNotificationIdFor(Guid scheduleChangeId, Guid userId, string discriminator) =>
-        CreateUuidV5(UrlNamespace, $"schedule_notification:{scheduleChangeId}:{userId}:{discriminator}");
+    public static Guid ScheduleNotificationIdFor(
+        Guid scheduleChangeId,
+        Guid userId,
+        string discriminator
+    ) =>
+        CreateUuidV5(
+            UrlNamespace,
+            $"schedule_notification:{scheduleChangeId}:{userId}:{discriminator}"
+        );
 
     private static Guid CreateUuidV5(Guid namespaceId, string name)
     {

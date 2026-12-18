@@ -12,11 +12,16 @@ public sealed partial class TicketImportService(
     FanFanDbContext db,
     ITicketsCloudClient ticketsCloud,
     TimeProvider clock,
-    ILogger<TicketImportService> logger)
+    ILogger<TicketImportService> logger
+)
 {
     private const int CommitBatchSize = 200;
 
-    [LoggerMessage(1, LogLevel.Warning, "Imported barcode already belongs to another ticket {TicketId}")]
+    [LoggerMessage(
+        1,
+        LogLevel.Warning,
+        "Imported barcode already belongs to another ticket {TicketId}"
+    )]
     private static partial void LogBarcodeCollision(ILogger logger, Guid ticketId);
 
     [LoggerMessage(2, LogLevel.Information, "Imported ticket {TicketId}")]
@@ -25,7 +30,11 @@ public sealed partial class TicketImportService(
     [LoggerMessage(3, LogLevel.Information, "Revoked ticket {TicketId}")]
     private static partial void LogTicketRevoked(ILogger logger, Guid ticketId);
 
-    [LoggerMessage(4, LogLevel.Information, "TicketsCloud order {OrderId} processed ({NewTickets} new)")]
+    [LoggerMessage(
+        4,
+        LogLevel.Information,
+        "TicketsCloud order {OrderId} processed ({NewTickets} new)"
+    )]
     private static partial void LogOrderProcessed(ILogger logger, string orderId, int newTickets);
 
     [LoggerMessage(5, LogLevel.Information, "TicketsCloud sync progress ({NewTickets} new)")]
@@ -36,7 +45,13 @@ public sealed partial class TicketImportService(
         var externalTickets = await ticketsCloud.FetchOrderTicketsAsync(orderId, ct);
         var roles = await LoadEventRolesAsync(ct);
         var items = externalTickets
-            .Select(t => (Ticket: t, Role: roles.GetValueOrDefault(t.EventId, UserRole.Visitor), Refunded: false))
+            .Select(t =>
+                (
+                    Ticket: t,
+                    Role: roles.GetValueOrDefault(t.EventId, UserRole.Visitor),
+                    Refunded: false
+                )
+            )
             .ToList();
 
         var (newCount, _) = await CommitBatchAsync(items, ct);
@@ -55,11 +70,15 @@ public sealed partial class TicketImportService(
 
         var newCount = 0;
         var revokedCount = 0;
-        var batch = new List<(ExternalTicket Ticket, UserRole Role, bool Refunded)>(CommitBatchSize);
+        var batch = new List<(ExternalTicket Ticket, UserRole Role, bool Refunded)>(
+            CommitBatchSize
+        );
 
         await foreach (var external in ticketsCloud.FetchAllTicketsAsync(ct))
         {
-            var isRefunded = refunded.Contains(new RevokedExternalTicket(external.OrderId, external.ExternalId));
+            var isRefunded = refunded.Contains(
+                new RevokedExternalTicket(external.OrderId, external.ExternalId)
+            );
             var role = roles.GetValueOrDefault(external.EventId, UserRole.Visitor);
             batch.Add((external, role, isRefunded));
 
@@ -95,7 +114,8 @@ public sealed partial class TicketImportService(
 
     private async Task<(int NewCount, int RevokedCount)> CommitBatchAsync(
         List<(ExternalTicket Ticket, UserRole Role, bool Refunded)> items,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (items.Count == 0)
         {
@@ -135,7 +155,8 @@ public sealed partial class TicketImportService(
 
     private async Task<(int NewCount, int RevokedCount)> CommitIndividuallyAsync(
         List<(ExternalTicket Ticket, UserRole Role, bool Refunded)> items,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var newCount = 0;
         var revokedCount = 0;
@@ -184,23 +205,31 @@ public sealed partial class TicketImportService(
         ExternalTicket external,
         UserRole role,
         bool refunded,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var existing = await db.Tickets
-            .SingleOrDefaultAsync(t =>
-                t.TicketscloudOrderId == external.OrderId &&
-                t.TicketscloudTicketId == external.ExternalId, ct);
+        var existing = await db.Tickets.SingleOrDefaultAsync(
+            t =>
+                t.TicketscloudOrderId == external.OrderId
+                && t.TicketscloudTicketId == external.ExternalId,
+            ct
+        );
         if (existing is not null)
         {
             return false;
         }
 
-        var legacy = await db.Tickets
-            .SingleOrDefaultAsync(t => t.Barcode == external.Barcode, ct);
+        var legacy = await db.Tickets.SingleOrDefaultAsync(t => t.Barcode == external.Barcode, ct);
         if (legacy is not null)
         {
-            if (legacy.TicketscloudOrderId is null &&
-                string.Equals(legacy.TicketscloudTicketId, external.ExternalId, StringComparison.Ordinal))
+            if (
+                legacy.TicketscloudOrderId is null
+                && string.Equals(
+                    legacy.TicketscloudTicketId,
+                    external.ExternalId,
+                    StringComparison.Ordinal
+                )
+            )
             {
                 legacy.TicketscloudOrderId = external.OrderId;
                 legacy.UpdatedAt = clock.GetUtcNow();
@@ -214,9 +243,15 @@ public sealed partial class TicketImportService(
         }
 
         // Also avoid duplicate pending inserts within the same SaveChanges batch.
-        if (db.Tickets.Local.Any(t =>
-                t.Barcode == external.Barcode ||
-                (t.TicketscloudOrderId == external.OrderId && t.TicketscloudTicketId == external.ExternalId)))
+        if (
+            db.Tickets.Local.Any(t =>
+                t.Barcode == external.Barcode
+                || (
+                    t.TicketscloudOrderId == external.OrderId
+                    && t.TicketscloudTicketId == external.ExternalId
+                )
+            )
+        )
         {
             return false;
         }
@@ -240,16 +275,18 @@ public sealed partial class TicketImportService(
 
     public async Task<bool> RevokeTicketAsync(RevokedExternalTicket revoked, CancellationToken ct)
     {
-        var ticket = await db.Tickets
-            .SingleOrDefaultAsync(t =>
-                t.TicketscloudOrderId == revoked.OrderId &&
-                t.TicketscloudTicketId == revoked.ExternalId, ct);
+        var ticket = await db.Tickets.SingleOrDefaultAsync(
+            t =>
+                t.TicketscloudOrderId == revoked.OrderId
+                && t.TicketscloudTicketId == revoked.ExternalId,
+            ct
+        );
         if (ticket is null)
         {
-            ticket = await db.Tickets
-                .SingleOrDefaultAsync(t =>
-                    t.TicketscloudTicketId == revoked.ExternalId &&
-                    t.TicketscloudOrderId == null, ct);
+            ticket = await db.Tickets.SingleOrDefaultAsync(
+                t => t.TicketscloudTicketId == revoked.ExternalId && t.TicketscloudOrderId == null,
+                ct
+            );
         }
 
         if (ticket is null || ticket.RevokedAt is not null)
@@ -266,8 +303,8 @@ public sealed partial class TicketImportService(
 
     private async Task<Dictionary<string, UserRole>> LoadEventRolesAsync(CancellationToken ct)
     {
-        var json = await db.AppSettings
-            .AsNoTracking()
+        var json = await db
+            .AppSettings.AsNoTracking()
             .Where(s => s.Id == AppSettingsEntity.SingletonId)
             .Select(s => s.TcloudEventRolesJson)
             .SingleOrDefaultAsync(ct);

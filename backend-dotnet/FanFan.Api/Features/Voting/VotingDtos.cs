@@ -23,7 +23,8 @@ public sealed record GetVotingStatusOutput(
     bool CanVote,
     VotingStatus Status,
     DateTimeOffset? VotingStartsAt,
-    DateTimeOffset? VotingEndsAt);
+    DateTimeOffset? VotingEndsAt
+);
 
 public sealed record NominationVoteDto(Guid Id, Guid ParticipantId);
 
@@ -33,7 +34,8 @@ public sealed record NominationVotingDto(
     string Title,
     string? WorksUrl,
     int ParticipantsCount,
-    NominationVoteDto? UserVote);
+    NominationVoteDto? UserVote
+);
 
 public sealed record ListVotingNominationsOutput(IReadOnlyList<NominationVotingDto> Nominations);
 
@@ -44,7 +46,8 @@ public sealed record ParticipantFullDto(
     string Title,
     int? VotingNumber,
     int VotesCount,
-    ParticipantVoteDto? UserVote);
+    ParticipantVoteDto? UserVote
+);
 
 public sealed record GetVotingNominationOutput(
     Guid Id,
@@ -53,7 +56,8 @@ public sealed record GetVotingNominationOutput(
     string? WorksUrl,
     int ParticipantsCount,
     NominationVoteDto? UserVote,
-    IReadOnlyList<ParticipantFullDto> Participants);
+    IReadOnlyList<ParticipantFullDto> Participants
+);
 
 public sealed class AddVoteInput : IInputModel
 {
@@ -70,13 +74,15 @@ public sealed record VotingDashboardNominationDto(
     string Title,
     bool IsVotable,
     int TotalVotes,
-    ContenderDto? Leader);
+    ContenderDto? Leader
+);
 
 public sealed record GetVotingDashboardOutput(
     DateTimeOffset? VotingStartsAt,
     DateTimeOffset? VotingEndsAt,
     int ContestPoolSize,
-    IReadOnlyList<VotingDashboardNominationDto> Nominations);
+    IReadOnlyList<VotingDashboardNominationDto> Nominations
+);
 
 public sealed class SetVotingTimeRangeInput : IInputModel
 {

@@ -139,8 +139,11 @@ same checks as CI for the API and tests.
 ```sh
 mise install editorconfig-checker
 editorconfig-checker
+dotnet tool restore
+dotnet csharpier check .
 dotnet build FanFan.slnx --configuration Release -warnaserror
-dotnet format FanFan.slnx --no-restore --verify-no-changes
+dotnet format style FanFan.slnx --no-restore --verify-no-changes
+dotnet format analyzers FanFan.slnx --no-restore --verify-no-changes
 ```
 
 CI also checks Markdown and YAML in the separate **Root files** job.
@@ -155,10 +158,15 @@ just root-lint
 ```
 
 EditorConfig Checker checks tracked files under `backend-dotnet`.
-The build checks nullable references and treats warnings as errors.
+[CSharpier](https://csharpier.com/) owns whitespace and line wrapping; run
+`dotnet csharpier format .` to reformat files (EF migrations are excluded in
+[`.csharpierignore`](.csharpierignore)).
+The build checks nullable references, runs built-in .NET analyzers and
+`Meziantou.Analyzer`, and treats warnings as errors.
 It uses the [C# version for the target framework](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/configure-language-version).
-Run [`dotnet format FanFan.slnx`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-format)
-to apply automatic fixes, then review the diff and rerun the checks.
+Run [`dotnet format style`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-format)
+or `dotnet format analyzers` for non-whitespace automatic fixes, then run
+`dotnet csharpier format .` and rerun the checks.
 
 Start Docker and use the Release build from the previous step.
 

@@ -8,7 +8,8 @@ public static class DebugEndpoints
     {
         var group = endpoints.MapGroup("/debug").WithTags("Debug");
 
-        group.MapGet("/health", () => TypedResults.Ok(new HealthCheckOutput("healthy")))
+        group
+            .MapGet("/health", () => TypedResults.Ok(new HealthCheckOutput("healthy")))
             .WithName("health_check")
             .WithSummary("Health Check")
             .AllowAnonymous();

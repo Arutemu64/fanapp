@@ -18,13 +18,15 @@ public sealed record TicketListItemDto(
     UserRefDto? UsedBy,
     bool FromTicketscloud,
     DateTimeOffset? RevokedAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt
+);
 
 /// <summary>Keyset-paginated list of tickets.</summary>
 public sealed record ListTicketsOutput(
     IReadOnlyList<TicketListItemDto> Tickets,
     int Total,
-    string? NextCursor);
+    string? NextCursor
+);
 
 /// <summary>Request payload to generate an idempotent batch of tickets.</summary>
 public sealed class GenerateTicketsInput : IInputModel, IValidatableObject
@@ -60,7 +62,8 @@ public sealed record TCloudEventRoleDto : IInputModel
 /// <summary>Current TicketsCloud configuration status and event-to-role mapping.</summary>
 public sealed record TCloudEventRolesOutput(
     bool Available,
-    IReadOnlyList<TCloudEventRoleDto> EventRoles);
+    IReadOnlyList<TCloudEventRoleDto> EventRoles
+);
 
 /// <summary>Replaces the entire TicketsCloud event-to-role mapping.</summary>
 public sealed class SetTCloudEventRolesInput : IInputModel, IValidatableObject
@@ -75,13 +78,19 @@ public sealed class SetTCloudEventRolesInput : IInputModel, IValidatableObject
             var item = EventRoles[i];
             if (item is null)
             {
-                yield return new ValidationResult("event_roles entry cannot be null.", [nameof(EventRoles)]);
+                yield return new ValidationResult(
+                    "event_roles entry cannot be null.",
+                    [nameof(EventRoles)]
+                );
                 continue;
             }
 
             if (item.EventId is null || item.EventId.Length > 100)
             {
-                yield return new ValidationResult("event_id exceeds maximum length.", [nameof(EventRoles)]);
+                yield return new ValidationResult(
+                    "event_id exceeds maximum length.",
+                    [nameof(EventRoles)]
+                );
             }
         }
     }

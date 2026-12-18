@@ -6,20 +6,23 @@ namespace FanFan.Api.Configuration;
 
 public static class FanFanOptionsRegistration
 {
-    public static void AddFanFanOptions(this IServiceCollection services, IConfiguration configuration)
+    public static void AddFanFanOptions(
+        this IServiceCollection services,
+        IConfiguration configuration
+    )
     {
         services
             .AddOptions<DatabaseOptions>()
             .BindConfiguration("Database")
-            .Validate(db => !string.IsNullOrWhiteSpace(db.Password), "Database:Password is required.")
+            .Validate(
+                db => !string.IsNullOrWhiteSpace(db.Password),
+                "Database:Password is required."
+            )
             .Validate(db => !string.IsNullOrWhiteSpace(db.Name), "Database:Name is required.")
             .Validate(db => db.Port is >= 1 and <= 65535, "Invalid Database:Port.")
             .ValidateOnStart();
 
-        services
-            .AddOptions<FanFanOptions>()
-            .Bind(configuration)
-            .ValidateOnStart();
+        services.AddOptions<FanFanOptions>().Bind(configuration).ValidateOnStart();
         services.AddSingleton<IValidateOptions<FanFanOptions>, FanFanOptionsValidator>();
     }
 }
@@ -101,8 +104,7 @@ public sealed class WebOptions
 
     public List<string> TrustedProxies { get; set; } = [];
 
-    public string NormalizedPublicUrl() =>
-        PublicUrl.EndsWith('/') ? PublicUrl : PublicUrl + "/";
+    public string NormalizedPublicUrl() => PublicUrl.EndsWith('/') ? PublicUrl : PublicUrl + "/";
 
     public IReadOnlyList<string> DeduplicatedOAuthProviders()
     {
@@ -141,8 +143,12 @@ public sealed class AltchaOptions
     public string HmacKey { get; set; } = string.Empty;
 
     public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(HmacKey) &&
-        !string.Equals(HmacKey.Trim(), "replace-with-random-64-char-hex-string", StringComparison.Ordinal);
+        !string.IsNullOrWhiteSpace(HmacKey)
+        && !string.Equals(
+            HmacKey.Trim(),
+            "replace-with-random-64-char-hex-string",
+            StringComparison.Ordinal
+        );
 }
 
 public sealed class PushOptions
@@ -165,13 +171,21 @@ public sealed class TelegramOptions
     public string Token { get; set; } = string.Empty;
 
     public bool OAuthReady =>
-        !string.IsNullOrWhiteSpace(ClientId) &&
-        !string.IsNullOrWhiteSpace(ClientSecret) &&
-        !string.Equals(ClientSecret.Trim(), "replace-with-client-secret", StringComparison.Ordinal);
+        !string.IsNullOrWhiteSpace(ClientId)
+        && !string.IsNullOrWhiteSpace(ClientSecret)
+        && !string.Equals(
+            ClientSecret.Trim(),
+            "replace-with-client-secret",
+            StringComparison.Ordinal
+        );
 
     public bool NotificationsReady =>
-        !string.IsNullOrWhiteSpace(Token) &&
-        !string.Equals(Token.Trim(), "1234567890:replace-with-bot-token", StringComparison.Ordinal);
+        !string.IsNullOrWhiteSpace(Token)
+        && !string.Equals(
+            Token.Trim(),
+            "1234567890:replace-with-bot-token",
+            StringComparison.Ordinal
+        );
 }
 
 public sealed class VkOptions
@@ -185,15 +199,15 @@ public sealed class VkOptions
     public int? GroupId { get; set; }
 
     public bool OAuthReady =>
-        !string.IsNullOrWhiteSpace(ClientId) &&
-        !string.Equals(ClientId.Trim(), "your-vk-app-id", StringComparison.Ordinal) &&
-        !string.IsNullOrWhiteSpace(ClientSecret) &&
-        !string.Equals(ClientSecret.Trim(), "your-vk-protected-key", StringComparison.Ordinal);
+        !string.IsNullOrWhiteSpace(ClientId)
+        && !string.Equals(ClientId.Trim(), "your-vk-app-id", StringComparison.Ordinal)
+        && !string.IsNullOrWhiteSpace(ClientSecret)
+        && !string.Equals(ClientSecret.Trim(), "your-vk-protected-key", StringComparison.Ordinal);
 
     public bool NotificationsReady =>
-        GroupId is > 0 &&
-        !string.IsNullOrWhiteSpace(GroupToken) &&
-        !string.Equals(GroupToken.Trim(), "your-vk-group-token", StringComparison.Ordinal);
+        GroupId is > 0
+        && !string.IsNullOrWhiteSpace(GroupToken)
+        && !string.Equals(GroupToken.Trim(), "your-vk-group-token", StringComparison.Ordinal);
 }
 
 public sealed class MailOptions
@@ -211,11 +225,11 @@ public sealed class MailOptions
     public int Timeout { get; set; } = 10;
 
     public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(Host) &&
-        Port is >= 1 and <= 65535 &&
-        !string.IsNullOrWhiteSpace(Username) &&
-        !string.IsNullOrWhiteSpace(Password) &&
-        !string.IsNullOrWhiteSpace(Sender);
+        !string.IsNullOrWhiteSpace(Host)
+        && Port is >= 1 and <= 65535
+        && !string.IsNullOrWhiteSpace(Username)
+        && !string.IsNullOrWhiteSpace(Password)
+        && !string.IsNullOrWhiteSpace(Sender);
 }
 
 public sealed class SchedulerOptions
@@ -245,13 +259,14 @@ public sealed class Cosplay2Options
     public string ApiSecret { get; set; } = string.Empty;
 
     public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(EventId) &&
-        !string.IsNullOrWhiteSpace(Subdomain) &&
-        !string.IsNullOrWhiteSpace(ApiKey) &&
-        !string.IsNullOrWhiteSpace(ApiSecret);
+        !string.IsNullOrWhiteSpace(EventId)
+        && !string.IsNullOrWhiteSpace(Subdomain)
+        && !string.IsNullOrWhiteSpace(ApiKey)
+        && !string.IsNullOrWhiteSpace(ApiSecret);
 }
 
-public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IValidateOptions<FanFanOptions>
+public sealed class FanFanOptionsValidator(IHostEnvironment environment)
+    : IValidateOptions<FanFanOptions>
 {
     private static readonly HashSet<string> AllowedProviders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -282,7 +297,9 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IVali
 
         if (!environment.IsDevelopment() && !options.Mail.IsConfigured)
         {
-            failures.Add("Configure the Mail section outside Development to avoid logging login codes.");
+            failures.Add(
+                "Configure the Mail section outside Development to avoid logging login codes."
+            );
         }
 
         ValidateMail(options.Mail, failures);
@@ -299,8 +316,10 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IVali
             failures.Add("Mail:Timeout must be between 1 and 300 seconds.");
         }
 
-        if (!string.IsNullOrWhiteSpace(mail.Sender) &&
-            !MailboxAddress.TryParse(ParserOptions.Default, mail.Sender, out _))
+        if (
+            !string.IsNullOrWhiteSpace(mail.Sender)
+            && !MailboxAddress.TryParse(ParserOptions.Default, mail.Sender, out _)
+        )
         {
             failures.Add("Mail:Sender must be a valid email address or 'Name <address>'.");
         }
@@ -308,13 +327,19 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IVali
 
     private static void ValidateWeb(FanFanOptions options, List<string> failures)
     {
-        if (!Uri.TryCreate(options.Web.PublicUrl, UriKind.Absolute, out var publicUri) ||
-            (publicUri.Scheme != Uri.UriSchemeHttp && publicUri.Scheme != Uri.UriSchemeHttps))
+        if (
+            !Uri.TryCreate(options.Web.PublicUrl, UriKind.Absolute, out var publicUri)
+            || (publicUri.Scheme != Uri.UriSchemeHttp && publicUri.Scheme != Uri.UriSchemeHttps)
+        )
         {
             failures.Add("Web:PublicUrl must be an absolute http or https URL.");
         }
 
-        foreach (var provider in options.Web.EnabledOAuthProviders.Where(p => !string.IsNullOrWhiteSpace(p)))
+        foreach (
+            var provider in options.Web.EnabledOAuthProviders.Where(p =>
+                !string.IsNullOrWhiteSpace(p)
+            )
+        )
         {
             if (!AllowedProviders.Contains(provider.Trim()))
             {
@@ -325,9 +350,14 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IVali
         foreach (var proxy in options.Web.TrustedProxies.Where(p => !string.IsNullOrWhiteSpace(p)))
         {
             var trimmed = proxy.Trim();
-            if (!System.Net.IPAddress.TryParse(trimmed, out _) && !System.Net.IPNetwork.TryParse(trimmed, out _))
+            if (
+                !System.Net.IPAddress.TryParse(trimmed, out _)
+                && !System.Net.IPNetwork.TryParse(trimmed, out _)
+            )
             {
-                failures.Add($"Invalid Web:TrustedProxies entry '{proxy}'. Supply an IP address or CIDR network.");
+                failures.Add(
+                    $"Invalid Web:TrustedProxies entry '{proxy}'. Supply an IP address or CIDR network."
+                );
             }
         }
     }
@@ -342,22 +372,28 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment) : IVali
         }
 
         var enabled = options.Web.DeduplicatedOAuthProviders();
-        if (enabled.Contains("telegram") && !options.Bot.OAuthReady)
+        if (enabled.Contains("telegram", StringComparer.Ordinal) && !options.Bot.OAuthReady)
         {
             failures.Add("Telegram login requires Bot:ClientId and Bot:ClientSecret.");
         }
 
-        if (enabled.Contains("vk") && !options.Vk.OAuthReady)
+        if (enabled.Contains("vk", StringComparer.Ordinal) && !options.Vk.OAuthReady)
         {
             failures.Add("VK login requires Vk:ClientId and Vk:ClientSecret.");
         }
 
-        if (!string.IsNullOrWhiteSpace(options.Scheduler.SyncTcloudCron) && !options.Tcloud.IsConfigured)
+        if (
+            !string.IsNullOrWhiteSpace(options.Scheduler.SyncTcloudCron)
+            && !options.Tcloud.IsConfigured
+        )
         {
             failures.Add("Scheduled ticket sync requires Tcloud:ApiKey.");
         }
 
-        if (!string.IsNullOrWhiteSpace(options.Scheduler.SyncCosplay2Cron) && !options.Cosplay2.IsConfigured)
+        if (
+            !string.IsNullOrWhiteSpace(options.Scheduler.SyncCosplay2Cron)
+            && !options.Cosplay2.IsConfigured
+        )
         {
             failures.Add("Scheduled cosplay sync requires Cosplay2 credentials.");
         }

@@ -11,18 +11,34 @@ public sealed class Subscriptions(FanFanDbContext db, CurrentUserProvider curren
     public async Task<ListSubscriptionsOutput> ListAsync(CancellationToken ct)
     {
         var userId = currentUser.RequireId();
-        var subscriptions = await db.ScheduleSubscriptions.AsNoTracking()
+        var subscriptions = await db
+            .ScheduleSubscriptions.AsNoTracking()
             .Where(s => s.UserId == userId)
             .OrderBy(s => s.Event.SortOrder)
-            .Select(s => new SubscriptionFullDto(s.Id, s.LeadMinutes,
-                new SubscriptionEventDto(s.EventId, s.Event.Number, s.Event.Title,
-                    s.Event.IsSkipped ? null : db.ScheduleEntries.Count(e =>
-                        e.Type == ScheduleEntryType.Event && !e.IsSkipped && e.SortOrder <= s.Event.SortOrder))))
+            .Select(s => new SubscriptionFullDto(
+                s.Id,
+                s.LeadMinutes,
+                new SubscriptionEventDto(
+                    s.EventId,
+                    s.Event.Number,
+                    s.Event.Title,
+                    s.Event.IsSkipped
+                        ? null
+                        : db.ScheduleEntries.Count(e =>
+                            e.Type == ScheduleEntryType.Event
+                            && !e.IsSkipped
+                            && e.SortOrder <= s.Event.SortOrder
+                        )
+                )
+            ))
             .ToListAsync(ct);
         return new ListSubscriptionsOutput(subscriptions);
     }
 
-    public async Task<CreateSubscriptionOutput> CreateAsync(CreateSubscriptionInput input, CancellationToken ct)
+    public async Task<CreateSubscriptionOutput> CreateAsync(
+        CreateSubscriptionInput input,
+        CancellationToken ct
+    )
     {
         var subscription = new ScheduleSubscriptionEntity
         {
@@ -30,7 +46,12 @@ public sealed class Subscriptions(FanFanDbContext db, CurrentUserProvider curren
             EventId = input.EventId,
             LeadMinutes = input.LeadMinutes,
         };
-        if (!await db.ScheduleEntries.AnyAsync(e => e.Id == input.EventId && e.Type == ScheduleEntryType.Event, ct))
+        if (
+            !await db.ScheduleEntries.AnyAsync(
+                e => e.Id == input.EventId && e.Type == ScheduleEntryType.Event,
+                ct
+            )
+        )
         {
             throw new NotFoundException(ErrorCodes.EventNotFound);
         }
@@ -40,11 +61,17 @@ public sealed class Subscriptions(FanFanDbContext db, CurrentUserProvider curren
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
+            )
         {
             throw new ConflictException(ErrorCodes.SubscriptionAlreadyExists);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation }
+            )
         {
             // An import removed the event between validation and insertion.
             throw new NotFoundException(ErrorCodes.EventNotFound);
@@ -56,7 +83,8 @@ public sealed class Subscriptions(FanFanDbContext db, CurrentUserProvider curren
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
         var userId = currentUser.RequireId();
-        var deleted = await db.ScheduleSubscriptions.Where(s => s.Id == id && s.UserId == userId)
+        var deleted = await db
+            .ScheduleSubscriptions.Where(s => s.Id == id && s.UserId == userId)
             .ExecuteDeleteAsync(ct);
         if (deleted == 0)
         {

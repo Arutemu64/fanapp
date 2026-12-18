@@ -11,13 +11,15 @@ public sealed record UserListItemDto(
     [property: StrictEmailAddress] string? Email,
     string AvatarSeed,
     string? TicketBarcode,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt
+);
 
 /// <summary>Keyset-paginated directory of users.</summary>
 public sealed record ListUsersOutput(
     IReadOnlyList<UserListItemDto> Users,
     int Total,
-    string? NextCursor);
+    string? NextCursor
+);
 
 /// <summary>Linked external identity visible to staff.</summary>
 public sealed record UserSocialLinkDto(SocialProvider Provider, string Id);
@@ -32,7 +34,8 @@ public sealed record UserDetailsDto(
     string? TicketBarcode,
     DateTimeOffset CreatedAt,
     IReadOnlyList<UserSocialLinkDto> SocialLinks,
-    IReadOnlyList<PermissionGrant> Permissions);
+    IReadOnlyList<PermissionGrant> Permissions
+);
 
 /// <summary>Request payload for changing another user's role.</summary>
 public sealed class SetUserRoleBody : IInputModel

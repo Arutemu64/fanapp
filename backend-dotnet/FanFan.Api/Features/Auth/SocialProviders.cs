@@ -18,22 +18,30 @@ public sealed record OAuthFlow(
     string Verifier,
     string Nonce,
     Guid? Initiator,
-    string? ReturnPath);
+    string? ReturnPath
+);
 
 public sealed record VerifiedSocialIdentity(
     SocialProvider Provider,
     string Subject,
-    long ProviderUserId);
+    long ProviderUserId
+);
 
 public interface ISocialProviders
 {
-    Task<VerifiedSocialIdentity> ExchangeAsync(OAuthFlow flow, string code, string deviceId, CancellationToken cancellationToken);
+    Task<VerifiedSocialIdentity> ExchangeAsync(
+        OAuthFlow flow,
+        string code,
+        string deviceId,
+        CancellationToken cancellationToken
+    );
 }
 
 public sealed class SocialProviders(
     HttpClient http,
     IOptions<FanFanOptions> settings,
-    IConfigurationManager<OpenIdConnectConfiguration> metadataSource) : ISocialProviders
+    IConfigurationManager<OpenIdConnectConfiguration> metadataSource
+) : ISocialProviders
 {
     private readonly FanFanOptions _options = settings.Value;
 
@@ -41,60 +49,85 @@ public sealed class SocialProviders(
         OAuthFlow flow,
         string code,
         string deviceId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return flow.Provider switch
         {
             SocialProvider.Telegram => ExchangeTelegramAsync(flow, code, cancellationToken),
             SocialProvider.Vk => ExchangeVkAsync(flow, code, deviceId, cancellationToken),
-            _ => throw new ArgumentOutOfRangeException(nameof(flow), flow.Provider, "Unsupported social provider."),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(flow),
+                flow.Provider,
+                "Unsupported social provider."
+            ),
         };
     }
 
     private async Task<VerifiedSocialIdentity> ExchangeTelegramAsync(
         OAuthFlow flow,
         string code,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var fields = new Dictionary<string, string>
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["code"] = code,
             ["grant_type"] = "authorization_code",
             ["code_verifier"] = flow.Verifier,
-            ["redirect_uri"] = SocialAuthService.BuildCallbackUrl(_options.Web, SocialProvider.Telegram),
+            ["redirect_uri"] = SocialAuthService.BuildCallbackUrl(
+                _options.Web,
+                SocialProvider.Telegram
+            ),
             ["client_id"] = _options.Bot.ClientId,
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "https://oauth.telegram.org/token")
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "https://oauth.telegram.org/token"
+        )
         {
             Content = new FormUrlEncodedContent(fields),
         };
-        var credentials = Encoding.UTF8.GetBytes($"{_options.Bot.ClientId}:{_options.Bot.ClientSecret}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(credentials));
+        var credentials = Encoding.UTF8.GetBytes(
+            $"{_options.Bot.ClientId}:{_options.Bot.ClientSecret}"
+        );
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Basic",
+            Convert.ToBase64String(credentials)
+        );
 
         using var response = await http.SendAsync(request, cancellationToken);
-        var tokenPayload = await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        var tokenPayload = await response
+            .EnsureSuccessStatusCode()
+            .Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
         var idToken = tokenPayload.GetProperty("id_token").GetString()
             ?? throw new SecurityTokenException("Missing Telegram id_token.");
 
         var metadata = await metadataSource.GetConfigurationAsync(cancellationToken);
         var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
-        var principal = handler.ValidateToken(idToken, new TokenValidationParameters
-        {
-            ValidIssuer = "https://oauth.telegram.org",
-            ValidAudience = _options.Bot.ClientId,
-            IssuerSigningKeys = metadata.SigningKeys,
-            ValidAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256],
-            ClockSkew = TimeSpan.FromMinutes(1),
-        }, out _);
+        var principal = handler.ValidateToken(
+            idToken,
+            new TokenValidationParameters
+            {
+                ValidIssuer = "https://oauth.telegram.org",
+                ValidAudience = _options.Bot.ClientId,
+                IssuerSigningKeys = metadata.SigningKeys,
+                ValidAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256],
+                ClockSkew = TimeSpan.FromMinutes(1),
+            },
+            out _
+        );
 
         if (principal.FindFirst("nonce")?.Value != flow.Nonce)
         {
             throw new SecurityTokenException("Telegram OIDC nonce mismatch.");
         }
 
-        var subject = principal.FindFirst("sub")?.Value ?? throw new SecurityTokenException("Missing Telegram sub claim.");
-        var rawId = principal.FindFirst("id")?.Value ?? throw new SecurityTokenException("Missing Telegram id claim.");
+        var subject = principal.FindFirst("sub")?.Value
+            ?? throw new SecurityTokenException("Missing Telegram sub claim.");
+        var rawId = principal.FindFirst("id")?.Value
+            ?? throw new SecurityTokenException("Missing Telegram id claim.");
         var providerUserId = long.Parse(rawId, CultureInfo.InvariantCulture);
 
         return new VerifiedSocialIdentity(SocialProvider.Telegram, subject, providerUserId);
@@ -104,9 +137,10 @@ public sealed class SocialProviders(
         OAuthFlow flow,
         string code,
         string deviceId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var fields = new Dictionary<string, string>
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["code"] = code,
             ["grant_type"] = "authorization_code",
@@ -118,28 +152,42 @@ public sealed class SocialProviders(
             ["state"] = flow.State,
         };
 
-        using var tokenRequest = new HttpRequestMessage(HttpMethod.Post, "https://id.vk.ru/oauth2/auth")
+        using var tokenRequest = new HttpRequestMessage(
+            HttpMethod.Post,
+            "https://id.vk.ru/oauth2/auth"
+        )
         {
             Content = new FormUrlEncodedContent(fields),
         };
         using var tokenResponse = await http.SendAsync(tokenRequest, cancellationToken);
-        var tokenPayload = await tokenResponse.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        var tokenPayload = await tokenResponse
+            .EnsureSuccessStatusCode()
+            .Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
         var accessToken = tokenPayload.GetProperty("access_token").GetString()
             ?? throw new InvalidOperationException("Missing VK access_token.");
 
-        using var infoBody = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["client_id"] = _options.Vk.ClientId,
-            ["access_token"] = accessToken,
-        });
-        using var infoResponse = await http.PostAsync(new Uri("https://id.vk.ru/oauth2/user_info"), infoBody, cancellationToken);
-        var profilePayload = await infoResponse.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        using var infoBody = new FormUrlEncodedContent(
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["client_id"] = _options.Vk.ClientId,
+                ["access_token"] = accessToken,
+            }
+        );
+        using var infoResponse = await http.PostAsync(
+            new Uri("https://id.vk.ru/oauth2/user_info"),
+            infoBody,
+            cancellationToken
+        );
+        var profilePayload = await infoResponse
+            .EnsureSuccessStatusCode()
+            .Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
         var rawUserId = profilePayload.GetProperty("user").GetProperty("user_id").ToString();
         var providerUserId = long.Parse(rawUserId, CultureInfo.InvariantCulture);
 
         return new VerifiedSocialIdentity(
             SocialProvider.Vk,
             providerUserId.ToString(CultureInfo.InvariantCulture),
-            providerUserId);
+            providerUserId
+        );
     }
 }

@@ -14,20 +14,35 @@ public sealed partial class TicketService(
     CurrentUserProvider currentUser,
     IOptions<FanFanOptions> options,
     TimeProvider clock,
-    ILogger<TicketService> logger)
+    ILogger<TicketService> logger
+)
 {
     private const int MaxBarcodeAttempts = 5;
 
     [LoggerMessage(1, LogLevel.Information, "Ticket batch {BatchId} replayed for user {ActorId}")]
     private static partial void LogBatchReplayed(ILogger logger, Guid batchId, Guid actorId);
 
-    [LoggerMessage(2, LogLevel.Information, "Generated {Amount} tickets in batch {BatchId} with role {Role} for user {ActorId}")]
-    private static partial void LogBatchCreated(ILogger logger, Guid batchId, Guid actorId, string role, int amount);
+    [LoggerMessage(
+        2,
+        LogLevel.Information,
+        "Generated {Amount} tickets in batch {BatchId} with role {Role} for user {ActorId}"
+    )]
+    private static partial void LogBatchCreated(
+        ILogger logger,
+        Guid batchId,
+        Guid actorId,
+        string role,
+        int amount
+    );
 
     [LoggerMessage(3, LogLevel.Information, "Ticket {TicketId} linked to user {ActorId}")]
     private static partial void LogTicketLinked(ILogger logger, Guid ticketId, Guid actorId);
 
-    [LoggerMessage(4, LogLevel.Information, "TicketsCloud event roles updated ({Count} events) by user {ActorId}")]
+    [LoggerMessage(
+        4,
+        LogLevel.Information,
+        "TicketsCloud event roles updated ({Count} events) by user {ActorId}"
+    )]
     private static partial void LogEventRolesUpdated(ILogger logger, Guid actorId, int count);
 
     public async Task LinkAsync(LinkTicketInput input, CancellationToken ct)
@@ -37,18 +52,20 @@ public sealed partial class TicketService(
         var normalized = TicketBarcode.Normalize(barcode);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var user = await db.Users
-            .FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
+        var user = await db
+            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
 
-        var ticket = await db.Tickets
-            .FromSql($"SELECT * FROM \"Tickets\" WHERE \"Barcode\" = {barcode} FOR UPDATE")
+        var ticket = await db
+            .Tickets.FromSql($"SELECT * FROM \"Tickets\" WHERE \"Barcode\" = {barcode} FOR UPDATE")
             .SingleOrDefaultAsync(ct);
         if (ticket is null && !string.Equals(normalized, barcode, StringComparison.Ordinal))
         {
-            ticket = await db.Tickets
-                .FromSql($"SELECT * FROM \"Tickets\" WHERE \"Barcode\" = {normalized} FOR UPDATE")
+            ticket = await db
+                .Tickets.FromSql(
+                    $"SELECT * FROM \"Tickets\" WHERE \"Barcode\" = {normalized} FOR UPDATE"
+                )
                 .SingleOrDefaultAsync(ct);
         }
 
@@ -57,8 +74,10 @@ public sealed partial class TicketService(
             throw new NotFoundException(ErrorCodes.TicketNotFound);
         }
 
-        var hasExisting = await db.Tickets
-            .FromSql($"SELECT * FROM \"Tickets\" WHERE \"UsedByUserId\" = {userId} FOR UPDATE")
+        var hasExisting = await db
+            .Tickets.FromSql(
+                $"SELECT * FROM \"Tickets\" WHERE \"UsedByUserId\" = {userId} FOR UPDATE"
+            )
             .AnyAsync(ct);
         if (hasExisting)
         {
@@ -86,8 +105,12 @@ public sealed partial class TicketService(
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
-            && pg.ConstraintName?.Contains("UsedByUserId", StringComparison.OrdinalIgnoreCase) == true)
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
+                && pg.ConstraintName?.Contains("UsedByUserId", StringComparison.OrdinalIgnoreCase)
+                    == true
+            )
         {
             throw new ConflictException(ErrorCodes.UserAlreadyHasTicketLinked);
         }
@@ -95,27 +118,33 @@ public sealed partial class TicketService(
         LogTicketLinked(logger, ticket.Id, userId);
     }
 
-    public async Task<GenerateTicketsOutput> GenerateBatchAsync(GenerateTicketsInput input, CancellationToken ct)
+    public async Task<GenerateTicketsOutput> GenerateBatchAsync(
+        GenerateTicketsInput input,
+        CancellationToken ct
+    )
     {
         var userId = currentUser.RequireId();
         var roleWire = UserRoles.ToWireValue(input.Role);
 
-        var existing = await db.TicketBatches
-            .AsNoTracking()
+        var existing = await db
+            .TicketBatches.AsNoTracking()
             .Include(b => b.Tickets)
             .SingleOrDefaultAsync(b => b.Id == input.BatchId, ct);
         if (existing is not null)
         {
-            if (existing.IssuedByUserId != userId || existing.Role != roleWire || existing.Amount != input.Amount)
+            if (
+                existing.IssuedByUserId != userId
+                || existing.Role != roleWire
+                || existing.Amount != input.Amount
+            )
             {
                 throw new ConflictException(ErrorCodes.TicketBatchAlreadyExists);
             }
 
             LogBatchReplayed(logger, existing.Id, userId);
-            return new GenerateTicketsOutput(existing.Tickets
-                .Select(t => t.Barcode)
-                .Order(StringComparer.Ordinal)
-                .ToList());
+            return new GenerateTicketsOutput(
+                existing.Tickets.Select(t => t.Barcode).Order(StringComparer.Ordinal).ToList()
+            );
         }
 
         var now = clock.GetUtcNow();
@@ -135,16 +164,18 @@ public sealed partial class TicketService(
                 Amount = input.Amount,
                 IssuedByUserId = userId,
             };
-            var tickets = barcodes.Select(code => new TicketEntity
-            {
-                Id = Guid.CreateVersion7(),
-                Barcode = code,
-                Role = roleWire,
-                IssuedByUserId = userId,
-                BatchId = input.BatchId,
-                CreatedAt = now,
-                UpdatedAt = now,
-            }).ToList();
+            var tickets = barcodes
+                .Select(code => new TicketEntity
+                {
+                    Id = Guid.CreateVersion7(),
+                    Barcode = code,
+                    Role = roleWire,
+                    IssuedByUserId = userId,
+                    BatchId = input.BatchId,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                })
+                .ToList();
 
             db.TicketBatches.Add(batch);
             db.Tickets.AddRange(tickets);
@@ -157,7 +188,10 @@ public sealed partial class TicketService(
                 LogBatchCreated(logger, batch.Id, userId, roleWire, input.Amount);
                 return new GenerateTicketsOutput(barcodes);
             }
-            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg)
+            catch (DbUpdateException ex)
+                when (ex.InnerException
+                        is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
+                )
             {
                 await tx.RollbackToSavepointAsync(savepoint, ct);
                 db.ChangeTracker.Clear();
@@ -167,8 +201,11 @@ public sealed partial class TicketService(
                     throw new ConflictException(ErrorCodes.TicketBatchAlreadyExists);
                 }
 
-                if (pg.ConstraintName?.Contains("Barcode", StringComparison.OrdinalIgnoreCase) != true ||
-                    attempt == MaxBarcodeAttempts)
+                if (
+                    pg.ConstraintName?.Contains("Barcode", StringComparison.OrdinalIgnoreCase)
+                        != true
+                    || attempt == MaxBarcodeAttempts
+                )
                 {
                     throw;
                 }
@@ -181,7 +218,12 @@ public sealed partial class TicketService(
         throw new InvalidOperationException("Failed to generate unique ticket barcodes.");
     }
 
-    public async Task<ListTicketsOutput> ListAsync(int limit, string? cursor, string? q, CancellationToken ct)
+    public async Task<ListTicketsOutput> ListAsync(
+        int limit,
+        string? cursor,
+        string? q,
+        CancellationToken ct
+    )
     {
         KeysetCursor.ValidatePageQuery(limit, cursor, q);
 
@@ -196,9 +238,12 @@ public sealed partial class TicketService(
         if (cursor is not null)
         {
             var after = KeysetCursor.Decode(cursor);
-            query = query.Where(t => EF.Functions.LessThan(
-                ValueTuple.Create(t.CreatedAt, t.Id),
-                ValueTuple.Create(after.T, after.Id)));
+            query = query.Where(t =>
+                EF.Functions.LessThan(
+                    ValueTuple.Create(t.CreatedAt, t.Id),
+                    ValueTuple.Create(after.T, after.Id)
+                )
+            );
         }
 
         var rows = await query
@@ -210,7 +255,9 @@ public sealed partial class TicketService(
                 t.Id,
                 t.Barcode,
                 t.Role,
-                UsedBy = t.UsedByUser == null ? null : new UserRefDto(t.UsedByUser.Id, t.UsedByUser.Username),
+                UsedBy = t.UsedByUser == null
+                    ? null
+                    : new UserRefDto(t.UsedByUser.Id, t.UsedByUser.Username),
                 FromTicketscloud = t.TicketscloudTicketId != null,
                 t.RevokedAt,
                 t.CreatedAt,
@@ -227,27 +274,32 @@ public sealed partial class TicketService(
 
         var total = await countQuery.CountAsync(ct);
         var items = rows.Select(r =>
-        {
-            var role = UserRoles.TryParse(r.Role, out var parsed) ? parsed : UserRole.Visitor;
-            return new TicketListItemDto(r.Id, r.Barcode, role, r.UsedBy, r.FromTicketscloud, r.RevokedAt, r.CreatedAt);
-        }).ToList();
+            {
+                var role = UserRoles.TryParse(r.Role, out var parsed) ? parsed : UserRole.Visitor;
+                return new TicketListItemDto(
+                    r.Id,
+                    r.Barcode,
+                    role,
+                    r.UsedBy,
+                    r.FromTicketscloud,
+                    r.RevokedAt,
+                    r.CreatedAt
+                );
+            })
+            .ToList();
 
         return new ListTicketsOutput(items, total, nextCursor);
     }
 
     public async Task<TCloudEventRolesOutput> GetTCloudEventRolesAsync(CancellationToken ct)
     {
-        var settings = await db.AppSettings
-            .AsNoTracking()
+        var settings = await db
+            .AppSettings.AsNoTracking()
             .SingleOrDefaultAsync(s => s.Id == AppSettingsEntity.SingletonId, ct)
             ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);
 
         var roles = ParseEventRoles(settings.TcloudEventRolesJson)
-            .Select(kvp => new TCloudEventRoleDto
-            {
-                EventId = kvp.Key,
-                Role = kvp.Value,
-            })
+            .Select(kvp => new TCloudEventRoleDto { EventId = kvp.Key, Role = kvp.Value })
             .ToList();
 
         return new TCloudEventRolesOutput(options.Value.Tcloud.IsConfigured, roles);
@@ -269,12 +321,17 @@ public sealed partial class TicketService(
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var settings = await db.AppSettings
-            .FromSql($"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE")
+        var settings = await db
+            .AppSettings.FromSql(
+                $"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE"
+            )
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);
 
-        settings.TcloudEventRolesJson = JsonSerializer.Serialize(cleaned, FanFanJson.DefaultOptions);
+        settings.TcloudEventRolesJson = JsonSerializer.Serialize(
+            cleaned,
+            FanFanJson.DefaultOptions
+        );
         settings.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -290,7 +347,10 @@ public sealed partial class TicketService(
             return result;
         }
 
-        var raw = JsonSerializer.Deserialize<Dictionary<string, string>>(json, FanFanJson.DefaultOptions);
+        var raw = JsonSerializer.Deserialize<Dictionary<string, string>>(
+            json,
+            FanFanJson.DefaultOptions
+        );
         if (raw is null)
         {
             return result;

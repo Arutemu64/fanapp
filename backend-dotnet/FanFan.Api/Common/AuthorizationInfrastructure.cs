@@ -94,7 +94,9 @@ public static class Permissions
     public const string QuestAward = "quest:award";
     public const string QuestManage = "quest:manage";
 
-    private static readonly Dictionary<string, PermissionGrant> ByWireValue = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, PermissionGrant> ByWireValue = new(
+        StringComparer.Ordinal
+    )
     {
         ["*"] = PermissionGrant.Wildcard,
         ["schedule:manage"] = PermissionGrant.ScheduleManage,
@@ -133,14 +135,15 @@ public static class Permissions
 
 public static class UserRoles
 {
-    public static string ToWireValue(UserRole role) => role switch
-    {
-        UserRole.Visitor => "visitor",
-        UserRole.Participant => "participant",
-        UserRole.Volunteer => "volunteer",
-        UserRole.Organizer => "organizer",
-        _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown role."),
-    };
+    public static string ToWireValue(UserRole role) =>
+        role switch
+        {
+            UserRole.Visitor => "visitor",
+            UserRole.Participant => "participant",
+            UserRole.Volunteer => "volunteer",
+            UserRole.Organizer => "organizer",
+            _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown role."),
+        };
 
     public static bool TryParse(string? raw, out UserRole role)
     {
@@ -167,12 +170,17 @@ public static class UserRoles
 
 public static class SocialProvidersCatalog
 {
-    public static string ToWireValue(SocialProvider provider) => provider switch
-    {
-        SocialProvider.Telegram => "telegram",
-        SocialProvider.Vk => "vk",
-        _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Unknown provider."),
-    };
+    public static string ToWireValue(SocialProvider provider) =>
+        provider switch
+        {
+            SocialProvider.Telegram => "telegram",
+            SocialProvider.Vk => "vk",
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(provider),
+                provider,
+                "Unknown provider."
+            ),
+        };
 
     public static bool TryParse(string? raw, out SocialProvider provider)
     {
@@ -211,8 +219,8 @@ public sealed class SessionAuthenticationHandler(
     SessionService sessions,
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
-    UrlEncoder encoder)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    UrlEncoder encoder
+) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "SessionCookie";
 
@@ -232,7 +240,9 @@ public sealed class SessionAuthenticationHandler(
             identity.AddClaim(new Claim(Permissions.ClaimType, grant.Permission));
         }
 
-        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
+        return AuthenticateResult.Success(
+            new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)
+        );
     }
 }
 
@@ -247,7 +257,8 @@ public sealed class ProblemAuthorizationResultHandler : IAuthorizationMiddleware
         RequestDelegate next,
         HttpContext context,
         AuthorizationPolicy policy,
-        PolicyAuthorizationResult authorizeResult)
+        PolicyAuthorizationResult authorizeResult
+    )
     {
         if (authorizeResult.Challenged)
         {
@@ -255,7 +266,8 @@ public sealed class ProblemAuthorizationResultHandler : IAuthorizationMiddleware
                 context,
                 StatusCodes.Status401Unauthorized,
                 ErrorCodes.UserNotAuthenticated,
-                cancellationToken: context.RequestAborted);
+                cancellationToken: context.RequestAborted
+            );
             return;
         }
 
@@ -265,7 +277,8 @@ public sealed class ProblemAuthorizationResultHandler : IAuthorizationMiddleware
                 context,
                 StatusCodes.Status403Forbidden,
                 ErrorCodes.AccessDenied,
-                cancellationToken: context.RequestAborted);
+                cancellationToken: context.RequestAborted
+            );
             return;
         }
 
@@ -273,8 +286,9 @@ public sealed class ProblemAuthorizationResultHandler : IAuthorizationMiddleware
     }
 
     public static bool HasPermission(ClaimsPrincipal user, string permission) =>
-        user.Identity?.IsAuthenticated == true &&
-        user.Claims.Any(c =>
-            c.Type == Permissions.ClaimType &&
-            (c.Value == permission || c.Value == Permissions.Wildcard));
+        user.Identity?.IsAuthenticated == true
+        && user.Claims.Any(c =>
+            c.Type == Permissions.ClaimType
+            && (c.Value == permission || c.Value == Permissions.Wildcard)
+        );
 }

@@ -10,22 +10,35 @@ public sealed partial class ScheduleChangeNotifications(
     FanFanDbContext db,
     NotificationFanOut fanOut,
     TimeProvider clock,
-    ILogger<ScheduleChangeNotifications> logger)
+    ILogger<ScheduleChangeNotifications> logger
+)
 {
     private const int ReminderPositionsAhead = 2;
     private const int WaitRoundingFromMinutes = 10;
     private const int WaitRoundingStepMinutes = 5;
 
-    [LoggerMessage(1, LogLevel.Warning, "Stale schedule change {ScheduleChangeId} dropped without notifications")]
+    [LoggerMessage(
+        1,
+        LogLevel.Warning,
+        "Stale schedule change {ScheduleChangeId} dropped without notifications"
+    )]
     private static partial void LogStaleChange(ILogger logger, Guid scheduleChangeId);
 
-    [LoggerMessage(2, LogLevel.Information, "Schedule change {ScheduleChangeId} undone before its fan-out finished")]
+    [LoggerMessage(
+        2,
+        LogLevel.Information,
+        "Schedule change {ScheduleChangeId} undone before its fan-out finished"
+    )]
     private static partial void LogUndoneChange(ILogger logger, Guid scheduleChangeId);
 
-    public async Task SendAsync(Guid scheduleChangeId, DateTimeOffset? occurredAt, CancellationToken ct)
+    public async Task SendAsync(
+        Guid scheduleChangeId,
+        DateTimeOffset? occurredAt,
+        CancellationToken ct
+    )
     {
-        var change = await db.ScheduleChanges
-            .AsNoTracking()
+        var change = await db
+            .ScheduleChanges.AsNoTracking()
             .Include(c => c.ChangedEvent)
             .Include(c => c.RelatedEntry)
             .Include(c => c.User)
@@ -43,8 +56,8 @@ public sealed partial class ScheduleChangeNotifications(
             return;
         }
 
-        var entries = await db.ScheduleEntries
-            .AsNoTracking()
+        var entries = await db
+            .ScheduleEntries.AsNoTracking()
             .OrderBy(e => e.SortOrder)
             .ToListAsync(ct);
 
@@ -57,8 +70,8 @@ public sealed partial class ScheduleChangeNotifications(
         SubscriptionReminderUpdates? reminderUpdates = null;
         if (change.ChangedEvent is not null)
         {
-            var changeoverSeconds = await db.AppSettings
-                .AsNoTracking()
+            var changeoverSeconds = await db
+                .AppSettings.AsNoTracking()
                 .Select(s => s.ScheduleChangeoverSeconds)
                 .SingleAsync(ct);
             reminderUpdates = await AppendSubscriptionNotificationsAsync(
@@ -69,12 +82,19 @@ public sealed partial class ScheduleChangeNotifications(
                 changeoverSeconds,
                 reasonMsg,
                 notifications,
-                ct);
+                ct
+            );
         }
 
         if (change.NextEventChanged && currentEvent is not null)
         {
-            await AppendGlobalAnnouncementsAsync(change, currentEvent, nextEvent, notifications, ct);
+            await AppendGlobalAnnouncementsAsync(
+                change,
+                currentEvent,
+                nextEvent,
+                notifications,
+                ct
+            );
         }
 
         await AppendEditorNotificationsAsync(change, reasonMsg, notifications, ct);
@@ -97,16 +117,23 @@ public sealed partial class ScheduleChangeNotifications(
         int changeoverSeconds,
         string? reasonMsg,
         List<NewNotificationItem> notifications,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        int? currentPosition = currentEvent is not null && positions.TryGetValue(currentEvent.Id, out var cp) ? cp : null;
+        int? currentPosition =
+            currentEvent is not null && positions.TryGetValue(currentEvent.Id, out var cp)
+                ? cp
+                : null;
         var secondsAheadByPosition = currentPosition is { } pos
             ? ComputeSecondsAhead(entries, positions, pos, changeoverSeconds)
             : [];
 
-        var subscriptions = await db.ScheduleSubscriptions
-            .Include(s => s.Event)
-            .Where(s => s.EventId == change.ChangedEventId || (currentPosition != null && !s.Event.IsSkipped))
+        var subscriptions = await db
+            .ScheduleSubscriptions.Include(s => s.Event)
+            .Where(s =>
+                s.EventId == change.ChangedEventId
+                || (currentPosition != null && !s.Event.IsSkipped)
+            )
             .ToListAsync(ct);
 
         var remindedIds = new List<Guid>();
@@ -114,7 +141,14 @@ public sealed partial class ScheduleChangeNotifications(
         foreach (var sub in subscriptions)
         {
             int? eventPosition = positions.TryGetValue(sub.EventId, out var ep) ? ep : null;
-            if (sub.EventId != change.ChangedEventId && (currentPosition is null || eventPosition is null || eventPosition < currentPosition))
+            if (
+                sub.EventId != change.ChangedEventId
+                && (
+                    currentPosition is null
+                    || eventPosition is null
+                    || eventPosition < currentPosition
+                )
+            )
             {
                 continue;
             }
@@ -146,16 +180,29 @@ public sealed partial class ScheduleChangeNotifications(
                 "soon" => "Скоро на сцене",
                 _ => "Выступление из подписок изменилось",
             };
-            var body = FormatSubscriptionBody(kind, sub.Event, positionsAhead, minutesAhead, reasonMsg);
-            notifications.Add(new NewNotificationItem(
-                Id: NotificationFormatting.ScheduleNotificationIdFor(change.Id, sub.UserId, $"subscription:{sub.Id}"),
-                UserId: sub.UserId,
-                Title: title,
-                Body: body,
-                Type: NotificationType.ScheduleSubscription,
-                Path: "/schedule",
-                MailingId: change.MailingId,
-                EventId: sub.EventId));
+            var body = FormatSubscriptionBody(
+                kind,
+                sub.Event,
+                positionsAhead,
+                minutesAhead,
+                reasonMsg
+            );
+            notifications.Add(
+                new NewNotificationItem(
+                    Id: NotificationFormatting.ScheduleNotificationIdFor(
+                        change.Id,
+                        sub.UserId,
+                        $"subscription:{sub.Id}"
+                    ),
+                    UserId: sub.UserId,
+                    Title: title,
+                    Body: body,
+                    Type: NotificationType.ScheduleSubscription,
+                    Path: "/schedule",
+                    MailingId: change.MailingId,
+                    EventId: sub.EventId
+                )
+            );
         }
 
         return new SubscriptionReminderUpdates(remindedIds, rearmedIds, change.Id);
@@ -166,10 +213,11 @@ public sealed partial class ScheduleChangeNotifications(
         ScheduleEntryEntity currentEvent,
         ScheduleEntryEntity? nextEvent,
         List<NewNotificationItem> notifications,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var recipients = await db.Users
-            .AsNoTracking()
+        var recipients = await db
+            .Users.AsNoTracking()
             .Where(u => u.ReceiveAllAnnouncements)
             .Select(u => u.Id)
             .ToListAsync(ct);
@@ -177,14 +225,21 @@ public sealed partial class ScheduleChangeNotifications(
         var body = FormatGlobalAnnouncement(currentEvent, nextEvent);
         foreach (var userId in recipients)
         {
-            notifications.Add(new NewNotificationItem(
-                Id: NotificationFormatting.ScheduleNotificationIdFor(change.Id, userId, "announcement"),
-                UserId: userId,
-                Title: "На сцене",
-                Body: body,
-                Type: NotificationType.ScheduleChange,
-                Path: "/schedule",
-                MailingId: change.MailingId));
+            notifications.Add(
+                new NewNotificationItem(
+                    Id: NotificationFormatting.ScheduleNotificationIdFor(
+                        change.Id,
+                        userId,
+                        "announcement"
+                    ),
+                    UserId: userId,
+                    Title: "На сцене",
+                    Body: body,
+                    Type: NotificationType.ScheduleChange,
+                    Path: "/schedule",
+                    MailingId: change.MailingId
+                )
+            );
         }
     }
 
@@ -192,16 +247,20 @@ public sealed partial class ScheduleChangeNotifications(
         ScheduleChangeEntity change,
         string? reasonMsg,
         List<NewNotificationItem> notifications,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (change.User is null || change.User.Id == UserEntity.StageConsoleUserId)
         {
             return;
         }
 
-        var editorIds = await db.UserPermissions
-            .AsNoTracking()
-            .Where(p => p.Permission == Permissions.ScheduleManage && p.UserId != UserEntity.StageConsoleUserId)
+        var editorIds = await db
+            .UserPermissions.AsNoTracking()
+            .Where(p =>
+                p.Permission == Permissions.ScheduleManage
+                && p.UserId != UserEntity.StageConsoleUserId
+            )
             .Select(p => p.UserId)
             .Distinct()
             .ToListAsync(ct);
@@ -211,25 +270,35 @@ public sealed partial class ScheduleChangeNotifications(
         var body = $"@{encodedUsername} сделал изменение в программе: {encodedReason}";
         foreach (var editorId in editorIds)
         {
-            notifications.Add(new NewNotificationItem(
-                Id: NotificationFormatting.ScheduleNotificationIdFor(change.Id, editorId, "editor"),
-                UserId: editorId,
-                Title: "Изменение программы",
-                Body: body,
-                Type: NotificationType.ScheduleChange,
-                Path: "/schedule/changes",
-                MailingId: change.MailingId));
+            notifications.Add(
+                new NewNotificationItem(
+                    Id: NotificationFormatting.ScheduleNotificationIdFor(
+                        change.Id,
+                        editorId,
+                        "editor"
+                    ),
+                    UserId: editorId,
+                    Title: "Изменение программы",
+                    Body: body,
+                    Type: NotificationType.ScheduleChange,
+                    Path: "/schedule/changes",
+                    MailingId: change.MailingId
+                )
+            );
         }
     }
 
     private async Task MarkMailingFailedAsync(Guid mailingId, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        await db.Mailings
-            .Where(m => m.Id == mailingId && m.Status == MailingStatus.Pending)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(m => m.Status, MailingStatus.Failed)
-                .SetProperty(m => m.UpdatedAt, now), ct);
+        await db
+            .Mailings.Where(m => m.Id == mailingId && m.Status == MailingStatus.Pending)
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(m => m.Status, MailingStatus.Failed)
+                        .SetProperty(m => m.UpdatedAt, now),
+                ct
+            );
     }
 
     private static string? ClassifySubscription(
@@ -237,7 +306,8 @@ public sealed partial class ScheduleChangeNotifications(
         ScheduleChangeEntity change,
         bool reminderDue,
         List<Guid> remindedIds,
-        List<Guid> rearmedIds)
+        List<Guid> rearmedIds
+    )
     {
         var isOwnChange = sub.EventId == change.ChangedEventId;
         if (isOwnChange && change.Type == ScheduleChangeType.SetAsCurrent)
@@ -287,14 +357,19 @@ public sealed partial class ScheduleChangeNotifications(
         List<ScheduleEntryEntity> entries,
         Dictionary<Guid, int> positions,
         int currentPosition,
-        int changeoverSeconds)
+        int changeoverSeconds
+    )
     {
         var result = new Dictionary<int, int?>();
         var elapsed = 0;
         var planned = 0;
         foreach (var entry in entries)
         {
-            if (entry.Type != ScheduleEntryType.Event || !positions.TryGetValue(entry.Id, out var pos) || pos < currentPosition)
+            if (
+                entry.Type != ScheduleEntryType.Event
+                || !positions.TryGetValue(entry.Id, out var pos)
+                || pos < currentPosition
+            )
             {
                 continue;
             }
@@ -307,7 +382,10 @@ public sealed partial class ScheduleChangeNotifications(
         return result;
     }
 
-    private static ScheduleEntryEntity? FindNextEvent(List<ScheduleEntryEntity> entries, ScheduleEntryEntity? current)
+    private static ScheduleEntryEntity? FindNextEvent(
+        List<ScheduleEntryEntity> entries,
+        ScheduleEntryEntity? current
+    )
     {
         if (current is null)
         {
@@ -315,7 +393,9 @@ public sealed partial class ScheduleChangeNotifications(
         }
 
         var idx = entries.IndexOf(current);
-        return entries.Skip(idx + 1).FirstOrDefault(e => e.Type == ScheduleEntryType.Event && !e.IsSkipped);
+        return entries
+            .Skip(idx + 1)
+            .FirstOrDefault(e => e.Type == ScheduleEntryType.Event && !e.IsSkipped);
     }
 
     public static bool IsReminderDue(int leadMinutes, int positionsAhead, int? secondsAhead)
@@ -364,7 +444,8 @@ public sealed partial class ScheduleChangeNotifications(
 
         return change.Type switch
         {
-            ScheduleChangeType.SetAsCurrent when change.ChangedEvent is null => $"Выступление {label} больше не текущее",
+            ScheduleChangeType.SetAsCurrent when change.ChangedEvent is null =>
+                $"Выступление {label} больше не текущее",
             ScheduleChangeType.SetAsCurrent => $"Выступление {label} началось",
             ScheduleChangeType.Moved => $"Выступление {label} перенесено",
             ScheduleChangeType.Skipped => $"Выступление {label} было снято",
@@ -373,7 +454,10 @@ public sealed partial class ScheduleChangeNotifications(
         };
     }
 
-    internal static string FormatGlobalAnnouncement(ScheduleEntryEntity current, ScheduleEntryEntity? next)
+    internal static string FormatGlobalAnnouncement(
+        ScheduleEntryEntity current,
+        ScheduleEntryEntity? next
+    )
     {
         var builder = new StringBuilder();
         builder.Append("<b>Сейчас:</b> ");
@@ -402,7 +486,8 @@ public sealed partial class ScheduleChangeNotifications(
         ScheduleEntryEntity entry,
         int? positionsAhead,
         int? minutesAhead,
-        string? reasonMsg)
+        string? reasonMsg
+    )
     {
         var encodedTitle = EscapeHtml(entry.Title);
         var label = entry.Number is { } num
@@ -439,7 +524,12 @@ public sealed partial class ScheduleChangeNotifications(
 
     private static string FormatWait(int positionsAhead, int? minutesAhead)
     {
-        var actWord = NotificationFormatting.Pluralize(positionsAhead, "выступление", "выступления", "выступлений");
+        var actWord = NotificationFormatting.Pluralize(
+            positionsAhead,
+            "выступление",
+            "выступления",
+            "выступлений"
+        );
         var text = $"осталось <b>{positionsAhead} {actWord}</b>";
         if (minutesAhead is { } totalMinutes && totalMinutes > 0)
         {
@@ -461,7 +551,9 @@ public sealed partial class ScheduleChangeNotifications(
 
         if (minutes > 0)
         {
-            parts.Add($"{minutes} {NotificationFormatting.Pluralize(minutes, "минута", "минуты", "минут")}");
+            parts.Add(
+                $"{minutes} {NotificationFormatting.Pluralize(minutes, "минута", "минуты", "минут")}"
+            );
         }
 
         return string.Join(' ', parts);

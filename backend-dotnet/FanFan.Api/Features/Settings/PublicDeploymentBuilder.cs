@@ -7,7 +7,8 @@ public static class PublicDeploymentBuilder
     public static PublicDeploymentDto Build(
         FanFanOptions options,
         string baseDirectory,
-        ILogger? logger = null)
+        ILogger? logger = null
+    )
     {
         var telegramEnabled = options.Bot.NotificationsReady;
         var vkEnabled = options.Vk.NotificationsReady;
@@ -20,6 +21,8 @@ public static class PublicDeploymentBuilder
                 TelegramEnabled: telegramEnabled,
                 TelegramBotUsername: telegramEnabled ? options.Bot.Username : null,
                 VkEnabled: vkEnabled,
-                VkGroupId: vkEnabled ? options.Vk.GroupId : null));
+                VkGroupId: vkEnabled ? options.Vk.GroupId : null
+            )
+        );
     }
 }

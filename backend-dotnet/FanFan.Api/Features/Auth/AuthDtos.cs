@@ -35,17 +35,24 @@ public static class EmailNormalizer
         }
 
         var candidate = raw.Trim().ToLowerInvariant();
-        if (candidate.Length > MaxEmailLength ||
-            candidate.Any(char.IsWhiteSpace) ||
-            !MailAddress.TryCreate(candidate, out var parsed) ||
-            !string.Equals(parsed.Address, candidate, StringComparison.OrdinalIgnoreCase))
+        if (
+            candidate.Length > MaxEmailLength
+            || candidate.Any(char.IsWhiteSpace)
+            || !MailAddress.TryCreate(candidate, out var parsed)
+            || !string.Equals(parsed.Address, candidate, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return false;
         }
 
         var host = parsed.Host;
         var dotIndex = host.LastIndexOf('.');
-        if (dotIndex <= 0 || dotIndex >= host.Length - 2 || host.StartsWith('.') || host.Contains("..", StringComparison.Ordinal))
+        if (
+            dotIndex <= 0
+            || dotIndex >= host.Length - 2
+            || host.StartsWith('.')
+            || host.Contains("..", StringComparison.Ordinal)
+        )
         {
             return false;
         }

@@ -25,7 +25,8 @@ public sealed partial class TelegramBotClient(
     HttpClient httpClient,
     IOptions<FanFanOptions> options,
     TelegramSendLimiter limiter,
-    ILogger<TelegramBotClient> logger) : ITelegramBotClient
+    ILogger<TelegramBotClient> logger
+) : ITelegramBotClient
 {
     private const string ApiBaseUrl = "https://api.telegram.org";
 
@@ -35,12 +36,19 @@ public sealed partial class TelegramBotClient(
     [LoggerMessage(2, LogLevel.Error, "Telegram bot token is invalid or unauthorized")]
     private static partial void LogUnauthorized(ILogger logger);
 
-    public async Task SendMessageAsync(long chatId, string text, object replyMarkup, CancellationToken ct)
+    public async Task SendMessageAsync(
+        long chatId,
+        string text,
+        object replyMarkup,
+        CancellationToken ct
+    )
     {
         var bot = options.Value.Bot;
         if (!bot.NotificationsReady)
         {
-            throw new NotificationChannelUnavailableException("Telegram bot token is not configured.");
+            throw new NotificationChannelUnavailableException(
+                "Telegram bot token is not configured."
+            );
         }
 
         await limiter.WaitAsync(ct);
@@ -55,7 +63,8 @@ public sealed partial class TelegramBotClient(
                 link_preview_options = new { is_disabled = true },
                 reply_markup = replyMarkup,
             },
-            ct);
+            ct
+        );
 
         if (response.IsSuccessStatusCode)
         {
@@ -71,17 +80,25 @@ public sealed partial class TelegramBotClient(
         int? retryAfter = null;
         try
         {
-            using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            using var doc = await JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync(ct),
+                cancellationToken: ct
+            );
             var root = doc.RootElement;
-            if (root.TryGetProperty("description", out var desc) && desc.ValueKind == JsonValueKind.String)
+            if (
+                root.TryGetProperty("description", out var desc)
+                && desc.ValueKind == JsonValueKind.String
+            )
             {
                 description = desc.GetString() ?? description;
             }
 
-            if (response.StatusCode == HttpStatusCode.TooManyRequests
+            if (
+                response.StatusCode == HttpStatusCode.TooManyRequests
                 && root.TryGetProperty("parameters", out var parameters)
                 && parameters.TryGetProperty("retry_after", out var retry)
-                && retry.TryGetInt32(out var seconds))
+                && retry.TryGetInt32(out var seconds)
+            )
             {
                 retryAfter = seconds;
             }

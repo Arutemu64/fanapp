@@ -12,6 +12,7 @@ using Xunit;
 namespace FanFan.Tests;
 
 public sealed record ProbeJob(int Number);
+
 public sealed record UniqueJob(int Number);
 
 public sealed class ProbeResults
@@ -23,7 +24,8 @@ public sealed class ProbeResults
 public static class ProbeJobHandler
 {
     [Wolverine.Attributes.Deduplicated]
-    public static void Handle(UniqueJob job, ProbeResults results) => results.Completed.Writer.TryWrite(job.Number);
+    public static void Handle(UniqueJob job, ProbeResults results) =>
+        results.Completed.Writer.TryWrite(job.Number);
 
     public static void Handle(ProbeJob job, ProbeResults results)
     {
@@ -43,44 +45,54 @@ public sealed class BackgroundJobTests
     public async Task OutboxHonorsRollbackAndRecoversScheduledWorkAfterRestart()
     {
         await using var db = new PostgreSqlBuilder(SettingsTests.DatabaseImage)
-            .WithDatabase("postgres").WithUsername("postgres").WithPassword("postgres").Build();
+            .WithDatabase("postgres")
+            .WithUsername("postgres")
+            .WithPassword("postgres")
+            .Build();
         await db.StartAsync();
         var results = new ProbeResults();
         await using var root = new WebApplicationFactory<Program>();
-        WebApplicationFactory<Program> Start() => root.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services =>
-            {
-                services.PostConfigure<DatabaseOptions>(options =>
+        WebApplicationFactory<Program> Start() =>
+            root.WithWebHostBuilder(builder =>
+                builder.ConfigureTestServices(services =>
                 {
-                    options.Host = db.Hostname;
-                    options.Port = db.GetMappedPublicPort(5432);
-                    options.Name = "postgres";
-                    options.User = "postgres";
-                    options.Password = "postgres";
-                });
-                services.AddSingleton(results);
-                services.ConfigureWolverine(options =>
-                {
-                    options.Discovery.IncludeType(typeof(ProbeJobHandler));
-                    options.LocalQueueFor<ProbeJob>().Sequential();
-                    options.LocalQueueFor<UniqueJob>().Sequential();
-                    options.Durability.ScheduledJobPollingTime = TimeSpan.FromMilliseconds(200);
-                });
-            }));
+                    services.PostConfigure<DatabaseOptions>(options =>
+                    {
+                        options.Host = db.Hostname;
+                        options.Port = db.GetMappedPublicPort(5432);
+                        options.Name = "postgres";
+                        options.User = "postgres";
+                        options.Password = "postgres";
+                    });
+                    services.AddSingleton(results);
+                    services.ConfigureWolverine(options =>
+                    {
+                        options.Discovery.IncludeType(typeof(ProbeJobHandler));
+                        options.LocalQueueFor<ProbeJob>().Sequential();
+                        options.LocalQueueFor<UniqueJob>().Sequential();
+                        options.Durability.ScheduledJobPollingTime = TimeSpan.FromMilliseconds(200);
+                    });
+                })
+            );
 
         await using (var first = Start())
         {
             await using (var scope = first.Services.CreateAsyncScope())
             {
-                var outbox = scope.ServiceProvider.GetRequiredService<IDbContextOutbox<FanFanDbContext>>();
-                await using var transaction = await outbox.DbContext.Database.BeginTransactionAsync();
+                var outbox = scope.ServiceProvider.GetRequiredService<
+                    IDbContextOutbox<FanFanDbContext>
+                >();
+                await using var transaction =
+                    await outbox.DbContext.Database.BeginTransactionAsync();
                 await outbox.PublishAsync(new ProbeJob(-1));
                 await outbox.DbContext.SaveChangesAsync();
                 await transaction.RollbackAsync();
             }
 
             await using var committed = first.Services.CreateAsyncScope();
-            var jobs = committed.ServiceProvider.GetRequiredService<IDbContextOutbox<FanFanDbContext>>();
+            var jobs = committed.ServiceProvider.GetRequiredService<
+                IDbContextOutbox<FanFanDbContext>
+            >();
             await jobs.ScheduleAsync(new ProbeJob(0), TimeSpan.FromSeconds(4));
             await jobs.SaveChangesAndFlushMessagesAsync();
         }

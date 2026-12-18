@@ -18,7 +18,10 @@ public sealed class SocialProviderTests
 {
     private sealed class ProviderHandler(string jwt) : HttpMessageHandler
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             var form = await request.Content!.ReadAsStringAsync(cancellationToken);
             switch (request.RequestUri!.AbsoluteUri)
@@ -26,15 +29,29 @@ public sealed class SocialProviderTests
                 case "https://oauth.telegram.org/token":
                     Assert.Equal("Basic", request.Headers.Authorization?.Scheme);
                     Assert.Contains("code_verifier=verifier", form, StringComparison.Ordinal);
-                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { id_token = jwt }) };
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(new { id_token = jwt }),
+                    };
                 case "https://id.vk.ru/oauth2/auth":
                     Assert.Contains("device_id=device", form, StringComparison.Ordinal);
                     Assert.Contains("state=state", form, StringComparison.Ordinal);
-                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { access_token = "test", id_token = "ignored" }) };
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(
+                            new { access_token = "test", id_token = "ignored" }
+                        ),
+                    };
                 default:
-                    Assert.Equal("https://id.vk.ru/oauth2/user_info", request.RequestUri.AbsoluteUri);
+                    Assert.Equal(
+                        "https://id.vk.ru/oauth2/user_info",
+                        request.RequestUri.AbsoluteUri
+                    );
                     Assert.Contains("access_token=test", form, StringComparison.Ordinal);
-                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { user = new { user_id = 123 } }) };
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(new { user = new { user_id = 123 } }),
+                    };
             }
         }
     }
@@ -51,18 +68,34 @@ public sealed class SocialProviderTests
             "client",
             [new Claim("sub", "subject"), new Claim("id", "321"), new Claim("nonce", "nonce")],
             expires: DateTime.UtcNow.AddMinutes(2),
-            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.RsaSha256));
-        using var http = new HttpClient(new ProviderHandler(new JwtSecurityTokenHandler().WriteToken(token)));
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.RsaSha256)
+        );
+        using var http = new HttpClient(
+            new ProviderHandler(new JwtSecurityTokenHandler().WriteToken(token))
+        );
         var config = new FanFanOptions();
         config.Bot.ClientId = "client";
-        var service = new SocialProviders(http, Options.Create(config), new StaticConfigurationManager<OpenIdConnectConfiguration>(metadata));
+        var service = new SocialProviders(
+            http,
+            Options.Create(config),
+            new StaticConfigurationManager<OpenIdConnectConfiguration>(metadata)
+        );
         var flow = new OAuthFlow(SocialProvider.Telegram, "state", "verifier", "nonce", null, "/");
         var telegram = await service.ExchangeAsync(flow, "code", "", CancellationToken.None);
         Assert.Equal("subject", telegram.Subject);
         Assert.Equal(321, telegram.ProviderUserId);
         await Assert.ThrowsAsync<SecurityTokenException>(() =>
-            service.ExchangeAsync(flow with { Nonce = "other" }, "code", "", CancellationToken.None));
-        var vk = await service.ExchangeAsync(flow with { Provider = SocialProvider.Vk }, "code", "device", CancellationToken.None);
+            service.ExchangeAsync(flow with { Nonce = "other" }, "code", "", CancellationToken.None)
+        );
+        var vk = await service.ExchangeAsync(
+            flow with
+            {
+                Provider = SocialProvider.Vk,
+            },
+            "code",
+            "device",
+            CancellationToken.None
+        );
         Assert.Equal("123", vk.Subject);
         Assert.Equal(123, vk.ProviderUserId);
     }
