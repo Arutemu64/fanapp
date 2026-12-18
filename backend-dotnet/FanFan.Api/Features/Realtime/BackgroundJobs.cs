@@ -20,6 +20,7 @@ public static class BackgroundJobs
         options.Policies.UseDurableLocalQueues();
         options.Durability.MessageDeduplicationMode = MessageDeduplicationMode.CompareByString;
         options.LocalQueueFor<ConfigUpdated>().Sequential();
+        options.LocalQueueFor<ScheduleUpdated>().Sequential();
         options.OnException<Exception>()
             .ScheduleRetry(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4))
             .Then.MoveToErrorQueue();
@@ -46,6 +47,17 @@ public static class ConfigUpdatedHandler
     {
         // Send only an invalidation. Even a delayed retry makes clients read the latest version.
         const string signal = """{"event":"config_updated"}""";
+        await db.Database.ExecuteSqlAsync($"SELECT pg_notify('fanfan_live', {signal})", ct);
+    }
+}
+
+public sealed record ScheduleUpdated(Guid? ChangeId = null, Guid? RetractedMailingId = null);
+
+public static class ScheduleUpdatedHandler
+{
+    public static async Task Handle(ScheduleUpdated message, FanFanDbContext db, CancellationToken ct)
+    {
+        const string signal = """{"event":"schedule_updated"}""";
         await db.Database.ExecuteSqlAsync($"SELECT pg_notify('fanfan_live', {signal})", ct);
     }
 }

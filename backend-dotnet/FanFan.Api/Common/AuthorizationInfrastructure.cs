@@ -83,6 +83,7 @@ public static class Permissions
     public const string ClaimType = "permission";
     public const string Wildcard = "*";
     public const string ScheduleManage = "schedule:manage";
+    public const string ScheduleSetup = "schedule:setup";
     public const string SettingsManage = "settings:manage";
 
     private static readonly Dictionary<string, PermissionGrant> ByWireValue = new(StringComparer.Ordinal)
@@ -185,6 +186,8 @@ public static class SocialProvidersCatalog
 public static class AuthorizationPolicies
 {
     public const string SettingsManage = "Permission:" + Permissions.SettingsManage;
+    public const string ScheduleManage = "Permission:" + Permissions.ScheduleManage;
+    public const string ScheduleSetup = "Permission:" + Permissions.ScheduleSetup;
 }
 
 public sealed class SessionAuthenticationHandler(

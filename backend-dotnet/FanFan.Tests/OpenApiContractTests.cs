@@ -36,7 +36,7 @@ public sealed class OpenApiContractTests
         var schemas = document.GetProperty("components").GetProperty("schemas");
         var expected = reference.GetProperty("components").GetProperty("schemas");
 
-        string[] enumModels = ["SSEEventName", "UserRole", "Permission", "SocialProvider"];
+        string[] enumModels = ["InvalidScheduleFileReason", "ScheduleEntryType", "ScheduleChangeType", "SSEEventName", "UserRole", "Permission", "SocialProvider"];
         foreach (var enumModel in enumModels)
         {
             var actualEnum = schemas.GetProperty(enumModel);
@@ -47,6 +47,22 @@ public sealed class OpenApiContractTests
 
         string[] objectModels =
         [
+            "ScheduleDTO",
+            "ScheduleSettingsDTO",
+            "UpdateScheduleSettingsInput",
+            "SetCurrentScheduleEventBody",
+            "UpdateScheduleEventBody",
+            "ScheduleChangeEntryDTO",
+            "ScheduleChangeFullDTO",
+            "UserRefDTO",
+            "ListScheduleChangesOutput",
+            "SubscriptionEventDTO",
+            "SubscriptionFullDTO",
+            "ListSubscriptionsOutput",
+            "CreateSubscriptionInput",
+            "CreateSubscriptionOutput",
+            "InvalidScheduleFileProblem",
+            "ImportScheduleForm",
             "PublicConfigDTO",
             "PublicDeploymentDTO",
             "PublicNotificationsDTO",
@@ -78,8 +94,9 @@ public sealed class OpenApiContractTests
             Assert.Equal(Text(contract, "type"), Text(actual, "type"));
             if (contract.TryGetProperty("additionalProperties", out var addProps) && addProps.ValueKind is JsonValueKind.True or JsonValueKind.False)
             {
-                Assert.True(actual.TryGetProperty("additionalProperties", out var actualAddProps), actualName);
-                Assert.Equal(addProps.GetBoolean(), actualAddProps.GetBoolean());
+                // JSON Schema allows additional properties by default.
+                var allowsExtra = !actual.TryGetProperty("additionalProperties", out var extra) || extra.GetBoolean();
+                Assert.Equal(addProps.GetBoolean(), allowsExtra);
             }
 
             Assert.Equal(Names(contract, "required"), Names(actual, "required"));
@@ -108,6 +125,7 @@ public sealed class OpenApiContractTests
             .Select(p => p.Name)
             .Where(name =>
                 name is "/events" or "/config" or "/settings" or "/debug/health" ||
+                name.StartsWith("/schedule", StringComparison.Ordinal) ||
                 name.StartsWith("/auth/", StringComparison.Ordinal) ||
                 (name.StartsWith("/me", StringComparison.Ordinal) && name != "/me/ticket"))
             .ToArray();
@@ -208,9 +226,12 @@ public sealed class OpenApiContractTests
             return [Reference(schema)];
         }
 
-        if (schema.TryGetProperty("items", out var items) && schema.GetProperty("type").GetString() == "array")
+        if (schema.TryGetProperty("items", out var items))
         {
-            return ["array:" + string.Join(",", Types(items).Order(StringComparer.Ordinal))];
+            var array = "array:" + string.Join(",", Types(items).Order(StringComparer.Ordinal));
+            return schema.GetProperty("type").ValueKind == JsonValueKind.Array
+                ? Names(schema, "type").Select(type => type == "array" ? array : type)
+                : [array];
         }
 
         return schema.GetProperty("type").ValueKind == JsonValueKind.Array

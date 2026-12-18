@@ -7,9 +7,11 @@ public static class ErrorCodes
     public const string AuthenticationError = "AUTHENTICATION_ERROR";
     public const string CannotRemoveLastSignInMethod = "CANNOT_REMOVE_LAST_SIGN_IN_METHOD";
     public const string CaptchaVerificationFailed = "CAPTCHA_VERIFICATION_FAILED";
+    public const string CurrentEventNotAllowed = "CURRENT_EVENT_NOT_ALLOWED";
     public const string EmailAlreadyExists = "EMAIL_ALREADY_EXISTS";
     public const string EmailCodeRequestTooFast = "EMAIL_CODE_REQUEST_TOO_FAST";
     public const string EmailDeliveryFailed = "EMAIL_DELIVERY_FAILED";
+    public const string EventNotFound = "EVENT_NOT_FOUND";
     public const string HttpError = "HTTP_ERROR";
     public const string IncorrectPassword = "INCORRECT_PASSWORD";
     public const string InternalError = "INTERNAL_ERROR";
@@ -17,10 +19,19 @@ public static class ErrorCodes
     public const string InvalidEmail = "INVALID_EMAIL";
     public const string InvalidFestivalTimeRange = "INVALID_FESTIVAL_TIME_RANGE";
     public const string InvalidOtpCode = "INVALID_OTP_CODE";
+    public const string InvalidPageCursor = "INVALID_PAGE_CURSOR";
+    public const string InvalidScheduleFile = "INVALID_SCHEDULE_FILE";
     public const string InvalidTelegramAuthPayload = "INVALID_TELEGRAM_AUTH_PAYLOAD";
     public const string LinkInitiatorMismatch = "LINK_INITIATOR_MISMATCH";
+    public const string OutdatedScheduleChange = "OUTDATED_SCHEDULE_CHANGE";
+    public const string SameEventsAreNotAllowed = "SAME_EVENTS_ARE_NOT_ALLOWED";
+    public const string ScheduleChangeNotFound = "SCHEDULE_CHANGE_NOT_FOUND";
+    public const string ScheduleEditTooFast = "SCHEDULE_EDIT_TOO_FAST";
+    public const string SkippedEventNotAllowed = "SKIPPED_EVENT_NOT_ALLOWED";
     public const string SocialAccountLinkedToAnotherUser = "SOCIAL_ACCOUNT_LINKED_TO_ANOTHER_USER";
     public const string SocialAccountNotLinked = "SOCIAL_ACCOUNT_NOT_LINKED";
+    public const string SubscriptionAlreadyExists = "SUBSCRIPTION_ALREADY_EXISTS";
+    public const string SubscriptionNotFound = "SUBSCRIPTION_NOT_FOUND";
     public const string TelegramBotBlocked = "TELEGRAM_BOT_BLOCKED";
     public const string TooManyAttempts = "TOO_MANY_ATTEMPTS";
     public const string TooManyLoginAttempts = "TOO_MANY_LOGIN_ATTEMPTS";
@@ -50,11 +61,11 @@ public static class ErrorCodes
         "CANNOT_CHANGE_OWN_ACCESS",
         "CANNOT_REMOVE_LAST_SIGN_IN_METHOD",
         "CAPTCHA_VERIFICATION_FAILED",
-        "CURRENT_EVENT_NOT_ALLOWED",
+        CurrentEventNotAllowed,
         "EMAIL_ALREADY_EXISTS",
         "EMAIL_CODE_REQUEST_TOO_FAST",
         "EMAIL_DELIVERY_FAILED",
-        "EVENT_NOT_FOUND",
+        EventNotFound,
         "FEEDBACK_ALREADY_EXISTS",
         "HTTP_ERROR",
         "INCORRECT_PASSWORD",
@@ -63,8 +74,8 @@ public static class ErrorCodes
         "INVALID_EMAIL",
         "INVALID_FESTIVAL_TIME_RANGE",
         "INVALID_OTP_CODE",
-        "INVALID_PAGE_CURSOR",
-        "INVALID_SCHEDULE_FILE",
+        InvalidPageCursor,
+        InvalidScheduleFile,
         "INVALID_TCLOUD_EVENT_ID",
         "INVALID_TELEGRAM_AUTH_PAYLOAD",
         "INVALID_VOTING_TIME_RANGE",
@@ -75,7 +86,7 @@ public static class ErrorCodes
         "NOMINATION_NOT_FOUND",
         "NOMINATION_NOT_VOTABLE",
         "NOTIFICATIONS_CHECK_TOO_FAST",
-        "OUTDATED_SCHEDULE_CHANGE",
+        OutdatedScheduleChange,
         "PARTICIPANT_NOT_FOUND",
         "PERMISSION_NOT_ASSIGNABLE",
         "PUSH_SUBSCRIPTION_ALREADY_EXISTS",
@@ -86,14 +97,14 @@ public static class ErrorCodes
         "QUEST_AWARD_CANCEL_WINDOW_EXPIRED",
         "QUEST_AWARD_NOT_FOUND",
         "QUEST_DISABLED",
-        "SAME_EVENTS_ARE_NOT_ALLOWED",
-        "SCHEDULE_CHANGE_NOT_FOUND",
-        "SCHEDULE_EDIT_TOO_FAST",
-        "SKIPPED_EVENT_NOT_ALLOWED",
+        SameEventsAreNotAllowed,
+        ScheduleChangeNotFound,
+        ScheduleEditTooFast,
+        SkippedEventNotAllowed,
         "SOCIAL_ACCOUNT_LINKED_TO_ANOTHER_USER",
         "SOCIAL_ACCOUNT_NOT_LINKED",
-        "SUBSCRIPTION_ALREADY_EXISTS",
-        "SUBSCRIPTION_NOT_FOUND",
+        SubscriptionAlreadyExists,
+        SubscriptionNotFound,
         "SYNC_ALREADY_RUNNING",
         "TELEGRAM_BOT_BLOCKED",
         "TEST_NOTIFICATION_TOO_FAST",

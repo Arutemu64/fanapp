@@ -25,6 +25,12 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
 
     public DbSet<DataProtectionKeyEntity> DataProtectionKeys => Set<DataProtectionKeyEntity>();
 
+    public DbSet<ScheduleEntryEntity> ScheduleEntries => Set<ScheduleEntryEntity>();
+
+    public DbSet<ScheduleChangeEntity> ScheduleChanges => Set<ScheduleChangeEntity>();
+
+    public DbSet<ScheduleSubscriptionEntity> ScheduleSubscriptions => Set<ScheduleSubscriptionEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureAppSettings(modelBuilder);
@@ -33,6 +39,41 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         ConfigureUserPermissions(modelBuilder);
         ConfigureExpiringState(modelBuilder);
         ConfigureDataProtectionKeys(modelBuilder);
+        ConfigureSchedule(modelBuilder);
+    }
+
+    private static void ConfigureSchedule(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ScheduleEntryEntity>(entity =>
+        {
+            entity.Property(x => x.Type).HasConversion<string>();
+            // The migration defers SortOrder uniqueness until commit to allow swaps.
+            entity.HasIndex(x => x.Number).IsUnique();
+            entity.HasIndex(x => x.IsCurrent).IsUnique().HasFilter("\"IsCurrent\"");
+            entity.ToTable(table => table.HasCheckConstraint("CK_ScheduleEntries_State", """
+                ("Type" = 'Event' AND "DurationSeconds" > 0 AND NOT ("IsSkipped" AND "IsCurrent"))
+                OR ("Type" = 'BlockStart' AND "DurationSeconds" = 0 AND "Number" IS NULL
+                    AND "NominationTitle" IS NULL AND NOT "IsCurrent" AND NOT "IsSkipped")
+                """));
+        });
+
+        modelBuilder.Entity<ScheduleChangeEntity>(entity =>
+        {
+            entity.Property(x => x.Type).HasConversion<string>();
+            entity.HasOne(x => x.ChangedEvent).WithMany().HasForeignKey(x => x.ChangedEventId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.RelatedEntry).WithMany().HasForeignKey(x => x.RelatedEntryId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ScheduleSubscriptionEntity>(entity =>
+        {
+            entity.HasOne<UserEntity>().WithMany().HasForeignKey(x => x.UserId);
+            entity.ToTable(table => table.HasCheckConstraint("CK_ScheduleSubscriptions_LeadMinutes",
+                "\"LeadMinutes\" BETWEEN 1 AND 240"));
+        });
     }
 
     private static void ConfigureAppSettings(ModelBuilder modelBuilder)

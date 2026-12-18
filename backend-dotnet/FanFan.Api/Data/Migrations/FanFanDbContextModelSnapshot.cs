@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218024347_Accounts";
+    public override string LastMigrationId => "20261218080113_Schedule";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -248,6 +248,120 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("FanFan.Api.Data.ScheduleChangeEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ChangedEventId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("MailingId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("NextEventChanged")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid?>("RelatedEntryId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid?>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChangedEventId");
+
+                b.HasIndex("RelatedEntryId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("ScheduleChanges");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.ScheduleEntryEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<int>("DurationSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("IsCurrent")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsSkipped")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("NominationTitle")
+                    .HasColumnType("text");
+
+                b.Property<int?>("Number")
+                    .HasColumnType("integer");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("IsCurrent")
+                    .IsUnique()
+                    .HasFilter("\"IsCurrent\"");
+
+                b.HasIndex("Number")
+                    .IsUnique();
+
+                b.ToTable("ScheduleEntries", t =>
+                    {
+                        t.HasCheckConstraint("CK_ScheduleEntries_State", "(\"Type\" = 'Event' AND \"DurationSeconds\" > 0 AND NOT (\"IsSkipped\" AND \"IsCurrent\"))\nOR (\"Type\" = 'BlockStart' AND \"DurationSeconds\" = 0 AND \"Number\" IS NULL\n    AND \"NominationTitle\" IS NULL AND NOT \"IsCurrent\" AND NOT \"IsSkipped\")");
+                    });
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.ScheduleSubscriptionEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("LeadMinutes")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EventId");
+
+                b.HasIndex("UserId", "EventId")
+                    .IsUnique();
+
+                b.ToTable("ScheduleSubscriptions", t =>
+                    {
+                        t.HasCheckConstraint("CK_ScheduleSubscriptions_LeadMinutes", "\"LeadMinutes\" BETWEEN 1 AND 240");
+                    });
+            });
+
         modelBuilder.Entity("FanFan.Api.Data.SocialIdentityEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -441,6 +555,47 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.ScheduleChangeEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.ScheduleEntryEntity", "ChangedEvent")
+                    .WithMany()
+                    .HasForeignKey("ChangedEventId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.HasOne("FanFan.Api.Data.ScheduleEntryEntity", "RelatedEntry")
+                    .WithMany()
+                    .HasForeignKey("RelatedEntryId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.HasOne("FanFan.Api.Data.UserEntity", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("ChangedEvent");
+
+                b.Navigation("RelatedEntry");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.ScheduleSubscriptionEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.ScheduleEntryEntity", "Event")
+                    .WithMany()
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FanFan.Api.Data.UserEntity", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Event");
             });
 
         modelBuilder.Entity("FanFan.Api.Data.SocialIdentityEntity", b =>

@@ -4,9 +4,10 @@ This is the **experimental backend** for the FAN FAN convention app. We're
 rebuilding the API in C# with ASP.NET Core and PostgreSQL. The
 [Python backend](../backend/) remains the reference for how the app should behave.
 
-The API serves health, configuration, settings, authentication and current
-account routes, plus the live event stream. Python still serves the rest of the product. Ticket details
-remain null until Batch 5. Social notification activation stays disabled until Batch 7.
+The API serves health, configuration, settings, authentication, current
+account and schedule routes, plus the live event stream. Python still serves
+the rest of the product. Ticket details remain null until Batch 5. Social
+notification activation stays disabled until Batch 7.
 
 Development is in progress. Some frontend features still depend on Python.
 See the [migration plan](PLAN.md) for milestones and the
@@ -31,6 +32,42 @@ event. The API closes streams on listener loss or queue overflow. On reconnect
 the frontend invalidates its queries. PostgreSQL carries only public signals.
 Private notifications use the recipient's local connections. Batch 7 will
 supply stored notifications and cross-process delivery by batch ID.
+
+## Schedule and stage management
+
+[ScheduleEndpoints](FanFan.Api/Features/Schedule/ScheduleEndpoints.cs) maps
+the public programme, staff controls and signed-in users' reminder subscriptions.
+The public response includes a strong ETag. Event positions count only
+unskipped performances. A block heading can be a move destination.
+
+- Grant `schedule:setup` to import the [template](../frontend/static/schedule-template.xlsx)
+  and edit timings. Upload an `.xlsx` file of at most 5 MiB. The reader uses
+  the first sheet, reads shared and inline strings and uses stored cell values.
+  Use numeric cells for `number` and `duration_seconds`. Date and time formats
+  produce an `invalid_number` error with the row and column.
+  It never evaluates formulas. Each expanded XML part is limited to
+  8,388,608 characters.
+- Import replaces the programme. Numbered performances keep their IDs,
+  stage state and subscriptions. Headings match by title. Numberless rows
+  get new IDs each time. Removing an entry deletes its subscriptions and
+  changes that reference it. Validation finishes before any writes.
+- Grant `schedule:manage` to move, skip or restore an event, set or clear
+  the current event, and review or undo changes. Undoing a current-event
+  change returns 409 if the current event has since changed.
+
+[ScheduleEditor](FanFan.Api/Features/Schedule/ScheduleEditor.cs) serializes
+writes with a PostgreSQL transaction advisory lock, including the first
+import. Integer sort keys stay private. A deferred unique constraint lets
+rows exchange places in one [EF transaction](https://learn.microsoft.com/en-us/ef/core/saving/transactions).
+The editor checks for a retry before enforcing the announcement cooldown.
+The audit record and Wolverine message commit together. The worker sends
+`schedule_updated` and the browser reads the latest programme. Only a
+changeover change triggers `config_updated` from the schedule settings.
+
+Each announced change reserves a mailing ID. Undo removes the change and
+queues its mailing ID for retraction. Batch 7 will use the change ID to
+look up active announcements and deliver reminders. FestEngine follows
+in Batch 8.
 
 ## Run locally with Docker
 
@@ -81,6 +118,17 @@ mise install editorconfig-checker
 editorconfig-checker
 dotnet build FanFan.slnx --configuration Release -warnaserror
 dotnet format FanFan.slnx --no-restore --verify-no-changes
+```
+
+CI also checks Markdown and YAML in the separate **Root files** job.
+After editing these files, run `just root-lint` from the repository root
+with the frontend dependencies installed. If Prettier flags a file, format
+only the reported paths and rerun the check. For example, after changing
+the inventory table, run these commands from the repository root.
+
+```sh
+frontend/node_modules/.bin/prettier --write backend-dotnet/INVENTORY.md
+just root-lint
 ```
 
 EditorConfig Checker checks tracked files under `backend-dotnet`.
@@ -223,3 +271,22 @@ node check-login.mjs http://127.0.0.1:15173 /path/to/development.log
 The script uses the latest logged code. Run it alone. It provisions a synthetic
 account, logs in by code, sets a password, signs in from a new browser context
 and checks logout. Discard the temporary log after testing.
+
+### Check live schedule updates
+
+Use a fresh disposable stack with an empty programme and the frontend
+running as above. The check imports the template, skips and restores an
+event and sets the opening as current. A second browser session watches
+the visitor page throughout. The test leaves this programme in the database.
+
+From `backend-dotnet` in Bash, create a synthetic organizer and run the check.
+Append a Chromium executable path to the Node command for system Chromium.
+
+```sh
+password=$(openssl rand -hex 18)
+printf '%s\n' "$password" | docker compose exec -T api dotnet FanFan.Api.dll users create StageAdmin stageadmin@example.org --role organizer
+docker compose exec -T api dotnet FanFan.Api.dll permissions grant StageAdmin schedule:setup
+docker compose exec -T api dotnet FanFan.Api.dll permissions grant StageAdmin schedule:manage
+printf '%s\n' "$password" | node check-schedule.mjs http://127.0.0.1:15173
+unset password
+```

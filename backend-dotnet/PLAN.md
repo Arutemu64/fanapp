@@ -223,6 +223,17 @@ Port schedule ordering, programme browsing, spreadsheet import, editing, reorder
 
 - [ ] An organizer can import and edit the programme, change the current stage event and verify that visitors see live updates.
 
+[Schedule integration tests](FanFan.Tests/ScheduleTests.cs) cover PostgreSQL
+ordering, permissions, concurrent retries, undo, pagination, re-import and
+subscription ownership. [Spreadsheet tests](FanFan.Tests/ScheduleSpreadsheetTests.cs)
+check cell diagnostics. The [browser check](README.md#check-live-schedule-updates)
+verified import, skip, undo and the current event in a separate visitor session.
+A direct comparison with Python used the same template and checked public
+entries, ETag revalidation, the current-event change and malformed uploads.
+[Independent review](https://github.com/Arutemu64/fanapp/pull/1360#discussion_r4974912892)
+found that Excel date serials could pass as integers. Regression tests now
+cover built-in and custom date formats. Reminder delivery belongs to Batch 7.
+
 ### Batch 5 — Tickets and user administration
 
 Implement ticket batches, linking and unlinking, user administration, roles, permissions, ticket-based access rules, TCloud synchronization and webhooks.

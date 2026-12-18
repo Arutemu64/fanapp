@@ -578,7 +578,8 @@ public sealed class AccountTests(AccountDatabaseFixture database) : IClassFixtur
     [Fact]
     public async Task SlidingSessionRenewalSurvivesConcurrentRevocationAndAvoidsDuplicateSetCookieOnLogout()
     {
-        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        // PostgreSQL checks the login code against now() before the test advances session time.
+        var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
         await using var host = CreateTestApp(clock: clock);
         using var client = host.App.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
