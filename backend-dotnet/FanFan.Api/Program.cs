@@ -4,6 +4,7 @@ using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
+using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Quest;
 using FanFan.Api.Features.Realtime;
 using FanFan.Api.Features.Schedule;
@@ -13,7 +14,10 @@ using FanFan.Api.Features.Tickets;
 using FanFan.Api.Features.Users;
 using FanFan.Api.Features.Voting;
 using FanFan.Api.Integrations.Cosplay2;
+using FanFan.Api.Integrations.Push;
+using FanFan.Api.Integrations.Telegram;
 using FanFan.Api.Integrations.TicketsCloud;
+using FanFan.Api.Integrations.Vk;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors.Infrastructure;
@@ -108,7 +112,27 @@ builder.Services.AddHttpClient<ICosplay2Client, Cosplay2Client>(client =>
     AllowAutoRedirect = false,
     ConnectTimeout = TimeSpan.FromSeconds(10),
 });
+builder.Services.AddHttpClient<IWebPushClient, WebPushClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    AllowAutoRedirect = false,
+    UseCookies = false,
+    ConnectTimeout = TimeSpan.FromSeconds(10),
+});
+builder.Services.AddSingleton<TelegramSendLimiter>();
+builder.Services.AddHttpClient<ITelegramBotClient, TelegramBotClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddSingleton<VkSendLimiter>();
+builder.Services.AddHttpClient<IVkCommunityClient, VkCommunityClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 builder.Services.AddSingleton<SyncRunTracker>();
+builder.Services.AddSingleton<DeliveryWorker>();
 
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<ScheduleService>();
@@ -128,6 +152,10 @@ builder.Services.AddScoped<TicketImportService>();
 builder.Services.AddScoped<CosplayImportService>();
 builder.Services.AddScoped<VotingService>();
 builder.Services.AddScoped<QuestService>();
+builder.Services.AddScoped<NotificationFanOut>();
+builder.Services.AddScoped<ChannelSender>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<ScheduleChangeNotifications>();
 builder.Services.AddScoped<SyncExecutor>();
 builder.Services.AddScoped<SyncService>();
 
@@ -157,6 +185,8 @@ builder.Services.AddAuthorizationBuilder()
         ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.ScheduleSetup)))
     .AddPolicy(AuthorizationPolicies.ScheduleManage, policy => policy.RequireAssertion(ctx =>
         ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.ScheduleManage)))
+    .AddPolicy(AuthorizationPolicies.NotificationsSend, policy => policy.RequireAssertion(ctx =>
+        ProblemAuthorizationResultHandler.HasPermission(ctx.User, Permissions.NotificationsSend)))
     .AddPolicy(
         AuthorizationPolicies.SettingsManage,
         policy => policy.RequireAssertion(ctx =>
@@ -269,6 +299,7 @@ app.MapUserAdminEndpoints();
 app.MapSyncEndpoints();
 app.MapVotingEndpoints();
 app.MapQuestEndpoints();
+app.MapNotificationEndpoints();
 
 await app.RunAsync();
 

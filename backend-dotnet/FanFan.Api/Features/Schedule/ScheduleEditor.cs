@@ -126,6 +126,7 @@ public sealed class ScheduleEditor(
                 break;
         }
 
+        var now = clock.GetUtcNow();
         var change = new ScheduleChangeEntity
         {
             Type = type,
@@ -133,10 +134,21 @@ public sealed class ScheduleEditor(
             RelatedEntryId = relatedId,
             UserId = user.RequireId(),
             NextEventChanged = type == ScheduleChangeType.SetAsCurrent || next != NextEvent(entries),
-            CreatedAt = clock.GetUtcNow(),
+            CreatedAt = now,
         };
+        db.Mailings.Add(new MailingEntity
+        {
+            Id = change.MailingId,
+            Status = MailingStatus.Pending,
+            ByUserId = change.UserId,
+            Body = null,
+            RolesJson = null,
+            TotalCount = 0,
+            CreatedAt = now,
+            UpdatedAt = now,
+        });
         db.ScheduleChanges.Add(change);
-        await CommitAsync(transaction, new ScheduleUpdated(ChangeId: change.Id), ct);
+        await CommitAsync(transaction, new ScheduleUpdated(ChangeId: change.Id, OccurredAt: now), ct);
     }
 
     private async Task CheckCooldownAsync(CancellationToken ct)

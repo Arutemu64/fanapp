@@ -5,9 +5,9 @@ rebuilding the API in C# with ASP.NET Core and PostgreSQL. The
 [Python backend](../backend/) remains the reference for how the app should behave.
 
 The API serves health, configuration, settings, authentication, current
-account, schedule, tickets, user administration and TicketsCloud sync routes,
-plus the live event stream. Python still serves the rest of the product.
-Social notification activation stays disabled until Batch 7.
+account, schedule, tickets, user administration, voting, quest, notifications,
+push subscriptions and external sync routes, plus the live event stream.
+Python still serves the rest of the product.
 
 Development is in progress. Some frontend features still depend on Python.
 See the [migration plan](PLAN.md) for milestones and the
@@ -29,9 +29,9 @@ so repeated or delayed signals are safe. Changes to private settings stay silent
 Run `curl -N http://127.0.0.1:18080/events` to see the handshake and 15-second
 heartbeats. Update a public setting from an organizer session to see a live
 event. The API closes streams on listener loss or queue overflow. On reconnect
-the frontend invalidates its queries. PostgreSQL carries only public signals.
-Private notifications use the recipient's local connections. Batch 7 will
-supply stored notifications and cross-process delivery by batch ID.
+the frontend invalidates its queries. PostgreSQL carries only public signals and notification `batch_id` notices;
+`LiveEvents` re-reads notifications by batch ID and sends private events only
+to matching connected recipients.
 
 ## Schedule and stage management
 
@@ -65,9 +65,9 @@ The audit record and Wolverine message commit together. The worker sends
 changeover change triggers `config_updated` from the schedule settings.
 
 Each announced change reserves a mailing ID. Undo removes the change and
-queues its mailing ID for retraction. Batch 7 will use the change ID to
-look up active announcements and deliver reminders. FestEngine follows
-in Batch 8.
+queues its mailing ID for retraction. `ScheduleUpdatedHandler` delivers
+subscriber reminders, global announcements and editor notices, and retracts
+notifications when undone. FestEngine follows in Batch 8.
 
 ## Tickets, user administration and TicketsCloud sync
 

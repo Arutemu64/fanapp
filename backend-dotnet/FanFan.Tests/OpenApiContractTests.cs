@@ -36,7 +36,7 @@ public sealed class OpenApiContractTests
         var schemas = document.GetProperty("components").GetProperty("schemas");
         var expected = reference.GetProperty("components").GetProperty("schemas");
 
-        string[] enumModels = ["InvalidScheduleFileReason", "ScheduleEntryType", "ScheduleChangeType", "SSEEventName", "UserRole", "Permission", "SocialProvider", "SyncSource", "SyncRunStatus", "VotingStatus"];
+        string[] enumModels = ["InvalidScheduleFileReason", "ScheduleEntryType", "ScheduleChangeType", "SSEEventName", "UserRole", "Permission", "SocialProvider", "SyncSource", "SyncRunStatus", "VotingStatus", "MailingStatus", "NotificationType"];
         foreach (var enumModel in enumModels)
         {
             var actualEnum = schemas.GetProperty(enumModel);
@@ -129,6 +129,18 @@ public sealed class OpenApiContractTests
             "AwardQuestPointsOutput",
             "ListQuestAwardsOutput",
             "QuestAwardItemDTO",
+            "NotificationDTO",
+            "ListUserNotificationsOutput",
+            "UnreadNotificationsCountOutput",
+            "MarkNotificationsReadInput",
+            "SendBroadcastInput",
+            "SendBroadcastOutput",
+            "MailingDTO",
+            "ListBroadcastsOutput",
+            "CreatePushSubscriptionInput",
+            "CheckPushSubscriptionInput",
+            "CheckPushSubscriptionOutput",
+            "DeletePushSubscriptionInput",
         ];
 
         foreach (var model in objectModels)
@@ -180,7 +192,11 @@ public sealed class OpenApiContractTests
                 name.StartsWith("/sync/", StringComparison.Ordinal) ||
                 name.StartsWith("/voting/", StringComparison.Ordinal) ||
                 name == "/quest" ||
-                name.StartsWith("/quest/", StringComparison.Ordinal))
+                name.StartsWith("/quest/", StringComparison.Ordinal) ||
+                name == "/notifications" ||
+                name.StartsWith("/notifications/", StringComparison.Ordinal) ||
+                name == "/push-subscriptions" ||
+                name.StartsWith("/push-subscriptions/", StringComparison.Ordinal))
             .ToArray();
 
         foreach (var route in implementedRoutes)

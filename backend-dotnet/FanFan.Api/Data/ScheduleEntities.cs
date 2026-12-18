@@ -42,4 +42,5 @@ public sealed class ScheduleSubscriptionEntity
     public Guid EventId { get; init; }
     public ScheduleEntryEntity Event { get; init; } = null!;
     public int LeadMinutes { get; init; }
+    public Guid? RemindedByChangeId { get; set; }
 }

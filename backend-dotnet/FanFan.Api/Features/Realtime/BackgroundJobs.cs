@@ -1,4 +1,5 @@
 using FanFan.Api.Data;
+using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Sync;
 using Microsoft.EntityFrameworkCore;
 using Wolverine;
@@ -23,10 +24,15 @@ public static class BackgroundJobs
         options.LocalQueueFor<ConfigUpdated>().Sequential();
         options.LocalQueueFor<ScheduleUpdated>().Sequential();
         options.LocalQueueFor<RunSyncCommand>().Sequential();
+        options.LocalQueueFor<CreateNotificationCommand>();
+        options.LocalQueueFor<ProcessBroadcastCommand>();
+        options.LocalQueueFor<CancelMailingCommand>();
+        options.LocalQueueFor<DeliverBatchCommand>();
         options.OnException<Exception>()
             .ScheduleRetry(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4))
             .Then.MoveToErrorQueue();
         options.Schedules.ScheduleRecurring<RemoveExpiredCodes>("30 4 * * *");
+        options.Schedules.ScheduleRecurring<RecoverDueDeliveries>("* * * * *");
 
         var tcloudCron = configuration?["Scheduler:SyncTcloudCron"];
         if (!string.IsNullOrWhiteSpace(tcloudCron))
@@ -65,13 +71,31 @@ public static class ConfigUpdatedHandler
     }
 }
 
-public sealed record ScheduleUpdated(Guid? ChangeId = null, Guid? RetractedMailingId = null);
+public sealed record ScheduleUpdated(Guid? ChangeId = null, Guid? RetractedMailingId = null, DateTimeOffset? OccurredAt = null);
 
 public static class ScheduleUpdatedHandler
 {
-    public static async Task Handle(ScheduleUpdated message, FanFanDbContext db, CancellationToken ct)
+    public static async Task Handle(
+        ScheduleUpdated message,
+        IServiceScopeFactory scopes,
+        CancellationToken ct)
     {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        // Send only an invalidation. Even a delayed retry makes clients read the latest version.
         const string signal = """{"event":"schedule_updated"}""";
         await db.Database.ExecuteSqlAsync($"SELECT pg_notify('fanfan_live', {signal})", ct);
+
+        if (message.RetractedMailingId is { } retractedMailingId)
+        {
+            var notifications = scope.ServiceProvider.GetRequiredService<NotificationService>();
+            await notifications.DeleteMailingNotificationsAsync(retractedMailingId, ct);
+        }
+
+        if (message.ChangeId is { } changeId)
+        {
+            var scheduleNotifications = scope.ServiceProvider.GetRequiredService<ScheduleChangeNotifications>();
+            await scheduleNotifications.SendAsync(changeId, message.OccurredAt, ct);
+        }
     }
 }
