@@ -256,8 +256,9 @@ Development logs codes when SMTP is absent. Only use synthetic addresses in
 that mode. Outside Development, set independent random secrets for
 `Web__SecretKey` (email codes) and `Altcha__HmacKey` (proof-of-work challenges).
 Generate each with `openssl rand -hex 32`. Development allows an empty
-`Altcha__HmacKey` to disable challenges. Both code flows wait for STARTTLS
-delivery and return 502 on delivery failure without a background queue.
+`Altcha__HmacKey` to disable challenges. Both code flows wait for SMTP
+delivery via MailKit (STARTTLS on port 587 or implicit TLS on port 465) and
+return 502 on delivery failure without a background queue.
 
 For a host process, set `Web__EnabledOAuthProviders__0=telegram` and
 `Web__EnabledOAuthProviders__1=vk` as needed. Supply the corresponding
