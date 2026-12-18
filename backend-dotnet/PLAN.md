@@ -215,7 +215,7 @@ before closing this batch.
 
 Complete Wolverine persistence, transactional dispatch, scheduling, retries and recovery. Implement PostgreSQL notifications, SSE connections, heartbeats, frontend invalidation and graceful shutdown.
 
-- [ ] Rolled-back jobs never run, committed jobs survive restarts, retry and ordering tests pass, and the frontend receives live updates after reconnecting.
+- [x] Rolled-back jobs never run, committed jobs survive restarts, retry and ordering tests pass, and the frontend receives live updates after reconnecting.
 
 ### Batch 4 — Schedule and stage management
 

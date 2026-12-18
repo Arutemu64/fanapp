@@ -224,6 +224,11 @@ public static class OpenApiConfiguration
 
         document.Components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
         document.Components.Schemas.Remove("JsonObject");
+        document.Components.Schemas["SSEEventName"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.String,
+            Enum = ["connection_established", "ping", "schedule_updated", "notification_created", "sync_run_updated", "config_updated"],
+        };
         document.Components.Schemas.Remove("JsonNode");
         document.Components.Schemas["ProblemDetails"] = BuildProblemDetailsSchema();
         document.Components.Schemas["ValidationErrorDetail"] = BuildValidationErrorDetailSchema();
@@ -302,6 +307,30 @@ public static class OpenApiConfiguration
 
         switch (operation.OperationId)
         {
+            case "stream_events":
+                // The reference contract includes itemSchema even under OpenAPI 3.1.
+                responses["200"] = new OpenApiResponse
+                {
+                    Description = "SSE stream established.",
+                    Content = new Dictionary<string, IOpenApiMediaType>
+                    {
+                        ["text/event-stream"] = new OpenApiMediaType()
+                        {
+                            Extensions = new Dictionary<string, IOpenApiExtension>
+                            {
+                                ["itemSchema"] = new JsonNodeExtension(JsonNode.Parse("""
+                                    {"type":"object","properties":{
+                                        "data":{"type":"string"},
+                                        "event":{"$ref":"#/components/schemas/SSEEventName"},
+                                        "id":{"type":"string"},
+                                        "retry":{"type":"integer","minimum":0,"format":"int32"}
+                                    }}
+                                    """)!),
+                            },
+                        },
+                    },
+                };
+                break;
             case "login":
                 responses.TryAdd("401", ProblemRefResponse("Invalid email or password.", "ProblemDetails", doc));
                 responses.TryAdd("429", RateLimitedProblemResponse(doc));

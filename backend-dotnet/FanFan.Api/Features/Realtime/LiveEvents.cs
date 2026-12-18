@@ -1,0 +1,184 @@
+using System.Security.Claims;
+using System.Text.Json;
+using System.Threading.Channels;
+using FanFan.Api.Configuration;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Options;
+using Npgsql;
+
+namespace FanFan.Api.Features.Realtime;
+
+public sealed partial class LiveEvents(IOptions<DatabaseOptions> database, ILogger<LiveEvents> logger)
+    : BackgroundService
+{
+    private readonly Lock gate = new();
+    private readonly Dictionary<Channel<string>, Guid?> clients = [];
+    private TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    [LoggerMessage(1, LogLevel.Warning, "Realtime listener disconnected. Retrying in one second")]
+    private static partial void Disconnected(ILogger logger, Exception exception);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var connectionString = new NpgsqlConnectionStringBuilder(database.Value.BuildConnectionString())
+        {
+            KeepAlive = 15,
+            Pooling = false,
+        };
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
+                connection.Notification += (_, signal) => Invalidate(signal.Payload);
+                await connection.OpenAsync(stoppingToken);
+                await using var command = new NpgsqlCommand("LISTEN fanfan_live", connection);
+                await command.ExecuteNonQueryAsync(stoppingToken);
+                lock (gate)
+                {
+                    ready.TrySetResult();
+                }
+
+                while (!stoppingToken.IsCancellationRequested)
+                {
+                    await connection.WaitAsync(stoppingToken);
+                }
+            }
+            catch (NpgsqlException error) when (!stoppingToken.IsCancellationRequested)
+            {
+                Disconnected(logger, error);
+            }
+            finally
+            {
+                // A LISTEN gap can lose signals. Reconnecting triggers the SPA's catch-up.
+                lock (gate)
+                {
+                    foreach (var client in clients.Keys)
+                    {
+                        client.Writer.TryComplete();
+                    }
+
+                    if (ready.Task.IsCompleted)
+                    {
+                        ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    }
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
+        }
+    }
+
+    private void Invalidate(string payload)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(payload);
+            var root = json.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("event", out var name)
+                && name.ValueKind == JsonValueKind.String
+                && name.GetString() is "config_updated" or "schedule_updated" or "sync_run_updated")
+            {
+                Publish(null, $"event: {name.GetString()}\ndata: {{}}\n\n");
+            }
+        }
+        catch (JsonException)
+        {
+            // Other database sessions can send arbitrary NOTIFY payloads.
+        }
+    }
+
+    // Only trusted application code can supply a notification and its recipient.
+    public void NotifyUser(Guid recipient, JsonElement notification) =>
+        Publish(recipient, $"event: notification_created\ndata: {JsonSerializer.Serialize(notification)}\n\n");
+
+    private void Publish(Guid? recipient, string frame)
+    {
+        lock (gate)
+        {
+            foreach (var (client, userId) in clients)
+            {
+                if ((recipient is null || userId == recipient) && !client.Writer.TryWrite(frame))
+                {
+                    client.Writer.TryComplete();
+                }
+            }
+        }
+    }
+
+    private async Task SubscribeAsync(Channel<string> client, Guid? userId, CancellationToken ct)
+    {
+        while (true)
+        {
+            Task listening;
+            lock (gate)
+            {
+                listening = ready.Task;
+                if (listening.IsCompletedSuccessfully)
+                {
+                    clients.Add(client, userId);
+                    return;
+                }
+            }
+
+            await listening.WaitAsync(ct);
+        }
+    }
+
+    public async Task StreamAsync(HttpContext context, IHostApplicationLifetime lifetime)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime.ApplicationStopping);
+        var ct = stop.Token;
+        Guid? userId = Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+        var client = Channel.CreateBounded<string>(64);
+        try
+        {
+            await SubscribeAsync(client, userId, ct);
+            context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+            var response = context.Response;
+            response.ContentType = "text/event-stream";
+            response.Headers["X-Accel-Buffering"] = "no";
+            var handshake = JsonSerializer.Serialize(new
+            {
+                server_time = DateTimeOffset.UtcNow,
+                authenticated = userId.HasValue,
+                connection_id = Guid.NewGuid(),
+            });
+            await response.WriteAsync($"event: connection_established\ndata: {handshake}\n\n", ct);
+
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+            var ping = timer.WaitForNextTickAsync(ct).AsTask();
+            var available = client.Reader.WaitToReadAsync(ct).AsTask();
+            while (!ct.IsCancellationRequested)
+            {
+                await response.Body.FlushAsync(ct);
+                if (await Task.WhenAny(ping, available) == ping)
+                {
+                    await ping;
+                    await response.WriteAsync("event: ping\ndata: {}\n\n", ct);
+                    ping = timer.WaitForNextTickAsync(ct).AsTask();
+                }
+                else if (await available && client.Reader.TryRead(out var frame))
+                {
+                    await response.WriteAsync(frame, ct);
+                    available = client.Reader.WaitToReadAsync(ct).AsTask();
+                }
+                else
+                {
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Client disconnect or host shutdown.
+        }
+        finally
+        {
+            lock (gate)
+            {
+                clients.Remove(client);
+            }
+        }
+    }
+}
