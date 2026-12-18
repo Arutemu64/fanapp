@@ -506,6 +506,43 @@ public sealed class AccountTests(AccountDatabaseFixture database) : IClassFixtur
     }
 
     [Fact]
+    public async Task EmailCodeLoginRejectsAddressRemovedByConcurrentChange()
+    {
+        await using var host = CreateTestApp();
+        using var client = host.App.CreateClient();
+        const string email = "before-change@example.org";
+        using var issued = await client.PostAsJsonAsync("/auth/request-login-code", new { email });
+        Assert.Equal(HttpStatusCode.NoContent, issued.StatusCode);
+
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        await using var change = await db.Database.BeginTransactionAsync();
+        var user = await db.Users.SingleAsync(u => u.Email == email);
+        user.Email = "after-change@example.org";
+        await db.SaveChangesAsync();
+
+        var login = client.PostAsJsonAsync("/auth/login-with-code", new { email, code = host.Mail.GetCode(email) });
+        // Wait until PostgreSQL confirms the login is blocked by this uncommitted change.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!login.IsCompleted && !await db.Database.SqlQueryRaw<bool>("""
+            SELECT EXISTS (
+                SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+            ) AS "Value"
+            """).SingleAsync(timeout.Token))
+        {
+            await Task.Delay(10, timeout.Token);
+        }
+
+        await change.CommitAsync();
+        using var response = await login;
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(ErrorCodes.InvalidOtpCode, problem.GetProperty("code").GetString());
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        Assert.False(await db.AuthSessions.AnyAsync(s => s.UserId == user.Id));
+    }
+
+    [Fact]
     public async Task SlidingSessionRenewalSurvivesConcurrentRevocationAndAvoidsDuplicateSetCookieOnLogout()
     {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));

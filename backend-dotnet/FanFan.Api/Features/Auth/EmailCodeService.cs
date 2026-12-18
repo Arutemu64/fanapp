@@ -90,12 +90,20 @@ public sealed class EmailCodeService(
             throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
         }
 
+        // Keep the address valid until session issuance commits, even during an email change.
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var user = await db.Users
+            .FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
             .AsNoTracking()
-            .SingleOrDefaultAsync(u => u.Id == userId && u.Email == email, cancellationToken)
-            ?? throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
+            .SingleOrDefaultAsync(cancellationToken);
+        if (user?.Email != email)
+        {
+            throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
+        }
 
-        await sessions.CreateSessionAsync(context, user.Id, cancellationToken);
+        var token = await sessions.SaveSessionAsync(user.Id, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        sessions.SetSessionCookie(context, token);
     }
 
     public async Task RequestEmailChangeAsync(
