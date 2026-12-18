@@ -41,10 +41,10 @@ public sealed class ParticipantEntity
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+// (UserId, NominationId) uniqueness is a deferrable constraint in the migration so participant swaps can run on sync.
 [Index(nameof(ParticipantId))]
 [Index(nameof(NominationId))]
 [Index(nameof(UserId), nameof(ParticipantId), IsUnique = true)]
-[Index(nameof(UserId), nameof(NominationId), IsUnique = true)]
 public sealed class VoteEntity
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

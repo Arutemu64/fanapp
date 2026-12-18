@@ -12,7 +12,6 @@ public partial class VotingAndQuest : Migration
     private static readonly string[] UserCreatedAtColumns = ["UserId", "CreatedAt"];
     private static readonly bool[] UserCreatedAtDescending = [false, true];
     private static readonly string[] ParticipantNominationColumns = ["ParticipantId", "NominationId"];
-    private static readonly string[] UserNominationColumns = ["UserId", "NominationId"];
     private static readonly string[] UserParticipantColumns = ["UserId", "ParticipantId"];
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -188,12 +187,6 @@ public partial class VotingAndQuest : Migration
             columns: ParticipantNominationColumns);
 
         migrationBuilder.CreateIndex(
-            name: "IX_Votes_UserId_NominationId",
-            table: "Votes",
-            columns: UserNominationColumns,
-            unique: true);
-
-        migrationBuilder.CreateIndex(
             name: "IX_Votes_UserId_ParticipantId",
             table: "Votes",
             columns: UserParticipantColumns,
@@ -206,6 +199,9 @@ public partial class VotingAndQuest : Migration
             ALTER TABLE "Participants"
                 ADD CONSTRAINT "UQ_Participants_NominationId_VotingNumber"
                     UNIQUE ("NominationId", "VotingNumber") DEFERRABLE;
+            ALTER TABLE "Votes"
+                ADD CONSTRAINT "UQ_Votes_UserId_NominationId"
+                    UNIQUE ("UserId", "NominationId") DEFERRABLE;
             ALTER TABLE "Votes" DROP CONSTRAINT "FK_Votes_Participant_Nomination";
             ALTER TABLE "Votes"
                 ADD CONSTRAINT "FK_Votes_Participant_Nomination"

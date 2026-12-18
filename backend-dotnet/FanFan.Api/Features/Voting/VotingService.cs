@@ -133,9 +133,11 @@ public sealed partial class VotingService(
     public async Task<AddVoteOutput> AddVoteAsync(AddVoteInput input, CancellationToken ct)
     {
         var userId = currentUser.RequireId();
-        await EnsureUserCanVoteAsync(userId, ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Lock the linked ticket until commit so UnlinkTicketAsync cannot release it and clear votes underneath this insert.
+        await EnsureUserCanVoteLockedAsync(userId, ct);
+
         var participant = await db.Participants
             .FromSql($"SELECT * FROM \"Participants\" WHERE \"Id\" = {input.ParticipantId} FOR UPDATE")
             .SingleOrDefaultAsync(ct)
@@ -193,9 +195,10 @@ public sealed partial class VotingService(
     public async Task CancelVoteAsync(Guid voteId, CancellationToken ct)
     {
         var userId = currentUser.RequireId();
-        await EnsureUserCanVoteAsync(userId, ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await EnsureUserCanVoteLockedAsync(userId, ct);
+
         var vote = await db.Votes
             .FromSql($"SELECT * FROM \"Votes\" WHERE \"Id\" = {voteId} FOR UPDATE")
             .SingleOrDefaultAsync(ct);
@@ -432,11 +435,34 @@ public sealed partial class VotingService(
             .SingleOrDefaultAsync(s => s.Id == AppSettingsEntity.SingletonId, ct)
             ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);
 
+    private async Task EnsureUserCanVoteLockedAsync(Guid userId, CancellationToken ct)
+    {
+        var settings = await GetSettingsAsync(ct);
+        var ticket = await db.Tickets
+            .FromSql($"SELECT * FROM \"Tickets\" WHERE \"UsedByUserId\" = {userId} FOR UPDATE")
+            .SingleOrDefaultAsync(ct);
+        var status = EvaluateStatus(ticket is not null, settings);
+        if (status == VotingStatus.NoTicket)
+        {
+            throw new AccessDeniedException(ErrorCodes.VotingTicketRequired);
+        }
+
+        if (status == VotingStatus.Disabled)
+        {
+            throw new AccessDeniedException(ErrorCodes.VotingDisabled);
+        }
+    }
+
     private async Task<VotingStatus> ComputeStatusAsync(Guid userId, AppSettingsEntity settings, CancellationToken ct)
     {
         var hasTicket = await db.Tickets
             .AsNoTracking()
             .AnyAsync(t => t.UsedByUserId == userId, ct);
+        return EvaluateStatus(hasTicket, settings);
+    }
+
+    private VotingStatus EvaluateStatus(bool hasTicket, AppSettingsEntity settings)
+    {
         if (!hasTicket)
         {
             return VotingStatus.NoTicket;
@@ -449,20 +475,5 @@ public sealed partial class VotingService(
 
         var now = clock.GetUtcNow();
         return start <= now && now < end ? VotingStatus.Open : VotingStatus.Disabled;
-    }
-
-    private async Task EnsureUserCanVoteAsync(Guid userId, CancellationToken ct)
-    {
-        var settings = await GetSettingsAsync(ct);
-        var status = await ComputeStatusAsync(userId, settings, ct);
-        if (status == VotingStatus.NoTicket)
-        {
-            throw new AccessDeniedException(ErrorCodes.VotingTicketRequired);
-        }
-
-        if (status == VotingStatus.Disabled)
-        {
-            throw new AccessDeniedException(ErrorCodes.VotingDisabled);
-        }
     }
 }

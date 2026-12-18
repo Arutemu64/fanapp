@@ -845,9 +845,6 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ParticipantId", "NominationId");
 
-                b.HasIndex("UserId", "NominationId")
-                    .IsUnique();
-
                 b.HasIndex("UserId", "ParticipantId")
                     .IsUnique();
 

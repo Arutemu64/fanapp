@@ -15,11 +15,21 @@ public sealed partial class CosplayImportService(
     ILogger<CosplayImportService> logger)
 {
     private const string DeferConstraintsSql = """
-        SET CONSTRAINTS "UQ_Nominations_Code", "UQ_Nominations_Title", "UQ_Participants_NominationId_VotingNumber" DEFERRED
+        SET CONSTRAINTS
+            "UQ_Nominations_Code",
+            "UQ_Nominations_Title",
+            "UQ_Participants_NominationId_VotingNumber",
+            "UQ_Votes_UserId_NominationId"
+        DEFERRED
         """;
 
     private const string CheckConstraintsSql = """
-        SET CONSTRAINTS "UQ_Nominations_Code", "UQ_Nominations_Title", "UQ_Participants_NominationId_VotingNumber" IMMEDIATE
+        SET CONSTRAINTS
+            "UQ_Nominations_Code",
+            "UQ_Nominations_Title",
+            "UQ_Participants_NominationId_VotingNumber",
+            "UQ_Votes_UserId_NominationId"
+        IMMEDIATE
         """;
 
     [LoggerMessage(1, LogLevel.Information, "Nomination {NominationId} added for Cosplay2 ID {Cosplay2Id}")]
@@ -80,7 +90,16 @@ public sealed partial class CosplayImportService(
                 .ExecuteDeleteAsync(ct);
         }
 
-        await db.Database.ExecuteSqlRawAsync(CheckConstraintsSql, ct);
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(CheckConstraintsSql, ct);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation &&
+            string.Equals(ex.ConstraintName, "UQ_Votes_UserId_NominationId", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ConflictException(ErrorCodes.AlreadyVotedInThisNomination);
+        }
+
         await tx.CommitAsync(ct);
 
         return new SyncCosplayOutput(nominations.Count, participants.Count);
@@ -169,7 +188,7 @@ public sealed partial class CosplayImportService(
                     """, ct);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation &&
-                string.Equals(ex.ConstraintName, "IX_Votes_UserId_NominationId", StringComparison.OrdinalIgnoreCase))
+                string.Equals(ex.ConstraintName, "UQ_Votes_UserId_NominationId", StringComparison.OrdinalIgnoreCase))
             {
                 throw new ConflictException(ErrorCodes.AlreadyVotedInThisNomination);
             }

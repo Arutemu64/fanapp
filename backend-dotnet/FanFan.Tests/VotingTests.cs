@@ -340,4 +340,49 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         Assert.False(nomBDash.GetProperty("is_votable").GetBoolean());
         Assert.Equal(1, nomBDash.GetProperty("total_votes").GetInt32());
     }
+
+    [Fact]
+    public async Task AddVoteWaitsForTicketLockAndRejectsAfterUnlink()
+    {
+        await using var root = new WebApplicationFactory<Program>();
+        await using var app = CreateApp(root);
+        await ResetVotingStateAsync(app);
+
+        var (_, _, participantId, _) = await SeedNominationAsync(app, isVotable: true, "lock");
+        var (voter, voterId, _) = await SignInAsync(app, withTicket: true);
+        var (organizer, _, _) = await SignInAsync(app, withTicket: false, Permissions.VotingManage);
+        using var _v = voter;
+        using var _o = organizer;
+
+        using var openResp = await organizer.PutAsJsonAsync("/voting/time-range", new
+        {
+            voting_starts_at = DateTimeOffset.UtcNow.AddMinutes(-5),
+            voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
+        });
+        Assert.Equal(HttpStatusCode.NoContent, openResp.StatusCode);
+
+        await using (var lockScope = app.Services.CreateAsyncScope())
+        {
+            var lockDb = lockScope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            await using var tx = await lockDb.Database.BeginTransactionAsync();
+            var ticket = await lockDb.Tickets
+                .FromSql($"SELECT * FROM \"Tickets\" WHERE \"UsedByUserId\" = {voterId} FOR UPDATE")
+                .SingleAsync();
+
+            var voteTask = voter.PostAsJsonAsync("/voting/votes", new { participant_id = participantId });
+            await Task.Delay(300);
+            Assert.False(voteTask.IsCompleted);
+
+            ticket.UsedByUserId = null;
+            await lockDb.Votes.Where(v => v.UserId == voterId).ExecuteDeleteAsync();
+            await lockDb.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            await ExpectErrorAsync(await voteTask, HttpStatusCode.Forbidden, ErrorCodes.VotingTicketRequired);
+        }
+
+        await using var verifyScope = app.Services.CreateAsyncScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        Assert.Equal(0, await verifyDb.Votes.CountAsync(v => v.UserId == voterId));
+    }
 }

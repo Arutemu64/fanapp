@@ -285,4 +285,83 @@ public sealed class Cosplay2SyncTests(AccountDatabaseFixture database) : IClassF
         Assert.True(await db.Participants.AnyAsync(p => p.Cosplay2Id == 1));
         Assert.True(await db.Nominations.AnyAsync(n => n.Cosplay2Id == 1));
     }
+
+    [Fact]
+    public async Task SwappingTwoParticipantsWithVotesSucceedsWithDeferredUniqueness()
+    {
+        var fake = new FakeCosplay2Client
+        {
+            Nominations =
+            [
+                new ExternalNomination(1, "a", "Номинация А"),
+                new ExternalNomination(2, "b", "Номинация Б"),
+            ],
+            Participants =
+            [
+                new ExternalParticipant(1, 1, 1, "Участник 1"),
+                new ExternalParticipant(2, 2, 1, "Участник 2"),
+            ],
+        };
+
+        await using var root = new WebApplicationFactory<Program>();
+        await using var app = CreateApp(root, fake);
+        await ResetVotingAndSyncAsync(app);
+        var (_, userId) = await SignInAsync(app, Permissions.SyncRun);
+
+        Guid nomAId;
+        Guid nomBId;
+        Guid p1Id;
+        Guid p2Id;
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
+            Assert.True(await executor.ExecuteCosplaySyncAsync(null, userId, CancellationToken.None));
+
+            var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            var p1 = await db.Participants.SingleAsync(p => p.Cosplay2Id == 1);
+            var p2 = await db.Participants.SingleAsync(p => p.Cosplay2Id == 2);
+            p1Id = p1.Id;
+            p2Id = p2.Id;
+            nomAId = p1.NominationId;
+            nomBId = p2.NominationId;
+
+            db.Votes.AddRange(
+                new VoteEntity
+                {
+                    Id = Guid.CreateVersion7(),
+                    UserId = userId,
+                    ParticipantId = p1.Id,
+                    NominationId = p1.NominationId,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                },
+                new VoteEntity
+                {
+                    Id = Guid.CreateVersion7(),
+                    UserId = userId,
+                    ParticipantId = p2.Id,
+                    NominationId = p2.NominationId,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                });
+            await db.SaveChangesAsync();
+        }
+
+        // Swap both participants across nominations; the user's votes stay valid once both moves apply.
+        fake.Participants =
+        [
+            new ExternalParticipant(1, 2, 1, "Участник 1"),
+            new ExternalParticipant(2, 1, 1, "Участник 2"),
+        ];
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
+            Assert.True(await executor.ExecuteCosplaySyncAsync(null, userId, CancellationToken.None));
+
+            var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            var votes = await db.Votes.Where(v => v.UserId == userId).ToDictionaryAsync(v => v.ParticipantId);
+            Assert.Equal(2, votes.Count);
+            Assert.Equal(nomBId, votes[p1Id].NominationId);
+            Assert.Equal(nomAId, votes[p2Id].NominationId);
+        }
+    }
 }
