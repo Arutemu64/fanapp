@@ -4,9 +4,11 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
+using FanFan.Api.Features.Quest;
 using FanFan.Api.Features.Schedule;
 using FanFan.Api.Features.Tickets;
 using FanFan.Api.Features.Users;
+using FanFan.Api.Features.Voting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -82,6 +84,11 @@ public static class OpenApiConfiguration
         {
             TransformInputModelSchema(schema, clrType);
             batchIdProp.Format = "uuid7";
+        }
+        else if (clrType == typeof(AwardQuestPointsInput) && schema.Properties?["award_id"] is OpenApiSchema awardIdProp)
+        {
+            TransformInputModelSchema(schema, clrType);
+            awardIdProp.Format = "uuid7";
         }
         else if (clrType == typeof(InvalidScheduleFileProblem) && schema.Properties?["code"] is OpenApiSchema code)
         {
@@ -514,6 +521,54 @@ public static class OpenApiConfiguration
                     };
                 }
 
+                break;
+
+            case "get_voting_nomination":
+                responses.TryAdd("404", ProblemRefResponse("Nomination not found.", "ProblemDetails", doc));
+                break;
+
+            case "add_vote":
+                responses.TryAdd("404", ProblemRefResponse("Participant not found.", "ProblemDetails", doc));
+                responses.TryAdd("409", ProblemRefResponse("Already voted in this nomination.", "ProblemDetails", doc));
+                if (responses.TryGetValue("201", out var voteCreatedRaw) && voteCreatedRaw is OpenApiResponse voteCreated)
+                {
+                    voteCreated.Headers = new Dictionary<string, IOpenApiHeader>
+                    {
+                        ["Location"] = StringHeader("The cast vote."),
+                    };
+                }
+
+                break;
+
+            case "cancel_vote":
+                responses.TryAdd("404", ProblemRefResponse("No vote found to cancel.", "ProblemDetails", doc));
+                break;
+
+            case "set_voting_time_range":
+                responses.TryAdd("404", ProblemRefResponse("Festival settings not found.", "ProblemDetails", doc));
+                break;
+
+            case "update_nomination":
+                responses.TryAdd("404", ProblemRefResponse("Nomination not found.", "ProblemDetails", doc));
+                break;
+
+            case "get_quest":
+            case "list_quest_history":
+                responses.TryAdd("403", ProblemRefResponse("The quest is disabled.", "ProblemDetails", doc));
+                break;
+
+            case "get_quest_player":
+                responses.TryAdd("404", ProblemRefResponse("The user does not exist.", "ProblemDetails", doc));
+                break;
+
+            case "award_quest_points":
+                responses.TryAdd("404", ProblemRefResponse("The user does not exist.", "ProblemDetails", doc));
+                responses.TryAdd("409", ProblemRefResponse("The award ID is taken by a different award.", "ProblemDetails", doc));
+                break;
+
+            case "cancel_quest_award":
+                responses.TryAdd("404", ProblemRefResponse("The award does not exist.", "ProblemDetails", doc));
+                responses.TryAdd("409", ProblemRefResponse("The award is already cancelled or its window expired.", "ProblemDetails", doc));
                 break;
         }
     }

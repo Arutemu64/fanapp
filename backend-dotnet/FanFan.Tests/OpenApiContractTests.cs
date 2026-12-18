@@ -36,7 +36,7 @@ public sealed class OpenApiContractTests
         var schemas = document.GetProperty("components").GetProperty("schemas");
         var expected = reference.GetProperty("components").GetProperty("schemas");
 
-        string[] enumModels = ["InvalidScheduleFileReason", "ScheduleEntryType", "ScheduleChangeType", "SSEEventName", "UserRole", "Permission", "SocialProvider", "SyncSource", "SyncRunStatus"];
+        string[] enumModels = ["InvalidScheduleFileReason", "ScheduleEntryType", "ScheduleChangeType", "SSEEventName", "UserRole", "Permission", "SocialProvider", "SyncSource", "SyncRunStatus", "VotingStatus"];
         foreach (var enumModel in enumModels)
         {
             var actualEnum = schemas.GetProperty(enumModel);
@@ -103,6 +103,32 @@ public sealed class OpenApiContractTests
             "ListSyncSourcesOutput",
             "SyncSourceStatusDTO",
             "SyncRunDTO",
+            "GetVotingStatusOutput",
+            "ListVotingNominationsOutput",
+            "NominationVotingDTO",
+            "NominationVoteDTO",
+            "GetVotingNominationOutput",
+            "ParticipantFullDTO",
+            "ParticipantVoteDTO",
+            "AddVoteInput",
+            "AddVoteOutput",
+            "GetVotingDashboardOutput",
+            "VotingDashboardNominationDTO",
+            "ContenderDTO",
+            "SetVotingTimeRangeInput",
+            "UpdateNominationBody",
+            "DrawVotingContestWinnerOutput",
+            "UserBaseDTO",
+            "GetQuestOutput",
+            "LeaderboardEntryDTO",
+            "QuestPlayerDTO",
+            "ListQuestHistoryOutput",
+            "QuestHistoryItemDTO",
+            "FindQuestPlayersOutput",
+            "AwardQuestPointsInput",
+            "AwardQuestPointsOutput",
+            "ListQuestAwardsOutput",
+            "QuestAwardItemDTO",
         ];
 
         foreach (var model in objectModels)
@@ -151,7 +177,10 @@ public sealed class OpenApiContractTests
                 name == "/ticket-batches" ||
                 name == "/webhooks/tcloud/{token}" ||
                 name.StartsWith("/users", StringComparison.Ordinal) ||
-                name.StartsWith("/sync/", StringComparison.Ordinal))
+                name.StartsWith("/sync/", StringComparison.Ordinal) ||
+                name.StartsWith("/voting/", StringComparison.Ordinal) ||
+                name == "/quest" ||
+                name.StartsWith("/quest/", StringComparison.Ordinal))
             .ToArray();
 
         foreach (var route in implementedRoutes)

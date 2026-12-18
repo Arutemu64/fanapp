@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218170607_TicketsAndSync";
+    public override string LastMigrationId => "20261218174457_VotingAndQuest";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -220,6 +220,127 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("DataProtectionKeys");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.NominationEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("Cosplay2Id")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("IsVotable")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("WorksUrl")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Cosplay2Id")
+                    .IsUnique();
+
+                b.ToTable("Nominations");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.ParticipantEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Cosplay2Id")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("NominationId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<int?>("VotingNumber")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Cosplay2Id")
+                    .IsUnique();
+
+                b.HasIndex("NominationId");
+
+                b.HasIndex("Id", "NominationId")
+                    .IsUnique();
+
+                b.ToTable("Participants");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.QuestAwardEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Amount")
+                    .HasColumnType("integer");
+
+                b.Property<Guid?>("AwardedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("CancelledAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("CancelledBy")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AwardedBy");
+
+                b.HasIndex("CancelledBy");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("IX_QuestAwards_UserId_Active")
+                    .HasFilter("\"CancelledAt\" IS NULL");
+
+                b.HasIndex("UserId", "CreatedAt")
+                    .IsDescending(false, true);
+
+                b.ToTable("QuestAwards", t =>
+                    {
+                        t.HasCheckConstraint("CK_QuestAwards_Amount_Positive", "\"Amount\" > 0");
+                    });
             });
 
         modelBuilder.Entity("FanFan.Api.Data.RateLimitEntity", b =>
@@ -697,6 +818,42 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("FanFan.Api.Data.VoteEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<Guid>("NominationId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("ParticipantId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("NominationId");
+
+                b.HasIndex("ParticipantId");
+
+                b.HasIndex("ParticipantId", "NominationId");
+
+                b.HasIndex("UserId", "NominationId")
+                    .IsUnique();
+
+                b.HasIndex("UserId", "ParticipantId")
+                    .IsUnique();
+
+                b.ToTable("Votes");
+            });
+
         modelBuilder.Entity("FanFan.Api.Data.AuthSessionEntity", b =>
             {
                 b.HasOne("FanFan.Api.Data.UserEntity", "User")
@@ -704,6 +861,40 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.ParticipantEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.NominationEntity", "Nomination")
+                    .WithMany("Participants")
+                    .HasForeignKey("NominationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Nomination");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.QuestAwardEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.UserEntity", "Awarder")
+                    .WithMany()
+                    .HasForeignKey("AwardedBy")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FanFan.Api.Data.UserEntity", null)
+                    .WithMany()
+                    .HasForeignKey("CancelledBy")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FanFan.Api.Data.UserEntity", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Awarder");
 
                 b.Navigation("User");
             });
@@ -807,6 +998,34 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.VoteEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.NominationEntity", null)
+                    .WithMany()
+                    .HasForeignKey("NominationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FanFan.Api.Data.UserEntity", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FanFan.Api.Data.ParticipantEntity", null)
+                    .WithMany()
+                    .HasForeignKey("ParticipantId", "NominationId")
+                    .HasPrincipalKey("Id", "NominationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_Votes_Participant_Nomination");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.NominationEntity", b =>
+            {
+                b.Navigation("Participants");
             });
 
         modelBuilder.Entity("FanFan.Api.Data.TicketBatchEntity", b =>

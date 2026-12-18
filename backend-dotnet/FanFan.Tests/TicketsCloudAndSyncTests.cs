@@ -293,21 +293,11 @@ public sealed class TicketsCloudAndSyncTests(AccountDatabaseFixture database) : 
     }
 
     [Fact]
-    public async Task Cosplay2ReportsUnavailableEvenWhenConfigured()
+    public async Task Cosplay2ReportsUnavailableWhenUnconfigured()
     {
         var fake = new FakeTicketsCloudClient();
         await using var root = new WebApplicationFactory<Program>();
-        await using var app = CreateApp(root, fake).WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services =>
-            {
-                services.PostConfigure<FanFanOptions>(options =>
-                {
-                    options.Cosplay2.EventId = "evt";
-                    options.Cosplay2.Subdomain = "sub";
-                    options.Cosplay2.ApiKey = "key";
-                    options.Cosplay2.ApiSecret = "secret";
-                });
-            }));
+        await using var app = CreateApp(root, fake);
         using var runner = await SignInAsync(app, Permissions.SyncRun);
 
         var sources = await runner.GetFromJsonAsync<JsonElement>("/sync/sources");

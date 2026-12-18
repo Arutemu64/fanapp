@@ -255,7 +255,10 @@ public sealed partial class UserAdminService(
             await db.SaveChangesAsync(ct);
         }
 
-        // Batch 6 deletes the user's votes here alongside ticket release.
+        await db.Votes
+            .Where(v => v.UserId == userId)
+            .ExecuteDeleteAsync(ct);
+
         await tx.CommitAsync(ct);
         LogTicketUnlinked(logger, userId, actorId);
     }

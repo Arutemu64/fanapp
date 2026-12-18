@@ -3,8 +3,10 @@ namespace FanFan.Api.Common;
 public static class ErrorCodes
 {
     public const string AccessDenied = "ACCESS_DENIED";
+    public const string AlreadyVotedInThisNomination = "ALREADY_VOTED_IN_THIS_NOMINATION";
     public const string AppSettingsNotFound = "APP_SETTINGS_NOT_FOUND";
     public const string AuthenticationError = "AUTHENTICATION_ERROR";
+    public const string CannotAwardSelf = "CANNOT_AWARD_SELF";
     public const string CannotChangeOwnAccess = "CANNOT_CHANGE_OWN_ACCESS";
     public const string CannotRemoveLastSignInMethod = "CANNOT_REMOVE_LAST_SIGN_IN_METHOD";
     public const string CaptchaVerificationFailed = "CAPTCHA_VERIFICATION_FAILED";
@@ -24,9 +26,19 @@ public static class ErrorCodes
     public const string InvalidScheduleFile = "INVALID_SCHEDULE_FILE";
     public const string InvalidTcloudEventId = "INVALID_TCLOUD_EVENT_ID";
     public const string InvalidTelegramAuthPayload = "INVALID_TELEGRAM_AUTH_PAYLOAD";
+    public const string InvalidVotingTimeRange = "INVALID_VOTING_TIME_RANGE";
     public const string LinkInitiatorMismatch = "LINK_INITIATOR_MISMATCH";
+    public const string NominationNotFound = "NOMINATION_NOT_FOUND";
+    public const string NominationNotVotable = "NOMINATION_NOT_VOTABLE";
     public const string OutdatedScheduleChange = "OUTDATED_SCHEDULE_CHANGE";
+    public const string ParticipantNotFound = "PARTICIPANT_NOT_FOUND";
     public const string PermissionNotAssignable = "PERMISSION_NOT_ASSIGNABLE";
+    public const string QuestAwardAlreadyCancelled = "QUEST_AWARD_ALREADY_CANCELLED";
+    public const string QuestAwardAlreadyExists = "QUEST_AWARD_ALREADY_EXISTS";
+    public const string QuestAwardAmountOutOfRange = "QUEST_AWARD_AMOUNT_OUT_OF_RANGE";
+    public const string QuestAwardCancelWindowExpired = "QUEST_AWARD_CANCEL_WINDOW_EXPIRED";
+    public const string QuestAwardNotFound = "QUEST_AWARD_NOT_FOUND";
+    public const string QuestDisabled = "QUEST_DISABLED";
     public const string SameEventsAreNotAllowed = "SAME_EVENTS_ARE_NOT_ALLOWED";
     public const string ScheduleChangeNotFound = "SCHEDULE_CHANGE_NOT_FOUND";
     public const string ScheduleEditTooFast = "SCHEDULE_EDIT_TOO_FAST";
@@ -56,6 +68,9 @@ public static class ErrorCodes
     public const string UserNotFound = "USER_NOT_FOUND";
     public const string ValidationError = "VALIDATION_ERROR";
     public const string VkMessagesNotAllowed = "VK_MESSAGES_NOT_ALLOWED";
+    public const string VoteNotFound = "VOTE_NOT_FOUND";
+    public const string VotingDisabled = "VOTING_DISABLED";
+    public const string VotingTicketRequired = "VOTING_TICKET_REQUIRED";
 
     /// <summary>
     /// Closed set of client-facing error codes published on ProblemDetails.code in OpenAPI.
