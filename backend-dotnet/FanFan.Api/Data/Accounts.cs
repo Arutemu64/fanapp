@@ -45,6 +45,8 @@ public sealed class UserEntity
 
     public List<UserPermissionEntity> Permissions { get; } = [];
 
+    public TicketEntity? Ticket { get; set; }
+
     public static string GenerateAvatarSeed() =>
         WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(9));
 

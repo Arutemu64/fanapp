@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218080113_Schedule";
+    public override string LastMigrationId => "20261218170607_TicketsAndSync";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -406,6 +406,157 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("FanFan.Api.Data.SyncRunEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("Error")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("FinishedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Result")
+                    .HasColumnType("text");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<DateTimeOffset?>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ByUserId");
+
+                b.HasIndex("Source")
+                    .IsUnique()
+                    .HasFilter("\"FinishedAt\" IS NULL");
+
+                b.ToTable("SyncRuns", t =>
+                    {
+                        t.HasCheckConstraint("CK_SyncRuns_ValidTimeRange", "\"FinishedAt\" IS NULL OR \"StartedAt\" IS NULL OR \"FinishedAt\" >= \"StartedAt\"");
+                    });
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.TicketBatchEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Amount")
+                    .HasColumnType("integer");
+
+                b.Property<Guid?>("IssuedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("IssuedByUserId");
+
+                b.ToTable("TicketBatches", t =>
+                    {
+                        t.HasCheckConstraint("CK_TicketBatches_Amount_Positive", "\"Amount\" > 0");
+
+                        t.HasCheckConstraint("CK_TicketBatches_Role", "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')");
+                    });
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.TicketEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Barcode")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid?>("BatchId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<Guid?>("IssuedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasDefaultValue("visitor");
+
+                b.Property<string>("TicketscloudOrderId")
+                    .HasColumnType("text");
+
+                b.Property<string>("TicketscloudTicketId")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<Guid?>("UsedByUserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Barcode")
+                    .IsUnique();
+
+                b.HasIndex("BatchId");
+
+                b.HasIndex("IssuedByUserId");
+
+                b.HasIndex("TicketscloudTicketId");
+
+                b.HasIndex("UsedByUserId")
+                    .IsUnique();
+
+                b.HasIndex("CreatedAt", "Id");
+
+                b.HasIndex("TicketscloudOrderId", "TicketscloudTicketId")
+                    .IsUnique();
+
+                b.ToTable("Tickets", t =>
+                    {
+                        t.HasCheckConstraint("CK_Tickets_Role", "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')");
+                    });
+            });
+
         modelBuilder.Entity("FanFan.Api.Data.UserEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -609,6 +760,44 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("FanFan.Api.Data.SyncRunEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.UserEntity", null)
+                    .WithMany()
+                    .HasForeignKey("ByUserId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.TicketBatchEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.UserEntity", null)
+                    .WithMany()
+                    .HasForeignKey("IssuedByUserId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.TicketEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.TicketBatchEntity", "Batch")
+                    .WithMany("Tickets")
+                    .HasForeignKey("BatchId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FanFan.Api.Data.UserEntity", null)
+                    .WithMany()
+                    .HasForeignKey("IssuedByUserId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FanFan.Api.Data.UserEntity", "UsedByUser")
+                    .WithOne("Ticket")
+                    .HasForeignKey("FanFan.Api.Data.TicketEntity", "UsedByUserId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("Batch");
+
+                b.Navigation("UsedByUser");
+            });
+
         modelBuilder.Entity("FanFan.Api.Data.UserPermissionEntity", b =>
             {
                 b.HasOne("FanFan.Api.Data.UserEntity", "User")
@@ -620,11 +809,18 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("FanFan.Api.Data.TicketBatchEntity", b =>
+            {
+                b.Navigation("Tickets");
+            });
+
         modelBuilder.Entity("FanFan.Api.Data.UserEntity", b =>
             {
                 b.Navigation("Permissions");
 
                 b.Navigation("SocialIdentities");
+
+                b.Navigation("Ticket");
             });
 #pragma warning restore 612, 618
     }

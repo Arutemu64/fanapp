@@ -240,6 +240,18 @@ Implement ticket batches, linking and unlinking, user administration, roles, per
 
 - [ ] Ticket and administration workflows pass end to end, including concurrent ticket claims and denied access.
 
+[Ticket integration tests](FanFan.Tests/TicketTests.cs) cover UUIDv7 idempotent
+batch creation, Crockford normalization, role elevation, `GET /me` ticket
+details, concurrent claim races, escaped search pagination, event role mapping,
+the constant-time webhook, legacy order-ID backfill, resale and revocation.
+[User administration tests](FanFan.Tests/UserAdminTests.cs) cover `users:read`,
+`users:manage` and superuser `*` separation, filtering, self-edit and wildcard
+guards, and idempotent unlinking (preserving the user role as in Python; vote
+deletion arrives in Batch 6). [Sync tests](FanFan.Tests/TicketsCloudAndSyncTests.cs)
+cover TicketsCloud retries, `POST /sync/tcloud` queueing, stale-run reaping,
+active-run conflicts and the `sync tcloud` CLI command. Frontend verification
+and independent review remain open.
+
 ### Batch 6 — Voting and quest
 
 Port nominations, participants, Cosplay2 synchronization, voting windows, vote submission and cancellation, results, contest draws, quest awards, history and standings.

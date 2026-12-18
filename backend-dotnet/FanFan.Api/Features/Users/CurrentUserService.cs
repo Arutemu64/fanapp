@@ -37,6 +37,17 @@ public sealed class CurrentUserService(
             }
         }
 
+        UserTicketDto? ticket = null;
+        if (user.Ticket is not null)
+        {
+            if (!UserRoles.TryParse(user.Ticket.Role, out var parsedTicketRole))
+            {
+                parsedTicketRole = UserRole.Visitor;
+            }
+
+            ticket = new UserTicketDto(user.Ticket.Id, user.Ticket.Barcode, parsedTicketRole);
+        }
+
         return new CurrentUserDto(
             user.Id,
             user.Username,
@@ -45,7 +56,7 @@ public sealed class CurrentUserService(
             user.Email,
             user.AvatarSeed,
             user.HashedPassword is not null,
-            Ticket: null,
+            ticket,
             permissions,
             new UserSettingsDto(
                 user.ReceiveAllAnnouncements,

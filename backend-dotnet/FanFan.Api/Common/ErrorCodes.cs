@@ -5,6 +5,7 @@ public static class ErrorCodes
     public const string AccessDenied = "ACCESS_DENIED";
     public const string AppSettingsNotFound = "APP_SETTINGS_NOT_FOUND";
     public const string AuthenticationError = "AUTHENTICATION_ERROR";
+    public const string CannotChangeOwnAccess = "CANNOT_CHANGE_OWN_ACCESS";
     public const string CannotRemoveLastSignInMethod = "CANNOT_REMOVE_LAST_SIGN_IN_METHOD";
     public const string CaptchaVerificationFailed = "CAPTCHA_VERIFICATION_FAILED";
     public const string CurrentEventNotAllowed = "CURRENT_EVENT_NOT_ALLOWED";
@@ -21,9 +22,11 @@ public static class ErrorCodes
     public const string InvalidOtpCode = "INVALID_OTP_CODE";
     public const string InvalidPageCursor = "INVALID_PAGE_CURSOR";
     public const string InvalidScheduleFile = "INVALID_SCHEDULE_FILE";
+    public const string InvalidTcloudEventId = "INVALID_TCLOUD_EVENT_ID";
     public const string InvalidTelegramAuthPayload = "INVALID_TELEGRAM_AUTH_PAYLOAD";
     public const string LinkInitiatorMismatch = "LINK_INITIATOR_MISMATCH";
     public const string OutdatedScheduleChange = "OUTDATED_SCHEDULE_CHANGE";
+    public const string PermissionNotAssignable = "PERMISSION_NOT_ASSIGNABLE";
     public const string SameEventsAreNotAllowed = "SAME_EVENTS_ARE_NOT_ALLOWED";
     public const string ScheduleChangeNotFound = "SCHEDULE_CHANGE_NOT_FOUND";
     public const string ScheduleEditTooFast = "SCHEDULE_EDIT_TOO_FAST";
@@ -32,7 +35,13 @@ public static class ErrorCodes
     public const string SocialAccountNotLinked = "SOCIAL_ACCOUNT_NOT_LINKED";
     public const string SubscriptionAlreadyExists = "SUBSCRIPTION_ALREADY_EXISTS";
     public const string SubscriptionNotFound = "SUBSCRIPTION_NOT_FOUND";
+    public const string SyncAlreadyRunning = "SYNC_ALREADY_RUNNING";
     public const string TelegramBotBlocked = "TELEGRAM_BOT_BLOCKED";
+    public const string TicketAlreadyUsed = "TICKET_ALREADY_USED";
+    public const string TicketBatchAlreadyExists = "TICKET_BATCH_ALREADY_EXISTS";
+    public const string TicketNotFound = "TICKET_NOT_FOUND";
+    public const string TicketNotLinked = "TICKET_NOT_LINKED";
+    public const string TicketRevoked = "TICKET_REVOKED";
     public const string TooManyAttempts = "TOO_MANY_ATTEMPTS";
     public const string TooManyLoginAttempts = "TOO_MANY_LOGIN_ATTEMPTS";
     public const string TooManyLoginCodeRequests = "TOO_MANY_LOGIN_CODE_REQUESTS";
@@ -41,6 +50,7 @@ public static class ErrorCodes
     public const string UsernameProfanity = "USERNAME_PROFANITY";
     public const string UserAlreadyExists = "USER_ALREADY_EXISTS";
     public const string UserAlreadyHasProviderLinked = "USER_ALREADY_HAS_PROVIDER_LINKED";
+    public const string UserAlreadyHasTicketLinked = "USER_ALREADY_HAS_TICKET_LINKED";
     public const string UserHasNoEmail = "USER_HAS_NO_EMAIL";
     public const string UserNotAuthenticated = "USER_NOT_AUTHENTICATED";
     public const string UserNotFound = "USER_NOT_FOUND";

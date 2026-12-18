@@ -1,4 +1,5 @@
 using FanFan.Api.Data;
+using FanFan.Api.Features.Sync;
 using Microsoft.EntityFrameworkCore;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
@@ -11,7 +12,7 @@ public static class BackgroundJobs
 {
     public const string Schema = "jobs";
 
-    public static void Configure(WolverineOptions options)
+    public static void Configure(WolverineOptions options, IConfiguration? configuration = null)
     {
         options.ApplicationAssembly = typeof(Program).Assembly;
         options.PersistMessagesWithPostgresqlUsingDataSourceFromContainer(
@@ -21,10 +22,17 @@ public static class BackgroundJobs
         options.Durability.MessageDeduplicationMode = MessageDeduplicationMode.CompareByString;
         options.LocalQueueFor<ConfigUpdated>().Sequential();
         options.LocalQueueFor<ScheduleUpdated>().Sequential();
+        options.LocalQueueFor<RunSyncCommand>().Sequential();
         options.OnException<Exception>()
             .ScheduleRetry(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4))
             .Then.MoveToErrorQueue();
         options.Schedules.ScheduleRecurring<RemoveExpiredCodes>("30 4 * * *");
+
+        var tcloudCron = configuration?["Scheduler:SyncTcloudCron"];
+        if (!string.IsNullOrWhiteSpace(tcloudCron))
+        {
+            options.Schedules.ScheduleRecurring<ScheduledTcloudSync>(tcloudCron.Trim());
+        }
     }
 }
 

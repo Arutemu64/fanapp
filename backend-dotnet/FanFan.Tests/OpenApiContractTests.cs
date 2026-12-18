@@ -36,7 +36,7 @@ public sealed class OpenApiContractTests
         var schemas = document.GetProperty("components").GetProperty("schemas");
         var expected = reference.GetProperty("components").GetProperty("schemas");
 
-        string[] enumModels = ["InvalidScheduleFileReason", "ScheduleEntryType", "ScheduleChangeType", "SSEEventName", "UserRole", "Permission", "SocialProvider"];
+        string[] enumModels = ["InvalidScheduleFileReason", "ScheduleEntryType", "ScheduleChangeType", "SSEEventName", "UserRole", "Permission", "SocialProvider", "SyncSource", "SyncRunStatus"];
         foreach (var enumModel in enumModels)
         {
             var actualEnum = schemas.GetProperty(enumModel);
@@ -84,6 +84,25 @@ public sealed class OpenApiContractTests
             "UserSocialIdentityDTO",
             "UserTicketDTO",
             "UsernameSuggestionDTO",
+            "LinkTicketInput",
+            "ListTicketsOutput",
+            "TicketListItemDTO",
+            "GenerateTicketsInput",
+            "GenerateTicketsOutput",
+            "TCloudEventRolesOutput",
+            "SetTCloudEventRolesInput",
+            "TCloudEventRoleDTO",
+            "TCloudWebhookPayload",
+            "TCloudWebhookOrderRef",
+            "TCloudWebhookResponse",
+            "ListUsersOutput",
+            "UserListItemDTO",
+            "UserDetailsDTO",
+            "UserSocialLinkDTO",
+            "SetUserRoleBody",
+            "ListSyncSourcesOutput",
+            "SyncSourceStatusDTO",
+            "SyncRunDTO",
         ];
 
         foreach (var model in objectModels)
@@ -127,7 +146,12 @@ public sealed class OpenApiContractTests
                 name is "/events" or "/config" or "/settings" or "/debug/health" ||
                 name.StartsWith("/schedule", StringComparison.Ordinal) ||
                 name.StartsWith("/auth/", StringComparison.Ordinal) ||
-                (name.StartsWith("/me", StringComparison.Ordinal) && name != "/me/ticket"))
+                name.StartsWith("/me", StringComparison.Ordinal) ||
+                name.StartsWith("/tickets", StringComparison.Ordinal) ||
+                name == "/ticket-batches" ||
+                name == "/webhooks/tcloud/{token}" ||
+                name.StartsWith("/users", StringComparison.Ordinal) ||
+                name.StartsWith("/sync/", StringComparison.Ordinal))
             .ToArray();
 
         foreach (var route in implementedRoutes)

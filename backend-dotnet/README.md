@@ -5,9 +5,9 @@ rebuilding the API in C# with ASP.NET Core and PostgreSQL. The
 [Python backend](../backend/) remains the reference for how the app should behave.
 
 The API serves health, configuration, settings, authentication, current
-account and schedule routes, plus the live event stream. Python still serves
-the rest of the product. Ticket details remain null until Batch 5. Social
-notification activation stays disabled until Batch 7.
+account, schedule, tickets, user administration and TicketsCloud sync routes,
+plus the live event stream. Python still serves the rest of the product.
+Social notification activation stays disabled until Batch 7.
 
 Development is in progress. Some frontend features still depend on Python.
 See the [migration plan](PLAN.md) for milestones and the
@@ -68,6 +68,29 @@ Each announced change reserves a mailing ID. Undo removes the change and
 queues its mailing ID for retraction. Batch 7 will use the change ID to
 look up active announcements and deliver reminders. FestEngine follows
 in Batch 8.
+
+## Tickets, user administration and TicketsCloud sync
+
+[TicketEndpoints](FanFan.Api/Features/Tickets/TicketEndpoints.cs) serves
+self-service barcode linking (`POST /me/ticket`), ticket listing, idempotent
+UUIDv7 batch generation (`POST /ticket-batches`), event-to-role mapping and the
+secret-path TicketsCloud webhook (`POST /webhooks/tcloud/{token}`).
+
+- `FAN-` barcodes fold lowercase and `I`/`L`/`O` confusables after trying an
+  exact lookup. Linking locks the user and ticket rows so concurrent claims
+  pick one winner. `GET /me` returns the linked ticket summary.
+- The webhook compares SHA-256 hashes of the incoming and configured tokens
+  with `FixedTimeEquals` and returns `404` on mismatch. Extra webhook JSON
+  fields are ignored.
+- [UserAdminEndpoints](FanFan.Api/Features/Users/UserAdminEndpoints.cs)
+  separates `users:read`, `users:manage` (role changes and idempotent ticket
+  unlink) and `*` (granting and revoking non-wildcard permissions). Unlinking
+  leaves the user's role unchanged; Batch 6 will delete associated votes here.
+- [SyncEndpoints](FanFan.Api/Features/Sync/SyncEndpoints.cs) queues sync runs
+  with Wolverine under a partial unique index and a session-level PostgreSQL
+  advisory lock. `SyncRunTracker` reaps runs older than 30 minutes and sends
+  `sync_run_updated` over `fanfan_live`. Set `Scheduler__SyncTcloudCron` to
+  enable recurring syncs, or run `dotnet FanFan.Api.dll sync tcloud`.
 
 ## Run locally with Docker
 

@@ -48,8 +48,6 @@ public sealed class UpdateScheduleEventBody : IInputModel, IValidatableObject
     }
 }
 
-public sealed record UserRefDto(Guid Id, string Username);
-
 public sealed record ScheduleChangeEntryDto(Guid Id, ScheduleEntryType Type, int? Number, string Title);
 
 public sealed record ScheduleChangeFullDto(
