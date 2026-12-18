@@ -1,10 +1,13 @@
 using System.Net;
+using FanFan.Api.Common;
 using FanFan.Api.Configuration;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Wolverine;
 using Xunit;
@@ -103,6 +106,38 @@ public sealed class ConfigurationTests
         var options = validApp.Services.GetRequiredService<IOptions<FanFanOptions>>().Value;
         Assert.True(options.Altcha.IsConfigured);
         Assert.Equal(2, options.Web.TrustedProxies.Count);
+    }
+
+    [Theory]
+    [InlineData("valid-id.1_2", true)]
+    [InlineData("valid-id\n", false)]
+    [InlineData("valid-id\r\nforged", false)]
+    public async Task RequestContextMiddlewareRejectsNewlinesInRequestId(
+        string incoming,
+        bool shouldPreserve
+    )
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers[RequestContextMiddlewareExtensions.RequestIdHeader] = incoming;
+        var middleware = new RequestContextMiddleware(
+            _ => Task.CompletedTask,
+            NullLogger<RequestContextMiddleware>.Instance
+        );
+
+        await middleware.InvokeAsync(context);
+
+        var actual = context.GetRequestId();
+        Assert.NotNull(actual);
+        if (shouldPreserve)
+        {
+            Assert.Equal(incoming, actual);
+        }
+        else
+        {
+            Assert.NotEqual(incoming, actual, StringComparer.Ordinal);
+            Assert.DoesNotContain('\n', actual);
+            Assert.DoesNotContain('\r', actual);
+        }
     }
 
     private static Dictionary<string, string?> ValidSettings() =>

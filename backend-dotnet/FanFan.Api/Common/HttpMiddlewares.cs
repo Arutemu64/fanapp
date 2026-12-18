@@ -20,8 +20,9 @@ public sealed partial class RequestContextMiddleware(
     ILogger<RequestContextMiddleware> logger
 )
 {
+    // Use \A...\z because $ matches before a trailing newline in .NET regexes.
     [GeneratedRegex(
-        @"^[A-Za-z0-9._\-]{1,128}$",
+        @"\A[A-Za-z0-9._\-]{1,128}\z",
         RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000
     )]
@@ -49,7 +50,7 @@ public sealed partial class RequestContextMiddleware(
             logger.BeginScope(
                 new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    ["request_id"] = requestId,
+                    ["request_id"] = requestId.ReplaceLineEndings(string.Empty),
                 }
             )
         )
