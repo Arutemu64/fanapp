@@ -35,7 +35,7 @@
 		"@hey-api/openapi-ts": "0.99.0",
 		"@iconify-json/simple-icons": "1.2.104",
 		"@inlang/paraglide-js": "3.5.0",
-		"@inlang/paraglide-js-svelte": "1.0.5",
+		"@inlang/paraglide-js-svelte": "1.0.6",
 		"@inlang/plugin-message-format": "4.6.1",
 		"@internationalized/date": "3.12.4",
 		"@lucide/svelte": "1.89.0",
