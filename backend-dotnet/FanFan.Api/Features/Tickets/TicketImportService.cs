@@ -2,6 +2,7 @@ using FanFan.Api.Common;
 using FanFan.Api.Data;
 using FanFan.Api.Integrations.TicketsCloud;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace FanFan.Api.Features.Tickets;
 
@@ -34,21 +35,11 @@ public sealed partial class TicketImportService(
     {
         var externalTickets = await ticketsCloud.FetchOrderTicketsAsync(orderId, ct);
         var roles = await LoadEventRolesAsync(ct);
-        var newCount = 0;
+        var items = externalTickets
+            .Select(t => (Ticket: t, Role: roles.GetValueOrDefault(t.EventId, UserRole.Visitor), Refunded: false))
+            .ToList();
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        foreach (var external in externalTickets)
-        {
-            var role = roles.GetValueOrDefault(external.EventId, UserRole.Visitor);
-            if (await ImportTicketAsync(external, role, refunded: false, ct))
-            {
-                newCount++;
-            }
-        }
-
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-
+        var (newCount, _) = await CommitBatchAsync(items, ct);
         LogOrderProcessed(logger, orderId, newCount);
         return newCount;
     }
@@ -64,34 +55,31 @@ public sealed partial class TicketImportService(
 
         var newCount = 0;
         var revokedCount = 0;
-        var seenSinceCommit = 0;
+        var batch = new List<(ExternalTicket Ticket, UserRole Role, bool Refunded)>(CommitBatchSize);
 
         await foreach (var external in ticketsCloud.FetchAllTicketsAsync(ct))
         {
             var isRefunded = refunded.Contains(new RevokedExternalTicket(external.OrderId, external.ExternalId));
             var role = roles.GetValueOrDefault(external.EventId, UserRole.Visitor);
-            var imported = await ImportTicketAsync(external, role, isRefunded, ct);
-            if (imported && isRefunded)
-            {
-                revokedCount++;
-            }
-            else if (imported)
-            {
-                newCount++;
-            }
+            batch.Add((external, role, isRefunded));
 
-            seenSinceCommit++;
-            if (seenSinceCommit >= CommitBatchSize)
+            if (batch.Count >= CommitBatchSize)
             {
-                await db.SaveChangesAsync(ct);
-                db.ChangeTracker.Clear();
-                seenSinceCommit = 0;
+                var (batchNew, batchRevoked) = await CommitBatchAsync(batch, ct);
+                newCount += batchNew;
+                revokedCount += batchRevoked;
+                batch.Clear();
                 LogSyncProgress(logger, newCount);
             }
         }
 
-        await db.SaveChangesAsync(ct);
-        db.ChangeTracker.Clear();
+        if (batch.Count > 0)
+        {
+            var (batchNew, batchRevoked) = await CommitBatchAsync(batch, ct);
+            newCount += batchNew;
+            revokedCount += batchRevoked;
+            batch.Clear();
+        }
 
         foreach (var item in refunded)
         {
@@ -104,6 +92,85 @@ public sealed partial class TicketImportService(
         await db.SaveChangesAsync(ct);
         return new SyncTicketsResult(newCount, revokedCount);
     }
+
+    private async Task<(int NewCount, int RevokedCount)> CommitBatchAsync(
+        List<(ExternalTicket Ticket, UserRole Role, bool Refunded)> items,
+        CancellationToken ct)
+    {
+        if (items.Count == 0)
+        {
+            return (0, 0);
+        }
+
+        var newCount = 0;
+        var revokedCount = 0;
+        foreach (var (external, role, refunded) in items)
+        {
+            if (await ImportTicketAsync(external, role, refunded, ct))
+            {
+                if (refunded)
+                {
+                    revokedCount++;
+                }
+                else
+                {
+                    newCount++;
+                }
+            }
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            db.ChangeTracker.Clear();
+            return (newCount, revokedCount);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            // A concurrent webhook or sync inserted a matching sale/barcode first; replay row-by-row.
+            db.ChangeTracker.Clear();
+            return await CommitIndividuallyAsync(items, ct);
+        }
+    }
+
+    private async Task<(int NewCount, int RevokedCount)> CommitIndividuallyAsync(
+        List<(ExternalTicket Ticket, UserRole Role, bool Refunded)> items,
+        CancellationToken ct)
+    {
+        var newCount = 0;
+        var revokedCount = 0;
+        for (var i = 0; i < items.Count; i++)
+        {
+            var (external, role, refunded) = items[i];
+            if (!await ImportTicketAsync(external, role, refunded, ct))
+            {
+                continue;
+            }
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                if (refunded)
+                {
+                    revokedCount++;
+                }
+                else
+                {
+                    newCount++;
+                }
+            }
+            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+            {
+                db.ChangeTracker.Clear();
+            }
+        }
+
+        db.ChangeTracker.Clear();
+        return (newCount, revokedCount);
+    }
+
+    private static bool IsUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     public async Task<bool> ImportTicketAsync(
         ExternalTicket external,

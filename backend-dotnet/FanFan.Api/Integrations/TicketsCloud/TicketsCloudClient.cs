@@ -152,6 +152,12 @@ public sealed partial class TicketsCloudClient(
                 LogRetry(logger, relativeUrl, attempt, delay.TotalSeconds, ex);
                 await Task.Delay(delay, ct);
             }
+            catch (OperationCanceledException ex) when (attempt < MaxAttempts && !ct.IsCancellationRequested)
+            {
+                var delay = ComputeRetryDelay(retryAfter: null, attempt);
+                LogRetry(logger, relativeUrl, attempt, delay.TotalSeconds, ex);
+                await Task.Delay(delay, ct);
+            }
             finally
             {
                 response?.Dispose();

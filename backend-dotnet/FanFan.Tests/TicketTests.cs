@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace FanFan.Tests;
@@ -399,5 +400,87 @@ public sealed class TicketTests(AccountDatabaseFixture database) : IClassFixture
         Assert.Equal("ord-legacy", legacyRow.TicketscloudOrderId);
         Assert.NotNull(legacyRow.RevokedAt);
         Assert.Null(resaleRow.RevokedAt);
+    }
+
+    [Fact]
+    public void WebhookLogRedactionRedactsSecretFromHostingScopes()
+    {
+        var inner = new LoggerExternalScopeProvider();
+        var redacting = new RedactingScopeProvider(inner);
+
+        using var _1 = redacting.Push(new Dictionary<string, object?>
+        {
+            ["RequestPath"] = "/webhooks/tcloud/super-secret-token",
+            ["RequestId"] = "abc",
+        });
+        using var _2 = redacting.Push("/webhooks/tcloud/another-secret?foo=1");
+
+        var seen = new List<string>();
+        redacting.ForEachScope((scope, list) =>
+        {
+            list.Add(scope?.ToString() ?? string.Empty);
+        }, seen);
+
+        Assert.DoesNotContain(seen, s => s.Contains("super-secret-token", StringComparison.Ordinal));
+        Assert.DoesNotContain(seen, s => s.Contains("another-secret", StringComparison.Ordinal));
+        Assert.Contains(seen, s => s.Contains("/webhooks/tcloud/[redacted]", StringComparison.Ordinal));
+        Assert.Contains(seen, s => s.Contains("RequestId:abc", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task TicketImportSyncContinuesAfterConcurrentDuplicateInsert()
+    {
+        var duplicateBarcode = "DUP-" + Guid.NewGuid().ToString("N")[..8];
+        var nextBarcode = "NXT-" + Guid.NewGuid().ToString("N")[..8];
+        var fake = new ConcurrentDuplicateTicketsCloudClient(duplicateBarcode, nextBarcode);
+
+        await using var root = new WebApplicationFactory<Program>();
+        await using var app = CreateApp(root, fake);
+        fake.OnAfterFirstFetch = async () =>
+        {
+            await using var raceScope = app.Services.CreateAsyncScope();
+            var raceDb = raceScope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            raceDb.Tickets.Add(new TicketEntity
+            {
+                Barcode = duplicateBarcode,
+                Role = "visitor",
+                TicketscloudOrderId = "race-ord-1",
+                TicketscloudTicketId = "race-tkt-1",
+            });
+            await raceDb.SaveChangesAsync();
+        };
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var importer = scope.ServiceProvider.GetRequiredService<TicketImportService>();
+        var result = await importer.SyncAllAsync(CancellationToken.None);
+
+        Assert.Equal(1, result.NewTicketsCount);
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        Assert.Equal(1, await db.Tickets.CountAsync(t => t.Barcode == duplicateBarcode));
+        Assert.Equal(1, await db.Tickets.CountAsync(t => t.Barcode == nextBarcode));
+    }
+
+    private sealed class ConcurrentDuplicateTicketsCloudClient(string firstBarcode, string secondBarcode) : ITicketsCloudClient
+    {
+        public Func<Task>? OnAfterFirstFetch { get; set; }
+
+        public async IAsyncEnumerable<ExternalTicket> FetchAllTicketsAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        {
+            await Task.Yield();
+            yield return new ExternalTicket("race-ord-1", "race-tkt-1", firstBarcode, "evt");
+            if (OnAfterFirstFetch is not null)
+            {
+                await OnAfterFirstFetch();
+            }
+
+            yield return new ExternalTicket("race-ord-2", "race-tkt-2", secondBarcode, "evt");
+        }
+
+        public IAsyncEnumerable<RevokedExternalTicket> FetchRevokedTicketsAsync(CancellationToken ct) =>
+            AsyncEnumerable.Empty<RevokedExternalTicket>();
+
+        public Task<IReadOnlyList<ExternalTicket>> FetchOrderTicketsAsync(string orderId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ExternalTicket>>([]);
     }
 }

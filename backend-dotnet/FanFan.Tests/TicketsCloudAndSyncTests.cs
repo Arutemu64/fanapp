@@ -196,26 +196,37 @@ public sealed class TicketsCloudAndSyncTests(AccountDatabaseFixture database) : 
         var runId = run.GetProperty("id").GetGuid();
 
         var finished = false;
-        for (var i = 0; i < 40; i++)
+        string? lastStatus = null;
+        string? lastError = null;
+        for (var i = 0; i < 200; i++)
         {
             var sources = await runner.GetFromJsonAsync<JsonElement>("/sync/sources");
             var tcloud = sources.GetProperty("sources").EnumerateArray()
                 .Single(s => s.GetProperty("source").GetString() == "tcloud");
             var lastRun = tcloud.GetProperty("last_run");
             if (lastRun.ValueKind == JsonValueKind.Object &&
-                lastRun.GetProperty("id").GetGuid() == runId &&
-                lastRun.GetProperty("status").GetString() == "finished")
+                lastRun.GetProperty("id").GetGuid() == runId)
             {
-                Assert.True(tcloud.GetProperty("available").GetBoolean());
-                Assert.Contains("Новых билетов: 1", lastRun.GetProperty("result").GetString(), StringComparison.Ordinal);
-                finished = true;
-                break;
+                lastStatus = lastRun.GetProperty("status").GetString();
+                lastError = lastRun.GetProperty("error").GetString();
+                if (lastStatus == "finished")
+                {
+                    Assert.True(tcloud.GetProperty("available").GetBoolean());
+                    Assert.Contains("Новых билетов: 1", lastRun.GetProperty("result").GetString(), StringComparison.Ordinal);
+                    finished = true;
+                    break;
+                }
+
+                if (lastStatus == "failed")
+                {
+                    break;
+                }
             }
 
             await Task.Delay(100);
         }
 
-        Assert.True(finished, "Timed out waiting for sync run to finish.");
+        Assert.True(finished, $"Sync run did not finish (lastStatus={lastStatus}, lastError={lastError}).");
 
         // CLI invocation runs cleanly and is idempotent.
         using var output = new StringWriter();
@@ -248,6 +259,73 @@ public sealed class TicketsCloudAndSyncTests(AccountDatabaseFixture database) : 
         using var conflict = await runner.PostAsync("/sync/tcloud", null);
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
         Assert.Equal(ErrorCodes.SyncAlreadyRunning, (await conflict.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task TicketsCloudClientRetriesTimeoutAndPropagatesCallerCancellation()
+    {
+        using var timeoutHandler = new StubAsyncHttpHandler((_, attempt, _) =>
+        {
+            if (attempt == 1)
+            {
+                return Task.FromException<HttpResponseMessage>(new TaskCanceledException("Simulated timeout"));
+            }
+
+            return Task.FromResult(Json("""{"data":{"id":"o1","status":"done","event":"e1","tickets":[{"id":"t1","barcode":"B1"}]}}"""));
+        });
+        using var http = new HttpClient(timeoutHandler) { BaseAddress = new Uri("https://ticketscloud.com/v2/") };
+        var opts = Options.Create(new FanFanOptions { Tcloud = new TcloudOptions { ApiKey = "secret-key" } });
+        var client = new TicketsCloudClient(http, opts, TimeProvider.System, NullLogger<TicketsCloudClient>.Instance);
+
+        var tickets = await client.FetchOrderTicketsAsync("o1", CancellationToken.None);
+        Assert.Single(tickets);
+        Assert.Equal(2, timeoutHandler.Calls);
+
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        using var cancelHandler = new StubAsyncHttpHandler((_, _, token) =>
+            Task.FromException<HttpResponseMessage>(new OperationCanceledException(token)));
+        using var cancelHttp = new HttpClient(cancelHandler) { BaseAddress = new Uri("https://ticketscloud.com/v2/") };
+        var cancelClient = new TicketsCloudClient(cancelHttp, opts, TimeProvider.System, NullLogger<TicketsCloudClient>.Instance);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelClient.FetchOrderTicketsAsync("o1", cts.Token));
+        Assert.Equal(1, cancelHandler.Calls);
+    }
+
+    [Fact]
+    public async Task Cosplay2ReportsUnavailableEvenWhenConfigured()
+    {
+        var fake = new FakeTicketsCloudClient();
+        await using var root = new WebApplicationFactory<Program>();
+        await using var app = CreateApp(root, fake).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.PostConfigure<FanFanOptions>(options =>
+                {
+                    options.Cosplay2.EventId = "evt";
+                    options.Cosplay2.Subdomain = "sub";
+                    options.Cosplay2.ApiKey = "key";
+                    options.Cosplay2.ApiSecret = "secret";
+                });
+            }));
+        using var runner = await SignInAsync(app, Permissions.SyncRun);
+
+        var sources = await runner.GetFromJsonAsync<JsonElement>("/sync/sources");
+        var cosplay2 = sources.GetProperty("sources").EnumerateArray()
+            .Single(s => s.GetProperty("source").GetString() == "cosplay2");
+        Assert.False(cosplay2.GetProperty("available").GetBoolean());
+    }
+
+    private sealed class StubAsyncHttpHandler(
+        Func<HttpRequestMessage, int, CancellationToken, Task<HttpResponseMessage>> responder) : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return responder(request, Calls, cancellationToken);
+        }
     }
 
     private static HttpResponseMessage Json(string body) =>

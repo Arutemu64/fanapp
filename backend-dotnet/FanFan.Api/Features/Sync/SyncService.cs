@@ -448,7 +448,8 @@ public sealed partial class SyncService(
     private bool IsSourceAvailable(SyncSource source) => source switch
     {
         SyncSource.Tcloud => options.Value.Tcloud.IsConfigured,
-        SyncSource.Cosplay2 => options.Value.Cosplay2.IsConfigured,
+        // Batch 6 wires the Cosplay2 executor.
+        SyncSource.Cosplay2 => false,
         _ => false,
     };
 }

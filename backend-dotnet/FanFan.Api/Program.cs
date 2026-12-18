@@ -24,6 +24,7 @@ using Wolverine;
 using Wolverine.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.UseRedactedConsoleLogger();
 
 builder.WebHost.ConfigureKestrel(kestrel =>
 {

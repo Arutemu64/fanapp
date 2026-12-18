@@ -112,11 +112,15 @@ public sealed partial class TicketService(
             }
 
             LogBatchReplayed(logger, existing.Id, userId);
-            return new GenerateTicketsOutput(existing.Tickets.OrderBy(t => t.Id).Select(t => t.Barcode).ToList());
+            return new GenerateTicketsOutput(existing.Tickets
+                .Select(t => t.Barcode)
+                .Order(StringComparer.Ordinal)
+                .ToList());
         }
 
         var now = clock.GetUtcNow();
         var barcodes = GenerateUniqueBarcodes(input.Amount);
+        barcodes.Sort(StringComparer.Ordinal);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         for (var attempt = 1; attempt <= MaxBarcodeAttempts; attempt++)
@@ -170,6 +174,7 @@ public sealed partial class TicketService(
                 }
 
                 barcodes = GenerateUniqueBarcodes(input.Amount);
+                barcodes.Sort(StringComparer.Ordinal);
             }
         }
 
