@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Wolverine;
 using Xunit;
 
 namespace FanFan.Tests;
@@ -105,6 +106,7 @@ public sealed class ConfigurationTests
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(environment);
+            builder.ConfigureServices(services => services.DisableAllWolverineMessagePersistence());
             builder.ConfigureAppConfiguration((_, config) =>
             {
                 config.AddInMemoryCollection(ValidSettings());

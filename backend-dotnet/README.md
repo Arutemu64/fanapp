@@ -5,12 +5,32 @@ rebuilding the API in C# with ASP.NET Core and PostgreSQL. The
 [Python backend](../backend/) remains the reference for how the app should behave.
 
 The API serves health, configuration, settings, authentication and current
-account routes. Python still serves the rest of the product. Ticket details
+account routes, plus the live event stream. Python still serves the rest of the product. Ticket details
 remain null until Batch 5. Social notification activation stays disabled until Batch 7.
 
 Development is in progress. Some frontend features still depend on Python.
 See the [migration plan](PLAN.md) for milestones and the
 [feature inventory](INVENTORY.md) for the scope of the rewrite.
+
+## Background jobs and live events
+
+[ADR-0060](../docs/adr/0060-dotnet-jobs.md) explains the choice of Wolverine.
+`Program.cs` registers the worker and one PostgreSQL listener per API process.
+Allow Wolverine to initialize its own `jobs` schema in the isolated database.
+The worker schedules daily removal of expired auth codes and retries failed
+jobs after 1, 2 and 4 seconds before moving them to dead-letter storage.
+
+`SettingsService` saves a public configuration change and its message in the
+same transaction. It flushes messages after commit. The handler publishes
+`config_updated` on `fanfan_live`. The frontend refetches the current state,
+so repeated or delayed signals are safe. Changes to private settings stay silent.
+
+Run `curl -N http://127.0.0.1:18080/events` to see the handshake and 15-second
+heartbeats. Update a public setting from an organizer session to see a live
+event. The API closes streams on listener loss or queue overflow. On reconnect
+the frontend invalidates its queries. PostgreSQL carries only public signals.
+Private notifications use the recipient's local connections. Batch 7 will
+supply stored notifications and cross-process delivery by batch ID.
 
 ## Run locally with Docker
 

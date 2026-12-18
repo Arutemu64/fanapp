@@ -4,6 +4,7 @@ using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
+using FanFan.Api.Features.Realtime;
 using FanFan.Api.Features.Settings;
 using FanFan.Api.Features.Users;
 using Microsoft.AspNetCore.Authentication;
@@ -15,6 +16,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Wolverine;
+using Wolverine.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,11 +31,12 @@ builder.Services.ConfigureHttpJsonOptions(options => FanFanJson.Configure(option
 builder.Services.AddFanFanOptions(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 
-builder.Services.AddDbContext<FanFanDbContext>((sp, options) =>
+builder.Services.AddSingleton(sp => Npgsql.NpgsqlDataSource.Create(
+    sp.GetRequiredService<IOptions<DatabaseOptions>>().Value.BuildConnectionString()));
+builder.Services.AddDbContextWithWolverineIntegration<FanFanDbContext>((sp, options) =>
 {
-    var dbOptions = sp.GetRequiredService<IOptions<DatabaseOptions>>().Value;
-    options.UseNpgsql(dbOptions.BuildConnectionString());
-});
+    options.UseNpgsql(sp.GetRequiredService<Npgsql.NpgsqlDataSource>());
+}, BackgroundJobs.Schema);
 
 builder.Services.AddSingleton(sp =>
 {
@@ -121,6 +125,9 @@ builder.Services.AddAuthorizationBuilder()
 
 builder.Services.AddFanFanOpenApi();
 builder.Services.AddHostedService<DatabaseInitializer>();
+builder.Services.AddSingleton<LiveEvents>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<LiveEvents>());
+builder.Services.AddWolverine(BackgroundJobs.Configure);
 
 var app = builder.Build();
 if (OperatorCli.IsCliInvocation(args))
@@ -175,6 +182,12 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 }
 
+app.MapGet("/events", (HttpContext context, LiveEvents events, IHostApplicationLifetime lifetime) =>
+    events.StreamAsync(context, lifetime))
+    .WithName("stream_events")
+    .WithTags("SSE")
+    .Produces(200, contentType: "text/event-stream")
+    .AllowAnonymous();
 app.MapDebugEndpoints();
 app.MapSettingsEndpoints();
 app.MapAuthEndpoints();

@@ -15,6 +15,9 @@
     <PackageVersion Include="Sodium.Core" Version="1.4.1" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="7.2.0" />
+    <PackageVersion Include="WolverineFx.Postgresql" Version="7.2.0" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.2.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>

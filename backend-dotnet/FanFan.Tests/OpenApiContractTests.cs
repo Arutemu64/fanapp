@@ -4,6 +4,7 @@ using FanFan.Api.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Wolverine;
 using Xunit;
 
 namespace FanFan.Tests;
@@ -15,11 +16,14 @@ public sealed class OpenApiContractTests
     {
         await using var root = new WebApplicationFactory<Program>();
         await using var app = root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.DisableAllWolverineMessagePersistence();
             services.PostConfigure<DatabaseOptions>(options =>
             {
                 options.MigrateOnStartup = false;
                 options.Password = "test";
-            })));
+            });
+        }));
         using var client = app.CreateClient();
         var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
         using var reference = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "openapi.json")));
@@ -32,7 +36,7 @@ public sealed class OpenApiContractTests
         var schemas = document.GetProperty("components").GetProperty("schemas");
         var expected = reference.GetProperty("components").GetProperty("schemas");
 
-        string[] enumModels = ["UserRole", "Permission", "SocialProvider"];
+        string[] enumModels = ["SSEEventName", "UserRole", "Permission", "SocialProvider"];
         foreach (var enumModel in enumModels)
         {
             var actualEnum = schemas.GetProperty(enumModel);
@@ -103,7 +107,7 @@ public sealed class OpenApiContractTests
         var implementedRoutes = reference.EnumerateObject()
             .Select(p => p.Name)
             .Where(name =>
-                name is "/config" or "/settings" or "/debug/health" ||
+                name is "/events" or "/config" or "/settings" or "/debug/health" ||
                 name.StartsWith("/auth/", StringComparison.Ordinal) ||
                 (name.StartsWith("/me", StringComparison.Ordinal) && name != "/me/ticket"))
             .ToArray();
@@ -157,6 +161,13 @@ public sealed class OpenApiContractTests
         Assert.Equal(Names(expected, "content"), Names(actual, "content"));
         foreach (var media in Names(expected, "content"))
         {
+            if (media == "text/event-stream")
+            {
+                Assert.True(JsonElement.DeepEquals(expected.GetProperty("content").GetProperty(media),
+                    actual.GetProperty("content").GetProperty(media)));
+                continue;
+            }
+
             var contract = expected.GetProperty("content").GetProperty(media).GetProperty("schema");
             var schema = actual.GetProperty("content").GetProperty(media).GetProperty("schema");
             Assert.Equal(Reference(contract), Reference(schema));

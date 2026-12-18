@@ -1,6 +1,8 @@
 using FanFan.Api.Common;
 using FanFan.Api.Data;
+using FanFan.Api.Features.Realtime;
 using Microsoft.EntityFrameworkCore;
+using Wolverine.EntityFrameworkCore;
 
 namespace FanFan.Api.Features.Settings;
 
@@ -12,6 +14,7 @@ public sealed class AppSettingsNotFoundException()
 
 public sealed partial class SettingsService(
     FanFanDbContext db,
+    IDbContextOutbox<FanFanDbContext> outbox,
     PublicDeploymentDto deployment,
     TimeProvider timeProvider,
     ILogger<SettingsService> logger)
@@ -67,6 +70,7 @@ public sealed partial class SettingsService(
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new AppSettingsNotFoundException();
 
+        var previous = ProjectPublicConfig(settings, deployment);
         var updated = ApplyFestivalSchedule(settings, input);
         updated |= ApplyQuestSettings(settings, input);
 
@@ -75,9 +79,19 @@ public sealed partial class SettingsService(
             return;
         }
 
+        var publicChanged = previous != ProjectPublicConfig(settings, deployment);
+        if (publicChanged)
+        {
+            await outbox.PublishAsync(new ConfigUpdated());
+        }
+
         settings.UpdatedAt = timeProvider.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        if (publicChanged)
+        {
+            await outbox.FlushOutgoingMessagesAsync();
+        }
 
         Updated(logger, actorId ?? "unknown");
     }

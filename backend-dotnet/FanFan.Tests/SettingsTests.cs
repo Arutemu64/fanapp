@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using FanFan.Api.Common;
 using FanFan.Api.Configuration;
+using FanFan.Api.Features.Realtime;
 using FanFan.Api.Features.Settings;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -62,11 +63,51 @@ public sealed class SettingsTests
             Assert.Equal(HttpStatusCode.UnprocessableEntity, rejected.StatusCode);
         }
 
-        using var updated = await organizer.PatchAsJsonAsync("/settings", new { quest_max_award = 77 });
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var ct = timeout.Token;
+        using (var initial = new StreamReader(await client.GetStreamAsync("/events", ct)))
+        {
+            await ReadFrameAsync(initial, "connection_established", ct);
+        }
+
+        using var reader = new StreamReader(await client.GetStreamAsync("/events", ct));
+        var handshake = await ReadFrameAsync(reader, "connection_established", ct);
+        Assert.False(handshake.GetProperty("authenticated").GetBoolean());
+        Assert.NotEqual(Guid.Empty, handshake.GetProperty("connection_id").GetGuid());
+        Assert.True(handshake.GetProperty("server_time").TryGetDateTimeOffset(out _));
+
+        using var privateReader = new StreamReader(await organizer.GetStreamAsync("/events", ct));
+        var authenticated = await ReadFrameAsync(privateReader, "connection_established", ct);
+        Assert.True(authenticated.GetProperty("authenticated").GetBoolean());
+        var events = admin.Services.GetRequiredService<LiveEvents>();
+        events.NotifyUser(Guid.NewGuid(), JsonSerializer.SerializeToElement(new { id = "other" }));
+        events.NotifyUser(Organizer.Id, JsonSerializer.SerializeToElement(new { id = "mine" }));
+        var notification = await ReadFrameAsync(privateReader, "notification_created", ct);
+        Assert.Equal("mine", notification.GetProperty("id").GetString());
+
+        using var updated = await organizer.PatchAsJsonAsync("/settings", new { quest_max_award = 77 }, ct);
         Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
+        await ReadFrameAsync(reader, "config_updated", ct);
         var after = await client.GetFromJsonAsync<JsonElement>("/config");
         Assert.Equal(77, after.GetProperty("quest_max_award").GetInt32());
         Assert.Equal(config.GetProperty("quest_enabled").GetBoolean(), after.GetProperty("quest_enabled").GetBoolean());
+    }
+
+    private static async Task<JsonElement> ReadFrameAsync(StreamReader reader, string expected, CancellationToken ct)
+    {
+        while (true)
+        {
+            var name = await reader.ReadLineAsync(ct);
+            var data = await reader.ReadLineAsync(ct);
+            Assert.NotNull(data);
+            Assert.StartsWith("data: ", data, StringComparison.Ordinal);
+            Assert.Equal("", await reader.ReadLineAsync(ct));
+            if (name != "event: ping")
+            {
+                Assert.Equal($"event: {expected}", name);
+                return JsonSerializer.Deserialize<JsonElement>(data[6..]);
+            }
+        }
     }
 
     private sealed class Organizer(
@@ -75,9 +116,14 @@ public sealed class SettingsTests
         System.Text.Encodings.Web.UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
+        public static Guid Id { get; } = Guid.NewGuid();
+
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
-            var identity = new ClaimsIdentity([new Claim(Permissions.ClaimType, Permissions.SettingsManage)], "Test");
+            var identity = new ClaimsIdentity([
+                new Claim(ClaimTypes.NameIdentifier, Id.ToString()),
+                new Claim(Permissions.ClaimType, Permissions.SettingsManage),
+            ], "Test");
             var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), "Test");
             return Task.FromResult(AuthenticateResult.Success(ticket));
         }
