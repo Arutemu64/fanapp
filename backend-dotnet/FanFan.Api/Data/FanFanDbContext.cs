@@ -43,6 +43,14 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
 
     public DbSet<QuestAwardEntity> QuestAwards => Set<QuestAwardEntity>();
 
+    public DbSet<MailingEntity> Mailings => Set<MailingEntity>();
+
+    public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
+
+    public DbSet<PushSubscriptionEntity> PushSubscriptions => Set<PushSubscriptionEntity>();
+
+    public DbSet<NotificationDeliveryEntity> NotificationDeliveries => Set<NotificationDeliveryEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureAppSettings(modelBuilder);
@@ -54,6 +62,84 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         ConfigureSchedule(modelBuilder);
         ConfigureTicketsAndSync(modelBuilder);
         ConfigureVotingAndQuest(modelBuilder);
+        ConfigureNotifications(modelBuilder);
+    }
+
+    private static void ConfigureNotifications(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<MailingEntity>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_Mailings_TotalCount_NonNegative", "\"TotalCount\" >= 0");
+            });
+
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.RolesJson).HasColumnType("jsonb");
+            entity.Property(x => x.TotalCount).HasDefaultValue(0);
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(x => x.ByUserId);
+            entity.HasIndex(x => new { x.CreatedAt, x.Id }).IsDescending(true, true);
+
+            entity.HasOne(x => x.ByUser)
+                .WithMany()
+                .HasForeignKey(x => x.ByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<NotificationEntity>(entity =>
+        {
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Type).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(x => new { x.UserId, x.CreatedAt }).IsDescending(false, true);
+
+            entity.HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<MailingEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.MailingId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PushSubscriptionEntity>(entity =>
+        {
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<NotificationDeliveryEntity>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_NotificationDeliveries_Attempts_NonNegative", "\"Attempts\" >= 0");
+                table.HasCheckConstraint(
+                    "CK_NotificationDeliveries_ValidLease",
+                    "(\"Status\" = 'Sending') = (\"Lease\" IS NOT NULL)");
+            });
+
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Channel).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).HasDefaultValue(DeliveryStatus.Pending);
+            entity.Property(x => x.Attempts).HasDefaultValue(0);
+            entity.Property(x => x.DueAt).HasDefaultValueSql("now()");
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(x => x.DueAt).HasFilter("\"DueAt\" IS NOT NULL");
+
+            entity.HasOne<NotificationEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.NotificationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     private static void ConfigureVotingAndQuest(ModelBuilder modelBuilder)
@@ -225,6 +311,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         modelBuilder.Entity<ScheduleSubscriptionEntity>(entity =>
         {
             entity.HasOne<UserEntity>().WithMany().HasForeignKey(x => x.UserId);
+            entity.HasOne<ScheduleChangeEntity>().WithMany().HasForeignKey(x => x.RemindedByChangeId)
+                .OnDelete(DeleteBehavior.SetNull);
             entity.ToTable(table => table.HasCheckConstraint("CK_ScheduleSubscriptions_LeadMinutes",
                 "\"LeadMinutes\" BETWEEN 1 AND 240"));
         });

@@ -1,71 +1,143 @@
 using System.Security.Claims;
 using System.Text.Json;
 using System.Threading.Channels;
+using FanFan.Api.Common;
 using FanFan.Api.Configuration;
+using FanFan.Api.Data;
+using FanFan.Api.Features.Notifications;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace FanFan.Api.Features.Realtime;
 
-public sealed partial class LiveEvents(IOptions<DatabaseOptions> database, ILogger<LiveEvents> logger)
+public sealed partial class LiveEvents(
+    IOptions<DatabaseOptions> database,
+    IServiceScopeFactory scopes,
+    ILogger<LiveEvents> logger)
     : BackgroundService
 {
     private readonly Lock gate = new();
     private readonly Dictionary<Channel<string>, Guid?> clients = [];
+    private readonly Channel<Guid> batchSignals = Channel.CreateBounded<Guid>(256);
     private TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     [LoggerMessage(1, LogLevel.Warning, "Realtime listener disconnected. Retrying in one second")]
     private static partial void Disconnected(ILogger logger, Exception exception);
 
+    [LoggerMessage(2, LogLevel.Warning, "Failed to dispatch realtime notification batch {BatchId}")]
+    private static partial void BatchDispatchFailed(ILogger logger, Guid batchId, Exception exception);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var dispatcher = DispatchBatchesAsync(stoppingToken);
         var connectionString = new NpgsqlConnectionStringBuilder(database.Value.BuildConnectionString())
         {
             KeepAlive = 15,
             Pooling = false,
         };
-        while (!stoppingToken.IsCancellationRequested)
+        try
         {
-            try
+            while (!stoppingToken.IsCancellationRequested)
             {
-                await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
-                connection.Notification += (_, signal) => Invalidate(signal.Payload);
-                await connection.OpenAsync(stoppingToken);
-                await using var command = new NpgsqlCommand("LISTEN fanfan_live", connection);
-                await command.ExecuteNonQueryAsync(stoppingToken);
-                lock (gate)
+                try
                 {
-                    ready.TrySetResult();
-                }
-
-                while (!stoppingToken.IsCancellationRequested)
-                {
-                    await connection.WaitAsync(stoppingToken);
-                }
-            }
-            catch (NpgsqlException error) when (!stoppingToken.IsCancellationRequested)
-            {
-                Disconnected(logger, error);
-            }
-            finally
-            {
-                // A LISTEN gap can lose signals. Reconnecting triggers the SPA's catch-up.
-                lock (gate)
-                {
-                    foreach (var client in clients.Keys)
+                    await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
+                    connection.Notification += (_, signal) => Invalidate(signal.Payload);
+                    await connection.OpenAsync(stoppingToken);
+                    await using var command = new NpgsqlCommand("LISTEN fanfan_live", connection);
+                    await command.ExecuteNonQueryAsync(stoppingToken);
+                    lock (gate)
                     {
-                        client.Writer.TryComplete();
+                        ready.TrySetResult();
                     }
 
-                    if (ready.Task.IsCompleted)
+                    while (!stoppingToken.IsCancellationRequested)
                     {
-                        ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                        await connection.WaitAsync(stoppingToken);
                     }
                 }
-            }
+                catch (NpgsqlException error) when (!stoppingToken.IsCancellationRequested)
+                {
+                    Disconnected(logger, error);
+                }
+                finally
+                {
+                    // A LISTEN gap can lose signals. Reconnecting triggers the SPA's catch-up.
+                    lock (gate)
+                    {
+                        CloseAllClientsLocked();
 
-            await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
+                        if (ready.Task.IsCompleted)
+                        {
+                            ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                        }
+                    }
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
+            }
+        }
+        finally
+        {
+            batchSignals.Writer.TryComplete();
+            await dispatcher;
+        }
+    }
+
+    private async Task DispatchBatchesAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await foreach (var batchId in batchSignals.Reader.ReadAllAsync(stoppingToken))
+            {
+                bool hasClients;
+                lock (gate)
+                {
+                    hasClients = clients.Count > 0;
+                }
+
+                if (!hasClients)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    await using var scope = scopes.CreateAsyncScope();
+                    var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+                    var rows = await db.Notifications
+                        .AsNoTracking()
+                        .Where(n => db.NotificationDeliveries.Any(d => d.BatchId == batchId && d.NotificationId == n.Id))
+                        .ToListAsync(stoppingToken);
+
+                    foreach (var row in rows)
+                    {
+                        var dto = new NotificationDto(
+                            row.Id,
+                            row.Title,
+                            row.Body,
+                            row.Type,
+                            row.Path,
+                            row.MailingId,
+                            row.CreatedAt,
+                            row.SeenAt);
+                        var json = JsonSerializer.Serialize(dto, FanFanJson.DefaultOptions);
+                        Publish(row.UserId, $"event: notification_created\ndata: {json}\n\n");
+                    }
+                }
+                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                {
+                    BatchDispatchFailed(logger, batchId, ex);
+                    // Close open streams so clients reconnect and fetch missed notifications.
+                    CloseAllClients();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Host shutdown.
         }
     }
 
@@ -75,11 +147,28 @@ public sealed partial class LiveEvents(IOptions<DatabaseOptions> database, ILogg
         {
             using var json = JsonDocument.Parse(payload);
             var root = json.RootElement;
-            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("event", out var name)
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return;
+            }
+
+            if (root.TryGetProperty("event", out var name)
                 && name.ValueKind == JsonValueKind.String
                 && name.GetString() is "config_updated" or "schedule_updated" or "sync_run_updated")
             {
                 Publish(null, $"event: {name.GetString()}\ndata: {{}}\n\n");
+                return;
+            }
+
+            // Neither the recipient nor the body is trusted to NOTIFY; re-read by batch_id from PostgreSQL.
+            if (root.TryGetProperty("batch_id", out var rawBatchId)
+                && rawBatchId.ValueKind == JsonValueKind.String
+                && Guid.TryParse(rawBatchId.GetString(), out var batchId))
+            {
+                if (!batchSignals.Writer.TryWrite(batchId))
+                {
+                    CloseAllClients();
+                }
             }
         }
         catch (JsonException)
@@ -91,6 +180,22 @@ public sealed partial class LiveEvents(IOptions<DatabaseOptions> database, ILogg
     // Only trusted application code can supply a notification and its recipient.
     public void NotifyUser(Guid recipient, JsonElement notification) =>
         Publish(recipient, $"event: notification_created\ndata: {JsonSerializer.Serialize(notification)}\n\n");
+
+    private void CloseAllClients()
+    {
+        lock (gate)
+        {
+            CloseAllClientsLocked();
+        }
+    }
+
+    private void CloseAllClientsLocked()
+    {
+        foreach (var client in clients.Keys)
+        {
+            client.Writer.TryComplete();
+        }
+    }
 
     private void Publish(Guid? recipient, string frame)
     {

@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
+using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Quest;
 using FanFan.Api.Features.Schedule;
 using FanFan.Api.Features.Tickets;
@@ -89,6 +90,11 @@ public static class OpenApiConfiguration
         {
             TransformInputModelSchema(schema, clrType);
             awardIdProp.Format = "uuid7";
+        }
+        else if (clrType == typeof(SendBroadcastInput) && schema.Properties?["mailing_id"] is OpenApiSchema mailingIdProp)
+        {
+            TransformInputModelSchema(schema, clrType);
+            mailingIdProp.Format = "uuid7";
         }
         else if (clrType == typeof(InvalidScheduleFileProblem) && schema.Properties?["code"] is OpenApiSchema code)
         {
@@ -201,7 +207,14 @@ public static class OpenApiConfiguration
 
         if (prop.GetCustomAttribute<MinLengthAttribute>() is { } minLen)
         {
-            target.MinLength = minLen.Length;
+            if (target.Type is { } schemaType && (schemaType & JsonSchemaType.Array) != 0)
+            {
+                target.MinItems = minLen.Length;
+            }
+            else
+            {
+                target.MinLength = minLen.Length;
+            }
         }
 
         if (prop.GetCustomAttribute<MaxLengthAttribute>() is { } maxLen)
@@ -569,6 +582,27 @@ public static class OpenApiConfiguration
             case "cancel_quest_award":
                 responses.TryAdd("404", ProblemRefResponse("The award does not exist.", "ProblemDetails", doc));
                 responses.TryAdd("409", ProblemRefResponse("The award is already cancelled or its window expired.", "ProblemDetails", doc));
+                break;
+
+            case "send_test_notification":
+                responses.TryAdd("429", RateLimitedProblemResponse(doc));
+                break;
+
+            case "send_broadcast":
+                responses.TryAdd("409", ProblemRefResponse("The mailing ID belongs to a different broadcast.", "ProblemDetails", doc));
+                break;
+
+            case "cancel_broadcast":
+                responses.TryAdd("404", ProblemRefResponse("Mailing not found.", "ProblemDetails", doc));
+                responses.TryAdd("409", ProblemRefResponse("Mailing cannot be cancelled.", "ProblemDetails", doc));
+                break;
+
+            case "create_push_subscription":
+                responses.TryAdd("409", ProblemRefResponse("Push subscription already exists.", "ProblemDetails", doc));
+                break;
+
+            case "delete_push_subscription":
+                responses.TryAdd("404", ProblemRefResponse("No subscription has this endpoint.", "ProblemDetails", doc));
                 break;
         }
     }

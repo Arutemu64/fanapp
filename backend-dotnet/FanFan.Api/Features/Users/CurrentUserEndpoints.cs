@@ -91,9 +91,9 @@ public static class CurrentUserEndpoints
             .WithSummary("Unlink social account")
             .WithDescription("Unlinks the provider's account from the currently authenticated user.");
 
-        me.MapPost("/connections/vk/notifications", (CurrentUserService service) =>
+        me.MapPost("/connections/vk/notifications", async (CurrentUserService service, CancellationToken ct) =>
             {
-                service.EnableMessengerNotificationsStub(SocialProvider.Vk);
+                await service.EnableVkNotificationsAsync(ct);
                 return TypedResults.NoContent();
             })
             .Produces(StatusCodes.Status204NoContent)
@@ -101,9 +101,9 @@ public static class CurrentUserEndpoints
             .WithSummary("Turn on VK notifications")
             .WithDescription("Asks VK whether its community may message the current user's linked VK account and, if so, turns VK notifications on.");
 
-        me.MapPost("/connections/telegram/notifications", (CurrentUserService service) =>
+        me.MapPost("/connections/telegram/notifications", async (CurrentUserService service, CancellationToken ct) =>
             {
-                service.EnableMessengerNotificationsStub(SocialProvider.Telegram);
+                await service.EnableTelegramNotificationsAsync(ct);
                 return TypedResults.NoContent();
             })
             .Produces(StatusCodes.Status204NoContent)

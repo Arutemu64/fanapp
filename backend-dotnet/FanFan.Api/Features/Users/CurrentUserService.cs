@@ -1,16 +1,27 @@
 using FanFan.Api.Common;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Auth;
+using FanFan.Api.Features.Notifications;
+using FanFan.Api.Integrations.Messaging;
+using FanFan.Api.Integrations.Vk;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace FanFan.Api.Features.Users;
 
-public sealed class CurrentUserService(
+public sealed partial class CurrentUserService(
     FanFanDbContext db,
     CurrentUserProvider currentUser,
-    TimeProvider clock)
+    ExpiringStateStore expiringState,
+    IVkCommunityClient vkClient,
+    ChannelSender channelSender,
+    TimeProvider clock,
+    ILogger<CurrentUserService> logger)
 {
+    private const int NotificationsCheckCooldownSeconds = 3;
+
+    [LoggerMessage(1, LogLevel.Information, "Messenger notifications enabled for user {UserId} ({Provider})")]
+    private static partial void LogMessengerEnabled(ILogger logger, Guid userId, string provider);
     public CurrentUserDto GetCurrentUser()
     {
         var user = currentUser.RequireUser();
@@ -191,19 +202,122 @@ public sealed class CurrentUserService(
         await tx.CommitAsync(cancellationToken);
     }
 
-    public void EnableMessengerNotificationsStub(SocialProvider provider)
+    public async Task EnableVkNotificationsAsync(CancellationToken ct)
     {
-        var user = currentUser.RequireUser();
-        var providerWire = SocialProvidersCatalog.ToWireValue(provider);
-        if (!user.SocialIdentities.Any(s => s.Provider == providerWire))
+        var userId = currentUser.RequireId();
+        var providerUserId = await db.SocialIdentities
+            .AsNoTracking()
+            .Where(s => s.UserId == userId && s.Provider == "vk")
+            .Select(s => (long?)s.ProviderUserId)
+            .SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException(ErrorCodes.SocialAccountNotLinked);
+
+        var lease = await expiringState.ClaimCooldownAsync(
+            $"vk_messages_check:{userId}",
+            NotificationsCheckCooldownSeconds,
+            ErrorCodes.NotificationsCheckTooFast,
+            ct);
+
+        bool allowed;
+        try
+        {
+            allowed = await vkClient.IsMessagesFromGroupAllowedAsync(providerUserId, ct);
+        }
+        catch (NotificationRetryAfterException ex)
+        {
+            throw new RateLimitedException(ErrorCodes.NotificationsCheckTooFast, ex.RetryAfterSeconds);
+        }
+        catch (NotificationChannelUnavailableException)
+        {
+            throw new ConflictException(ErrorCodes.VkMessagesNotAllowed);
+        }
+        catch (UserNotReachableException)
+        {
+            throw new ConflictException(ErrorCodes.VkMessagesNotAllowed);
+        }
+        catch (UserRevokedChannelException)
+        {
+            throw new ConflictException(ErrorCodes.VkMessagesNotAllowed);
+        }
+        catch
+        {
+            await lease.ReleaseAsync(CancellationToken.None);
+            throw;
+        }
+
+        if (!allowed)
+        {
+            throw new ConflictException(ErrorCodes.VkMessagesNotAllowed);
+        }
+
+        var now = clock.GetUtcNow();
+        var updated = await db.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.ReceiveVkNotifications, true)
+                .SetProperty(u => u.UpdatedAt, now), ct);
+        if (updated == 0)
+        {
+            throw new NotFoundException(ErrorCodes.UserNotFound);
+        }
+
+        LogMessengerEnabled(logger, userId, "vk");
+    }
+
+    public async Task EnableTelegramNotificationsAsync(CancellationToken ct)
+    {
+        var userId = currentUser.RequireId();
+        var linked = await db.SocialIdentities
+            .AsNoTracking()
+            .AnyAsync(s => s.UserId == userId && s.Provider == "telegram", ct);
+        if (!linked)
         {
             throw new NotFoundException(ErrorCodes.SocialAccountNotLinked);
         }
 
-        // Batch 7 replaces this stub with live Telegram Bot API / VK Community Messages verification.
-        throw new ConflictException(
-            provider == SocialProvider.Vk
-                ? ErrorCodes.VkMessagesNotAllowed
-                : ErrorCodes.TelegramBotBlocked);
+        var lease = await expiringState.ClaimCooldownAsync(
+            $"telegram_messages_check:{userId}",
+            NotificationsCheckCooldownSeconds,
+            ErrorCodes.NotificationsCheckTooFast,
+            ct);
+
+        try
+        {
+            await channelSender.SendTelegramConfirmationAsync(userId, ct);
+        }
+        catch (NotificationRetryAfterException ex)
+        {
+            throw new RateLimitedException(ErrorCodes.NotificationsCheckTooFast, ex.RetryAfterSeconds);
+        }
+        catch (NotificationChannelUnavailableException)
+        {
+            throw new ConflictException(ErrorCodes.TelegramBotBlocked);
+        }
+        catch (UserNotReachableException)
+        {
+            throw new ConflictException(ErrorCodes.TelegramBotBlocked);
+        }
+        catch (UserRevokedChannelException)
+        {
+            throw new ConflictException(ErrorCodes.TelegramBotBlocked);
+        }
+        catch
+        {
+            await lease.ReleaseAsync(CancellationToken.None);
+            throw;
+        }
+
+        var now = clock.GetUtcNow();
+        var updated = await db.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.ReceiveTelegramNotifications, true)
+                .SetProperty(u => u.UpdatedAt, now), ct);
+        if (updated == 0)
+        {
+            throw new NotFoundException(ErrorCodes.UserNotFound);
+        }
+
+        LogMessengerEnabled(logger, userId, "telegram");
     }
 }

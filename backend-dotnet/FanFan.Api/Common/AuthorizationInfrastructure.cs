@@ -84,6 +84,7 @@ public static class Permissions
     public const string Wildcard = "*";
     public const string ScheduleManage = "schedule:manage";
     public const string ScheduleSetup = "schedule:setup";
+    public const string NotificationsSend = "notifications:send";
     public const string SettingsManage = "settings:manage";
     public const string TicketsManage = "tickets:manage";
     public const string SyncRun = "sync:run";
@@ -195,6 +196,7 @@ public static class AuthorizationPolicies
     public const string SettingsManage = "Permission:" + Permissions.SettingsManage;
     public const string ScheduleManage = "Permission:" + Permissions.ScheduleManage;
     public const string ScheduleSetup = "Permission:" + Permissions.ScheduleSetup;
+    public const string NotificationsSend = "Permission:" + Permissions.NotificationsSend;
     public const string TicketsManage = "Permission:" + Permissions.TicketsManage;
     public const string SyncRun = "Permission:" + Permissions.SyncRun;
     public const string UsersRead = "Permission:" + Permissions.UsersRead;
