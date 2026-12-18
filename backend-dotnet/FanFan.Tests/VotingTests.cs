@@ -385,4 +385,41 @@ public sealed class VotingTests(AccountDatabaseFixture database) : IClassFixture
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         Assert.Equal(0, await verifyDb.Votes.CountAsync(v => v.UserId == voterId));
     }
+
+    [Fact]
+    public async Task AddVoteAcquiresUserLockBeforeTicketToAvoidLinkDeadlock()
+    {
+        await using var root = new WebApplicationFactory<Program>();
+        await using var app = CreateApp(root);
+        await ResetVotingStateAsync(app);
+
+        var (_, _, participantId, _) = await SeedNominationAsync(app, isVotable: true, "linklock");
+        var (voter, voterId, _) = await SignInAsync(app, withTicket: true);
+        var (organizer, _, _) = await SignInAsync(app, withTicket: false, Permissions.VotingManage);
+        using var _v = voter;
+        using var _o = organizer;
+
+        using var openResp = await organizer.PutAsJsonAsync("/voting/time-range", new
+        {
+            voting_starts_at = DateTimeOffset.UtcNow.AddMinutes(-5),
+            voting_ends_at = DateTimeOffset.UtcNow.AddHours(1),
+        });
+        Assert.Equal(HttpStatusCode.NoContent, openResp.StatusCode);
+
+        await using var lockScope = app.Services.CreateAsyncScope();
+        var lockDb = lockScope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        await using var tx = await lockDb.Database.BeginTransactionAsync();
+        await lockDb.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Users\" WHERE \"Id\" = {voterId} FOR UPDATE");
+
+        var voteTask = voter.PostAsJsonAsync("/voting/votes", new { participant_id = participantId });
+        await Task.Delay(250);
+        Assert.False(voteTask.IsCompleted);
+
+        // Mirrors TicketService.LinkAsync: locks Tickets while still holding Users FOR UPDATE.
+        await lockDb.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Tickets\" WHERE \"UsedByUserId\" = {voterId} FOR UPDATE");
+        await tx.CommitAsync();
+
+        using var voteResp = await voteTask;
+        Assert.Equal(HttpStatusCode.Created, voteResp.StatusCode);
+    }
 }

@@ -135,6 +135,9 @@ public sealed partial class VotingService(
         var userId = currentUser.RequireId();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Match TicketService.LinkAsync lock order (Users -> Tickets -> Votes) so FK checks on insert cannot deadlock.
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM \"Users\" WHERE \"Id\" = {userId} FOR KEY SHARE", ct);
         // Lock the linked ticket until commit so UnlinkTicketAsync cannot release it and clear votes underneath this insert.
         await EnsureUserCanVoteLockedAsync(userId, ct);
 
