@@ -176,4 +176,34 @@ test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 		await expect.poll(() => patched).toEqual({ receive_all_announcements: false });
 		await expect(page.getByText('Настройки сохранены')).toHaveCount(0);
 	});
+
+	test('closes the confirmation dialog after marking an event as current', async ({
+		page,
+		api
+	}) => {
+		let markedBody: unknown;
+		api.use({
+			...organizer(),
+			'GET /schedule': json({ current_event_id: null, entries: schedule }),
+			'PUT /schedule/current': (route) => {
+				markedBody = route.request().postDataJSON() as unknown;
+				return json({}, 204);
+			}
+		});
+		await page.goto('/schedule');
+
+		await page.getByRole('button', { name: 'Управление выступлением' }).first().click();
+		api.use({
+			'GET /schedule': json({ current_event_id: 'event-1', entries: schedule })
+		});
+		await page.getByRole('button', { name: 'Отметить текущим' }).click();
+
+		const dialog = page.getByRole('alertdialog', { name: 'Отметить текущим' });
+		await expect(dialog).toBeVisible();
+		await dialog.getByRole('button', { name: 'Отметить', exact: true }).click();
+
+		await expect(dialog).toBeHidden();
+		await expect.poll(() => markedBody).toEqual({ event_id: 'event-1' });
+		await expect(page.getByText('Выступление отмечено как текущее')).toBeVisible();
+	});
 });

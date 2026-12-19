@@ -21,6 +21,8 @@
 	async function handleLogout() {
 		if (isLoggingOut) return;
 
+		// bits-ui AlertDialog.Action does not auto-close on click.
+		confirmOpen = false;
 		isLoggingOut = true;
 		try {
 			await session.logOut(() => logOutRequest.mutateAsync({}));

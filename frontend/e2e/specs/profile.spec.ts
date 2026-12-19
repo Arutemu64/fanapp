@@ -261,6 +261,7 @@ test.describe('logging out', { tag: ['@critical', '@webkit'] }, () => {
 
 		await page.getByRole('main').getByRole('button', { name: 'Выйти' }).click();
 		await confirm.getByRole('button', { name: 'Выйти' }).click();
+		await expect(confirm).toBeHidden();
 
 		await expect(page).toHaveURL('/');
 		expect(api.countCalls('POST /auth/logout')).toBe(1);

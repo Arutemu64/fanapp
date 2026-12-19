@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import type {
@@ -260,5 +261,26 @@ test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 
 		await expect(page.getByLabel('За что')).toBeFocused();
 		await expect(page.getByLabel('За что')).toHaveAttribute('aria-invalid', 'true');
+	});
+
+	test('closes the confirmation dialog after cancelling an award', async ({ page, api }) => {
+		const award = QUEST_AWARDS.awards[0];
+		assert(award, 'Expected a cancellable award fixture');
+		api.use({
+			...questConfig(),
+			...volunteer(),
+			'GET /quest/awards': json(QUEST_AWARDS),
+			[`POST /quest/awards/${award.id}/cancel`]: json({}, 204)
+		});
+
+		await page.goto('/tools/quest');
+		await page.getByRole('button', { name: 'Отменить', exact: true }).click();
+		const dialog = page.getByRole('alertdialog', { name: 'Отменить начисление?' });
+		await expect(dialog).toBeVisible();
+
+		await dialog.getByRole('button', { name: 'Отменить начисление' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(page.getByText('Начисление отменено')).toBeVisible();
+		expect(api.countCalls(`POST /quest/awards/${award.id}/cancel`)).toBe(1);
 	});
 });
