@@ -1,3 +1,5 @@
+using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -5,7 +7,7 @@ using FanFan.Api.Common;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Notifications;
-using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -19,7 +21,7 @@ public sealed partial class LiveEvents(
 ) : BackgroundService
 {
     private readonly Lock _gate = new();
-    private readonly Dictionary<Channel<string>, Guid?> _clients = [];
+    private readonly Dictionary<Channel<SseItem<string>>, Guid?> _clients = [];
     private readonly Channel<Guid> _batchSignals = Channel.CreateBounded<Guid>(256);
     private TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -137,7 +139,7 @@ public sealed partial class LiveEvents(
                             row.SeenAt
                         );
                         var json = JsonSerializer.Serialize(dto, FanFanJson.DefaultOptions);
-                        Publish(row.UserId, $"event: notification_created\ndata: {json}\n\n");
+                        Publish(row.UserId, new SseItem<string>(json, "notification_created"));
                     }
                 }
                 catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
@@ -168,10 +170,12 @@ public sealed partial class LiveEvents(
             if (
                 root.TryGetProperty("event", out var name)
                 && name.ValueKind == JsonValueKind.String
-                && name.GetString() is "config_updated" or "schedule_updated" or "sync_run_updated"
+                && name.GetString()
+                    is ("config_updated" or "schedule_updated" or "sync_run_updated")
+                        and var eventName
             )
             {
-                Publish(null, $"event: {name.GetString()}\ndata: {{}}\n\n");
+                Publish(null, new SseItem<string>("{}", eventName));
                 return;
             }
 
@@ -198,7 +202,7 @@ public sealed partial class LiveEvents(
     public void NotifyUser(Guid recipient, JsonElement notification) =>
         Publish(
             recipient,
-            $"event: notification_created\ndata: {JsonSerializer.Serialize(notification)}\n\n"
+            new SseItem<string>(JsonSerializer.Serialize(notification), "notification_created")
         );
 
     private void CloseAllClients()
@@ -217,13 +221,13 @@ public sealed partial class LiveEvents(
         }
     }
 
-    private void Publish(Guid? recipient, string frame)
+    private void Publish(Guid? recipient, SseItem<string> item)
     {
         lock (_gate)
         {
             foreach (var (client, userId) in _clients)
             {
-                if ((recipient is null || userId == recipient) && !client.Writer.TryWrite(frame))
+                if ((recipient is null || userId == recipient) && !client.Writer.TryWrite(item))
                 {
                     client.Writer.TryComplete();
                 }
@@ -231,46 +235,72 @@ public sealed partial class LiveEvents(
         }
     }
 
-    private async Task SubscribeAsync(Channel<string> client, Guid? userId, CancellationToken ct)
+    private async Task<bool> TrySubscribeAsync(
+        Channel<SseItem<string>> client,
+        Guid? userId,
+        CancellationToken ct
+    )
     {
-        while (true)
+        try
         {
-            Task listening;
-            lock (_gate)
+            while (true)
             {
-                listening = _ready.Task;
-                if (listening.IsCompletedSuccessfully)
+                Task listening;
+                lock (_gate)
                 {
-                    _clients.Add(client, userId);
-                    return;
+                    listening = _ready.Task;
+                    if (listening.IsCompletedSuccessfully)
+                    {
+                        _clients.Add(client, userId);
+                        return true;
+                    }
                 }
-            }
 
-            await listening.WaitAsync(ct);
+                await listening.WaitAsync(ct);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return false;
         }
     }
 
-    public async Task StreamAsync(HttpContext context, IHostApplicationLifetime lifetime)
+    public ServerSentEventsResult<string> Stream(
+        HttpContext context,
+        IHostApplicationLifetime lifetime
+    )
     {
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(
-            context.RequestAborted,
-            lifetime.ApplicationStopping
-        );
-        var ct = stop.Token;
+        context.Response.Headers["X-Accel-Buffering"] = "no";
         Guid? userId = Guid.TryParse(
             context.User.FindFirstValue(ClaimTypes.NameIdentifier),
             out var id
         )
             ? id
             : null;
-        var client = Channel.CreateBounded<string>(64);
+        return TypedResults.ServerSentEvents(
+            ReadEventsAsync(userId, lifetime.ApplicationStopping, context.RequestAborted)
+        );
+    }
+
+    private async IAsyncEnumerable<SseItem<string>> ReadEventsAsync(
+        Guid? userId,
+        CancellationToken applicationStopping,
+        [EnumeratorCancellation] CancellationToken requestAborted
+    )
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(
+            requestAborted,
+            applicationStopping
+        );
+        var ct = stop.Token;
+        var client = Channel.CreateBounded<SseItem<string>>(64);
         try
         {
-            await SubscribeAsync(client, userId, ct);
-            context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
-            var response = context.Response;
-            response.ContentType = "text/event-stream";
-            response.Headers["X-Accel-Buffering"] = "no";
+            if (!await TrySubscribeAsync(client, userId, ct))
+            {
+                yield break;
+            }
+
             var handshake = JsonSerializer.Serialize(
                 new
                 {
@@ -279,34 +309,29 @@ public sealed partial class LiveEvents(
                     connection_id = Guid.NewGuid(),
                 }
             );
-            await response.WriteAsync($"event: connection_established\ndata: {handshake}\n\n", ct);
+            yield return new SseItem<string>(handshake, "connection_established");
 
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
             var ping = timer.WaitForNextTickAsync(ct).AsTask();
             var available = client.Reader.WaitToReadAsync(ct).AsTask();
             while (!ct.IsCancellationRequested)
             {
-                await response.Body.FlushAsync(ct);
-                if (await Task.WhenAny(ping, available) == ping)
-                {
-                    await ping;
-                    await response.WriteAsync("event: ping\ndata: {}\n\n", ct);
-                    ping = timer.WaitForNextTickAsync(ct).AsTask();
-                }
-                else if (await available && client.Reader.TryRead(out var frame))
-                {
-                    await response.WriteAsync(frame, ct);
-                    available = client.Reader.WaitToReadAsync(ct).AsTask();
-                }
-                else
+                var (hasNext, item, nextPing, nextAvailable) = await WaitNextItemAsync(
+                    client.Reader,
+                    timer,
+                    ping,
+                    available,
+                    ct
+                );
+                if (!hasNext)
                 {
                     break;
                 }
+
+                ping = nextPing;
+                available = nextAvailable;
+                yield return item;
             }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Client disconnect or host shutdown.
         }
         finally
         {
@@ -314,6 +339,49 @@ public sealed partial class LiveEvents(
             {
                 _clients.Remove(client);
             }
+        }
+    }
+
+    private static async Task<(
+        bool HasNext,
+        SseItem<string> Item,
+        Task<bool> NextPing,
+        Task<bool> NextAvailable
+    )> WaitNextItemAsync(
+        ChannelReader<SseItem<string>> reader,
+        PeriodicTimer timer,
+        Task<bool> ping,
+        Task<bool> available,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            if (await Task.WhenAny(ping, available) == ping)
+            {
+                if (!await ping)
+                {
+                    return (false, default, ping, available);
+                }
+
+                return (
+                    true,
+                    new SseItem<string>("{}", "ping"),
+                    timer.WaitForNextTickAsync(ct).AsTask(),
+                    available
+                );
+            }
+
+            if (await available && reader.TryRead(out var item))
+            {
+                return (true, item, ping, reader.WaitToReadAsync(ct).AsTask());
+            }
+
+            return (false, default, ping, available);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return (false, default, ping, available);
         }
     }
 }

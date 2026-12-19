@@ -18,6 +18,7 @@ See the [migration plan](PLAN.md) for milestones and the
 ## Background jobs and live events
 
 [ADR-0060](../docs/adr/0060-dotnet-jobs.md) explains the choice of Wolverine.
+[ADR-0062](../docs/adr/0062-dotnet-infrastructure.md) covers provider retries, key storage, notification HTML and Sentry.
 `Program.cs` registers the worker and one PostgreSQL listener per API process.
 Allow Wolverine to initialize its own `jobs` schema in the isolated database.
 The worker schedules daily removal of expired auth codes and retries failed
@@ -110,8 +111,8 @@ docker compose up --build --wait
 curl --fail --retry 5 --retry-all-errors --retry-delay 2 http://127.0.0.1:18080/debug/health
 ```
 
-Expect `{"status":"healthy"}` once the server responds. This checks the API
-process only. In Development, the [OpenAPI document](http://127.0.0.1:18080/openapi/v1.json)
+Expect `{"status":"healthy"}` once the server responds. This runs the registered
+ASP.NET Core health checks. In Development, the [OpenAPI document](http://127.0.0.1:18080/openapi/v1.json)
 lists the available routes and their request and response formats.
 
 The API applies database migrations on startup in Development. **Keep the
@@ -246,7 +247,8 @@ Both default to secure cookies, JSON logs and no startup migrations.
 Run migrations separately. Set `Web__PublicUrl` to the public site URL and
 supply `Database__Name`, `Database__Password`, `Mail__Host`, `Mail__Port`,
 `Mail__Username`, `Mail__Password` and `Mail__Sender`. Inject credentials
-through the deployment secret manager. Startup validates these settings
+through the deployment secret manager. Set `Sentry__Dsn` to enable error
+reporting with webhook token redaction. Startup validates these settings
 before applying any migrations. Keep credentials out of tracked JSON files.
 
 ## Authentication and accounts

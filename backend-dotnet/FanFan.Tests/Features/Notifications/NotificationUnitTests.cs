@@ -41,14 +41,19 @@ public sealed class NotificationUnitTests
     }
 
     [Theory]
+    [InlineData("<p>Код</p><pre>a  b</pre>", "Код<pre>a  b</pre>")]
     [InlineData("<b>Встреча", "<b>Встреча</b>")]
     [InlineData("Встреча</b>", "Встреча")]
     [InlineData("<b><i>Привет", "<b><i>Привет</i></b>")]
-    [InlineData("<b><i>Привет</b> мир</i>", "<b><i>Привет</i></b> мир")]
+    [InlineData("<b><i>Привет</b> мир</i>", "<b><i>Привет</i></b><i> мир</i>")]
     [InlineData("</b><i>ok</i></b>", "<i>ok</i>")]
     [InlineData(
         "<a href=\"https://example.com\">ссылка",
         "<a href=\"https://example.com\">ссылка</a>"
+    )]
+    [InlineData(
+        "<script>if (1 < 2) alert(1)</script><a href=\"https://example.com/?a=1>2\" data-x=\"1\"><b href=\"https://bad.example\">ссылка</b></a>",
+        "<a href=\"https://example.com/?a=1&gt;2\"><b>ссылка</b></a>"
     )]
     public void HtmlSanitizerBalancesUnmatchedAndMisnestedTags(string raw, string expected)
     {
@@ -277,10 +282,10 @@ public sealed class NotificationUnitTests
         );
 
         Assert.Equal(
-            "<b>Сейчас:</b> №001 <b>A &lt;B&gt; &amp; &quot;C&quot;</b>\n<b>Затем:</b> №002 &lt;i&gt;X&lt;/i&gt;",
+            "<b>Сейчас:</b> №001 <b>A &lt;B&gt; &amp; \"C\"</b>\n<b>Затем:</b> №002 &lt;i&gt;X&lt;/i&gt;",
             announcement
         );
-        Assert.Equal("<b>Выступление №001 «A &lt;B&gt; &amp; &quot;C&quot;» началось</b>", started);
+        Assert.Equal("<b>Выступление №001 «A &lt;B&gt; &amp; \"C\"» началось</b>", started);
         Assert.Equal(
             "Выступление «A &lt;B&gt;» перенесено\nДо него осталось <b>1 выступление</b>, примерно 5 минут",
             changed

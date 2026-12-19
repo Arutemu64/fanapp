@@ -12,6 +12,7 @@ internal static class WebRegistration
 {
     public static void AddFanFanWeb(this IServiceCollection services)
     {
+        services.AddHealthChecks();
         services.ConfigureHttpJsonOptions(options =>
             FanFanJson.Configure(options.SerializerOptions)
         );

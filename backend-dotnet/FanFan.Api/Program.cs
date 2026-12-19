@@ -25,7 +25,8 @@ if (OperatorCli.IsStandaloneCommand(args))
     return;
 }
 
-builder.Logging.UseRedactedConsoleLogger();
+builder.WebHost.UseSentry(WebhookLogRedaction.ConfigureSentry);
+builder.Logging.UseRedactedLoggerScopes();
 
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
@@ -56,12 +57,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapGet("/events", (HttpContext context, LiveEvents events, IHostApplicationLifetime lifetime) =>
-        events.StreamAsync(context, lifetime)
+        events.Stream(context, lifetime)
     )
     .WithName("stream_events")
     .WithContract(RealtimeResponses.StreamEvents)
     .WithTags("SSE")
-    .Produces(200, contentType: "text/event-stream")
     .AllowAnonymous();
 app.MapDebugEndpoints();
 app.MapSettingsEndpoints();

@@ -583,6 +583,77 @@ public sealed class TicketTests(PostgresFixture database) : IClassFixture<Postgr
             s.Contains("/webhooks/tcloud/[redacted]", StringComparison.Ordinal)
         );
         Assert.Contains(seen, s => s.Contains("RequestId:abc", StringComparison.Ordinal));
+
+        var sentryEvent = new Sentry.SentryEvent
+        {
+            TransactionName = "POST /webhooks/tcloud/event-secret",
+            Message = new Sentry.SentryMessage
+            {
+                Formatted = "Failed /webhooks/tcloud/msg-secret",
+                Message = "Failed /webhooks/tcloud/msg-secret",
+            },
+        };
+        sentryEvent.Request.Url = "https://fan.example/api/webhooks/tcloud/url-secret?x=1";
+        WebhookLogRedaction.RedactEvent(sentryEvent);
+        Assert.Equal(
+            "https://fan.example/api/webhooks/tcloud/[redacted]?x=1",
+            sentryEvent.Request.Url
+        );
+        Assert.Equal("POST /webhooks/tcloud/[redacted]", sentryEvent.TransactionName);
+        Assert.Equal("Failed /webhooks/tcloud/[redacted]", sentryEvent.Message.Formatted);
+
+        var breadcrumb = WebhookLogRedaction.RedactBreadcrumb(
+            new Sentry.Breadcrumb(
+                "POST /webhooks/tcloud/crumb-secret",
+                "http",
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["url"] = "https://fan.example/webhooks/tcloud/data-secret",
+                }
+            )
+        );
+        Assert.Equal("POST /webhooks/tcloud/[redacted]", breadcrumb.Message);
+        Assert.Equal("https://fan.example/webhooks/tcloud/[redacted]", breadcrumb.Data!["url"]);
+
+        using var txJson = JsonDocument.Parse(
+            """
+            {
+                "event_id": "00000000000000000000000000000001",
+                "transaction": "POST /webhooks/tcloud/{token}",
+                "start_timestamp": "2026-01-01T00:00:00Z",
+                "timestamp": "2026-01-01T00:00:01Z",
+                "contexts": {
+                    "trace": {
+                        "trace_id": "00000000000000000000000000000002",
+                        "span_id": "0000000000000003",
+                        "op": "http.server"
+                    }
+                },
+                "request": {
+                    "url": "https://fan.example/webhooks/tcloud/tx-url-secret"
+                },
+                "spans": [
+                    {
+                        "trace_id": "00000000000000000000000000000002",
+                        "span_id": "0000000000000004",
+                        "start_timestamp": "2026-01-01T00:00:00Z",
+                        "timestamp": "2026-01-01T00:00:01Z",
+                        "op": "http",
+                        "description": "POST /webhooks/tcloud/span-secret"
+                    }
+                ]
+            }
+            """
+        );
+        var tx = Sentry.SentryTransaction.FromJson(txJson.RootElement);
+        WebhookLogRedaction.RedactTransaction(tx);
+        Assert.Equal("https://fan.example/webhooks/tcloud/[redacted]", tx.Request.Url);
+        Assert.Equal("POST /webhooks/tcloud/[redacted]", Assert.Single(tx.Spans).Description);
+
+        var filter = new WebhookLogRedaction.ExpectedDomainExceptionFilter();
+        Assert.True(filter.Filter(new AccessDeniedException()));
+        Assert.True(filter.Filter(new OperationCanceledException()));
+        Assert.False(filter.Filter(new InvalidOperationException("boom")));
     }
 
     [Fact]

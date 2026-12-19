@@ -29,12 +29,9 @@ public interface IVkCommunityClient
     Task DeleteMessageAsync(long messageId, CancellationToken ct);
 }
 
-public sealed class VkSendLimiter() : SendRateLimiter(requestsPerSecond: 18);
-
 public sealed partial class VkCommunityClient(
     HttpClient httpClient,
     IOptions<FanFanOptions> options,
-    VkSendLimiter limiter,
     ILogger<VkCommunityClient> logger
 ) : IVkCommunityClient
 {
@@ -139,8 +136,6 @@ public sealed partial class VkCommunityClient(
         CancellationToken ct
     )
     {
-        await limiter.WaitAsync(ct);
-
         var form = new List<KeyValuePair<string, string>>(parameters.Count + 2)
         {
             new("access_token", token),

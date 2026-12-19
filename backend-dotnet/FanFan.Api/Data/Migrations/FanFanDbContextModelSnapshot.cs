@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219073915_Feedback";
+    public override string LastMigrationId => "20261219085212_DataProtectionEfCore";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -195,31 +195,6 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ExpiresAt");
 
                 b.ToTable("Cooldowns");
-            });
-
-        modelBuilder.Entity("FanFan.Api.Data.DataProtectionKeyEntity", b =>
-            {
-                var id = b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("integer");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp with time zone")
-                    .HasDefaultValueSql("now()");
-
-                b.Property<string>("FriendlyName")
-                    .HasColumnType("text");
-
-                b.Property<string>("Xml")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.HasKey("Id");
-
-                b.ToTable("DataProtectionKeys");
             });
 
         modelBuilder.Entity("FanFan.Api.Data.FeedbackEntity", b =>
@@ -1082,6 +1057,25 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Votes");
+            });
+
+        modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FriendlyName")
+                    .HasColumnType("text");
+
+                b.Property<string>("Xml")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.ToTable("DataProtectionKeys");
             });
 
         modelBuilder.Entity("FanFan.Api.Data.AuthSessionEntity", b =>

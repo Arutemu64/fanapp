@@ -19,12 +19,9 @@ public interface ITelegramBotClient
     Task SendMessageAsync(long chatId, string text, object replyMarkup, CancellationToken ct);
 }
 
-public sealed class TelegramSendLimiter() : SendRateLimiter(requestsPerSecond: 25);
-
 public sealed partial class TelegramBotClient(
     HttpClient httpClient,
     IOptions<FanFanOptions> options,
-    TelegramSendLimiter limiter,
     ILogger<TelegramBotClient> logger
 ) : ITelegramBotClient
 {
@@ -50,8 +47,6 @@ public sealed partial class TelegramBotClient(
                 "Telegram bot token is not configured."
             );
         }
-
-        await limiter.WaitAsync(ct);
 
         using var response = await httpClient.PostAsJsonAsync(
             $"{ApiBaseUrl}/bot{bot.Token}/sendMessage",
