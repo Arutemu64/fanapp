@@ -40,7 +40,7 @@ public static partial class OperatorCli
         );
 
         CreateRestrictedDirectory(directory);
-        WriteExclusiveFile(privatePath, Encoding.UTF8.GetBytes(privatePem));
+        PublishSecret(privatePath, Encoding.UTF8.GetBytes(privatePem));
         return applicationServerKey;
     }
 
@@ -55,6 +55,20 @@ public static partial class OperatorCli
             directory,
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
         );
+    }
+
+    private static void PublishSecret(string path, byte[] contents)
+    {
+        var temporary = path + "." + Path.GetRandomFileName();
+        try
+        {
+            WriteExclusiveFile(temporary, contents);
+            File.Move(temporary, path);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     private static void WriteExclusiveFile(string path, byte[] contents)

@@ -5,7 +5,7 @@ namespace FanFan.Api.Cli;
 public static partial class OperatorCli
 {
     public static bool IsStandaloneCommand(string[] args) =>
-        args.Length > 0 && args[0] is "generate-vapid" or "doctor";
+        args.Length > 0 && args[0] is "bootstrap" or "generate-vapid" or "doctor";
 
     public static bool IsCliInvocation(string[] args) =>
         args.Length > 0 && args[0] is "users" or "permissions" or "sync" or "demo";
@@ -25,6 +25,7 @@ public static partial class OperatorCli
         {
             return args switch
             {
+                ["bootstrap", .. var rest] => RunBootstrap(environment, rest, stdout, stderr),
                 ["generate-vapid", .. var rest] => RunGenerateVapid(rest, stdout, stderr),
                 ["doctor", .. var rest] => RunDoctor(
                     configuration,
@@ -35,7 +36,7 @@ public static partial class OperatorCli
                 ),
                 _ => WriteUsageError(
                     stderr,
-                    "Usage: generate-vapid [output-directory] | doctor [--production] [--secrets-dir <dir>]"
+                    "Usage: bootstrap [directory] | generate-vapid [output-directory] | doctor [--production] [--secrets-dir <dir>]"
                 ),
             };
         }

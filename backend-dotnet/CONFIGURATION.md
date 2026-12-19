@@ -63,6 +63,33 @@ For integration testing, explicitly map the needed keys in a local Compose
 override or run the API on the host with [User Secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets?view=aspnetcore-11.0).
 User Secrets are unencrypted and only loaded by default in Development.
 
+## Local credentials
+
+From `backend-dotnet/`, run `just bootstrap` before the first database start.
+It runs the standalone CLI in Development. The equivalent command is
+`DOTNET_ENVIRONMENT=Development dotnet run --project FanFan.Api -- bootstrap "$PWD"`.
+Use the simple, unquoted `KEY=value` format in [.env.example](.env.example).
+Bootstrap validates the file independently of shell overrides. Compose resolves
+those overrides when you run `just doctor`.
+
+On first use the CLI generates three independent 64-character hexadecimal
+values with [RandomNumberGenerator](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.randomnumbergenerator.gethexstring)
+and creates or validates `secrets/private_key.pem`. It publishes each file
+with owner-only permissions. Repeating setup preserves existing files.
+The [Compose override](compose.bootstrap.yaml) runs the API as your numeric
+user ID and mounts the private key read-only. The [local recipes](justfile)
+supply `LOCAL_UID` and select both Compose files.
+
+- For an existing database, restore its original `Database__Password` before
+  starting the stack. Generating a new file does not change PostgreSQL's password.
+- If you previously copied the template, fill both blank authentication keys
+  with independent values. Preserve existing credentials.
+- If a key disappears, restore it. To intentionally create a first key for
+  an existing local configuration, run
+  `dotnet run --project FanFan.Api -- generate-vapid "$PWD/secrets"`.
+  Replacing a lost key requires clients to subscribe again.
+- Run `just doctor` after recovery. Keep production credentials outside this flow.
+
 ## Staging and production checklist
 
 These are example **process environment** values for a deployment with a
