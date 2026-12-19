@@ -1,4 +1,3 @@
-import sys
 from contextlib import suppress
 from functools import partial
 
@@ -24,7 +23,7 @@ def main() -> None:
             timeout_graceful_shutdown=5,
             log_level=config.debug.logging_level,
             log_config=None,
-            loop="asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto",
+            loop="auto",
         )
 
 

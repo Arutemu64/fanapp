@@ -121,20 +121,17 @@ public static partial class OperatorCli
 
         _ = VapidKeyReader.DeriveApplicationServerKeyFromPrivatePem(File.ReadAllText(privatePath));
 
-        if (!OperatingSystem.IsWindows())
+        var mode = File.GetUnixFileMode(privatePath);
+        var groupOrOther =
+            UnixFileMode.GroupRead
+            | UnixFileMode.GroupWrite
+            | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead
+            | UnixFileMode.OtherWrite
+            | UnixFileMode.OtherExecute;
+        if ((mode & groupOrOther) != UnixFileMode.None)
         {
-            var mode = File.GetUnixFileMode(privatePath);
-            var groupOrOther =
-                UnixFileMode.GroupRead
-                | UnixFileMode.GroupWrite
-                | UnixFileMode.GroupExecute
-                | UnixFileMode.OtherRead
-                | UnixFileMode.OtherWrite
-                | UnixFileMode.OtherExecute;
-            if ((mode & groupOrOther) != UnixFileMode.None)
-            {
-                report.Add("Warning: restrict VAPID private key access to its owner (0600)");
-            }
+            report.Add("Warning: restrict VAPID private key access to its owner (0600)");
         }
     }
 

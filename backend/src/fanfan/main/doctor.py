@@ -83,13 +83,12 @@ def _check_keys(config: EnvConfig, root: Path) -> list[str]:
     _, key = derive_public_key(private)
     verify_public_key(pem, key)
     warnings = []
-    if os.name == "posix":
-        if private.stat().st_mode & 0o077:
-            warnings.append("Warning: restrict VAPID private key access to its owner")
-        if private.stat().st_uid != CONTAINER_UID:
-            warnings.append(
-                "Warning: verify that container UID 999 can read the VAPID keys"
-            )
+    if private.stat().st_mode & 0o077:
+        warnings.append("Warning: restrict VAPID private key access to its owner")
+    if private.stat().st_uid != CONTAINER_UID:
+        warnings.append(
+            "Warning: verify that container UID 999 can read the VAPID keys"
+        )
     return warnings
 
 
@@ -124,7 +123,7 @@ def check_environment(root: Path, *, production: bool = False) -> list[str]:
     if not production and path is not None:
         report.extend(_unknown_keys(root, config, set(file_values)))
         report.extend(_port_warnings(values))
-        if os.name == "posix" and path.stat().st_mode & 0o077:
+        if path.stat().st_mode & 0o077:
             report.append(
                 "Warning: restrict the selected env file permissions to mode 600"
             )

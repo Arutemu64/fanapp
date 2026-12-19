@@ -33,7 +33,6 @@ jobs:
       images: ${{ steps.images.outputs.names }}
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
-      api_tooling: ${{ steps.filter.outputs.api_tooling }}
       root: ${{ steps.filter.outputs.root }}
       dockerfiles: ${{ steps.filter.outputs.dockerfiles }}
       workflows: ${{ steps.filter.outputs.workflows }}
@@ -71,15 +70,6 @@ jobs:
               - 'frontend/**'
               - 'shared/**'
               - '.github/workflows/ci.yml'
-            api_tooling:
-              - '.github/actions/setup-frontend/**'
-              - '.github/workflows/ci.yml'
-              - 'frontend/openapi-ts.config.ts'
-              - 'frontend/scripts/check-api.mjs'
-              - 'frontend/package.json'
-              - 'frontend/pnpm-workspace.yaml'
-              - 'justfile'
-              - 'mise.toml'
             root:
               - '**/*.md'
               - '**/*.yml'
@@ -279,25 +269,6 @@ jobs:
       - name: API client drift
         if: ${{ !cancelled() }}
         run: pnpm generate-api:check
-
-  windows-api:
-    name: API client drift (Windows)
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.api_tooling == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-frontend # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/ syntax.
-      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
-        with:
-          install_args: just
-          cache: false
-      - name: Check the client from Git Bash using pnpm's default Windows shell
-        shell: bash
-        run: just frontend-check-api
 
   frontend-e2e:
     name: Frontend (e2e, ${{ matrix.browser }})
@@ -514,7 +485,6 @@ jobs:
         backend-dotnet,
         frontend,
         frontend-e2e,
-        windows-api,
         root,
         dockerfiles,
         images,

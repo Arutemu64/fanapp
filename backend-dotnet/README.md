@@ -259,13 +259,12 @@ is in progress.
 Install the same SDK and create a dedicated PostgreSQL database named
 `fanfan_dotnet` owned by `fanfan`. The Compose database has no published port.
 From `backend-dotnet`, set the password with [User Secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets?view=aspnetcore-11.0)
-and run the API in Development from PowerShell. Replace the sample password with your local one.
+and run the API in Development. Replace the sample password with your local one.
 User Secrets live outside the checkout and are unencrypted.
 
-```powershell
+```sh
 dotnet user-secrets set "Database:Password" "local-only" --project FanFan.Api
-$env:DOTNET_ENVIRONMENT = 'Development'
-dotnet run --project FanFan.Api -- --urls http://127.0.0.1:18080
+DOTNET_ENVIRONMENT=Development dotnet run --project FanFan.Api -- --urls http://127.0.0.1:18080
 ```
 
 Development uses `127.0.0.1:5432`, user `fanfan` and database `fanfan_dotnet`.
@@ -376,11 +375,11 @@ See [ADR-0059](../docs/adr/0059-dotnet-authentication.md).
 
 Set `Web__PublicUrl=http://127.0.0.1:15173/` and a non-empty `Altcha__HmacKey`
 in the disposable stack's `.env` before starting Compose. From `frontend`,
-run in PowerShell with the Compose stack running.
+run this with the Compose stack running.
 
-```powershell
-$env:PUBLIC_SITE_URL = 'http://127.0.0.1:15173'
-$env:VITE_API_PROXY_TARGET = 'http://127.0.0.1:18080'
+```sh
+PUBLIC_SITE_URL=http://127.0.0.1:15173 \
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
 pnpm dev --host 127.0.0.1 --port 15173 --strictPort
 ```
 

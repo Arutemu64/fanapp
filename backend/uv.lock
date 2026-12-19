@@ -466,7 +466,7 @@ dependencies = [
     { name = "standardwebhooks" },
     { name = "structlog" },
     { name = "uvicorn" },
-    { name = "uvloop", marker = "sys_platform != 'win32'" },
+    { name = "uvloop" },
     { name = "webpush" },
 ]
 
@@ -518,7 +518,7 @@ requires-dist = [
     { name = "standardwebhooks", specifier = ">=1.4.2" },
     { name = "structlog", specifier = ">=26.1.0" },
     { name = "uvicorn", specifier = ">=0.54.0" },
-    { name = "uvloop", marker = "sys_platform != 'win32'", specifier = ">=0.23.0" },
+    { name = "uvloop", specifier = ">=0.23.0" },
     { name = "webpush", specifier = ">=1.0.6" },
 ]
 

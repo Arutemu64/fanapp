@@ -30,8 +30,7 @@ def test_rerun_preserves_secrets_and_recovers_public_key(checkout: Path) -> None
     bootstrap(checkout)
     bootstrap(checkout)
     assert original == (env.read_bytes(), private.read_bytes(), public.read_bytes())
-    if os.name == "posix":
-        assert env.stat().st_mode & 0o077 == private.stat().st_mode & 0o077 == 0
+    assert env.stat().st_mode & 0o077 == private.stat().st_mode & 0o077 == 0
 
 
 def test_missing_private_key_requires_recovery(checkout: Path) -> None:
