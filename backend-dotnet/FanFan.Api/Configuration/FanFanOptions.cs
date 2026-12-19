@@ -6,7 +6,7 @@ namespace FanFan.Api.Configuration;
 
 public sealed class FanFanOptions
 {
-    public string Timezone { get; set; } = "Europe/Moscow";
+    public string Timezone { get; set; } = string.Empty;
 
     public WebOptions Web { get; set; } = new();
 
@@ -59,7 +59,7 @@ public sealed class DatabaseOptions
             Password = Password,
             Database = Name,
             ApplicationName = ApplicationName,
-            MaxPoolSize = Math.Max(1, PoolSize + MaxOverflow),
+            MaxPoolSize = checked(PoolSize + MaxOverflow),
         };
         return builder.ConnectionString;
     }
@@ -73,11 +73,11 @@ public sealed class WebOptions
 
     public List<string> CorsAllowOrigins { get; set; } = [];
 
-    public bool CookieSecure { get; set; } = true;
+    public bool CookieSecure { get; set; }
 
-    public int SessionTtlSeconds { get; set; } = 60 * 60 * 24 * 30;
+    public int SessionTtlSeconds { get; set; }
 
-    public int SessionTouchThresholdSeconds { get; set; } = 60 * 60 * 6;
+    public int SessionTouchThresholdSeconds { get; set; }
 
     public List<string> EnabledOAuthProviders { get; set; } = [];
 
@@ -199,7 +199,7 @@ public sealed class MailOptions
 
     public string Sender { get; set; } = string.Empty;
 
-    public int Timeout { get; set; } = 10;
+    public int Timeout { get; set; }
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(Host)
@@ -211,16 +211,13 @@ public sealed class MailOptions
 
 public sealed class SchedulerOptions
 {
-    public const string DefaultNotificationRetentionCron = "20 4 * * *";
-    public const string DefaultExpiredStateRetentionCron = "30 4 * * *";
-
     public string? SyncTcloudCron { get; set; }
 
     public string? SyncCosplay2Cron { get; set; }
 
-    public string? NotificationRetentionCron { get; set; } = DefaultNotificationRetentionCron;
+    public string? NotificationRetentionCron { get; set; }
 
-    public string? ExpiredStateRetentionCron { get; set; } = DefaultExpiredStateRetentionCron;
+    public string? ExpiredStateRetentionCron { get; set; }
 }
 
 public sealed class TcloudOptions
@@ -276,21 +273,9 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment)
         ValidateWeb(options, failures);
         ValidateIntegrations(options, failures);
         ValidateCrons(options.Scheduler, timeZone, failures);
-        if (!environment.IsDevelopment() && string.IsNullOrWhiteSpace(options.Web.SecretKey))
+        if (!environment.IsDevelopment())
         {
-            failures.Add("Web:SecretKey is required outside Development for email codes.");
-        }
-
-        if (!environment.IsDevelopment() && !options.Altcha.IsConfigured)
-        {
-            failures.Add("Altcha:HmacKey is required outside Development.");
-        }
-
-        if (!environment.IsDevelopment() && !options.Mail.IsConfigured)
-        {
-            failures.Add(
-                "Configure the Mail section outside Development to avoid logging login codes."
-            );
+            ValidateDeployment(options, failures);
         }
 
         ValidateMail(options.Mail, failures);
@@ -299,6 +284,44 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment)
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);
     }
+
+    private static void ValidateDeployment(FanFanOptions options, List<string> failures)
+    {
+        if (!options.Web.CookieSecure)
+        {
+            failures.Add("Web:CookieSecure must be true outside Development.");
+        }
+
+        if (!IsValidKey(options.Web.SecretKey))
+        {
+            failures.Add("Web:SecretKey requires a random 64-character hexadecimal key.");
+        }
+
+        if (!IsValidKey(options.Altcha.HmacKey))
+        {
+            failures.Add("Altcha:HmacKey requires a random 64-character hexadecimal key.");
+        }
+        else if (
+            string.Equals(
+                options.Web.SecretKey,
+                options.Altcha.HmacKey,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            failures.Add("Web:SecretKey and Altcha:HmacKey must be different.");
+        }
+
+        if (!options.Mail.IsConfigured)
+        {
+            failures.Add(
+                "Configure the Mail section outside Development to avoid logging login codes."
+            );
+        }
+    }
+
+    private static bool IsValidKey(string? key) =>
+        key is { Length: 64 } && key.All(char.IsAsciiHexDigit) && key.Any(c => c != key[0]);
 
     private static void ValidateMail(MailOptions mail, List<string> failures)
     {
@@ -316,7 +339,7 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment)
         }
     }
 
-    private static void ValidateWeb(FanFanOptions options, List<string> failures)
+    private void ValidateWeb(FanFanOptions options, List<string> failures)
     {
         if (
             !Uri.TryCreate(options.Web.PublicUrl, UriKind.Absolute, out var publicUri)
@@ -324,6 +347,25 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment)
         )
         {
             failures.Add("Web:PublicUrl must be an absolute http or https URL.");
+        }
+        else if (!environment.IsDevelopment() && publicUri.Scheme != Uri.UriSchemeHttps)
+        {
+            failures.Add("Web:PublicUrl must use HTTPS outside Development.");
+        }
+
+        if (options.Web.SessionTtlSeconds <= 0)
+        {
+            failures.Add("Web:SessionTtlSeconds must be positive.");
+        }
+
+        if (
+            options.Web.SessionTouchThresholdSeconds <= 0
+            || options.Web.SessionTouchThresholdSeconds >= options.Web.SessionTtlSeconds
+        )
+        {
+            failures.Add(
+                "Web:SessionTouchThresholdSeconds must be positive and less than Web:SessionTtlSeconds."
+            );
         }
 
         foreach (

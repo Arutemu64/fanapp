@@ -55,26 +55,20 @@ public static partial class OperatorCli
         var failures = new List<string>();
         var dbOptions = new DatabaseOptions();
         configuration.GetSection("Database").Bind(dbOptions);
-        if (string.IsNullOrWhiteSpace(dbOptions.Password))
+        var databaseResult = new DatabaseOptionsValidator().Validate(
+            Options.DefaultName,
+            dbOptions
+        );
+        if (databaseResult.Failed)
         {
-            failures.Add("Database:Password is required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(dbOptions.Name))
-        {
-            failures.Add("Database:Name is required.");
-        }
-
-        if (dbOptions.Port is < 1 or > 65535)
-        {
-            failures.Add("Invalid Database:Port.");
+            failures.AddRange(databaseResult.Failures);
         }
 
         var options = new FanFanOptions();
         configuration.Bind(options);
         if (production && !environment.IsProduction())
         {
-            failures.Add("Deployment requires ASPNETCORE_ENVIRONMENT=Production.");
+            failures.Add("Deployment requires the Production environment.");
         }
 
         var validator = new FanFanOptionsValidator(environment);

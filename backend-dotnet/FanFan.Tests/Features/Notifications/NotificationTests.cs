@@ -806,7 +806,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
             await db
-                .AppSettings.Where(s => s.Id == AppSettingsEntity.SingletonId)
+                .FestivalSettings.Where(s => s.Id == FestivalSettingsEntity.SingletonId)
                 .ExecuteUpdateAsync(s =>
                     s.SetProperty(x => x.QuestEnabled, true)
                         .SetProperty(x => x.AnnouncementCooldownSeconds, 0)

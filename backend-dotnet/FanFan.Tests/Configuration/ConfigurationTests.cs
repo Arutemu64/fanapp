@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using FanFan.Api.Bootstrap;
 using FanFan.Api.Common;
 using FanFan.Api.Configuration;
@@ -28,6 +29,11 @@ public sealed class ConfigurationTests
         using var client = app.CreateClient();
         var options = app.Services.GetRequiredService<IOptions<FanFanOptions>>().Value;
         Assert.True(options.Web.CookieSecure);
+        Assert.Equal(2592000, options.Web.SessionTtlSeconds);
+        Assert.Equal(21600, options.Web.SessionTouchThresholdSeconds);
+        Assert.Equal(10, options.Mail.Timeout);
+        Assert.Equal("20 4 * * *", options.Scheduler.NotificationRetentionCron);
+        Assert.Equal("30 4 * * *", options.Scheduler.ExpiredStateRetentionCron);
         Assert.False(
             app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup
         );
@@ -40,6 +46,16 @@ public sealed class ConfigurationTests
     }
 
     [Theory]
+    [InlineData("Database:PoolSize", "0", "Database:PoolSize")]
+    [InlineData("Database:MaxOverflow", "-1", "Database:MaxOverflow")]
+    [InlineData("Database:MaxOverflow", "2147483647", "Database:MaxOverflow")]
+    [InlineData("Web:PublicUrl", "http://example.org", "Web:PublicUrl")]
+    [InlineData("Web:CookieSecure", "false", "Web:CookieSecure")]
+    [InlineData("Web:SessionTtlSeconds", "0", "Web:SessionTtlSeconds")]
+    [InlineData("Web:SessionTouchThresholdSeconds", "0", "Web:SessionTouchThresholdSeconds")]
+    [InlineData("Web:SessionTouchThresholdSeconds", "2592000", "Web:SessionTouchThresholdSeconds")]
+    [InlineData("Web:SecretKey", "weak", "Web:SecretKey")]
+    [InlineData("Altcha:HmacKey", "weak", "Altcha:HmacKey")]
     [InlineData("Database:Password", "", "Database:Password")]
     [InlineData("Altcha:HmacKey", "", "Altcha:HmacKey")]
     [InlineData("Altcha:HmacKey", "replace-with-random-64-char-hex-string", "Altcha:HmacKey")]
@@ -76,7 +92,7 @@ public sealed class ConfigurationTests
         );
         var settings = ValidSettings();
         settings[key] = value;
-        builder.Configuration.AddInMemoryCollection(settings);
+        builder.Configuration.AddJsonFile("appsettings.json").AddInMemoryCollection(settings);
         builder.Services.AddFanFanOptions(builder.Configuration);
         using var host = builder.Build();
         var error = await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync());
@@ -163,8 +179,8 @@ public sealed class ConfigurationTests
             ["Database:Name"] = "test",
             ["Database:Password"] = "test",
             ["Web:PublicUrl"] = "https://test.example",
-            ["Web:SecretKey"] = "test-email-secret",
-            ["Altcha:HmacKey"] = "test-altcha-secret",
+            ["Web:SecretKey"] = RandomNumberGenerator.GetHexString(64),
+            ["Altcha:HmacKey"] = RandomNumberGenerator.GetHexString(64),
             ["Mail:Host"] = "smtp.example",
             ["Mail:Port"] = "587",
             ["Mail:Username"] = "test",

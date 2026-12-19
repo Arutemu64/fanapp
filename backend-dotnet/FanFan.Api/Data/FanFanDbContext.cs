@@ -7,7 +7,7 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options)
     : DbContext(options),
         IDataProtectionKeyContext
 {
-    public DbSet<AppSettingsEntity> AppSettings => Set<AppSettingsEntity>();
+    public DbSet<FestivalSettingsEntity> FestivalSettings => Set<FestivalSettingsEntity>();
 
     public DbSet<UserEntity> Users => Set<UserEntity>();
 
@@ -59,7 +59,7 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.ApplyConfiguration(new AppSettingsConfiguration());
+        modelBuilder.ApplyConfiguration(new FestivalSettingsConfiguration());
         modelBuilder.ApplyConfiguration(new UserConfiguration());
         modelBuilder.ApplyConfiguration(new SocialIdentityConfiguration());
         modelBuilder.ApplyConfiguration(new UserPermissionConfiguration());

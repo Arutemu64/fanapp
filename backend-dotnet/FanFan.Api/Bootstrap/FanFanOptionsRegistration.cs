@@ -10,16 +10,8 @@ public static class FanFanOptionsRegistration
         IConfiguration configuration
     )
     {
-        services
-            .AddOptions<DatabaseOptions>()
-            .BindConfiguration("Database")
-            .Validate(
-                db => !string.IsNullOrWhiteSpace(db.Password),
-                "Database:Password is required."
-            )
-            .Validate(db => !string.IsNullOrWhiteSpace(db.Name), "Database:Name is required.")
-            .Validate(db => db.Port is >= 1 and <= 65535, "Invalid Database:Port.")
-            .ValidateOnStart();
+        services.AddOptions<DatabaseOptions>().BindConfiguration("Database").ValidateOnStart();
+        services.AddSingleton<IValidateOptions<DatabaseOptions>, DatabaseOptionsValidator>();
 
         services.AddOptions<FanFanOptions>().Bind(configuration).ValidateOnStart();
         services.AddSingleton<IValidateOptions<FanFanOptions>, FanFanOptionsValidator>();

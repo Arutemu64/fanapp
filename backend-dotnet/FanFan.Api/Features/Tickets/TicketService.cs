@@ -294,8 +294,8 @@ public sealed partial class TicketService(
     public async Task<TCloudEventRolesOutput> GetTCloudEventRolesAsync(CancellationToken ct)
     {
         var settings = await db
-            .AppSettings.AsNoTracking()
-            .SingleOrDefaultAsync(s => s.Id == AppSettingsEntity.SingletonId, ct)
+            .FestivalSettings.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == FestivalSettingsEntity.SingletonId, ct)
             ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);
 
         var roles = ParseEventRoles(settings.TcloudEventRolesJson)
@@ -322,8 +322,8 @@ public sealed partial class TicketService(
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var settings = await db
-            .AppSettings.FromSql(
-                $"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE"
+            .FestivalSettings.FromSql(
+                $"SELECT * FROM app_settings WHERE id = {FestivalSettingsEntity.SingletonId} FOR UPDATE"
             )
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);

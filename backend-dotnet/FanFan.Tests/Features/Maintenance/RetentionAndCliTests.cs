@@ -193,7 +193,7 @@ public sealed class RetentionAndCliTests(PostgresFixture database) : IClassFixtu
         Assert.Equal(3, await db.Nominations.CountAsync(n => n.Cosplay2Id >= 900_000));
         Assert.Equal(10, await db.Participants.CountAsync(p => p.Cosplay2Id >= 901_000));
 
-        var settings = await db.AppSettings.SingleAsync();
+        var settings = await db.FestivalSettings.SingleAsync();
         Assert.NotNull(settings.VotingStartsAt);
         Assert.NotNull(settings.VotingEndsAt);
         Assert.True(settings.VotingEndsAt > settings.VotingStartsAt);
@@ -215,6 +215,7 @@ public sealed class RetentionAndCliTests(PostgresFixture database) : IClassFixtu
             Assert.Throws<InvalidOperationException>(() => OperatorCli.WriteVapidKey(tempDir));
 
             var config = new ConfigurationBuilder()
+                .AddJsonFile("appsettings.json")
                 .AddInMemoryCollection(
                     new Dictionary<string, string?>(StringComparer.Ordinal)
                     {
@@ -223,8 +224,8 @@ public sealed class RetentionAndCliTests(PostgresFixture database) : IClassFixtu
                         ["Database:Name"] = "fanfan",
                         ["Database:Password"] = "secret-password-value",
                         ["Web:PublicUrl"] = "https://fanfan.example.org/",
-                        ["Web:SecretKey"] = "super-secret-key",
-                        ["Altcha:HmacKey"] = "super-secret-altcha",
+                        ["Web:SecretKey"] = RandomNumberGenerator.GetHexString(64),
+                        ["Altcha:HmacKey"] = RandomNumberGenerator.GetHexString(64),
                         ["Mail:Host"] = "smtp.example.org",
                         ["Mail:Port"] = "587",
                         ["Mail:Username"] = "mailer",
@@ -244,6 +245,26 @@ public sealed class RetentionAndCliTests(PostgresFixture database) : IClassFixtu
             Assert.Contains("FestEngine webhook enabled", joined, StringComparison.Ordinal);
             Assert.DoesNotContain("secret-password-value", joined, StringComparison.Ordinal);
             Assert.DoesNotContain("mail-secret", joined, StringComparison.Ordinal);
+
+            config["Database:PoolSize"] = "0";
+            var invalidPool = Assert.Throws<InvalidOperationException>(() =>
+                OperatorCli.RunDoctorChecks(config, prodEnv, production: true, tempDir)
+            );
+            Assert.Contains("Database:PoolSize", invalidPool.Message, StringComparison.Ordinal);
+            config["Database:PoolSize"] = "10";
+
+            var originalKey = config["Altcha:HmacKey"];
+            config["Altcha:HmacKey"] = config["Web:SecretKey"]!.ToLowerInvariant();
+            var reused = Assert.Throws<InvalidOperationException>(() =>
+                OperatorCli.RunDoctorChecks(config, prodEnv, production: true, tempDir)
+            );
+            Assert.Contains("must be different", reused.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                config["Web:SecretKey"]!,
+                reused.Message,
+                StringComparison.OrdinalIgnoreCase
+            );
+            config["Altcha:HmacKey"] = originalKey;
 
             var devEnv = new StubHostEnvironment(Environments.Development, tempDir);
             Assert.Throws<InvalidOperationException>(() =>

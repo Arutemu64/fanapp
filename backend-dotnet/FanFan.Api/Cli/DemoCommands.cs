@@ -224,8 +224,8 @@ public static partial class OperatorCli
         CancellationToken cancellationToken
     )
     {
-        var settings = await db.AppSettings.SingleAsync(
-            s => s.Id == AppSettingsEntity.SingletonId,
+        var settings = await db.FestivalSettings.SingleAsync(
+            s => s.Id == FestivalSettingsEntity.SingletonId,
             cancellationToken
         );
         settings.VotingStartsAt = now;

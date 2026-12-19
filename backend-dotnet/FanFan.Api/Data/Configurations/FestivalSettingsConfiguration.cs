@@ -3,9 +3,10 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace FanFan.Api.Data;
 
-internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSettingsEntity>
+internal sealed class FestivalSettingsConfiguration
+    : IEntityTypeConfiguration<FestivalSettingsEntity>
 {
-    public void Configure(EntityTypeBuilder<AppSettingsEntity> entity)
+    public void Configure(EntityTypeBuilder<FestivalSettingsEntity> entity)
     {
         entity.ToTable("app_settings", table =>
         {
@@ -41,7 +42,7 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
         entity
             .Property(x => x.Id)
             .HasColumnName("id")
-            .HasDefaultValue(AppSettingsEntity.SingletonId);
+            .HasDefaultValue(FestivalSettingsEntity.SingletonId);
         entity
             .Property(x => x.FestivalStartsAt)
             .HasColumnName("festival_starts_at")
@@ -79,22 +80,6 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
             .HasColumnName("updated_at")
             .HasColumnType("timestamp with time zone");
 
-        entity.HasData(
-            new AppSettingsEntity
-            {
-                Id = AppSettingsEntity.SingletonId,
-                FestivalStartsAt = AppSettingsEntity.DefaultFestivalStartsAt.ToUniversalTime(),
-                FestivalEndsAt = AppSettingsEntity.DefaultFestivalEndsAt.ToUniversalTime(),
-                VotingStartsAt = null,
-                VotingEndsAt = null,
-                QuestEnabled = false,
-                QuestMaxAward = 100,
-                QuestCancelWindowMinutes = 15,
-                ScheduleChangeoverSeconds = 30,
-                AnnouncementCooldownSeconds = 10,
-                TcloudEventRolesJson = "{}",
-                UpdatedAt = AppSettingsEntity.SeedUpdatedAt,
-            }
-        );
+        entity.HasData(SeedData.CreateFestivalSettings());
     }
 }

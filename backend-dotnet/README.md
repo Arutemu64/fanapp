@@ -36,6 +36,32 @@ the frontend invalidates its queries. PostgreSQL carries only public signals and
 `LiveEvents` re-reads notifications by batch ID and sends private events only
 to matching connected recipients.
 
+## Set dates for a festival edition
+
+Use an organizer account with settings management permission. Check
+`GET /settings` first. Send both dates in one `PATCH /settings` request
+so the new start is checked against the new end. Include the UTC offset.
+For example, the following request body sets an edition in Moscow.
+
+```json
+{
+  "festival_starts_at": "2028-04-08T10:00:00+03:00",
+  "festival_ends_at": "2028-04-08T20:00:00+03:00"
+}
+```
+
+Expect HTTP 204 and verify the dates with `GET /config`. An end time at or
+before the start is rejected. This update preserves quest rules, voting
+times, stage settings and ticket role mappings. Review them separately
+for each edition.
+
+[FestivalSettingsEntity](FanFan.Api/Data/Entities/FestivalSettingsEntity.cs)
+maps to the existing PostgreSQL `app_settings` row. [SeedData](FanFan.Api/Data/SeedData.cs)
+keeps the original March 2027 dates for first installs and recovery of a
+missing row when startup migrations are enabled. Leave that baseline fixed.
+Changing [EF model-managed data](https://learn.microsoft.com/en-us/ef/core/modeling/data-seeding#model-managed-data)
+can generate a migration that overwrites organizer changes.
+
 ## Schedule and stage management
 
 [ScheduleEndpoints](FanFan.Api/Features/Schedule/ScheduleEndpoints.cs) maps
@@ -243,13 +269,22 @@ Relative push key paths resolve from the API content root. Use an absolute
 ## Configure staging and production
 
 Set `DOTNET_ENVIRONMENT` to `Staging` or `Production` (the host default).
-Both default to secure cookies, JSON logs and no startup migrations.
-Run migrations separately. Set `Web__PublicUrl` to the public site URL and
-supply `Database__Name`, `Database__Password`, `Mail__Host`, `Mail__Port`,
-`Mail__Username`, `Mail__Password` and `Mail__Sender`. Inject credentials
-through the deployment secret manager. Set `Sentry__Dsn` to enable error
-reporting with webhook token redaction. Startup validates these settings
-before applying any migrations. Keep credentials out of tracked JSON files.
+Follow the [deployment checklist](CONFIGURATION.md#staging-and-production-checklist)
+for examples, reverse proxies, integrations and the `doctor` preflight check.
+Both environments use JSON logs and default to separate migrations.
+
+- Set `Web__PublicUrl` to the public HTTPS address. Keep secure cookies enabled.
+- Set `Database__Name`, `Mail__Host`, `Mail__Port` and `Mail__Sender`.
+  Override the database host and user when needed.
+- Inject `Database__Password`, `Mail__Username`, `Mail__Password`,
+  `Web__SecretKey` and `Altcha__HmacKey` through the deployment secret manager.
+  Generate each authentication key separately with `openssl rand -hex 32`.
+  Replace incompatible keys before deploying. Rotation invalidates outstanding
+  email codes and ALTCHA challenges.
+- Optionally set `Sentry__Dsn` to enable error reporting with webhook token redaction.
+
+Startup validates the application and database options before migrations.
+Keep credentials out of tracked JSON files.
 
 ## Authentication and accounts
 

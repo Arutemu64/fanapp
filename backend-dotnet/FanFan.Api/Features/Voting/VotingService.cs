@@ -251,8 +251,8 @@ public sealed partial class VotingService(
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var settings = await db
-            .AppSettings.FromSql(
-                $"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE"
+            .FestivalSettings.FromSql(
+                $"SELECT * FROM app_settings WHERE id = {FestivalSettingsEntity.SingletonId} FOR UPDATE"
             )
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);
@@ -351,10 +351,10 @@ public sealed partial class VotingService(
             .ToList();
     }
 
-    private async Task<AppSettingsEntity> GetSettingsAsync(CancellationToken ct) =>
+    private async Task<FestivalSettingsEntity> GetSettingsAsync(CancellationToken ct) =>
         await db
-            .AppSettings.AsNoTracking()
-            .SingleOrDefaultAsync(s => s.Id == AppSettingsEntity.SingletonId, ct)
+            .FestivalSettings.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == FestivalSettingsEntity.SingletonId, ct)
         ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);
 
     private async Task EnsureUserCanVoteLockedAsync(Guid userId, CancellationToken ct)
@@ -379,7 +379,7 @@ public sealed partial class VotingService(
 
     private async Task<VotingStatus> ComputeStatusAsync(
         Guid userId,
-        AppSettingsEntity settings,
+        FestivalSettingsEntity settings,
         CancellationToken ct
     )
     {
@@ -387,7 +387,7 @@ public sealed partial class VotingService(
         return EvaluateStatus(hasTicket, settings);
     }
 
-    private VotingStatus EvaluateStatus(bool hasTicket, AppSettingsEntity settings)
+    private VotingStatus EvaluateStatus(bool hasTicket, FestivalSettingsEntity settings)
     {
         if (!hasTicket)
         {
