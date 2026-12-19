@@ -9,6 +9,7 @@ using FanFan.Api.Features.Schedule;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using StandardWebhooks;
 using Xunit;
 
 namespace FanFan.Tests;
@@ -84,60 +85,55 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
     [InlineData("whsec_A")]
     public void InvalidSecretFailsVerification(string? secret)
     {
-        var body = Encoding.UTF8.GetBytes("{}");
-        var sig = FestEngineSignature.Sign(TestSecret, "msg_1", Now.ToUnixTimeSeconds(), body);
+        var now = DateTimeOffset.UtcNow;
+        var signature = new Webhook(TestSecret).Sign("msg_1", now, "{}");
         Assert.False(
             FestEngineSignature.Verify(
                 secret,
                 "msg_1",
-                Now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
-                sig,
-                body,
-                Now
+                now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+                signature,
+                "{}"u8
             )
         );
     }
 
     [Fact]
-    public void SignatureSupportsRotationAndRejectsTamperingOrSkew()
+    public void SignatureMatchesPythonStandardWebhooks()
     {
-        var body = Encoding.UTF8.GetBytes("{\"type\":\"row.show\"}");
-        var ts = Now.ToUnixTimeSeconds();
-        var tsStr = ts.ToString(CultureInfo.InvariantCulture);
-        var validSig = FestEngineSignature.Sign(TestSecret, "msg_1", ts, body);
+        // Generated with Python standardwebhooks 1.4.2 over the original UTF-8 bytes.
+        var signature = new Webhook(TestSecret).Sign(
+            "msg_1",
+            DateTimeOffset.FromUnixTimeSeconds(1800000000),
+            """{"title": "Сцена 🎵"}"""
+        );
+        Assert.Equal("v1,VX3Mvx2s0TWl8K7AEzS55vKW5r+lw5xtrmmbE4QoJKs=", signature);
+    }
 
+    [Fact]
+    public void VerificationPreservesOriginalUtf8AndRejectsMalformedBytes()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var timestamp = now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        const string payload = """{"title": "Сцена 🎵"}""";
+        var signature = new Webhook(TestSecret).Sign("msg_1", now, payload);
+        var body = Encoding.UTF8.GetBytes(payload);
         Assert.True(
             FestEngineSignature.Verify(
                 TestSecret,
                 "msg_1",
-                tsStr,
-                "v1,bm90LWl0 " + validSig,
-                body,
-                Now
+                timestamp,
+                "v1,bm90LWl0 " + signature,
+                body
             )
         );
         Assert.False(
-            FestEngineSignature.Verify(TestSecret, "msg_1", tsStr + ".1", validSig, body, Now)
+            FestEngineSignature.Verify(TestSecret, "msg_1", timestamp + ".1", signature, body)
         );
+        Assert.False(FestEngineSignature.Verify(TestSecret, "msg_1", timestamp, signature, "{}"u8));
+        var replacement = new Webhook(TestSecret).Sign("msg_1", now, "\uFFFD");
         Assert.False(
-            FestEngineSignature.Verify(
-                TestSecret,
-                "msg_1",
-                tsStr,
-                validSig,
-                Encoding.UTF8.GetBytes("{\"type\":\"row.skip\"}"),
-                Now
-            )
-        );
-        Assert.False(
-            FestEngineSignature.Verify(
-                TestSecret,
-                "msg_1",
-                tsStr,
-                validSig,
-                body,
-                Now.AddSeconds(360)
-            )
+            FestEngineSignature.Verify(TestSecret, "msg_1", timestamp, replacement, [0xff])
         );
     }
 
@@ -364,7 +360,11 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
     private static async Task<HttpResponseMessage> SendSignedAsync(HttpClient client, byte[] body)
     {
         var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var sig = FestEngineSignature.Sign(TestSecret, "msg_test", ts, body);
+        var sig = new Webhook(TestSecret).Sign(
+            "msg_test",
+            DateTimeOffset.FromUnixTimeSeconds(ts),
+            Encoding.UTF8.GetString(body)
+        );
         using var request = new HttpRequestMessage(HttpMethod.Post, WebhookPath)
         {
             Content = new ByteArrayContent(body),

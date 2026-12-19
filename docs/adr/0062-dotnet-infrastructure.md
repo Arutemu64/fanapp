@@ -18,6 +18,11 @@ with its default key schema. Use [HTTP resilience handlers](https://learn.micros
 for provider calls. Enable [Sentry.AspNetCore](https://docs.sentry.io/platforms/dotnet/guides/aspnetcore/)
 when a DSN is configured and scrub webhook paths before export.
 
+Use [StandardWebhooks.StandardWebhooks](https://www.nuget.org/packages/StandardWebhooks.StandardWebhooks)
+for FestEngine, following [ADR-0054](0054-standardwebhooks-for-festengine.md).
+The C# verifier accepts text. Decode the original body as strict UTF-8 so
+invalid bytes cannot become replacement characters before verification.
+
 ## Consequences
 
 The HTML parser can change entity escaping and repair malformed markup.

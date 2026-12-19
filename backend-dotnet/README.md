@@ -72,10 +72,11 @@ queues its mailing ID for retraction. `ScheduleUpdatedHandler` delivers
 subscriber reminders, global announcements and editor notices, and retracts
 notifications when undone.
 
-`POST /webhooks/festengine` verifies Standard Webhooks v1 HMAC-SHA256 headers
-with integer-second timestamps (±300 s window) when `FestEngine:WebhookSecret`
-is set, drops stale `row.show`/`row.play` cues older than 60 s, and executes
-stage actions as `@festengine-bot` through `ScheduleEditor`.
+`POST /webhooks/festengine` uses `StandardWebhooks.StandardWebhooks` to verify
+the original UTF-8 body and the integer-second timestamp against UTC (±300 s).
+A missing or invalid `FestEngine:WebhookSecret` or failed verification returns
+404. FanFan separately drops `row.show` and `row.play` cues older than 60 s
+and executes stage actions as `@festengine-bot` through `ScheduleEditor`.
 
 ## Tickets, user administration and TicketsCloud sync
 

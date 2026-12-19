@@ -24,6 +24,7 @@
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="Sentry.AspNetCore" />
+    <PackageReference Include="StandardWebhooks.StandardWebhooks" />
     <PackageReference Include="Sodium.Core" />
     <PackageReference Include="StyleCop.Analyzers">
       <PrivateAssets>all</PrivateAssets>
