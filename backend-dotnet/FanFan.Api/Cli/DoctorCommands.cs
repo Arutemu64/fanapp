@@ -52,6 +52,19 @@ public static partial class OperatorCli
         string? secretsDir = null
     )
     {
+        var options = ValidateConfiguration(configuration, environment, production);
+        var report = new List<string>();
+        CheckVapidKeys(options.Push, environment.ContentRootPath, secretsDir, report);
+        AppendStatusSummary(options, environment, report);
+        return report;
+    }
+
+    private static FanFanOptions ValidateConfiguration(
+        IConfiguration configuration,
+        IHostEnvironment environment,
+        bool production
+    )
+    {
         var failures = new List<string>();
         var dbOptions = new DatabaseOptions();
         configuration.GetSection("Database").Bind(dbOptions);
@@ -95,10 +108,7 @@ public static partial class OperatorCli
             throw new InvalidOperationException(string.Join(" ", failures));
         }
 
-        var report = new List<string>();
-        CheckVapidKeys(options.Push, environment.ContentRootPath, secretsDir, report);
-        AppendStatusSummary(options, environment, report);
-        return report;
+        return options;
     }
 
     private static void CheckVapidKeys(
@@ -121,15 +131,7 @@ public static partial class OperatorCli
 
         _ = VapidKeyReader.DeriveApplicationServerKeyFromPrivatePem(File.ReadAllText(privatePath));
 
-        var mode = File.GetUnixFileMode(privatePath);
-        var groupOrOther =
-            UnixFileMode.GroupRead
-            | UnixFileMode.GroupWrite
-            | UnixFileMode.GroupExecute
-            | UnixFileMode.OtherRead
-            | UnixFileMode.OtherWrite
-            | UnixFileMode.OtherExecute;
-        if ((mode & groupOrOther) != UnixFileMode.None)
+        if (HasGroupOrOtherAccess(privatePath))
         {
             report.Add("Warning: restrict VAPID private key access to its owner (0600)");
         }

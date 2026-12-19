@@ -128,6 +128,25 @@ secret-path TicketsCloud webhook (`POST /webhooks/tcloud/{token}`).
 
 ## Run locally with Docker
 
+For a fresh local stack with push keys, install the pinned .NET SDK, Docker
+Compose v2 and `just`. Run these commands **from this directory**. The root
+recipes target Python.
+
+```sh
+just bootstrap
+just doctor
+just dev
+```
+
+[Bootstrap](FanFan.Api/Cli/BootstrapCommands.cs) creates local secrets without
+Docker or a database. [Doctor](FanFan.Api/Cli/DoctorCommands.cs) builds the
+image and verifies the mounted key and Compose settings. Run `just demo`
+only on a disposable database. It resets the voting window even if the
+schedule already exists. See [local credentials](CONFIGURATION.md#local-credentials)
+before using an existing database or recovering missing files.
+
+For a Docker-only setup without the push key, use the base stack instead.
+
 Start Docker with Compose v2 and run these commands from `backend-dotnet/`.
 Docker builds the API and starts a separate PostgreSQL database. You don't
 need the .NET SDK for this setup.
