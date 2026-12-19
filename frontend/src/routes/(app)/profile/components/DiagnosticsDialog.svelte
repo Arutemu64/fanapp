@@ -73,6 +73,8 @@
 			toastService.add(m.diagnostics_reset_offline(), 'error');
 			return;
 		}
+		// bits-ui AlertDialog.Action does not auto-close on click.
+		confirmResetOpen = false;
 		isResetting = true;
 		try {
 			queryClient.clear();

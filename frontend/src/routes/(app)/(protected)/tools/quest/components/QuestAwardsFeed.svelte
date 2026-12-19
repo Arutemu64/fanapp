@@ -68,6 +68,8 @@
 		if (!awardToCancel) {
 			return;
 		}
+		// bits-ui AlertDialog.Action does not auto-close on click.
+		confirmOpen = false;
 		cancelMutation.mutate({ path: { award_id: awardToCancel.id } });
 	}
 

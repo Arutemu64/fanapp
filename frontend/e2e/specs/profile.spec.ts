@@ -248,7 +248,14 @@ test.describe('profile settings on a phone', { tag: '@webkit' }, () => {
 
 test.describe('logging out', { tag: ['@critical', '@webkit'] }, () => {
 	test('asks first, and cancelling keeps the session', async ({ page, api }) => {
-		api.use({ ...loggedInAs(), 'POST /auth/logout': json({}) });
+		const logout = Promise.withResolvers<undefined>();
+		api.use({
+			...loggedInAs(),
+			'POST /auth/logout': async () => {
+				await logout.promise;
+				return json({});
+			}
+		});
 		await page.goto('/profile');
 
 		await page.getByRole('main').getByRole('button', { name: 'Выйти' }).click();
@@ -260,10 +267,16 @@ test.describe('logging out', { tag: ['@critical', '@webkit'] }, () => {
 		expect(api.countCalls('POST /auth/logout')).toBe(0);
 
 		await page.getByRole('main').getByRole('button', { name: 'Выйти' }).click();
-		await confirm.getByRole('button', { name: 'Выйти' }).click();
+		try {
+			await confirm.getByRole('button', { name: 'Выйти' }).click();
+			await expect.poll(() => api.countCalls('POST /auth/logout')).toBe(1);
+			await expect(confirm).toBeHidden();
+			await expect(page).toHaveURL('/profile');
+		} finally {
+			logout.resolve(undefined);
+		}
 
 		await expect(page).toHaveURL('/');
-		expect(api.countCalls('POST /auth/logout')).toBe(1);
 	});
 });
 

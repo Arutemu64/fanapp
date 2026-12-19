@@ -29,6 +29,12 @@
 	let notifyMessage = $derived(
 		notifyTone === 'warning' ? m.confirm_notify_push_warning() : m.confirm_notify_subscribers()
 	);
+
+	function handleConfirm() {
+		// bits-ui AlertDialog.Action does not auto-close; close first so a slow request leaves no modal open.
+		open = false;
+		onconfirm();
+	}
 </script>
 
 <AlertDialog.Root bind:open>
@@ -57,7 +63,7 @@
 			<AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
 			<AlertDialog.Action
 				variant={confirmColor === 'red' ? 'destructive' : 'default'}
-				onclick={onconfirm}
+				onclick={handleConfirm}
 			>
 				{confirmLabel}
 			</AlertDialog.Action>

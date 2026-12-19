@@ -34,6 +34,12 @@
 		},
 		onError: (error) => toastService.error(error, m.ticket_unlink_failed())
 	}));
+
+	function handleConfirmUnlink() {
+		// bits-ui AlertDialog.Action does not auto-close on click.
+		confirmOpen = false;
+		unlinkMutation.mutate({ path: { user_id: userId } });
+	}
 </script>
 
 <Button
@@ -56,10 +62,7 @@
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
-			<AlertDialog.Action
-				variant="destructive"
-				onclick={() => unlinkMutation.mutate({ path: { user_id: userId } })}
-			>
+			<AlertDialog.Action variant="destructive" onclick={handleConfirmUnlink}>
 				{m.common_unlink()}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>

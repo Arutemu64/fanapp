@@ -168,7 +168,9 @@ test.describe('organizer user directory', () => {
 		await page.goto(`/tools/users/${ANNA.id}`);
 
 		await page.getByRole('button', { name: 'Отвязать билет' }).click();
-		await page.getByRole('alertdialog').getByRole('button', { name: 'Отвязать' }).click();
+		const dialog = page.getByRole('alertdialog');
+		await dialog.getByRole('button', { name: 'Отвязать' }).click();
+		await expect(dialog).toBeHidden();
 
 		await expect(
 			page.getByText(
