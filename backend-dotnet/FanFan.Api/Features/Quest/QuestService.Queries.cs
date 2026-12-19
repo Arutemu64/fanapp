@@ -10,19 +10,6 @@ public sealed partial class QuestService
     private const int LeaderboardSize = 10;
     private const int MaxPlayerSearchResults = 10;
 
-    private sealed class PlayerRow
-    {
-        public Guid Id { get; init; }
-
-        public int Number { get; init; }
-
-        public string Username { get; init; } = string.Empty;
-
-        public string AvatarSeed { get; init; } = string.Empty;
-
-        public int Points { get; init; }
-    }
-
     private sealed class LeaderboardRow
     {
         public int Rank { get; init; }
@@ -181,62 +168,35 @@ public sealed partial class QuestService
                 ? (int?)parsed
                 : null;
 
-        var rows = numberFilter is { } number
-            ? await db
-                .Database.SqlQuery<PlayerRow>(
-                    $"""
-                    WITH live_points AS (
-                        SELECT "UserId", SUM("Amount")::int AS "Points"
-                        FROM "QuestAwards"
-                        WHERE "CancelledAt" IS NULL
-                        GROUP BY "UserId"
-                    )
-                    SELECT
-                        u."Id",
-                        u."Number",
-                        u."Username",
-                        u."AvatarSeed",
-                        COALESCE(lp."Points", 0)::int AS "Points"
-                    FROM "Users" u
-                    LEFT JOIN live_points lp ON lp."UserId" = u."Id"
-                    WHERE lower(u."Username") LIKE {pattern} ESCAPE '\' OR u."Number" = {number}
-                    ORDER BY lower(u."Username")
-                    LIMIT {MaxPlayerSearchResults}
-                    """
-                )
-                .ToListAsync(ct)
-            : await db
-                .Database.SqlQuery<PlayerRow>(
-                    $"""
-                    WITH live_points AS (
-                        SELECT "UserId", SUM("Amount")::int AS "Points"
-                        FROM "QuestAwards"
-                        WHERE "CancelledAt" IS NULL
-                        GROUP BY "UserId"
-                    )
-                    SELECT
-                        u."Id",
-                        u."Number",
-                        u."Username",
-                        u."AvatarSeed",
-                        COALESCE(lp."Points", 0)::int AS "Points"
-                    FROM "Users" u
-                    LEFT JOIN live_points lp ON lp."UserId" = u."Id"
-                    WHERE lower(u."Username") LIKE {pattern} ESCAPE '\'
-                    ORDER BY lower(u."Username")
-                    LIMIT {MaxPlayerSearchResults}
-                    """
-                )
-                .ToListAsync(ct);
+        var query = db.Users.AsNoTracking();
+        if (numberFilter is { } number)
+        {
+            query = query.Where(u =>
+                EF.Functions.Like(FanFanDbContext.Lower(u.Username), pattern, "\\")
+                || u.Number == number
+            );
+        }
+        else
+        {
+            query = query.Where(u =>
+                EF.Functions.Like(FanFanDbContext.Lower(u.Username), pattern, "\\")
+            );
+        }
 
-        var players = rows.Select(r => new QuestPlayerDto(
-                r.Id,
-                r.Number,
-                r.Username,
-                r.AvatarSeed,
-                r.Points
+        var players = await query
+            .OrderBy(u => FanFanDbContext.Lower(u.Username))
+            .Take(MaxPlayerSearchResults)
+            .Select(u => new QuestPlayerDto(
+                u.Id,
+                u.Number,
+                u.Username,
+                u.AvatarSeed,
+                db.QuestAwards.Where(a => a.UserId == u.Id && a.CancelledAt == null)
+                    .Sum(a => (int?)a.Amount)
+                    ?? 0
             ))
-            .ToList();
+            .ToListAsync(ct);
+
         return new FindQuestPlayersOutput(players);
     }
 
@@ -255,30 +215,20 @@ public sealed partial class QuestService
 
         await GetEnabledSettingsAsync(ct);
 
-        var row = await db
-            .Database.SqlQuery<PlayerRow>(
-                $"""
-                WITH live_points AS (
-                    SELECT "UserId", SUM("Amount")::int AS "Points"
-                    FROM "QuestAwards"
-                    WHERE "CancelledAt" IS NULL
-                    GROUP BY "UserId"
-                )
-                SELECT
-                    u."Id",
-                    u."Number",
-                    u."Username",
-                    u."AvatarSeed",
-                    COALESCE(lp."Points", 0)::int AS "Points"
-                FROM "Users" u
-                LEFT JOIN live_points lp ON lp."UserId" = u."Id"
-                WHERE u."Number" = {number}
-                """
-            )
+        return await db
+            .Users.AsNoTracking()
+            .Where(u => u.Number == number)
+            .Select(u => new QuestPlayerDto(
+                u.Id,
+                u.Number,
+                u.Username,
+                u.AvatarSeed,
+                db.QuestAwards.Where(a => a.UserId == u.Id && a.CancelledAt == null)
+                    .Sum(a => (int?)a.Amount)
+                    ?? 0
+            ))
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
-
-        return new QuestPlayerDto(row.Id, row.Number, row.Username, row.AvatarSeed, row.Points);
     }
 
     private static string EscapePrefixLike(string value) =>

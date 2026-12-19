@@ -281,15 +281,16 @@ public static partial class OperatorCli
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
 
         var lower = username.ToLowerInvariant();
-        var user = await db
-            .Users.FromSql($"SELECT * FROM \"Users\" WHERE lower(\"Username\") = {lower}")
-            .AsNoTracking()
+        var userId = await db
+            .Users.AsNoTracking()
+            .Where(u => FanFanDbContext.Lower(u.Username) == lower)
+            .Select(u => (Guid?)u.Id)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
 
         var grants = await db
             .UserPermissions.AsNoTracking()
-            .Where(p => p.UserId == user.Id)
+            .Where(p => p.UserId == userId)
             .OrderBy(p => p.Permission)
             .Select(p => p.Permission)
             .ToListAsync(cancellationToken);

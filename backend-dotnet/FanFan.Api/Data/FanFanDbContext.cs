@@ -57,6 +57,11 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options)
 
     public DbSet<FeedbackEntity> Feedback => Set<FeedbackEntity>();
 
+    /// <summary>Maps to PostgreSQL's built-in lower() so queries match expression indexes.</summary>
+    [DbFunction("lower", IsBuiltIn = true)]
+    public static string Lower(string value) =>
+        throw new InvalidOperationException("Lower is only supported inside EF Core queries.");
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new FestivalSettingsConfiguration());

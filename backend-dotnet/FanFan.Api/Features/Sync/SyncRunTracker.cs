@@ -1,11 +1,13 @@
 using FanFan.Api.Common;
 using FanFan.Api.Data;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace FanFan.Api.Features.Sync;
 
 public sealed partial class SyncRunTracker(
     NpgsqlDataSource dataSource,
+    IServiceScopeFactory scopes,
     TimeProvider clock,
     ILogger<SyncRunTracker> logger
 )
@@ -85,20 +87,18 @@ public sealed partial class SyncRunTracker(
         var now = clock.GetUtcNow();
         var cutoff = now - StaleRunTimeout;
 
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            UPDATE "SyncRuns"
-            SET "Status" = @status, "FinishedAt" = @now, "Error" = @error, "UpdatedAt" = @now
-            WHERE "Source" = @source AND "FinishedAt" IS NULL AND "CreatedAt" < @cutoff
-            """;
-        cmd.Parameters.AddWithValue("status", nameof(SyncRunStatus.Failed));
-        cmd.Parameters.AddWithValue("now", now);
-        cmd.Parameters.AddWithValue("error", StaleRunError);
-        cmd.Parameters.AddWithValue("source", source.ToString());
-        cmd.Parameters.AddWithValue("cutoff", cutoff);
-
-        var reaped = await cmd.ExecuteNonQueryAsync(ct);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var reaped = await db
+            .SyncRuns.Where(r => r.Source == source && r.FinishedAt == null && r.CreatedAt < cutoff)
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(r => r.Status, SyncRunStatus.Failed)
+                        .SetProperty(r => r.FinishedAt, now)
+                        .SetProperty(r => r.Error, StaleRunError)
+                        .SetProperty(r => r.UpdatedAt, now),
+                ct
+            );
         if (reaped > 0)
         {
             LogReaped(logger, SyncSourcesCatalog.ToWireValue(source), reaped);
@@ -113,28 +113,34 @@ public sealed partial class SyncRunTracker(
     )
     {
         var now = clock.GetUtcNow();
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
 
         Guid targetId;
         if (runId is null)
         {
             targetId = Guid.CreateVersion7();
-            await using var cmd = conn.CreateCommand();
-            cmd.CommandText = """
-                INSERT INTO "SyncRuns" ("Id", "Source", "Status", "ByUserId", "StartedAt", "CreatedAt", "UpdatedAt")
-                VALUES (@id, @source, @status, @byUserId, @now, @now, @now)
-                """;
-            cmd.Parameters.AddWithValue("id", targetId);
-            cmd.Parameters.AddWithValue("source", source.ToString());
-            cmd.Parameters.AddWithValue("status", nameof(SyncRunStatus.Running));
-            cmd.Parameters.AddWithValue("byUserId", (object?)byUserId ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("now", now);
+            db.SyncRuns.Add(
+                new SyncRunEntity
+                {
+                    Id = targetId,
+                    Source = source,
+                    Status = SyncRunStatus.Running,
+                    ByUserId = byUserId,
+                    StartedAt = now,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                }
+            );
 
             try
             {
-                await cmd.ExecuteNonQueryAsync(ct);
+                await db.SaveChangesAsync(ct);
             }
-            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+            catch (DbUpdateException ex)
+                when (ex.InnerException
+                        is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
+                )
             {
                 LogAlreadyRunning(logger, SyncSourcesCatalog.ToWireValue(source));
                 return null;
@@ -143,24 +149,26 @@ public sealed partial class SyncRunTracker(
         else
         {
             targetId = runId.Value;
-            await using var cmd = conn.CreateCommand();
-            cmd.CommandText = """
-                UPDATE "SyncRuns"
-                SET "Status" = @status, "StartedAt" = @now, "UpdatedAt" = @now
-                WHERE "Id" = @id AND "Status" NOT IN ('Finished', 'Failed')
-                """;
-            cmd.Parameters.AddWithValue("id", targetId);
-            cmd.Parameters.AddWithValue("status", nameof(SyncRunStatus.Running));
-            cmd.Parameters.AddWithValue("now", now);
-
-            var updated = await cmd.ExecuteNonQueryAsync(ct);
+            var updated = await db
+                .SyncRuns.Where(r =>
+                    r.Id == targetId
+                    && r.Status != SyncRunStatus.Finished
+                    && r.Status != SyncRunStatus.Failed
+                )
+                .ExecuteUpdateAsync(
+                    s =>
+                        s.SetProperty(r => r.Status, SyncRunStatus.Running)
+                            .SetProperty(r => r.StartedAt, now)
+                            .SetProperty(r => r.UpdatedAt, now),
+                    ct
+                );
             if (updated == 0)
             {
                 return null;
             }
         }
 
-        await NotifyAsync(conn, ct);
+        await NotifyAsync(db, ct);
         return targetId;
     }
 
@@ -172,19 +180,19 @@ public sealed partial class SyncRunTracker(
     )
     {
         var now = clock.GetUtcNow();
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            UPDATE "SyncRuns"
-            SET "Status" = @status, "Result" = @result, "FinishedAt" = @now, "UpdatedAt" = @now
-            WHERE "Id" = @id
-            """;
-        cmd.Parameters.AddWithValue("id", runId);
-        cmd.Parameters.AddWithValue("status", nameof(SyncRunStatus.Finished));
-        cmd.Parameters.AddWithValue("result", result);
-        cmd.Parameters.AddWithValue("now", now);
-        await cmd.ExecuteNonQueryAsync(ct);
-        await NotifyAsync(conn, ct);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        await db
+            .SyncRuns.Where(r => r.Id == runId)
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(r => r.Status, SyncRunStatus.Finished)
+                        .SetProperty(r => r.Result, result)
+                        .SetProperty(r => r.FinishedAt, now)
+                        .SetProperty(r => r.UpdatedAt, now),
+                ct
+            );
+        await NotifyAsync(db, ct);
         LogFinished(logger, runId, SyncSourcesCatalog.ToWireValue(source));
     }
 
@@ -196,29 +204,24 @@ public sealed partial class SyncRunTracker(
     )
     {
         var now = clock.GetUtcNow();
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            UPDATE "SyncRuns"
-            SET "Status" = @status, "Error" = @error, "FinishedAt" = @now, "UpdatedAt" = @now
-            WHERE "Id" = @id
-            """;
-        cmd.Parameters.AddWithValue("id", runId);
-        cmd.Parameters.AddWithValue("status", nameof(SyncRunStatus.Failed));
-        cmd.Parameters.AddWithValue("error", error);
-        cmd.Parameters.AddWithValue("now", now);
-        await cmd.ExecuteNonQueryAsync(ct);
-        await NotifyAsync(conn, ct);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        await db
+            .SyncRuns.Where(r => r.Id == runId)
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(r => r.Status, SyncRunStatus.Failed)
+                        .SetProperty(r => r.Error, error)
+                        .SetProperty(r => r.FinishedAt, now)
+                        .SetProperty(r => r.UpdatedAt, now),
+                ct
+            );
+        await NotifyAsync(db, ct);
         LogFailed(logger, runId, SyncSourcesCatalog.ToWireValue(source));
     }
 
-    private static async Task NotifyAsync(NpgsqlConnection conn, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT pg_notify('fanfan_live', @signal)";
-        cmd.Parameters.AddWithValue("signal", NotifySignal);
-        await cmd.ExecuteNonQueryAsync(ct);
-    }
+    private static Task<int> NotifyAsync(FanFanDbContext db, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"SELECT pg_notify('fanfan_live', {NotifySignal})", ct);
 
     private async Task<AdvisoryLockHandle?> TryAcquireLockAsync(
         SyncSource source,

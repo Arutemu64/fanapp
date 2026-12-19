@@ -224,17 +224,16 @@ public sealed partial class CosplayImportService(
             try
             {
                 // Single UPDATE so FK_Votes_Participant_Nomination moves votes atomically in PostgreSQL.
-                await db.Database.ExecuteSqlAsync(
-                    $"""
-                    UPDATE "Participants"
-                    SET "Title" = {external.VotingTitle},
-                        "NominationId" = {nominationId},
-                        "VotingNumber" = {external.VotingNumber},
-                        "UpdatedAt" = {now}
-                    WHERE "Id" = {existing.Id}
-                    """,
-                    ct
-                );
+                await db
+                    .Participants.Where(p => p.Id == existing.Id)
+                    .ExecuteUpdateAsync(
+                        s =>
+                            s.SetProperty(p => p.Title, external.VotingTitle)
+                                .SetProperty(p => p.NominationId, nominationId)
+                                .SetProperty(p => p.VotingNumber, external.VotingNumber)
+                                .SetProperty(p => p.UpdatedAt, now),
+                        ct
+                    );
             }
             catch (PostgresException ex)
                 when (ex.SqlState == PostgresErrorCodes.UniqueViolation
