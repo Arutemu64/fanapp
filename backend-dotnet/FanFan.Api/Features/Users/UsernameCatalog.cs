@@ -211,9 +211,8 @@ public static partial class UsernameCatalog
             var candidate = GenerateCandidate();
             var lower = candidate.ToLowerInvariant();
             var taken = await db
-                .Users.FromSql($"SELECT * FROM \"Users\" WHERE lower(\"Username\") = {lower}")
-                .AsNoTracking()
-                .AnyAsync(cancellationToken);
+                .Users.AsNoTracking()
+                .AnyAsync(u => FanFanDbContext.Lower(u.Username) == lower, cancellationToken);
             if (!taken)
             {
                 return candidate;
