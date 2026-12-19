@@ -22,6 +22,9 @@ public static partial class BackgroundJobs
     public static void Configure(WolverineOptions options, IConfiguration configuration)
     {
         options.ApplicationAssembly = typeof(Program).Assembly;
+#if !DEBUG
+        options.CodeGeneration.TypeLoadMode = JasperFx.CodeGeneration.TypeLoadMode.Static;
+#endif
         options.PersistMessagesWithPostgresqlUsingDataSourceFromContainer(
             sp => sp.GetRequiredService<Npgsql.NpgsqlDataSource>(),
             Schema
