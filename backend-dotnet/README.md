@@ -74,8 +74,7 @@ notifications when undone.
 
 `POST /webhooks/festengine` uses `StandardWebhooks.StandardWebhooks` to verify
 the original UTF-8 body and the integer-second timestamp against UTC (±300 s).
-A missing or invalid `FestEngine:WebhookSecret` or failed verification returns
-404. FanFan separately drops `row.show` and `row.play` cues older than 60 s
+A missing or invalid `FestEngine:WebhookSecret` or failed verification returns 404. FanFan separately drops `row.show` and `row.play` cues older than 60 s
 and executes stage actions as `@festengine-bot` through `ScheduleEditor`.
 
 ## Tickets, user administration and TicketsCloud sync
