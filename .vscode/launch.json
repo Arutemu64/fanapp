@@ -8,9 +8,6 @@
 			"module": "fanfan.main.web",
 			"cwd": "${workspaceFolder}/backend",
 			"python": "${workspaceFolder}/backend/.venv/bin/python",
-			"windows": {
-				"python": "${workspaceFolder}/backend/.venv/Scripts/python.exe"
-			},
 			"envFile": "${workspaceFolder}/.env",
 			"console": "integratedTerminal",
 			"justMyCode": true,
@@ -23,9 +20,6 @@
 			"module": "fanfan.main.worker",
 			"cwd": "${workspaceFolder}/backend",
 			"python": "${workspaceFolder}/backend/.venv/bin/python",
-			"windows": {
-				"python": "${workspaceFolder}/backend/.venv/Scripts/python.exe"
-			},
 			"envFile": "${workspaceFolder}/.env",
 			"console": "integratedTerminal",
 			"justMyCode": true

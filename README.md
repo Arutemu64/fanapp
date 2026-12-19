@@ -45,9 +45,7 @@ review the project configuration before [trusting it](https://mise.jdx.dev/cli/t
 Run `mise install` from the repository root to install the pinned tools, including
 the .NET SDK.
 
-On Windows, use Git Bash or WSL. For a native Git for Windows checkout,
-enable Developer Mode and clone with `git clone -c core.symlinks=true` so
-Git creates the `.python-version` and `global.json` symlinks. In WSL, clone into the Linux filesystem.
+Development is supported on Linux, macOS, and WSL. In WSL, clone into the Linux filesystem.
 
 ### Run locally
 

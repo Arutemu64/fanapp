@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import os
 import sys
 from pathlib import Path
 
@@ -30,8 +29,6 @@ def main() -> None:
     migration_name = sys.argv[1]
 
     postgres = PostgresContainer(POSTGRES_IMAGE, driver="psycopg")
-    if os.name == "nt":
-        postgres.get_container_host_ip = lambda: "localhost"
 
     postgres.start()
     try:
