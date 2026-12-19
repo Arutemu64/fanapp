@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219085212_DataProtectionEfCore";
+    public override string LastMigrationId => "20261219165432_DropAppSettingsIdDefault";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,96 +26,6 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
-
-        modelBuilder.Entity("FanFan.Api.Data.AppSettingsEntity", b =>
-            {
-                b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("integer")
-                    .HasDefaultValue(1)
-                    .HasColumnName("id");
-
-                b.Property<int>("AnnouncementCooldownSeconds")
-                    .HasColumnType("integer")
-                    .HasColumnName("announcement_cooldown_seconds");
-
-                b.Property<DateTimeOffset>("FestivalEndsAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("festival_ends_at");
-
-                b.Property<DateTimeOffset>("FestivalStartsAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("festival_starts_at");
-
-                b.Property<int>("QuestCancelWindowMinutes")
-                    .HasColumnType("integer")
-                    .HasColumnName("quest_cancel_window_minutes");
-
-                b.Property<bool>("QuestEnabled")
-                    .HasColumnType("boolean")
-                    .HasColumnName("quest_enabled");
-
-                b.Property<int>("QuestMaxAward")
-                    .HasColumnType("integer")
-                    .HasColumnName("quest_max_award");
-
-                b.Property<int>("ScheduleChangeoverSeconds")
-                    .HasColumnType("integer")
-                    .HasColumnName("schedule_changeover_seconds");
-
-                b.Property<string>("TcloudEventRolesJson")
-                    .IsRequired()
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("jsonb")
-                    .HasColumnName("tcloud_event_roles")
-                    .HasDefaultValueSql("'{}'::jsonb");
-
-                b.Property<DateTimeOffset>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("updated_at");
-
-                b.Property<DateTimeOffset?>("VotingEndsAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("voting_ends_at");
-
-                b.Property<DateTimeOffset?>("VotingStartsAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("voting_starts_at");
-
-                b.HasKey("Id");
-
-                b.ToTable("app_settings", t =>
-                    {
-                        t.HasCheckConstraint("ck_app_settings_announcement_cooldown", "announcement_cooldown_seconds >= 0");
-
-                        t.HasCheckConstraint("ck_app_settings_festival_range", "festival_ends_at > festival_starts_at");
-
-                        t.HasCheckConstraint("ck_app_settings_quest_cancel_window", "quest_cancel_window_minutes >= 0 AND quest_cancel_window_minutes <= 1440");
-
-                        t.HasCheckConstraint("ck_app_settings_quest_max_award", "quest_max_award >= 1 AND quest_max_award <= 10000");
-
-                        t.HasCheckConstraint("ck_app_settings_schedule_changeover", "schedule_changeover_seconds >= 0");
-
-                        t.HasCheckConstraint("ck_app_settings_single_row", "id = 1");
-
-                        t.HasCheckConstraint("ck_app_settings_voting_range", "(voting_starts_at IS NULL AND voting_ends_at IS NULL) OR (voting_starts_at IS NOT NULL AND voting_ends_at IS NOT NULL AND voting_ends_at > voting_starts_at)");
-                    });
-
-                b.HasData(
-                    new
-                    {
-                        Id = 1,
-                        AnnouncementCooldownSeconds = 10,
-                        FestivalEndsAt = new DateTimeOffset(new DateTime(2027, 3, 13, 16, 30, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                        FestivalStartsAt = new DateTimeOffset(new DateTime(2027, 3, 13, 8, 30, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                        QuestCancelWindowMinutes = 15,
-                        QuestEnabled = false,
-                        QuestMaxAward = 100,
-                        ScheduleChangeoverSeconds = 30,
-                        TcloudEventRolesJson = "{}",
-                        UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                    });
-            });
 
         modelBuilder.Entity("FanFan.Api.Data.AuthCodeEntity", b =>
             {
@@ -221,6 +131,94 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CreatedAt", "Id");
 
                 b.ToTable("Feedback");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.FestivalSettingsEntity", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<int>("AnnouncementCooldownSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("announcement_cooldown_seconds");
+
+                b.Property<DateTimeOffset>("FestivalEndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("festival_ends_at");
+
+                b.Property<DateTimeOffset>("FestivalStartsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("festival_starts_at");
+
+                b.Property<int>("QuestCancelWindowMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("quest_cancel_window_minutes");
+
+                b.Property<bool>("QuestEnabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("quest_enabled");
+
+                b.Property<int>("QuestMaxAward")
+                    .HasColumnType("integer")
+                    .HasColumnName("quest_max_award");
+
+                b.Property<int>("ScheduleChangeoverSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("schedule_changeover_seconds");
+
+                b.Property<string>("TcloudEventRolesJson")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("tcloud_event_roles")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<DateTimeOffset?>("VotingEndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("voting_ends_at");
+
+                b.Property<DateTimeOffset?>("VotingStartsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("voting_starts_at");
+
+                b.HasKey("Id");
+
+                b.ToTable("app_settings", t =>
+                    {
+                        t.HasCheckConstraint("ck_app_settings_announcement_cooldown", "announcement_cooldown_seconds >= 0");
+
+                        t.HasCheckConstraint("ck_app_settings_festival_range", "festival_ends_at > festival_starts_at");
+
+                        t.HasCheckConstraint("ck_app_settings_quest_cancel_window", "quest_cancel_window_minutes >= 0 AND quest_cancel_window_minutes <= 1440");
+
+                        t.HasCheckConstraint("ck_app_settings_quest_max_award", "quest_max_award >= 1 AND quest_max_award <= 10000");
+
+                        t.HasCheckConstraint("ck_app_settings_schedule_changeover", "schedule_changeover_seconds >= 0");
+
+                        t.HasCheckConstraint("ck_app_settings_single_row", "id = 1");
+
+                        t.HasCheckConstraint("ck_app_settings_voting_range", "(voting_starts_at IS NULL AND voting_ends_at IS NULL) OR (voting_starts_at IS NOT NULL AND voting_ends_at IS NOT NULL AND voting_ends_at > voting_starts_at)");
+                    });
+
+                b.HasData(
+                    new
+                    {
+                        Id = 1,
+                        AnnouncementCooldownSeconds = 10,
+                        FestivalEndsAt = new DateTimeOffset(new DateTime(2027, 3, 13, 16, 30, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        FestivalStartsAt = new DateTimeOffset(new DateTime(2027, 3, 13, 8, 30, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        QuestCancelWindowMinutes = 15,
+                        QuestEnabled = false,
+                        QuestMaxAward = 100,
+                        ScheduleChangeoverSeconds = 30,
+                        TcloudEventRolesJson = "{}",
+                        UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                    });
             });
 
         modelBuilder.Entity("FanFan.Api.Data.MailingEntity", b =>
