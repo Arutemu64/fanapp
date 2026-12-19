@@ -1,3 +1,4 @@
+using System.CommandLine;
 using System.Text;
 using FanFan.Api.Common;
 using FanFan.Api.Data;
@@ -11,14 +12,29 @@ public static partial class OperatorCli
 {
     private static async Task<int> RunCreateUserAsync(
         IServiceProvider services,
-        string[] args,
+        ParseResult args,
         TextReader reader,
         TextWriter stdout,
         bool hasExplicitReader,
         CancellationToken cancellationToken
     )
     {
-        var (username, email, role, passwordOption) = ParseCreateUserArgs(args);
+        var username = args.GetRequiredValue<string>("username");
+        var passwordOption = args.GetValue<string>("--password");
+        if (!UserRoles.TryParse(args.GetValue<string>("--role") ?? "organizer", out var role))
+        {
+            throw new ArgumentException(
+                "role: expected one of visitor, participant, volunteer, organizer.",
+                nameof(args)
+            );
+        }
+        if (!EmailNormalizer.TryNormalize(args.GetRequiredValue<string>("email"), out var email))
+        {
+            throw new ArgumentException(
+                "email: a valid sign-in address is required.",
+                nameof(args)
+            );
+        }
 
         if (!UsernameCatalog.IsValidFormat(username))
         {
@@ -55,87 +71,6 @@ public static partial class OperatorCli
         await UsernameCatalog.InsertWithUniqueNumberAsync(db, user, clock, cancellationToken);
         stdout.WriteLine($"Created user {user.Username} ({user.Role}) with id {user.Id}");
         return 0;
-    }
-
-    private static (
-        string Username,
-        string Email,
-        UserRole Role,
-        string? Password
-    ) ParseCreateUserArgs(string[] args)
-    {
-        string? username = null;
-        string? rawEmail = null;
-        var role = UserRole.Organizer;
-        string? password = null;
-
-        for (var i = 0; i < args.Length; i++)
-        {
-            var arg = args[i];
-            if (arg == "--role")
-            {
-                if (i + 1 >= args.Length || !UserRoles.TryParse(args[++i], out role))
-                {
-                    throw new ArgumentException(
-                        "role: expected one of visitor, participant, volunteer, organizer.",
-                        nameof(args)
-                    );
-                }
-            }
-            else if (arg.StartsWith("--role=", StringComparison.Ordinal))
-            {
-                if (!UserRoles.TryParse(arg["--role=".Length..], out role))
-                {
-                    throw new ArgumentException(
-                        "role: expected one of visitor, participant, volunteer, organizer.",
-                        nameof(args)
-                    );
-                }
-            }
-            else if (arg == "--password")
-            {
-                if (i + 1 >= args.Length)
-                {
-                    throw new ArgumentException(
-                        "password: missing value after --password.",
-                        nameof(args)
-                    );
-                }
-
-                password = args[++i];
-            }
-            else if (arg.StartsWith("--password=", StringComparison.Ordinal))
-            {
-                password = arg["--password=".Length..];
-            }
-            else if (!arg.StartsWith('-') && username is null)
-            {
-                username = arg;
-            }
-            else if (!arg.StartsWith('-') && rawEmail is null)
-            {
-                rawEmail = arg;
-            }
-            else
-            {
-                throw new ArgumentException($"Unexpected argument '{arg}'.", nameof(args));
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(username))
-        {
-            throw new ArgumentException("username: required argument missing.", nameof(args));
-        }
-
-        if (!EmailNormalizer.TryNormalize(rawEmail, out var email))
-        {
-            throw new ArgumentException(
-                "email: a valid sign-in address is required.",
-                nameof(args)
-            );
-        }
-
-        return (username, email, role, password);
     }
 
     private static async Task<string> ReadPasswordAsync(
@@ -332,11 +267,5 @@ public static partial class OperatorCli
             )
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
-    }
-
-    private static int WriteUsageError(TextWriter stderr, string message)
-    {
-        stderr.WriteLine(message);
-        return 2;
     }
 }

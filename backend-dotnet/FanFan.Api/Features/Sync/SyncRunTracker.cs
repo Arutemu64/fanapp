@@ -1,5 +1,6 @@
 using FanFan.Api.Common;
 using FanFan.Api.Data;
+using Medallion.Threading.Postgres;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -223,37 +224,22 @@ public sealed partial class SyncRunTracker(
     private static Task<int> NotifyAsync(FanFanDbContext db, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"SELECT pg_notify('fanfan_live', {NotifySignal})", ct);
 
-    private async Task<AdvisoryLockHandle?> TryAcquireLockAsync(
+    private async Task<IAsyncDisposable?> TryAcquireLockAsync(
         SyncSource source,
         CancellationToken ct
     )
     {
-        var key = $"sync:{SyncSourcesCatalog.ToWireValue(source)}";
-        var connection = await dataSource.OpenConnectionAsync(ct);
-        try
-        {
-            await using var cmd = connection.CreateCommand();
-            cmd.CommandText = "SELECT pg_try_advisory_lock(hashtextextended(@key, 0))";
-            cmd.Parameters.AddWithValue("key", key);
-            var acquired = (bool)(await cmd.ExecuteScalarAsync(ct) ?? false);
-            if (!acquired)
-            {
-                await connection.DisposeAsync();
-                return null;
-            }
-
-            return new AdvisoryLockHandle(connection, key);
-        }
-        catch
-        {
-            await connection.DisposeAsync();
-            throw;
-        }
+        // Use the same numeric key as workers running the SQL implementation during a rollout.
+        await using var command = dataSource.CreateCommand("SELECT hashtextextended(@key, 0)");
+        command.Parameters.AddWithValue("key", $"sync:{SyncSourcesCatalog.ToWireValue(source)}");
+        var key = (long)(await command.ExecuteScalarAsync(ct))!;
+        var syncLock = new PostgresDistributedLock(new PostgresAdvisoryLockKey(key), dataSource);
+        return await syncLock.TryAcquireAsync(TimeSpan.Zero, ct);
     }
 
     public sealed class ActiveSyncRun(
         SyncRunTracker tracker,
-        AdvisoryLockHandle lockHandle,
+        IAsyncDisposable lockHandle,
         Guid runId,
         SyncSource source
     ) : IAsyncDisposable
@@ -281,36 +267,6 @@ public sealed partial class SyncRunTracker(
             if (!_completed)
             {
                 await lockHandle.DisposeAsync();
-            }
-        }
-    }
-
-    public sealed class AdvisoryLockHandle(NpgsqlConnection connection, string key)
-        : IAsyncDisposable
-    {
-        private int _disposed;
-
-        public async ValueTask DisposeAsync()
-        {
-            if (Interlocked.Exchange(ref _disposed, 1) != 0)
-            {
-                return;
-            }
-
-            try
-            {
-                await using var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT pg_advisory_unlock(hashtextextended(@key, 0))";
-                cmd.Parameters.AddWithValue("key", key);
-                await cmd.ExecuteNonQueryAsync();
-            }
-            catch (NpgsqlException)
-            {
-                // Closing the connection drops session-level advisory locks automatically.
-            }
-            finally
-            {
-                await connection.DisposeAsync();
             }
         }
     }

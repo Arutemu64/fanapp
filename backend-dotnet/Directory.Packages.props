@@ -3,6 +3,9 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="Altcha" Version="1.2.0" />
+    <PackageVersion Include="DistributedLock.Postgres" Version="1.3.2" />
+    <PackageVersion Include="ExcelDataReader" Version="3.9.0" />
     <PackageVersion Include="HtmlSanitizer" Version="11.0.90" />
     <PackageVersion Include="Lib.Net.Http.WebPush" Version="3.3.1" />
     <PackageVersion Include="MailKit" Version="5.1.1" />
@@ -20,10 +23,12 @@
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
     <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.25.0" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <PackageVersion Include="RichardSzalay.MockHttp" Version="7.1.0" />
     <PackageVersion Include="Sentry.AspNetCore" Version="7.1.0" />
     <PackageVersion Include="StandardWebhooks.StandardWebhooks" Version="1.4.2" />
     <PackageVersion Include="Sodium.Core" Version="1.4.1" />
     <PackageVersion Include="StyleCop.Analyzers" Version="1.3.180" />
+    <PackageVersion Include="System.CommandLine" Version="3.0.1" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="7.2.0" />

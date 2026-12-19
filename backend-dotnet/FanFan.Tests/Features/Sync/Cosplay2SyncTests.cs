@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json;
 using FanFan.Api.Cli;
 using FanFan.Api.Common;
@@ -16,21 +15,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using RichardSzalay.MockHttp;
 using Xunit;
 
 namespace FanFan.Tests;
 
 public sealed class Cosplay2SyncTests(PostgresFixture database)
 {
-    private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
-        : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken
-        ) => Task.FromResult(responder(request));
-    }
-
     private sealed class FakeCosplay2Client : ICosplay2Client
     {
         public List<ExternalNomination> Nominations { get; set; } = [];
@@ -87,31 +78,28 @@ public sealed class Cosplay2SyncTests(PostgresFixture database)
     [Fact]
     public async Task Cosplay2ClientSendsHeadersAndFiltersApprovedRequests()
     {
-        using var handler = new StubHttpHandler(request =>
-        {
-            Assert.Equal("test-event.cosplay2.ru", request.RequestUri?.Host);
-            Assert.Equal("test-key", request.Headers.GetValues("X-API-Key").Single());
-            Assert.Equal("test-secret", request.Headers.GetValues("X-API-Secret").Single());
-            var json = request.RequestUri!.AbsolutePath switch
-            {
-                "/api/topics/get_list" => """[{"id":1,"card_code":"A1","title":"Solo"}]""",
-                "/api/topics/get_all_requests" => """
-                    [
-                        {"id":10,"topic_id":1,"voting_number":1,"voting_title":"Hero","status":"approved"},
-                        {"id":11,"topic_id":1,"voting_number":2,"voting_title":"Pending","status":"pending"},
-                        {"id":12,"topic_id":1,"voting_number":null,"voting_title":"","status":"approved"},
-                        {"id":13,"topic_id":1,"voting_number":null,"voting_title":null,"status":"approved"}
-                    ]
-                    """,
-                _ => throw new InvalidOperationException(
-                    $"Unexpected path {request.RequestUri.AbsolutePath}"
-                ),
-            };
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(json, Encoding.UTF8, "application/json"),
-            };
-        });
+        using var handler = new MockHttpMessageHandler();
+        const string topics = "https://test-event.cosplay2.ru/api/topics/";
+        handler
+            .When(HttpMethod.Get, topics + "get_list")
+            .WithHeaders("X-API-Key", "test-key")
+            .WithHeaders("X-API-Secret", "test-secret")
+            .Respond("application/json", """[{"id":1,"card_code":"A1","title":"Solo"}]""");
+        handler
+            .When(HttpMethod.Get, topics + "get_all_requests")
+            .WithHeaders("X-API-Key", "test-key")
+            .WithHeaders("X-API-Secret", "test-secret")
+            .Respond(
+                "application/json",
+                """
+                [
+                    {"id":10,"topic_id":1,"voting_number":1,"voting_title":"Hero","status":"approved"},
+                    {"id":11,"topic_id":1,"voting_number":2,"voting_title":"Pending","status":"pending"},
+                    {"id":12,"topic_id":1,"voting_number":null,"voting_title":"","status":"approved"},
+                    {"id":13,"topic_id":1,"voting_number":null,"voting_title":null,"status":"approved"}
+                ]
+                """
+            );
         using var http = new HttpClient(handler);
         var options = Options.Create(
             new FanFanOptions

@@ -8,21 +8,16 @@ public static partial class OperatorCli
 {
     private static int RunBootstrap(
         IHostEnvironment environment,
-        string[] args,
-        TextWriter stdout,
-        TextWriter stderr
+        string rootDirectory,
+        TextWriter stdout
     )
     {
-        if (args.Length > 1)
-        {
-            return WriteUsageError(stderr, "Usage: bootstrap [directory]");
-        }
         if (!environment.IsDevelopment())
         {
             throw new InvalidOperationException("Bootstrap requires the Development environment.");
         }
 
-        var root = Path.GetFullPath(args.Length == 1 ? args[0] : "..");
+        var root = Path.GetFullPath(rootDirectory);
         var envFile = Path.Combine(root, ".env");
         var fresh = !File.Exists(envFile);
         if (!fresh)

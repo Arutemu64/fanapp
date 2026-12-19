@@ -8,6 +8,9 @@
   <ItemGroup>
     <EmbeddedResource Include="Features/Users/Words/*.txt" />
     <InternalsVisibleTo Include="FanFan.Tests" />
+    <PackageReference Include="Altcha" />
+    <PackageReference Include="DistributedLock.Postgres" />
+    <PackageReference Include="ExcelDataReader" />
     <PackageReference Include="HtmlSanitizer" />
     <PackageReference Include="Lib.Net.Http.WebPush" />
     <PackageReference Include="MailKit" />
@@ -30,6 +33,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="System.CommandLine" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
     <PackageReference Include="WolverineFx.EntityFrameworkCore" />
     <PackageReference Include="WolverineFx.Postgresql" />

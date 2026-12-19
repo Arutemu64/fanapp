@@ -9,6 +9,13 @@ namespace FanFan.Tests;
 public sealed class ScheduleSpreadsheetTests
 {
     [Theory]
+    [InlineData(
+        "D4",
+        "45.0000000000000001",
+        null,
+        InvalidScheduleFileReason.InvalidNumber,
+        "duration_seconds"
+    )]
     [InlineData("D4", "1.5", null, InvalidScheduleFileReason.InvalidNumber, "duration_seconds")]
     [InlineData("D4", "0", null, InvalidScheduleFileReason.DurationNotPositive, "duration_seconds")]
     [InlineData("B4", "1", "b", InvalidScheduleFileReason.InvalidNumber, "number")]
@@ -91,6 +98,30 @@ public sealed class ScheduleSpreadsheetTests
         await using var sheet = await ModifyCellAsync("D4", "45", null, 164, code);
         var rows = await ScheduleSpreadsheet.ParseAsync(sheet, CancellationToken.None);
         Assert.Equal(45, rows[2].DurationSeconds);
+    }
+
+    [Fact]
+    public async Task ExpandedWorksheetLimitAppliesBeforeReadingCells()
+    {
+        await using var sheet = await ModifyCellAsync(
+            "C4",
+            new string('a', 8 * 1024 * 1024),
+            "str"
+        );
+        var exception = await Assert.ThrowsAsync<ConstraintViolationException>(() =>
+            ScheduleSpreadsheet.ParseAsync(sheet, CancellationToken.None)
+        );
+        Assert.Equal(InvalidScheduleFileReason.UnreadableFile, exception.Extensions["reason"]);
+    }
+
+    [Fact]
+    public async Task CancelledReadLeavesInputOpen()
+    {
+        await using var sheet = await ModifyCellAsync("D4", "45", null);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ScheduleSpreadsheet.ParseAsync(sheet, new CancellationToken(canceled: true))
+        );
+        Assert.True(sheet.CanRead);
     }
 
     private static async Task<MemoryStream> ModifyCellAsync(
