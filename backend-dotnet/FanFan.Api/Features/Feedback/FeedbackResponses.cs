@@ -26,25 +26,10 @@ internal static class FeedbackResponses
     {
         if (
             context.JsonTypeInfo.Type == typeof(SubmitFeedbackInput)
-            && schema.Properties is not null
+            && schema.Properties?["feedback_id"] is OpenApiSchema feedbackIdProp
         )
         {
-            if (
-                schema.Properties.TryGetValue("feedback_id", out var rawId)
-                && rawId is OpenApiSchema feedbackIdProp
-            )
-            {
-                feedbackIdProp.Format = "uuid7";
-            }
-
-            if (
-                schema.Properties.TryGetValue("text", out var rawText)
-                && rawText is OpenApiSchema textProp
-            )
-            {
-                textProp.MinLength = SubmitFeedbackInput.TextMinLength;
-                textProp.MaxLength = SubmitFeedbackInput.TextMaxLength;
-            }
+            feedbackIdProp.Format = "uuid7";
         }
 
         return Task.CompletedTask;

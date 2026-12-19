@@ -193,6 +193,16 @@ public static class OpenApiConfiguration
             target.MaxLength = strLen.MaximumLength;
         }
 
+        if (prop.GetCustomAttribute<RuneLengthAttribute>() is { } runeLen)
+        {
+            if (runeLen.MinimumLength > 0)
+            {
+                target.MinLength = runeLen.MinimumLength;
+            }
+
+            target.MaxLength = runeLen.MaximumLength;
+        }
+
         if (prop.GetCustomAttribute<RegularExpressionAttribute>() is { } regex)
         {
             target.Pattern = regex.Pattern;

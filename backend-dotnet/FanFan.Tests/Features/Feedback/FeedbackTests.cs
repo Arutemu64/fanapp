@@ -45,6 +45,11 @@ public sealed class FeedbackTests(PostgresFixture database) : IClassFixture<Post
 
         var emptyText = await authorClient.PostAsJsonAsync("/feedback", new { text = "" }, Json);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, emptyText.StatusCode);
+        var emptyError = (await emptyText.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty(
+            "errors"
+        )[0];
+        Assert.Equal("string_too_short", emptyError.GetProperty("type").GetString());
+        Assert.Equal(1, emptyError.GetProperty("ctx").GetProperty("min_length").GetInt32());
 
         var tooLong = await authorClient.PostAsJsonAsync(
             "/feedback",
@@ -52,6 +57,11 @@ public sealed class FeedbackTests(PostgresFixture database) : IClassFixture<Post
             Json
         );
         Assert.Equal(HttpStatusCode.UnprocessableEntity, tooLong.StatusCode);
+        var tooLongError = (await tooLong.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty(
+            "errors"
+        )[0];
+        Assert.Equal("string_too_long", tooLongError.GetProperty("type").GetString());
+        Assert.Equal(2000, tooLongError.GetProperty("ctx").GetProperty("max_length").GetInt32());
 
         var emojiTooLong = await authorClient.PostAsJsonAsync(
             "/feedback",
@@ -59,6 +69,14 @@ public sealed class FeedbackTests(PostgresFixture database) : IClassFixture<Post
             Json
         );
         Assert.Equal(HttpStatusCode.UnprocessableEntity, emojiTooLong.StatusCode);
+        var emojiTooLongError = (
+            await emojiTooLong.Content.ReadFromJsonAsync<JsonElement>(Json)
+        ).GetProperty("errors")[0];
+        Assert.Equal("string_too_long", emojiTooLongError.GetProperty("type").GetString());
+        Assert.Equal(
+            2000,
+            emojiTooLongError.GetProperty("ctx").GetProperty("max_length").GetInt32()
+        );
 
         var emojiOk = await authorClient.PostAsJsonAsync(
             "/feedback",

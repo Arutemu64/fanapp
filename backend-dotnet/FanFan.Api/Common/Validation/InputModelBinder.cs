@@ -249,6 +249,7 @@ public static partial class InputModelBinder
                 }
             ),
             StringLengthAttribute strLen => ClassifyStringLength(strLen, value as string),
+            RuneLengthAttribute runeLen => ClassifyRuneLength(runeLen, value as string),
             RangeAttribute range => ClassifyRange(range, value),
             RegularExpressionAttribute => (
                 "string_pattern_mismatch",
@@ -268,6 +269,35 @@ public static partial class InputModelBinder
     )
     {
         if (value is not null && attr.MinimumLength > 0 && value.Length < attr.MinimumLength)
+        {
+            return (
+                "string_too_short",
+                new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["min_length"] = attr.MinimumLength,
+                }
+            );
+        }
+
+        return (
+            "string_too_long",
+            new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["max_length"] = attr.MaximumLength,
+            }
+        );
+    }
+
+    private static (string Type, IReadOnlyDictionary<string, object> Ctx) ClassifyRuneLength(
+        RuneLengthAttribute attr,
+        string? value
+    )
+    {
+        if (
+            value is not null
+            && attr.MinimumLength > 0
+            && value.EnumerateRunes().Count() < attr.MinimumLength
+        )
         {
             return (
                 "string_too_short",
