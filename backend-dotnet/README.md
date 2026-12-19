@@ -197,8 +197,10 @@ recreating the disposable database.
    so workers can read persisted messages. Stage commands before the final
    EF save, commit the transaction, then flush the outbox. Release builds use
    `TypeLoadMode.Static` with pre-generated handlers in
-   `FanFan.Api/Internal/Generated/`; regenerate them after changing handlers with
-   `DOTNET_ENVIRONMENT=Development dotnet run --project FanFan.Api --no-launch-profile -- codegen write`.
+   `FanFan.Api/Internal/Generated/`. Regenerate them after changing, renaming or
+   removing handlers (clearing the old files first avoids compile errors from
+   stale generated wrappers):
+   `rm -rf FanFan.Api/Internal/Generated && DOTNET_ENVIRONMENT=Development Database__Password=codegen-only dotnet run --project FanFan.Api --no-launch-profile -- codegen write`.
 6. [Cli/](FanFan.Api/Cli/) uses System.CommandLine to dispatch operator commands.
    Append `--help` to a command such as `doctor` or `users create` to see its
    arguments. Response files are disabled so values starting with `@` stay literal.
@@ -252,7 +254,8 @@ in `global.json`. The test project uses xUnit v3 with MTP v2.
 dotnet tool restore
 dotnet test --solution FanFan.slnx --configuration Release --no-build
 dotnet ef migrations has-pending-model-changes --project FanFan.Api --configuration Release --no-build
-DOTNET_ENVIRONMENT=Development dotnet run --project FanFan.Api --no-launch-profile -- codegen write
+rm -rf FanFan.Api/Internal/Generated
+DOTNET_ENVIRONMENT=Development Database__Password=codegen-only dotnet run --project FanFan.Api --no-launch-profile -- codegen write
 ```
 
 [FanFan.Tests](FanFan.Tests/) covers configuration, HTTP behavior and API
