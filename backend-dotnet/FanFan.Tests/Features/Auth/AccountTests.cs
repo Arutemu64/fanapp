@@ -431,7 +431,33 @@ public sealed class AccountTests(PostgresFixture database)
 
         var challenge = dto.GetProperty("challenge");
         var parameters = challenge.GetProperty("parameters");
+        // The previous issuer signed these eight fields in ordinal order.
+        var fields = parameters
+            .EnumerateObject()
+            .OrderBy(field => field.Name, StringComparer.Ordinal)
+            .ToDictionary(field => field.Name, field => field.Value, StringComparer.Ordinal);
+        Assert.Equal(8, fields.Count);
+        var secret = Convert.ToHexStringLower(
+            HMACSHA256.HashData(Encoding.UTF8.GetBytes(testHmacKey), "challenge-signature"u8)
+        );
+        var signature = HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes(secret),
+            JsonSerializer.SerializeToUtf8Bytes(fields)
+        );
+        Assert.Equal(
+            Convert.ToHexStringLower(signature),
+            challenge.GetProperty("signature").GetString()
+        );
         var solvedToken = SolveAltchaChallenge(challenge, parameters);
+        var captcha = scope.ServiceProvider.GetRequiredService<CaptchaService>();
+        var tampered = Encoding
+            .UTF8.GetString(Convert.FromBase64String(solvedToken))
+            .Replace("\"cost\":5000", "\"cost\":1", StringComparison.Ordinal);
+        var invalidToken = Convert.ToBase64String(Encoding.UTF8.GetBytes(tampered));
+        Assert.NotEqual(solvedToken, invalidToken, StringComparer.Ordinal);
+        await Assert.ThrowsAsync<AccessDeniedException>(() =>
+            captcha.VerifyAsync(invalidToken, CancellationToken.None)
+        );
 
         // Missing or tampered token fails with 403 CAPTCHA_VERIFICATION_FAILED.
         using var missingRes = await client.PostAsJsonAsync(

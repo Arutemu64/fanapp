@@ -18,28 +18,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Npgsql;
+using RichardSzalay.MockHttp;
 using Xunit;
 
 namespace FanFan.Tests;
 
 public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
 {
-    private sealed class StubHttpHandler(
-        Func<HttpRequestMessage, int, HttpResponseMessage> responder
-    ) : HttpMessageHandler
-    {
-        public int Calls { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken
-        )
-        {
-            Calls++;
-            return Task.FromResult(responder(request, Calls));
-        }
-    }
-
     private sealed class FakeTicketsCloudClient : ITicketsCloudClient
     {
         public List<ExternalTicket> Tickets { get; } = [];
@@ -110,46 +96,74 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task SyncLockContendsWithExistingWorkersAndReleasesOnCompletion()
+    {
+        await using var app = await database.CreateAppAsync();
+        var tracker = app.Services.GetRequiredService<SyncRunTracker>();
+        var source = app.Services.GetRequiredService<NpgsqlDataSource>();
+        await using var connection = await source.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using var acquire = connection.CreateCommand();
+        acquire.CommandText =
+            "SELECT pg_try_advisory_xact_lock(hashtextextended('sync:tcloud', 0))";
+        Assert.Equal(true, await acquire.ExecuteScalarAsync());
+        Assert.Null(
+            await tracker.StartAsync(SyncSource.Tcloud, null, null, CancellationToken.None)
+        );
+        await transaction.RollbackAsync();
+
+        await using var run = await tracker.StartAsync(
+            SyncSource.Tcloud,
+            null,
+            null,
+            CancellationToken.None
+        );
+        Assert.NotNull(run);
+        Assert.Equal(false, await acquire.ExecuteScalarAsync());
+        await run.FinishAsync("OK", CancellationToken.None);
+        Assert.Equal(true, await acquire.ExecuteScalarAsync());
+    }
+
+    [Fact]
     public async Task TicketsCloudClientRetriesTransientErrorsAndHandles404Order()
     {
-        using var handler = new StubHttpHandler(
-            (request, attempt) =>
-            {
-                Assert.Equal("key", request.Headers.Authorization?.Scheme);
-                Assert.Equal("secret-key", request.Headers.Authorization?.Parameter);
-
-                var path = request.RequestUri!.PathAndQuery;
-                if (path.Contains("orders/missing", StringComparison.Ordinal))
-                {
-                    return new HttpResponseMessage(HttpStatusCode.NotFound);
-                }
-
-                if (attempt == 1)
-                {
-                    var retry = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
-                    retry.Headers.RetryAfter =
-                        new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
-                    return retry;
-                }
-
-                if (path.Contains("page=1", StringComparison.Ordinal))
-                {
-                    return Json(
-                        """
-                        {"data":[{"id":"o1","status":"done","event":"e1","tickets":[{"id":"t1","barcode":"B1"},{"id":"t2","barcode":null}]}],
-                        "pagination":{"page":1,"page_size":200,"total":2}}
-                        """
-                    );
-                }
-
-                return Json(
-                    """
-                    {"data":[{"id":"o2","status":"cancelled","event":"e1","tickets":[{"id":"t3","barcode":"B3"}]}],
-                    "pagination":{"page":2,"page_size":200,"total":2}}
-                    """
-                );
-            }
-        );
+        using var handler = new MockHttpMessageHandler();
+        const string orders = "https://ticketscloud.com/v2/resources/orders";
+        handler
+            .Expect(HttpMethod.Get, orders)
+            .WithHeaders("Authorization", "key secret-key")
+            .WithQueryString("page", "1")
+            .Respond(
+                HttpStatusCode.TooManyRequests,
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["Retry-After"] = "0" },
+                new StringContent("")
+            );
+        handler
+            .Expect(HttpMethod.Get, orders)
+            .WithHeaders("Authorization", "key secret-key")
+            .WithQueryString("page", "1")
+            .Respond(
+                "application/json",
+                """
+                {"data":[{"id":"o1","status":"done","event":"e1","tickets":[{"id":"t1","barcode":"B1"},{"id":"t2","barcode":null}]}],
+                "pagination":{"page":1,"page_size":200,"total":2}}
+                """
+            );
+        handler
+            .Expect(HttpMethod.Get, orders)
+            .WithHeaders("Authorization", "key secret-key")
+            .WithQueryString("page", "2")
+            .Respond(
+                "application/json",
+                """
+                {"data":[{"id":"o2","status":"cancelled","event":"e1","tickets":[{"id":"t3","barcode":"B3"}]}],
+                "pagination":{"page":2,"page_size":200,"total":2}}
+                """
+            );
+        handler
+            .Expect(HttpMethod.Get, orders + "/missing")
+            .WithHeaders("Authorization", "key secret-key")
+            .Respond(HttpStatusCode.NotFound);
 
         await using var provider = BuildTicketsCloudProvider(handler);
         var client = provider.GetRequiredService<ITicketsCloudClient>();
@@ -162,8 +176,8 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
 
         var only = Assert.Single(tickets);
         Assert.Equal("B1", only.Barcode);
-        Assert.Equal(3, handler.Calls);
         Assert.Empty(await client.FetchOrderTicketsAsync("missing", CancellationToken.None));
+        handler.VerifyNoOutstandingExpectation();
     }
 
     [Fact]

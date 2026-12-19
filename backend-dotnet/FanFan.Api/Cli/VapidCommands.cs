@@ -8,14 +8,8 @@ public static partial class OperatorCli
 {
     public const string VapidPrivateKeyFileName = "private_key.pem";
 
-    private static int RunGenerateVapid(string[] args, TextWriter stdout, TextWriter stderr)
+    private static int RunGenerateVapid(string directory, TextWriter stdout)
     {
-        if (args.Length > 1)
-        {
-            return WriteUsageError(stderr, "Usage: generate-vapid [output-directory]");
-        }
-
-        var directory = args.Length == 1 ? args[0] : "secrets";
         var fullDir = Path.GetFullPath(directory);
         var applicationServerKey = WriteVapidKey(fullDir);
         stdout.WriteLine($"key written to {Path.Combine(fullDir, VapidPrivateKeyFileName)}");

@@ -24,6 +24,53 @@ public sealed class RetentionAndCliTests(PostgresFixture database)
         public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateUserAcceptsBothOptionFormsAndLiteralPasswords(bool equals)
+    {
+        await using var app = await database.CreateAppAsync();
+        string[] options = equals
+            ? ["--role=volunteer", "--password=@literal-secret"]
+            : ["--role", "volunteer", "--password", "@literal-secret"];
+        using var output = new StringWriter();
+        var exit = await OperatorCli.RunAsync(
+            app.Services,
+            ["users", "create", "CliVolunteer", "cli@example.org", .. options],
+            input: TextReader.Null,
+            output: output
+        );
+        Assert.Equal(0, exit);
+        Assert.Contains("(volunteer)", output.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("literal-secret", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DoctorHelpAndUsageErrorsDoNotRequireConfiguration()
+    {
+        var config = new ConfigurationBuilder().Build();
+        var environment = new StubHostEnvironment(Environments.Production, ".");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        Assert.Equal(
+            0,
+            OperatorCli.RunStandalone(config, environment, ["doctor", "--help"], output, error)
+        );
+        Assert.Contains("--production", output.ToString(), StringComparison.Ordinal);
+        Assert.Empty(error.ToString());
+        Assert.Equal(
+            2,
+            OperatorCli.RunStandalone(
+                config,
+                environment,
+                ["doctor", "--secrets-dir"],
+                output,
+                error
+            )
+        );
+        Assert.Contains("--secrets-dir", error.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task PurgeExpiredStateRemovesOnlyExpiredRowsAcrossAllFourTables()
     {

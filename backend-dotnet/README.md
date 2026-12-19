@@ -70,8 +70,8 @@ The public response includes a strong ETag. Event positions count only
 unskipped performances. A block heading can be a move destination.
 
 - Grant `schedule:setup` to import the [template](../frontend/static/schedule-template.xlsx)
-  and edit timings. Upload an `.xlsx` file of at most 5 MiB. The reader uses
-  the first sheet, reads shared and inline strings and uses stored cell values.
+  and edit timings. Upload an `.xlsx` file of at most 5 MiB. ExcelDataReader reads
+  shared and inline strings and stored cell values from the first sheet.
   Use numeric cells for `number` and `duration_seconds`. Date and time formats
   produce an `invalid_number` error with the row and column.
   It never evaluates formulas. Each expanded XML part is limited to
@@ -196,7 +196,12 @@ recreating the disposable database.
    Feature folders hold the handlers. Keep existing message namespaces stable
    so workers can read persisted messages. Stage commands before the final
    EF save, commit the transaction, then flush the outbox.
-6. [Cli/](FanFan.Api/Cli/) dispatches operator commands and handles console I/O.
+6. [Cli/](FanFan.Api/Cli/) uses System.CommandLine to dispatch operator commands.
+   Append `--help` to a command such as `doctor` or `users create` to see its
+   arguments. Response files are disabled so values starting with `@` stay literal.
+
+See [ADR-0063](../docs/adr/0063-dotnet-library-boundaries.md) for the library
+choices and compatibility checks for imports, authentication, sync and tests.
 
 ## Build and test
 

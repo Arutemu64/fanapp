@@ -10,32 +10,11 @@ public static partial class OperatorCli
     private static int RunDoctor(
         IConfiguration configuration,
         IHostEnvironment environment,
-        string[] args,
-        TextWriter stdout,
-        TextWriter stderr
+        bool production,
+        string? secretsDir,
+        TextWriter stdout
     )
     {
-        var production = false;
-        string? secretsDir = null;
-        for (var i = 0; i < args.Length; i++)
-        {
-            if (args[i] == "--production")
-            {
-                production = true;
-            }
-            else if (args[i] == "--secrets-dir" && i + 1 < args.Length)
-            {
-                secretsDir = args[++i];
-            }
-            else
-            {
-                return WriteUsageError(
-                    stderr,
-                    "Usage: doctor [--production] [--secrets-dir <dir>]"
-                );
-            }
-        }
-
         var lines = RunDoctorChecks(configuration, environment, production, secretsDir);
         foreach (var line in lines)
         {

@@ -1,3 +1,4 @@
+using System.CommandLine;
 using FanFan.Api.Common;
 
 namespace FanFan.Api.Cli;
@@ -21,24 +22,37 @@ public static partial class OperatorCli
         var stdout = output ?? Console.Out;
         var stderr = error ?? Console.Error;
 
+        var directory = new Argument<string?>("directory") { Arity = ArgumentArity.ZeroOrOne };
+        var bootstrap = new Command("bootstrap") { directory };
+        bootstrap.SetAction(result =>
+            RunBootstrap(environment, result.GetValue(directory) ?? "..", stdout)
+        );
+        var outputDirectory = new Argument<string?>("output-directory")
+        {
+            Arity = ArgumentArity.ZeroOrOne,
+        };
+        var vapid = new Command("generate-vapid") { outputDirectory };
+        vapid.SetAction(result =>
+            RunGenerateVapid(result.GetValue(outputDirectory) ?? "secrets", stdout)
+        );
+        var production = new Option<bool>("--production");
+        var secrets = new Option<string?>("--secrets-dir");
+        var doctor = new Command("doctor") { production, secrets };
+        doctor.SetAction(result =>
+            RunDoctor(
+                configuration,
+                environment,
+                result.GetValue(production),
+                result.GetValue(secrets),
+                stdout
+            )
+        );
+
         try
         {
-            return args switch
-            {
-                ["bootstrap", .. var rest] => RunBootstrap(environment, rest, stdout, stderr),
-                ["generate-vapid", .. var rest] => RunGenerateVapid(rest, stdout, stderr),
-                ["doctor", .. var rest] => RunDoctor(
-                    configuration,
-                    environment,
-                    rest,
-                    stdout,
-                    stderr
-                ),
-                _ => WriteUsageError(
-                    stderr,
-                    "Usage: bootstrap [directory] | generate-vapid [output-directory] | doctor [--production] [--secrets-dir <dir>]"
-                ),
-            };
+            var parsed = Parse(new RootCommand { bootstrap, vapid, doctor }, args);
+            var exitCode = parsed.Invoke(Invocation(stdout, stderr));
+            return parsed.Errors.Count == 0 ? exitCode : 2;
         }
         catch (Exception ex)
             when (ex
@@ -63,56 +77,46 @@ public static partial class OperatorCli
         CancellationToken cancellationToken = default
     )
     {
-        var reader = input ?? Console.In;
         var stdout = output ?? Console.Out;
         var stderr = error ?? Console.Error;
+        var create = new Command("create")
+        {
+            new Argument<string>("username"),
+            new Argument<string>("email"),
+            new Option<string>("--role"),
+            new Option<string>("--password"),
+        };
+        create.SetAction(
+            (result, ct) =>
+                RunCreateUserAsync(
+                    services,
+                    result,
+                    input ?? Console.In,
+                    stdout,
+                    input is not null,
+                    ct
+                )
+        );
+
+        var tickets = new Command("tcloud");
+        tickets.SetAction((_, ct) => RunSyncTcloudAsync(services, stdout, ct));
+        var cosplay = new Command("cosplay2");
+        cosplay.SetAction((_, ct) => RunSyncCosplay2Async(services, stdout, ct));
+        var seed = new Command("seed");
+        seed.SetAction((_, ct) => RunDemoSeedAsync(services, stdout, ct));
+        var root = new RootCommand
+        {
+            new Command("users") { create },
+            PermissionCommands(services, stdout),
+            new Command("sync") { tickets, cosplay },
+            new Command("demo") { seed },
+        };
 
         try
         {
-            return args switch
-            {
-                ["users", "create", .. var rest] => await RunCreateUserAsync(
-                    services,
-                    rest,
-                    reader,
-                    stdout,
-                    input is not null,
-                    cancellationToken
-                ),
-                ["permissions", "grant", var username, var permission] =>
-                    await RunGrantPermissionAsync(
-                        services,
-                        username,
-                        permission,
-                        stdout,
-                        cancellationToken
-                    ),
-                ["permissions", "revoke", var username, var permission] =>
-                    await RunRevokePermissionAsync(
-                        services,
-                        username,
-                        permission,
-                        stdout,
-                        cancellationToken
-                    ),
-                ["permissions", "list", var username] => await RunListPermissionsAsync(
-                    services,
-                    username,
-                    stdout,
-                    cancellationToken
-                ),
-                ["sync", "tcloud"] => await RunSyncTcloudAsync(services, stdout, cancellationToken),
-                ["sync", "cosplay2"] => await RunSyncCosplay2Async(
-                    services,
-                    stdout,
-                    cancellationToken
-                ),
-                ["demo", "seed"] => await RunDemoSeedAsync(services, stdout, cancellationToken),
-                _ => WriteUsageError(
-                    stderr,
-                    "Usage: users create <username> <email> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>] | sync <tcloud|cosplay2> | demo seed | generate-vapid [dir] | doctor [--production] [--secrets-dir <dir>]"
-                ),
-            };
+            var parsed = Parse(root, args);
+            var exitCode = await parsed.InvokeAsync(Invocation(stdout, stderr), cancellationToken);
+            return parsed.Errors.Count > 0 && parsed.CommandResult.Command != create ? 2 : exitCode;
         }
         catch (AppException ex)
         {
@@ -125,4 +129,52 @@ public static partial class OperatorCli
             return 1;
         }
     }
+
+    private static Command PermissionCommands(IServiceProvider services, TextWriter stdout)
+    {
+        Command Change(
+            string name,
+            Func<IServiceProvider, string, string, TextWriter, CancellationToken, Task<int>> execute
+        )
+        {
+            var username = new Argument<string>("username");
+            var permission = new Argument<string>("permission");
+            var command = new Command(name) { username, permission };
+            command.SetAction(
+                (args, ct) =>
+                    execute(
+                        services,
+                        args.GetRequiredValue(username),
+                        args.GetRequiredValue(permission),
+                        stdout,
+                        ct
+                    )
+            );
+            return command;
+        }
+
+        var user = new Argument<string>("username");
+        var list = new Command("list") { user };
+        list.SetAction(
+            (args, ct) => RunListPermissionsAsync(services, args.GetRequiredValue(user), stdout, ct)
+        );
+        return new Command("permissions")
+        {
+            Change("grant", RunGrantPermissionAsync),
+            Change("revoke", RunRevokePermissionAsync),
+            list,
+        };
+    }
+
+    // Passwords starting with @ are literal values, never response files.
+    private static ParseResult Parse(RootCommand root, string[] args) =>
+        root.Parse(args, new ParserConfiguration { ResponseFileTokenReplacer = null });
+
+    private static InvocationConfiguration Invocation(TextWriter stdout, TextWriter stderr) =>
+        new()
+        {
+            Output = stdout,
+            Error = stderr,
+            EnableDefaultExceptionHandler = false,
+        };
 }
