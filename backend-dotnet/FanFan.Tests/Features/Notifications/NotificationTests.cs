@@ -1242,10 +1242,14 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
         await liveEvents.StartAsync(stopCts.Token);
         try
         {
-            var httpContext = new DefaultHttpContext { RequestAborted = stopCts.Token };
+            var httpContext = new DefaultHttpContext
+            {
+                RequestAborted = stopCts.Token,
+                RequestServices = app.Services,
+            };
             httpContext.Response.Body = new MemoryStream();
             var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
-            var streamTask = liveEvents.StreamAsync(httpContext, lifetime);
+            var streamTask = liveEvents.Stream(httpContext, lifetime).ExecuteAsync(httpContext);
 
             await WaitUntilAsync(() => Task.FromResult(httpContext.Response.Body.Length > 0));
 

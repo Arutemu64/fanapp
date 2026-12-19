@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
-using Microsoft.Extensions.Logging.Console;
+using Sentry;
+using Sentry.AspNetCore;
+using Sentry.Extensibility;
 
 namespace FanFan.Api.Common;
 
@@ -19,35 +21,153 @@ public static partial class WebhookLogRedaction
             ? TcloudWebhookPathRegex().Replace(value, RedactedSegment)
             : value;
 
-    public static void UseRedactedConsoleLogger(this ILoggingBuilder logging)
+    public static void ConfigureSentry(SentryAspNetCoreOptions options)
+    {
+        options.Dsn ??= Environment.GetEnvironmentVariable("SENTRY_DSN") ?? string.Empty;
+        options.AddExceptionFilter(new ExpectedDomainExceptionFilter());
+        options.SetBeforeSend(RedactEvent);
+        options.SetBeforeBreadcrumb(RedactBreadcrumb);
+        options.SetBeforeSendTransaction(RedactTransaction);
+    }
+
+    public static SentryEvent RedactEvent(SentryEvent sentryEvent)
+    {
+        if (sentryEvent.Request.Url is { } url)
+        {
+            sentryEvent.Request.Url = Redact(url);
+        }
+
+        if (sentryEvent.TransactionName is { } txName)
+        {
+            sentryEvent.TransactionName = Redact(txName);
+        }
+
+        if (sentryEvent.Message?.Formatted is { } formatted)
+        {
+            var redacted = Redact(formatted);
+            if (!ReferenceEquals(redacted, formatted))
+            {
+                sentryEvent.Message = new SentryMessage
+                {
+                    Formatted = redacted,
+                    Message = sentryEvent.Message.Message is { } template ? Redact(template) : null,
+                };
+            }
+        }
+
+        return sentryEvent;
+    }
+
+    public static Breadcrumb RedactBreadcrumb(Breadcrumb breadcrumb)
+    {
+        var message = breadcrumb.Message is { } msg ? Redact(msg) : null;
+        var changed = !ReferenceEquals(message, breadcrumb.Message);
+
+        Dictionary<string, string>? redactedData = null;
+        if (breadcrumb.Data is { Count: > 0 } data)
+        {
+            foreach (var (key, val) in data)
+            {
+                var next = val is not null ? Redact(val) : string.Empty;
+                if (redactedData is not null)
+                {
+                    redactedData[key] = next;
+                }
+                else if (val is not null && !ReferenceEquals(next, val))
+                {
+                    changed = true;
+                    redactedData = new Dictionary<string, string>(data, StringComparer.Ordinal)
+                    {
+                        [key] = next,
+                    };
+                }
+            }
+        }
+
+        return changed
+            ? new Breadcrumb(
+                message ?? string.Empty,
+                breadcrumb.Type ?? string.Empty,
+                redactedData ?? breadcrumb.Data,
+                breadcrumb.Category,
+                breadcrumb.Level
+            )
+            : breadcrumb;
+    }
+
+    public static SentryTransaction RedactTransaction(SentryTransaction transaction)
+    {
+        if (transaction.Request.Url is { } url)
+        {
+            transaction.Request.Url = Redact(url);
+        }
+
+        foreach (var span in transaction.Spans)
+        {
+            if (span.Description is { } description)
+            {
+                span.Description = Redact(description);
+            }
+        }
+
+        return transaction;
+    }
+
+    public static void UseRedactedLoggerScopes(this ILoggingBuilder logging)
     {
         var services = logging.Services;
         for (var i = 0; i < services.Count; i++)
         {
             var descriptor = services[i];
-            if (
-                descriptor.ServiceType == typeof(ILoggerProvider)
-                && descriptor.ImplementationType == typeof(ConsoleLoggerProvider)
-            )
+            if (descriptor.ServiceType != typeof(ILoggerProvider))
+            {
+                continue;
+            }
+
+            if (descriptor.ImplementationType is { } implType)
             {
                 services[i] = ServiceDescriptor.Singleton<ILoggerProvider>(
                     sp => new RedactingLoggerProvider(
-                        ActivatorUtilities.CreateInstance<ConsoleLoggerProvider>(sp)
+                        (ILoggerProvider)ActivatorUtilities.CreateInstance(sp, implType)
                     )
+                );
+            }
+            else if (descriptor.ImplementationFactory is { } factory)
+            {
+                services[i] = ServiceDescriptor.Singleton<ILoggerProvider>(
+                    sp => new RedactingLoggerProvider((ILoggerProvider)factory(sp))
                 );
             }
         }
     }
+
+    internal sealed class ExpectedDomainExceptionFilter : IExceptionFilter
+    {
+        public bool Filter(Exception ex) =>
+            ex
+                is InputValidationException
+                    or OperationCanceledException
+                    or AppException { StatusCode: < StatusCodes.Status500InternalServerError }
+                    or BadHttpRequestException
+                    {
+                        StatusCode: < StatusCodes.Status500InternalServerError
+                    };
+    }
 }
 
-public sealed class RedactingLoggerProvider(ConsoleLoggerProvider inner)
+public sealed class RedactingLoggerProvider(ILoggerProvider inner)
     : ILoggerProvider,
         ISupportExternalScope
 {
     public ILogger CreateLogger(string categoryName) => inner.CreateLogger(categoryName);
 
-    public void SetScopeProvider(IExternalScopeProvider scopeProvider) =>
-        inner.SetScopeProvider(new RedactingScopeProvider(scopeProvider));
+    public void SetScopeProvider(IExternalScopeProvider scopeProvider)
+    {
+        if (inner is ISupportExternalScope scoped)
+        {
+            scoped.SetScopeProvider(new RedactingScopeProvider(scopeProvider));
+        }
+    }
 
     public void Dispose() => inner.Dispose();
 }

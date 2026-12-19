@@ -21,6 +21,8 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -66,6 +68,8 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
 
     private sealed class ConfigurableSocialProviders : ISocialProviders
     {
+        public Exception? Failure { get; set; }
+
         public string Subject { get; set; } = "subject-default";
 
         public long ProviderUserId { get; set; } = 12345;
@@ -75,7 +79,12 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
             string code,
             string deviceId,
             CancellationToken cancellationToken
-        ) => Task.FromResult(new VerifiedSocialIdentity(flow.Provider, Subject, ProviderUserId));
+        ) =>
+            Failure is { } failure
+                ? Task.FromException<VerifiedSocialIdentity>(failure)
+                : Task.FromResult(
+                    new VerifiedSocialIdentity(flow.Provider, Subject, ProviderUserId)
+                );
     }
 
     private sealed class SimulatedRemoteIpStartupFilter : IStartupFilter
@@ -767,6 +776,39 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
         await using var scope = host.App.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         Assert.False(await db.AuthSessions.AnyAsync(s => s.TokenHash == tokenHash));
+    }
+
+    [Theory]
+    [InlineData(false, "/login?oauthLoginError=failed&next=%2Fschedule")]
+    [InlineData(true, "/profile/account?oauthLinkError=failed")]
+    public async Task ProviderOutageRedirectsOAuthCallback(bool link, string expected)
+    {
+        var provider = new ConfigurableSocialProviders { Subject = "outage-test" };
+        await using var host = CreateTestApp(socialProviders: provider);
+        using var client = host.App.CreateClient(
+            new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
+        );
+
+        if (link)
+        {
+            using var login = await client.GetAsync("/auth/oauth/telegram/start");
+            var loginState = QueryHelpers.ParseQuery(login.Headers.Location!.Query)["state"];
+            using var signedIn = await client.GetAsync(
+                $"/auth/oauth/telegram/callback?state={loginState}&code=ok"
+            );
+            Assert.Equal(HttpStatusCode.SeeOther, signedIn.StatusCode);
+        }
+
+        provider.Failure = link ? new BrokenCircuitException() : new TimeoutRejectedException();
+        using var start = await client.GetAsync(
+            link ? "/me/connections/vk" : "/auth/oauth/vk/start?next=%2Fschedule"
+        );
+        var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"];
+        using var finish = await client.GetAsync(
+            $"/auth/oauth/vk/callback?state={state}&code=ok&device_id=test"
+        );
+        Assert.Equal(HttpStatusCode.SeeOther, finish.StatusCode);
+        Assert.Equal(expected, finish.Headers.Location?.OriginalString);
     }
 
     [Fact]

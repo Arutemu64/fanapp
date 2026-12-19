@@ -42,7 +42,6 @@ public static class FestEngineEndpoints
         await httpContext.Request.Body.CopyToAsync(buffer, ct);
         var rawBody = buffer.ToArray();
 
-        var now = clock.GetUtcNow();
         var secret = options.Value.FestEngine.WebhookSecret;
         if (
             !FestEngineSignature.Verify(
@@ -50,8 +49,7 @@ public static class FestEngineEndpoints
                 webhookId,
                 webhookTimestamp,
                 webhookSignature,
-                rawBody,
-                now
+                rawBody
             )
         )
         {
@@ -59,7 +57,7 @@ public static class FestEngineEndpoints
         }
 
         var evt = DeserializeEvent(rawBody);
-        if (evt.IsStale(now))
+        if (evt.IsStale(clock.GetUtcNow()))
         {
             return TypedResults.Ok(new FestEngineWebhookResponse(FestEngineWebhookStatus.Stale));
         }

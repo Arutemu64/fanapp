@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -32,33 +33,15 @@ public interface ITicketsCloudClient
 public sealed partial class TicketsCloudClient(
     HttpClient httpClient,
     IOptions<FanFanOptions> options,
-    TimeProvider clock,
     ILogger<TicketsCloudClient> logger
 ) : ITicketsCloudClient
 {
     private const int DefaultPageSize = 200;
-    private const int MaxAttempts = 3;
-    private static readonly TimeSpan RetryBaseDelay = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan RetryMaxDelay = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan RetryAfterMaxDelay = TimeSpan.FromSeconds(60);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
     };
-
-    [LoggerMessage(
-        1,
-        LogLevel.Warning,
-        "Retrying TicketsCloud request {Path} (attempt {Attempt}, delay {DelaySeconds}s)"
-    )]
-    private static partial void LogRetry(
-        ILogger logger,
-        string path,
-        int attempt,
-        double delaySeconds,
-        Exception? exception
-    );
 
     [LoggerMessage(2, LogLevel.Information, "TicketsCloud sync started ({PageCount} pages)")]
     private static partial void LogSyncStarted(ILogger logger, int pageCount);
@@ -151,56 +134,13 @@ public sealed partial class TicketsCloudClient(
             throw new InvalidOperationException("TicketsCloud API key is not configured.");
         }
 
-        for (var attempt = 1; ; attempt++)
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, relativeUrl);
-            request.Headers.Authorization = new AuthenticationHeaderValue("key", apiKey);
+        using var request = new HttpRequestMessage(HttpMethod.Get, relativeUrl);
+        request.Headers.Authorization = new AuthenticationHeaderValue("key", apiKey);
 
-            HttpResponseMessage? response = null;
-            try
-            {
-                response = await httpClient.SendAsync(request, ct);
-                if (response.IsSuccessStatusCode)
-                {
-                    await using var stream = await response.Content.ReadAsStreamAsync(ct);
-                    return await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, ct)
-                        ?? throw new JsonException(
-                            $"Empty JSON response from TicketsCloud for {relativeUrl}."
-                        );
-                }
-
-                if (attempt >= MaxAttempts || !IsRetryableStatus(response.StatusCode))
-                {
-                    response.EnsureSuccessStatusCode();
-                }
-
-                var delay = ComputeRetryDelay(response.Headers.RetryAfter, attempt);
-                if (delay > RetryAfterMaxDelay)
-                {
-                    response.EnsureSuccessStatusCode();
-                }
-
-                LogRetry(logger, relativeUrl, attempt, delay.TotalSeconds, null);
-                await Task.Delay(delay, ct);
-            }
-            catch (HttpRequestException ex) when (attempt < MaxAttempts && response is null)
-            {
-                var delay = ComputeRetryDelay(retryAfter: null, attempt);
-                LogRetry(logger, relativeUrl, attempt, delay.TotalSeconds, ex);
-                await Task.Delay(delay, ct);
-            }
-            catch (OperationCanceledException ex)
-                when (attempt < MaxAttempts && !ct.IsCancellationRequested)
-            {
-                var delay = ComputeRetryDelay(retryAfter: null, attempt);
-                LogRetry(logger, relativeUrl, attempt, delay.TotalSeconds, ex);
-                await Task.Delay(delay, ct);
-            }
-            finally
-            {
-                response?.Dispose();
-            }
-        }
+        using var response = await httpClient.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct)
+            ?? throw new JsonException($"Empty JSON response from TicketsCloud for {relativeUrl}.");
     }
 
     private static IEnumerable<ExternalTicket> ExtractTickets(OrderDto order)
@@ -217,33 +157,6 @@ public sealed partial class TicketsCloudClient(
                 yield return new ExternalTicket(order.Id, ticket.Id, ticket.Barcode, order.Event);
             }
         }
-    }
-
-    private static bool IsRetryableStatus(HttpStatusCode statusCode) =>
-        statusCode
-            is HttpStatusCode.TooManyRequests
-                or HttpStatusCode.InternalServerError
-                or HttpStatusCode.BadGateway
-                or HttpStatusCode.ServiceUnavailable
-                or HttpStatusCode.GatewayTimeout;
-
-    private TimeSpan ComputeRetryDelay(RetryConditionHeaderValue? retryAfter, int attempt)
-    {
-        if (retryAfter?.Delta is { } delta)
-        {
-            return delta < TimeSpan.Zero ? TimeSpan.Zero : delta;
-        }
-
-        if (retryAfter?.Date is { } date)
-        {
-            var wait = date - clock.GetUtcNow();
-            return wait < TimeSpan.Zero ? TimeSpan.Zero : wait;
-        }
-
-        var exponential = RetryBaseDelay.TotalSeconds * Math.Pow(2, attempt - 1);
-        var capped = Math.Min(RetryMaxDelay.TotalSeconds, exponential);
-        var jitter = 0.5 + Random.Shared.NextDouble();
-        return TimeSpan.FromSeconds(capped * jitter);
     }
 
     private sealed record PaginationDto(int Page, int PageSize, int Total);

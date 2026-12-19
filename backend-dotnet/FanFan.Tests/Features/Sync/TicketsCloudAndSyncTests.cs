@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -151,19 +152,8 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
             }
         );
 
-        using var http = new HttpClient(handler)
-        {
-            BaseAddress = new Uri("https://ticketscloud.com/v2/"),
-        };
-        var opts = Options.Create(
-            new FanFanOptions { Tcloud = new TcloudOptions { ApiKey = "secret-key" } }
-        );
-        var client = new TicketsCloudClient(
-            http,
-            opts,
-            TimeProvider.System,
-            NullLogger<TicketsCloudClient>.Instance
-        );
+        await using var provider = BuildTicketsCloudProvider(handler);
+        var client = provider.GetRequiredService<ITicketsCloudClient>();
 
         var tickets = new List<ExternalTicket>();
         await foreach (var item in client.FetchAllTicketsAsync(CancellationToken.None))
@@ -308,64 +298,106 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task TicketsCloudClientTimesOutWhenBodyStallsAfterHeaders()
+    {
+        var pipe = new Pipe();
+        await using var body = pipe.Reader.AsStream();
+        using var handler = new StubAsyncHttpHandler(
+            (_, _, _) =>
+                Task.FromResult(
+                    new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(body) }
+                )
+        );
+        await using var provider = BuildTicketsCloudProvider(
+            handler,
+            clientTimeout: TimeSpan.FromMilliseconds(200)
+        );
+        var client = provider.GetRequiredService<ITicketsCloudClient>();
+        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        var error = await Assert.ThrowsAsync<TaskCanceledException>(() =>
+            client.FetchOrderTicketsAsync("o1", guard.Token)
+        );
+        Assert.IsType<TimeoutException>(error.InnerException);
+        Assert.False(guard.IsCancellationRequested);
+        Assert.Equal(1, handler.Calls);
+        await pipe.Writer.CompleteAsync();
+    }
+
+    [Fact]
     public async Task TicketsCloudClientRetriesTimeoutAndPropagatesCallerCancellation()
     {
         using var timeoutHandler = new StubAsyncHttpHandler(
-            (_, attempt, _) =>
+            async (_, attempt, token) =>
             {
                 if (attempt == 1)
                 {
-                    return Task.FromException<HttpResponseMessage>(
-                        new TaskCanceledException("Simulated timeout")
-                    );
+                    await Task.Delay(TimeSpan.FromSeconds(5), token);
                 }
 
-                return Task.FromResult(
-                    Json(
-                        """{"data":{"id":"o1","status":"done","event":"e1","tickets":[{"id":"t1","barcode":"B1"}]}}"""
-                    )
+                return Json(
+                    """{"data":{"id":"o1","status":"done","event":"e1","tickets":[{"id":"t1","barcode":"B1"}]}}"""
                 );
             }
         );
-        using var http = new HttpClient(timeoutHandler)
-        {
-            BaseAddress = new Uri("https://ticketscloud.com/v2/"),
-        };
-        var opts = Options.Create(
-            new FanFanOptions { Tcloud = new TcloudOptions { ApiKey = "secret-key" } }
+        await using var timeoutProvider = BuildTicketsCloudProvider(
+            timeoutHandler,
+            attemptTimeout: TimeSpan.FromMilliseconds(50)
         );
-        var client = new TicketsCloudClient(
-            http,
-            opts,
-            TimeProvider.System,
-            NullLogger<TicketsCloudClient>.Instance
-        );
+        var client = timeoutProvider.GetRequiredService<ITicketsCloudClient>();
 
         var tickets = await client.FetchOrderTicketsAsync("o1", CancellationToken.None);
         Assert.Single(tickets);
         Assert.Equal(2, timeoutHandler.Calls);
 
         using var cts = new CancellationTokenSource();
-        await cts.CancelAsync();
         using var cancelHandler = new StubAsyncHttpHandler(
-            (_, _, token) =>
-                Task.FromException<HttpResponseMessage>(new OperationCanceledException(token))
+            async (_, _, token) =>
+            {
+                await cts.CancelAsync();
+                token.ThrowIfCancellationRequested();
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
         );
-        using var cancelHttp = new HttpClient(cancelHandler)
-        {
-            BaseAddress = new Uri("https://ticketscloud.com/v2/"),
-        };
-        var cancelClient = new TicketsCloudClient(
-            cancelHttp,
-            opts,
-            TimeProvider.System,
-            NullLogger<TicketsCloudClient>.Instance
-        );
+        await using var cancelProvider = BuildTicketsCloudProvider(cancelHandler);
+        var cancelClient = cancelProvider.GetRequiredService<ITicketsCloudClient>();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             cancelClient.FetchOrderTicketsAsync("o1", cts.Token)
         );
         Assert.Equal(1, cancelHandler.Calls);
+    }
+
+    private static ServiceProvider BuildTicketsCloudProvider(
+        HttpMessageHandler handler,
+        TimeSpan? attemptTimeout = null,
+        TimeSpan? clientTimeout = null
+    )
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.Configure<FanFanOptions>(o => o.Tcloud.ApiKey = "secret-key");
+        FanFan.Api.Bootstrap.IntegrationsRegistration.AddFanFanIntegrations(services);
+        services
+            .AddHttpClient<ITicketsCloudClient, TicketsCloudClient>(client =>
+            {
+                if (clientTimeout is { } timeout)
+                {
+                    client.Timeout = timeout;
+                }
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => handler);
+        services.ConfigureAll<Microsoft.Extensions.Http.Resilience.HttpStandardResilienceOptions>(
+            options =>
+            {
+                options.Retry.Delay = TimeSpan.Zero;
+                if (attemptTimeout is { } timeout)
+                {
+                    options.AttemptTimeout.Timeout = timeout;
+                }
+            }
+        );
+        return services.BuildServiceProvider();
     }
 
     [Fact]

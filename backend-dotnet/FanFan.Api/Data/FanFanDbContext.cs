@@ -1,8 +1,11 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace FanFan.Api.Data;
 
-public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) : DbContext(options)
+public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options)
+    : DbContext(options),
+        IDataProtectionKeyContext
 {
     public DbSet<AppSettingsEntity> AppSettings => Set<AppSettingsEntity>();
 
@@ -20,7 +23,7 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
 
     public DbSet<CooldownEntity> Cooldowns => Set<CooldownEntity>();
 
-    public DbSet<DataProtectionKeyEntity> DataProtectionKeys => Set<DataProtectionKeyEntity>();
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     public DbSet<ScheduleEntryEntity> ScheduleEntries => Set<ScheduleEntryEntity>();
 
@@ -64,7 +67,6 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         modelBuilder.ApplyConfiguration(new AuthCodeConfiguration());
         modelBuilder.ApplyConfiguration(new RateLimitConfiguration());
         modelBuilder.ApplyConfiguration(new CooldownConfiguration());
-        modelBuilder.ApplyConfiguration(new DataProtectionKeyConfiguration());
         modelBuilder.ApplyConfiguration(new ScheduleEntryConfiguration());
         modelBuilder.ApplyConfiguration(new ScheduleChangeConfiguration());
         modelBuilder.ApplyConfiguration(new ScheduleSubscriptionConfiguration());

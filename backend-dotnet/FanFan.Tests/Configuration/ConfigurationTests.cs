@@ -33,6 +33,10 @@ public sealed class ConfigurationTests
         );
         using var response = await client.GetAsync("/openapi/v1.json");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        using var health = await client.GetAsync("/debug/health");
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        Assert.Equal("""{"status":"healthy"}""", await health.Content.ReadAsStringAsync());
     }
 
     [Theory]

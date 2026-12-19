@@ -20,6 +20,7 @@ services:
       Web__PublicUrl: ${Web__PublicUrl:-http://localhost:3000/}
       Web__SecretKey: ${Web__SecretKey:-}
       Altcha__HmacKey: ${Altcha__HmacKey:-}
+      Sentry__Dsn: ${Sentry__Dsn:-}
     ports:
       - "127.0.0.1:18080:8080"
     depends_on:

@@ -1,7 +1,7 @@
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Jobs;
-using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Wolverine.EntityFrameworkCore;
@@ -24,15 +24,6 @@ internal static class PersistenceRegistration
             },
             BackgroundJobs.Schema
         );
-        services.AddDataProtection();
-        services.AddSingleton<PostgresDataProtectionXmlRepository>();
-        services
-            .AddOptions<KeyManagementOptions>()
-            .Configure<PostgresDataProtectionXmlRepository>(
-                (options, repository) =>
-                {
-                    options.XmlRepository = repository;
-                }
-            );
+        services.AddDataProtection().PersistKeysToDbContext<FanFanDbContext>();
     }
 }
