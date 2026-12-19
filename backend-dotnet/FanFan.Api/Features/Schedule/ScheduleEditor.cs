@@ -213,7 +213,7 @@ public sealed partial class ScheduleEditor(
         }
 
         var cooldown = await db
-            .AppSettings.Select(s => s.AnnouncementCooldownSeconds)
+            .FestivalSettings.Select(s => s.AnnouncementCooldownSeconds)
             .SingleAsync(ct);
         var remaining = cooldown - (clock.GetUtcNow() - last.Value).TotalSeconds;
         if (remaining > 0)

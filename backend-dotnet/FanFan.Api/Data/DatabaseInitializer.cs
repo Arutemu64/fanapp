@@ -25,13 +25,13 @@ public sealed class DatabaseInitializer(
 
         // Guard against an operator truncating seeded rows after migrations ran.
         if (
-            !await db.AppSettings.AnyAsync(
-                x => x.Id == AppSettingsEntity.SingletonId,
+            !await db.FestivalSettings.AnyAsync(
+                x => x.Id == FestivalSettingsEntity.SingletonId,
                 cancellationToken
             )
         )
         {
-            db.AppSettings.Add(new AppSettingsEntity());
+            db.FestivalSettings.Add(SeedData.CreateFestivalSettings());
             await db.SaveChangesAsync(cancellationToken);
         }
 

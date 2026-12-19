@@ -59,7 +59,7 @@ public sealed class SessionService(
             return null;
         }
 
-        var threshold = TimeSpan.FromSeconds(Math.Max(1, _web.SessionTouchThresholdSeconds));
+        var threshold = TimeSpan.FromSeconds(_web.SessionTouchThresholdSeconds);
         if (session.ExpiresAt - now <= threshold)
         {
             var renewedExpiry = now.AddSeconds(_web.SessionTtlSeconds);

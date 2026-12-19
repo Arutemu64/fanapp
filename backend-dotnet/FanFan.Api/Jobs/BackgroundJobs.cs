@@ -1,4 +1,3 @@
-using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Realtime;
@@ -20,7 +19,7 @@ public static partial class BackgroundJobs
     [LoggerMessage(1, LogLevel.Error, "Failed to mark abandoned mailing as failed")]
     private static partial void LogAbandonFailed(ILogger logger, Exception exception);
 
-    public static void Configure(WolverineOptions options, IConfiguration? configuration = null)
+    public static void Configure(WolverineOptions options, IConfiguration configuration)
     {
         options.ApplicationAssembly = typeof(Program).Assembly;
         options.PersistMessagesWithPostgresqlUsingDataSourceFromContainer(
@@ -49,36 +48,35 @@ public static partial class BackgroundJobs
             .Then.MoveToErrorQueue()
             .And(MarkAbandonedMailingAsync, "Mark abandoned mailing failed");
 
-        var timeZone = ResolveTimeZone(configuration?["Timezone"]);
+        var timeZone = ResolveTimeZone(configuration["Timezone"]);
         ScheduleIfConfigured<RecoverDueDeliveries>(options, "* * * * *", timeZone);
         ScheduleIfConfigured<PurgeNotifications>(
             options,
-            configuration?["Scheduler:NotificationRetentionCron"]
-                ?? SchedulerOptions.DefaultNotificationRetentionCron,
+            configuration["Scheduler:NotificationRetentionCron"],
             timeZone
         );
         ScheduleIfConfigured<RemoveExpiredCodes>(
             options,
-            configuration?["Scheduler:ExpiredStateRetentionCron"]
-                ?? SchedulerOptions.DefaultExpiredStateRetentionCron,
+            configuration["Scheduler:ExpiredStateRetentionCron"],
             timeZone
         );
         ScheduleIfConfigured<ScheduledTcloudSync>(
             options,
-            configuration?["Scheduler:SyncTcloudCron"],
+            configuration["Scheduler:SyncTcloudCron"],
             timeZone
         );
         ScheduleIfConfigured<ScheduledCosplay2Sync>(
             options,
-            configuration?["Scheduler:SyncCosplay2Cron"],
+            configuration["Scheduler:SyncCosplay2Cron"],
             timeZone
         );
     }
 
     private static TimeZoneInfo ResolveTimeZone(string? raw)
     {
-        var id = string.IsNullOrWhiteSpace(raw) ? "Europe/Moscow" : raw.Trim();
-        return TimeZoneInfo.TryFindSystemTimeZoneById(id, out var tz) ? tz : TimeZoneInfo.Utc;
+        return TimeZoneInfo.TryFindSystemTimeZoneById(raw ?? string.Empty, out var tz)
+            ? tz
+            : TimeZoneInfo.Utc;
     }
 
     private static void ScheduleIfConfigured<T>(

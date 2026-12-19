@@ -53,7 +53,7 @@ public sealed class QuestTests(PostgresFixture database) : IClassFixture<Postgre
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         await db.QuestAwards.ExecuteDeleteAsync();
         await db
-            .AppSettings.Where(s => s.Id == AppSettingsEntity.SingletonId)
+            .FestivalSettings.Where(s => s.Id == FestivalSettingsEntity.SingletonId)
             .ExecuteUpdateAsync(s =>
                 s.SetProperty(x => x.QuestEnabled, enabled)
                     .SetProperty(x => x.QuestMaxAward, maxAward)

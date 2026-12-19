@@ -160,7 +160,7 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
             await db.ScheduleChanges.ExecuteDeleteAsync();
             await db.ScheduleEntries.ExecuteDeleteAsync();
-            var settings = await db.AppSettings.SingleAsync();
+            var settings = await db.FestivalSettings.SingleAsync();
             settings.AnnouncementCooldownSeconds = 0;
 
             var act1 = new ScheduleEntryEntity

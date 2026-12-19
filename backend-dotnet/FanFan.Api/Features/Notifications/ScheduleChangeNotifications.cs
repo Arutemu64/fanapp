@@ -67,7 +67,7 @@ public sealed partial class ScheduleChangeNotifications(
         if (change.ChangedEvent is not null)
         {
             var changeoverSeconds = await db
-                .AppSettings.AsNoTracking()
+                .FestivalSettings.AsNoTracking()
                 .Select(s => s.ScheduleChangeoverSeconds)
                 .SingleAsync(ct);
             reminderUpdates = await AppendSubscriptionNotificationsAsync(

@@ -58,7 +58,7 @@ public sealed class VotingTests(PostgresFixture database) : IClassFixture<Postgr
         await db.Participants.ExecuteDeleteAsync();
         await db.Nominations.ExecuteDeleteAsync();
         await db
-            .AppSettings.Where(s => s.Id == AppSettingsEntity.SingletonId)
+            .FestivalSettings.Where(s => s.Id == FestivalSettingsEntity.SingletonId)
             .ExecuteUpdateAsync(s =>
                 s.SetProperty(x => x.VotingStartsAt, (DateTimeOffset?)null)
                     .SetProperty(x => x.VotingEndsAt, (DateTimeOffset?)null)

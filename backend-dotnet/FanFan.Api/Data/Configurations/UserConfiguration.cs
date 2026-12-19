@@ -36,8 +36,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<UserEntity>
                 ReceiveTelegramNotifications = true,
                 ReceiveVkNotifications = false,
                 Role = "organizer",
-                CreatedAt = AppSettingsEntity.SeedUpdatedAt,
-                UpdatedAt = AppSettingsEntity.SeedUpdatedAt,
+                CreatedAt = SeedData.Timestamp,
+                UpdatedAt = SeedData.Timestamp,
             },
             new UserEntity
             {
@@ -51,8 +51,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<UserEntity>
                 ReceiveTelegramNotifications = false,
                 ReceiveVkNotifications = false,
                 Role = "organizer",
-                CreatedAt = AppSettingsEntity.SeedUpdatedAt,
-                UpdatedAt = AppSettingsEntity.SeedUpdatedAt,
+                CreatedAt = SeedData.Timestamp,
+                UpdatedAt = SeedData.Timestamp,
             }
         );
     }

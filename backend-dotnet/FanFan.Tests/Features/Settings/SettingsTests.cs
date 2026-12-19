@@ -54,6 +54,13 @@ public sealed class SettingsTests
             "Europe/Moscow",
             config.GetProperty("deployment").GetProperty("timezone").GetString()
         );
+        var nextEdition = new
+        {
+            festival_starts_at = new DateTimeOffset(2028, 4, 8, 10, 0, 0, TimeSpan.FromHours(3)),
+            festival_ends_at = new DateTimeOffset(2028, 4, 8, 20, 0, 0, TimeSpan.FromHours(3)),
+        };
+        using var deniedUpdate = await client.PatchAsJsonAsync("/settings", nextEdition);
+        Assert.Equal(HttpStatusCode.Unauthorized, deniedUpdate.StatusCode);
         using var denied = await client.GetAsync("/settings");
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         Assert.Equal("application/problem+json", denied.Content.Headers.ContentType?.MediaType);
@@ -126,6 +133,23 @@ public sealed class SettingsTests
             config.GetProperty("quest_enabled").GetBoolean(),
             after.GetProperty("quest_enabled").GetBoolean()
         );
+
+        using var rescheduled = await organizer.PatchAsJsonAsync("/settings", nextEdition, ct);
+        Assert.Equal(HttpStatusCode.NoContent, rescheduled.StatusCode);
+        await ReadFrameAsync(reader, "config_updated", ct);
+
+        await using var restarted = app.WithWebHostBuilder(_ => { });
+        using var freshClient = restarted.CreateClient();
+        var persisted = await freshClient.GetFromJsonAsync<JsonElement>("/config");
+        Assert.Equal(
+            nextEdition.festival_starts_at,
+            persisted.GetProperty("festival_starts_at").GetDateTimeOffset()
+        );
+        Assert.Equal(
+            nextEdition.festival_ends_at,
+            persisted.GetProperty("festival_ends_at").GetDateTimeOffset()
+        );
+        Assert.Equal(77, persisted.GetProperty("quest_max_award").GetInt32());
     }
 
     private static async Task<JsonElement> ReadFrameAsync(

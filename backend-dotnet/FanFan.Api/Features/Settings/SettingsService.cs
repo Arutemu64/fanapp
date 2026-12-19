@@ -28,15 +28,18 @@ public sealed partial class SettingsService(
     )
     {
         var settings = await db
-            .AppSettings.AsNoTracking()
-            .SingleOrDefaultAsync(x => x.Id == AppSettingsEntity.SingletonId, cancellationToken)
+            .FestivalSettings.AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.Id == FestivalSettingsEntity.SingletonId,
+                cancellationToken
+            )
             ?? throw new AppSettingsNotFoundException();
 
         return ProjectPublicConfig(settings, deployment);
     }
 
     public static PublicConfigDto ProjectPublicConfig(
-        AppSettingsEntity settings,
+        FestivalSettingsEntity settings,
         PublicDeploymentDto deployment
     ) =>
         new(
@@ -53,8 +56,11 @@ public sealed partial class SettingsService(
     )
     {
         var settings = await db
-            .AppSettings.AsNoTracking()
-            .SingleOrDefaultAsync(x => x.Id == AppSettingsEntity.SingletonId, cancellationToken)
+            .FestivalSettings.AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.Id == FestivalSettingsEntity.SingletonId,
+                cancellationToken
+            )
             ?? throw new AppSettingsNotFoundException();
 
         return new AppSettingsDto(
@@ -75,8 +81,8 @@ public sealed partial class SettingsService(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         var settings = await db
-            .AppSettings.FromSql(
-                $"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE"
+            .FestivalSettings.FromSql(
+                $"SELECT * FROM app_settings WHERE id = {FestivalSettingsEntity.SingletonId} FOR UPDATE"
             )
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new AppSettingsNotFoundException();
@@ -116,7 +122,7 @@ public sealed partial class SettingsService(
     }
 
     private static bool ApplyFestivalSchedule(
-        AppSettingsEntity settings,
+        FestivalSettingsEntity settings,
         UpdateAppSettingsInput input
     )
     {
@@ -138,7 +144,10 @@ public sealed partial class SettingsService(
         return true;
     }
 
-    private static bool ApplyQuestSettings(AppSettingsEntity settings, UpdateAppSettingsInput input)
+    private static bool ApplyQuestSettings(
+        FestivalSettingsEntity settings,
+        UpdateAppSettingsInput input
+    )
     {
         var touched = false;
 

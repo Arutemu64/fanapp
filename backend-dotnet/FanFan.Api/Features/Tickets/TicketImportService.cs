@@ -304,8 +304,8 @@ public sealed partial class TicketImportService(
     private async Task<Dictionary<string, UserRole>> LoadEventRolesAsync(CancellationToken ct)
     {
         var json = await db
-            .AppSettings.AsNoTracking()
-            .Where(s => s.Id == AppSettingsEntity.SingletonId)
+            .FestivalSettings.AsNoTracking()
+            .Where(s => s.Id == FestivalSettingsEntity.SingletonId)
             .Select(s => s.TcloudEventRolesJson)
             .SingleOrDefaultAsync(ct);
         return TicketService.ParseEventRoles(json);

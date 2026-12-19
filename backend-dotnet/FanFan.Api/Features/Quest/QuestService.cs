@@ -312,11 +312,11 @@ public sealed partial class QuestService(
         return null;
     }
 
-    private async Task<AppSettingsEntity> GetEnabledSettingsAsync(CancellationToken ct)
+    private async Task<FestivalSettingsEntity> GetEnabledSettingsAsync(CancellationToken ct)
     {
         var settings = await db
-            .AppSettings.AsNoTracking()
-            .SingleOrDefaultAsync(s => s.Id == AppSettingsEntity.SingletonId, ct)
+            .FestivalSettings.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == FestivalSettingsEntity.SingletonId, ct)
             ?? throw new NotFoundException(ErrorCodes.AppSettingsNotFound);
         if (!settings.QuestEnabled)
         {

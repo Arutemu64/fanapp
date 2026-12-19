@@ -52,7 +52,7 @@ public sealed class ScheduleService(
 
     public Task<ScheduleSettingsDto> GetSettingsAsync(CancellationToken ct) =>
         db
-            .AppSettings.AsNoTracking()
+            .FestivalSettings.AsNoTracking()
             .Select(s => new ScheduleSettingsDto(
                 s.AnnouncementCooldownSeconds,
                 s.ScheduleChangeoverSeconds
@@ -63,8 +63,8 @@ public sealed class ScheduleService(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var settings = await db
-            .AppSettings.FromSql(
-                $"SELECT * FROM app_settings WHERE id = {AppSettingsEntity.SingletonId} FOR UPDATE"
+            .FestivalSettings.FromSql(
+                $"SELECT * FROM app_settings WHERE id = {FestivalSettingsEntity.SingletonId} FOR UPDATE"
             )
             .SingleAsync(ct);
         if (input.AnnouncementCooldownSeconds.HasValue)

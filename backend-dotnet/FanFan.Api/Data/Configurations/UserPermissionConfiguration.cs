@@ -34,7 +34,7 @@ internal sealed class UserPermissionConfiguration : IEntityTypeConfiguration<Use
                 Id = UserEntity.StageConsolePermissionId,
                 UserId = UserEntity.StageConsoleUserId,
                 Permission = Permissions.ScheduleManage,
-                CreatedAt = AppSettingsEntity.SeedUpdatedAt,
+                CreatedAt = SeedData.Timestamp,
             }
         );
     }
