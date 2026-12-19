@@ -442,11 +442,19 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          range="$HEAD_SHA"
           if [ -n "$BASE_SHA" ]; then
-            range="$BASE_SHA..$HEAD_SHA"
+            gitleaks git . --log-opts="$BASE_SHA..$HEAD_SHA" --redact --no-banner
+            # Scan the combined PR diff too so cross-commit matches fail before squash-merge.
+            merge_base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+            squash="$(
+              GIT_AUTHOR_NAME=ci GIT_AUTHOR_EMAIL=ci@example.invalid \
+              GIT_COMMITTER_NAME=ci GIT_COMMITTER_EMAIL=ci@example.invalid \
+              git commit-tree "$HEAD_SHA^{tree}" -p "$merge_base" -m "pr-squash-scan"
+            )"
+            gitleaks git . --log-opts="-1 $squash" --redact --no-banner
+          else
+            gitleaks git . --log-opts="$HEAD_SHA" --redact --no-banner
           fi
-          gitleaks git . --log-opts="$range" --redact --no-banner
 
   workflows:
     name: Workflows (actionlint, zizmor)

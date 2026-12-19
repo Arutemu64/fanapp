@@ -66,8 +66,9 @@ local commands.
 
 Backend CI uses `uv sync --locked` and `uv run --locked` so stale lockfiles fail
 without being rewritten ([uv lockfile semantics](https://docs.astral.sh/uv/concepts/projects/sync/)).
-Gitleaks scans the PR commit range, including secrets removed by later commits.
-Main pushes, release tags, and manual runs scan all history reachable from the
-checked commit. The checkout fetches full history for these scans.
-`.gitleaksignore` exempts one synthetic token example in a historical vendored
-skill by its exact finding fingerprint.
+Gitleaks scans both the PR commit range (including secrets removed by later
+commits) and the combined PR diff (to catch cross-commit matches before
+squash-merge). Main pushes, release tags, and manual runs scan all history
+reachable from the checked commit. The checkout fetches full history for these
+scans. `.gitleaksignore` exempts historical false positives by their exact
+finding fingerprint.
