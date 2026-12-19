@@ -193,6 +193,16 @@ public static class OpenApiConfiguration
             target.MaxLength = strLen.MaximumLength;
         }
 
+        if (prop.GetCustomAttribute<RuneLengthAttribute>() is { } runeLen)
+        {
+            if (runeLen.MinimumLength > 0)
+            {
+                target.MinLength = runeLen.MinimumLength;
+            }
+
+            target.MaxLength = runeLen.MaximumLength;
+        }
+
         if (prop.GetCustomAttribute<RegularExpressionAttribute>() is { } regex)
         {
             target.Pattern = regex.Pattern;
@@ -342,7 +352,7 @@ public static class OpenApiConfiguration
                 else if (
                     operation.Parameters[i] is OpenApiParameter
                     {
-                        In: ParameterLocation.Query,
+                        In: ParameterLocation.Query or ParameterLocation.Header,
                         Required: false,
                         Schema: OpenApiSchema { Type: JsonSchemaType.String } querySchema
                     }
@@ -386,10 +396,13 @@ public static class OpenApiConfiguration
             (operation.Parameters is { Count: > 0 }) || operation.RequestBody is not null;
         if (takesInput)
         {
-            operation.Responses["422"] = ProblemRefResponse(
-                "Request validation error.",
-                "ValidationProblem",
-                context.Document
+            operation.Responses.TryAdd(
+                "422",
+                ProblemRefResponse(
+                    "Request validation error.",
+                    "ValidationProblem",
+                    context.Document
+                )
             );
         }
 

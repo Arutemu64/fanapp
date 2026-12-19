@@ -1,3 +1,4 @@
+using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Realtime;
@@ -14,6 +15,7 @@ namespace FanFan.Api.Jobs;
 public static partial class BackgroundJobs
 {
     public const string Schema = "jobs";
+    public static readonly TimeSpan DeadLetterRetention = TimeSpan.FromDays(7);
 
     [LoggerMessage(1, LogLevel.Error, "Failed to mark abandoned mailing as failed")]
     private static partial void LogAbandonFailed(ILogger logger, Exception exception);
@@ -28,6 +30,8 @@ public static partial class BackgroundJobs
         options.UseEntityFrameworkCoreTransactions();
         options.Policies.UseDurableLocalQueues();
         options.Durability.MessageDeduplicationMode = MessageDeduplicationMode.CompareByString;
+        options.Durability.DeadLetterQueueExpirationEnabled = true;
+        options.Durability.DeadLetterQueueExpiration = DeadLetterRetention;
         options.LocalQueueFor<ConfigUpdated>().Sequential();
         options.LocalQueueFor<ScheduleUpdated>().Sequential();
         options.LocalQueueFor<RunSyncCommand>().Sequential();
@@ -44,19 +48,55 @@ public static partial class BackgroundJobs
             )
             .Then.MoveToErrorQueue()
             .And(MarkAbandonedMailingAsync, "Mark abandoned mailing failed");
-        options.Schedules.ScheduleRecurring<RemoveExpiredCodes>("30 4 * * *");
-        options.Schedules.ScheduleRecurring<RecoverDueDeliveries>("* * * * *");
 
-        var tcloudCron = configuration?["Scheduler:SyncTcloudCron"];
-        if (!string.IsNullOrWhiteSpace(tcloudCron))
+        var timeZone = ResolveTimeZone(configuration?["Timezone"]);
+        ScheduleIfConfigured<RecoverDueDeliveries>(options, "* * * * *", timeZone);
+        ScheduleIfConfigured<PurgeNotifications>(
+            options,
+            configuration?["Scheduler:NotificationRetentionCron"]
+                ?? SchedulerOptions.DefaultNotificationRetentionCron,
+            timeZone
+        );
+        ScheduleIfConfigured<RemoveExpiredCodes>(
+            options,
+            configuration?["Scheduler:ExpiredStateRetentionCron"]
+                ?? SchedulerOptions.DefaultExpiredStateRetentionCron,
+            timeZone
+        );
+        ScheduleIfConfigured<ScheduledTcloudSync>(
+            options,
+            configuration?["Scheduler:SyncTcloudCron"],
+            timeZone
+        );
+        ScheduleIfConfigured<ScheduledCosplay2Sync>(
+            options,
+            configuration?["Scheduler:SyncCosplay2Cron"],
+            timeZone
+        );
+    }
+
+    private static TimeZoneInfo ResolveTimeZone(string? raw)
+    {
+        var id = string.IsNullOrWhiteSpace(raw) ? "Europe/Moscow" : raw.Trim();
+        return TimeZoneInfo.TryFindSystemTimeZoneById(id, out var tz) ? tz : TimeZoneInfo.Utc;
+    }
+
+    private static void ScheduleIfConfigured<T>(
+        WolverineOptions options,
+        string? cron,
+        TimeZoneInfo timeZone
+    )
+        where T : class, new()
+    {
+        if (string.IsNullOrWhiteSpace(cron))
         {
-            options.Schedules.ScheduleRecurring<ScheduledTcloudSync>(tcloudCron.Trim());
+            return;
         }
 
-        var cosplay2Cron = configuration?["Scheduler:SyncCosplay2Cron"];
-        if (!string.IsNullOrWhiteSpace(cosplay2Cron))
+        var trimmed = cron.Trim();
+        if (CronSchedule.TryParse(trimmed, timeZone, out var schedule))
         {
-            options.Schedules.ScheduleRecurring<ScheduledCosplay2Sync>(cosplay2Cron.Trim());
+            options.Schedules.ScheduleRecurring<T>(schedule);
         }
     }
 

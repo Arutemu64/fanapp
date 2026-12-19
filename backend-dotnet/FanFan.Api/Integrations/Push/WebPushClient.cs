@@ -268,13 +268,10 @@ public sealed partial class WebPushClient(
                 var push = options.Value.Push;
                 var baseDir = environment.ContentRootPath;
                 var privatePath = ResolvePath(push.PrivateKeyPath, baseDir);
-                var publicPath = ResolvePath(push.PublicKeyPath, baseDir);
                 var privatePem = File.ReadAllText(privatePath);
-                var publicPem = File.ReadAllText(publicPath);
                 var derivedPublicKey = VapidKeyReader.DeriveApplicationServerKeyFromPrivatePem(
                     privatePem
                 );
-                VapidKeyReader.VerifyPublicPem(publicPem, derivedPublicKey);
 
                 _vapid = BuildVapidAuthentication(privatePem, derivedPublicKey, push.Subscriber);
                 return _vapid;

@@ -15,6 +15,7 @@ public static class ErrorCodes
     public const string EmailCodeRequestTooFast = "EMAIL_CODE_REQUEST_TOO_FAST";
     public const string EmailDeliveryFailed = "EMAIL_DELIVERY_FAILED";
     public const string EventNotFound = "EVENT_NOT_FOUND";
+    public const string FeedbackAlreadyExists = "FEEDBACK_ALREADY_EXISTS";
     public const string HttpError = "HTTP_ERROR";
     public const string IncorrectPassword = "INCORRECT_PASSWORD";
     public const string InternalError = "INTERNAL_ERROR";
@@ -98,7 +99,7 @@ public static class ErrorCodes
         "EMAIL_CODE_REQUEST_TOO_FAST",
         "EMAIL_DELIVERY_FAILED",
         EventNotFound,
-        "FEEDBACK_ALREADY_EXISTS",
+        FeedbackAlreadyExists,
         "HTTP_ERROR",
         "INCORRECT_PASSWORD",
         "INTERNAL_ERROR",

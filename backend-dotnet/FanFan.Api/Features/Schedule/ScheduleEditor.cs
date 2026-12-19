@@ -8,7 +8,7 @@ using Wolverine.EntityFrameworkCore;
 
 namespace FanFan.Api.Features.Schedule;
 
-public sealed class ScheduleEditor(
+public sealed partial class ScheduleEditor(
     FanFanDbContext db,
     IDbContextOutbox<FanFanDbContext> outbox,
     CurrentUserProvider user,
@@ -118,6 +118,19 @@ public sealed class ScheduleEditor(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var entries = await LockProgrammeAsync(ct);
+        await ApplyLockedEditAsync(transaction, entries, user.RequireId(), type, id, afterId, ct);
+    }
+
+    private async Task<bool> ApplyLockedEditAsync(
+        IDbContextTransaction transaction,
+        List<ScheduleEntryEntity> entries,
+        Guid actorId,
+        ScheduleChangeType type,
+        Guid? id,
+        Guid? afterId,
+        CancellationToken ct
+    )
+    {
         var current = entries.SingleOrDefault(e => e.IsCurrent);
         var target = entries.Find(e => e.Id == id && e.Type == ScheduleEntryType.Event);
         var previous = PreviousEntry(entries, target);
@@ -132,7 +145,7 @@ public sealed class ScheduleEditor(
         };
         if (alreadyApplied)
         {
-            return;
+            return false;
         }
 
         await CheckCooldownAsync(ct);
@@ -164,7 +177,7 @@ public sealed class ScheduleEditor(
             Type = type,
             ChangedEventId = id,
             RelatedEntryId = relatedId,
-            UserId = user.RequireId(),
+            UserId = actorId,
             NextEventChanged =
                 type == ScheduleChangeType.SetAsCurrent || next != NextEvent(entries),
             CreatedAt = now,
@@ -188,6 +201,7 @@ public sealed class ScheduleEditor(
             new ScheduleUpdated(ChangeId: change.Id, OccurredAt: now),
             ct
         );
+        return true;
     }
 
     private async Task CheckCooldownAsync(CancellationToken ct)

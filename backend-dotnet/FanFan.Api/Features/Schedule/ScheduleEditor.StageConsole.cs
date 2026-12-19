@@ -1,0 +1,162 @@
+using FanFan.Api.Common;
+using FanFan.Api.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace FanFan.Api.Features.Schedule;
+
+public sealed partial class ScheduleEditor
+{
+    [LoggerMessage(
+        1,
+        LogLevel.Warning,
+        "Stage console unmove ignored for event {EventId} (movedByConsole={MovedByConsole}, stillInPlace={StillInPlace})"
+    )]
+    private static partial void LogUnmoveIgnored(
+        ILogger logger,
+        Guid eventId,
+        bool movedByConsole,
+        bool stillInPlace
+    );
+
+    public async Task<bool> ApplyStageConsoleActionAsync(
+        StageConsoleActionInput input,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var actor = await db
+            .Users.AsNoTracking()
+            .Include(u => u.Permissions)
+            .SingleOrDefaultAsync(u => u.Id == UserEntity.StageConsoleUserId, ct)
+            ?? throw new NotFoundException(ErrorCodes.UserNotFound);
+
+        var canManage = actor.Permissions.Any(p =>
+            p.Permission is Permissions.ScheduleManage or Permissions.Wildcard
+        );
+        if (!canManage)
+        {
+            throw new AccessDeniedException(ErrorCodes.AccessDenied);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var entries = await LockProgrammeAsync(ct);
+        var target = FindEventByNumber(entries, input.Number);
+
+        switch (input.Action)
+        {
+            case StageConsoleAction.SetCurrent:
+                return await ApplyLockedEditAsync(
+                    transaction,
+                    entries,
+                    actor.Id,
+                    ScheduleChangeType.SetAsCurrent,
+                    target.Id,
+                    null,
+                    ct
+                );
+            case StageConsoleAction.Skip:
+                return await ApplyLockedEditAsync(
+                    transaction,
+                    entries,
+                    actor.Id,
+                    ScheduleChangeType.Skipped,
+                    target.Id,
+                    null,
+                    ct
+                );
+            case StageConsoleAction.Unskip:
+                return await ApplyLockedEditAsync(
+                    transaction,
+                    entries,
+                    actor.Id,
+                    ScheduleChangeType.Unskipped,
+                    target.Id,
+                    null,
+                    ct
+                );
+            case StageConsoleAction.Move:
+                var afterEvent = FindEventByNumber(entries, input.AfterNumber);
+                return await ApplyLockedEditAsync(
+                    transaction,
+                    entries,
+                    actor.Id,
+                    ScheduleChangeType.Moved,
+                    target.Id,
+                    afterEvent.Id,
+                    ct
+                );
+            case StageConsoleAction.Unmove:
+                return await ApplyStageConsoleUnmoveAsync(
+                    transaction,
+                    entries,
+                    actor.Id,
+                    target,
+                    input.AfterNumber,
+                    logger,
+                    ct
+                );
+            default:
+                throw new ArgumentOutOfRangeException(nameof(input), input.Action, null);
+        }
+    }
+
+    private async Task<bool> ApplyStageConsoleUnmoveAsync(
+        IDbContextTransaction transaction,
+        List<ScheduleEntryEntity> entries,
+        Guid actorId,
+        ScheduleEntryEntity target,
+        int? afterNumber,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var latestChange = await db
+            .ScheduleChanges.AsNoTracking()
+            .Where(c => c.ChangedEventId == target.Id)
+            .OrderByDescending(c => c.CreatedAt)
+            .ThenByDescending(c => c.Id)
+            .FirstOrDefaultAsync(ct);
+
+        var movedByConsole =
+            latestChange is not null
+            && latestChange.Type == ScheduleChangeType.Moved
+            && latestChange.UserId == UserEntity.StageConsoleUserId;
+
+        var previous = PreviousEntry(entries, target);
+        var stillInPlace =
+            afterNumber.HasValue
+            && previous is { Type: ScheduleEntryType.Event }
+            && previous.Number == afterNumber.Value;
+
+        if (latestChange is null || !movedByConsole || !stillInPlace)
+        {
+            LogUnmoveIgnored(logger, target.Id, movedByConsole, stillInPlace);
+            return false;
+        }
+
+        return await ApplyLockedEditAsync(
+            transaction,
+            entries,
+            actorId,
+            ScheduleChangeType.Moved,
+            target.Id,
+            latestChange.RelatedEntryId,
+            ct
+        );
+    }
+
+    private static ScheduleEntryEntity FindEventByNumber(
+        List<ScheduleEntryEntity> entries,
+        int? number
+    )
+    {
+        if (number is null)
+        {
+            throw new NotFoundException(ErrorCodes.EventNotFound);
+        }
+
+        return entries.Find(e => e.Type == ScheduleEntryType.Event && e.Number == number.Value)
+            ?? throw new NotFoundException(ErrorCodes.EventNotFound);
+    }
+}

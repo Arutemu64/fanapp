@@ -21,13 +21,10 @@ public static partial class VapidKeyReader
     )
     {
         var privatePath = ResolvePath(pushOptions.PrivateKeyPath, baseDirectory);
-        var publicPath = ResolvePath(pushOptions.PublicKeyPath, baseDirectory);
 
         try
         {
-            var derived = DeriveApplicationServerKeyFromPrivatePem(File.ReadAllText(privatePath));
-            VerifyPublicPem(File.ReadAllText(publicPath), derived);
-            return derived;
+            return DeriveApplicationServerKeyFromPrivatePem(File.ReadAllText(privatePath));
         }
         catch (Exception ex)
             when (ex
@@ -51,23 +48,14 @@ public static partial class VapidKeyReader
         using var ecdsa = ECDsa.Create();
         ecdsa.ImportFromPem(privatePem);
         EnsureP256(ecdsa);
-        return EncodeUncompressedPublicPoint(
-            ecdsa.ExportParameters(includePrivateParameters: false)
-        );
-    }
-
-    public static void VerifyPublicPem(string publicPem, string expectedKey)
-    {
-        using var ecdsa = ECDsa.Create();
-        ecdsa.ImportFromPem(publicPem);
-        EnsureP256(ecdsa);
-        var actual = EncodeUncompressedPublicPoint(
-            ecdsa.ExportParameters(includePrivateParameters: false)
-        );
-        if (!string.Equals(actual, expectedKey, StringComparison.Ordinal))
+        // Require private parameters so a public-only PEM fails validation before push delivery runs.
+        var parameters = ecdsa.ExportParameters(includePrivateParameters: true);
+        if (parameters.D is not { Length: > 0 })
         {
-            throw new InvalidOperationException("VAPID public and private keys disagree.");
+            throw new CryptographicException("Expected a P-256 VAPID private key.");
         }
+
+        return EncodeUncompressedPublicPoint(parameters);
     }
 
     private static void EnsureP256(ECDsa ecdsa)

@@ -84,6 +84,8 @@ public static class Permissions
     public const string SettingsManage = "settings:manage";
     public const string TicketsManage = "tickets:manage";
     public const string SyncRun = "sync:run";
+    public const string DemoSeed = "demo:seed";
+    public const string FeedbackRead = "feedback:read";
     public const string UsersRead = "users:read";
     public const string UsersManage = "users:manage";
     public const string VotingManage = "voting:manage";
@@ -223,6 +225,7 @@ public static class AuthorizationPolicies
     public const string NotificationsSend = Prefix + Permissions.NotificationsSend;
     public const string TicketsManage = Prefix + Permissions.TicketsManage;
     public const string SyncRun = Prefix + Permissions.SyncRun;
+    public const string FeedbackRead = Prefix + Permissions.FeedbackRead;
     public const string UsersRead = Prefix + Permissions.UsersRead;
     public const string UsersManage = Prefix + Permissions.UsersManage;
     public const string VotingManage = Prefix + Permissions.VotingManage;

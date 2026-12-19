@@ -305,6 +305,22 @@ Complete FestEngine stage automation, outstanding synchronization workflows, fee
 
 - [ ] Every inventoried feature has a verified counterpart, including external integrations and operator workflows.
 
+[Feedback tests](FanFan.Tests/Features/Feedback/FeedbackTests.cs) cover authenticated
+submission, UUIDv7 idempotent replays, conflict detection (`FEEDBACK_ALREADY_EXISTS`),
+exact text preservation, `feedback:read` guards and keyset pagination.
+[FestEngine tests](FanFan.Tests/Features/Schedule/FestEngineTests.cs) cover Standard Webhooks
+HMAC verification with integer-second timestamps, key rotation, skew rejection,
+cue staleness, `@festengine-bot` stage actions (`set_current`, `skip`, `unskip`,
+`move`, `unmove`) and missing `schedule:manage` rejection.
+[Retention and CLI tests](FanFan.Tests/Features/Maintenance/RetentionAndCliTests.cs) cover
+expired auth/state cleanup (`AuthSessions`, `AuthCodes`, `RateLimits`, `Cooldowns`),
+30-day notification retention, idempotent `demo seed`, `generate-vapid` and `doctor`.
+Recurring jobs now run in the configured `Timezone` with five-field cron validation,
+and Wolverine 7 expires dead letters after 7 days. Reconciliation against
+[INVENTORY.md](INVENTORY.md) matches 80/80 OpenAPI operations, 77/77 error codes
+and 14/14 permissions. Live FestEngine webhook testing, frontend verification and
+independent review remain open.
+
 ### Batch 9 — Full-stack verification
 
 Finish frontend adaptation, review intentional API differences and transfer OpenAPI generation ownership to .NET. Run unmocked browser regressions, offline and cache checks, authentication and authorization review, load tests and failure recovery scenarios.
