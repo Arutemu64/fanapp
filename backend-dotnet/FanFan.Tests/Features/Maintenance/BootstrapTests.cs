@@ -53,6 +53,29 @@ public sealed class BootstrapTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(".env")]
+    [InlineData("secrets/private_key.pem")]
+    public void RejectsSharedSecretsWithoutChangingThem(string relativePath)
+    {
+        Assert.Equal(0, Run());
+        var path = Path.Combine(_root, relativePath);
+        var original = File.ReadAllBytes(path);
+        var ownerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        var shared = ownerOnly | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+        File.SetUnixFileMode(path, shared);
+        using var error = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal(1, Run(error: error));
+        Assert.Contains(relativePath, error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("0600", error.ToString(), StringComparison.Ordinal);
+        Assert.Equal(original, File.ReadAllBytes(path));
+        Assert.Equal(shared, File.GetUnixFileMode(path));
+
+        File.SetUnixFileMode(path, ownerOnly);
+        Assert.Equal(0, Run());
+    }
+
     [Fact]
     public void MissingKeyRequiresExplicitRecovery()
     {
@@ -77,6 +100,7 @@ public sealed class BootstrapTests : IDisposable
         OperatorCli.WriteVapidKey(Path.Combine(_root, "secrets"));
         var key = File.ReadAllText(KeyFile);
         File.WriteAllText(EnvFile, "Database__Password=custom\n");
+        File.SetUnixFileMode(EnvFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         Assert.Equal(1, Run());
         Assert.Equal("Database__Password=custom\n", File.ReadAllText(EnvFile));
         Assert.Equal(key, File.ReadAllText(KeyFile));
@@ -95,12 +119,13 @@ public sealed class BootstrapTests : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(KeyFile)!);
         File.WriteAllText(KeyFile, "invalid");
+        File.SetUnixFileMode(KeyFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         Assert.Equal(1, Run());
         Assert.False(File.Exists(EnvFile));
         Assert.Equal("invalid", File.ReadAllText(KeyFile));
     }
 
-    private int Run(string environmentName = "Development")
+    private int Run(string environmentName = "Development", TextWriter? error = null)
     {
         var builder = Host.CreateApplicationBuilder(
             new HostApplicationBuilderSettings { EnvironmentName = environmentName }
@@ -110,7 +135,7 @@ public sealed class BootstrapTests : IDisposable
             builder.Environment,
             ["bootstrap", _root],
             TextWriter.Null,
-            TextWriter.Null
+            error ?? TextWriter.Null
         );
     }
 }

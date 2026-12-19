@@ -25,6 +25,10 @@ public static partial class OperatorCli
         var root = Path.GetFullPath(args.Length == 1 ? args[0] : "..");
         var envFile = Path.Combine(root, ".env");
         var fresh = !File.Exists(envFile);
+        if (!fresh)
+        {
+            RequireOwnerOnlyAccess(envFile);
+        }
         var lines = File.ReadAllLines(fresh ? envFile + ".example" : envFile);
         ValidateLocalSettings(lines, fresh, environment);
 
@@ -32,6 +36,7 @@ public static partial class OperatorCli
         var key = Path.Combine(directory, VapidPrivateKeyFileName);
         if (File.Exists(key))
         {
+            RequireOwnerOnlyAccess(key);
             VapidKeyReader.DeriveApplicationServerKeyFromPrivatePem(File.ReadAllText(key));
         }
         else if (fresh)
@@ -51,6 +56,16 @@ public static partial class OperatorCli
         }
         stdout.WriteLine("Local configuration and VAPID key ready.");
         return 0;
+    }
+
+    private static void RequireOwnerOnlyAccess(string path)
+    {
+        if (HasGroupOrOtherAccess(path))
+        {
+            throw new InvalidOperationException(
+                $"Restrict access to {path} to its owner (0600) before retrying."
+            );
+        }
     }
 
     private static void ValidateLocalSettings(

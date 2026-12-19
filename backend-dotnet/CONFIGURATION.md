@@ -76,6 +76,8 @@ On first use the CLI generates three independent 64-character hexadecimal
 values with [RandomNumberGenerator](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.randomnumbergenerator.gethexstring)
 and creates or validates `secrets/private_key.pem`. It publishes each file
 with owner-only permissions. Repeating setup preserves existing files.
+Bootstrap rejects existing files with group or other permissions. Run
+`chmod 0600 .env secrets/private_key.pem` on the existing files and retry.
 The [Compose override](compose.bootstrap.yaml) runs the API as your numeric
 user ID and mounts the private key read-only. The [local recipes](justfile)
 supply `LOCAL_UID` and select both Compose files.

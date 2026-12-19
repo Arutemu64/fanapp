@@ -44,6 +44,19 @@ public static partial class OperatorCli
         return applicationServerKey;
     }
 
+    private static bool HasGroupOrOtherAccess(string path)
+    {
+        var mode = File.GetUnixFileMode(path);
+        var groupOrOther =
+            UnixFileMode.GroupRead
+            | UnixFileMode.GroupWrite
+            | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead
+            | UnixFileMode.OtherWrite
+            | UnixFileMode.OtherExecute;
+        return (mode & groupOrOther) != UnixFileMode.None;
+    }
+
     private static void CreateRestrictedDirectory(string directory)
     {
         if (Directory.Exists(directory))
