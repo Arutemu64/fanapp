@@ -39,10 +39,7 @@ internal sealed class FestivalSettingsConfiguration
         });
 
         entity.HasKey(x => x.Id);
-        entity
-            .Property(x => x.Id)
-            .HasColumnName("id")
-            .HasDefaultValue(FestivalSettingsEntity.SingletonId);
+        entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
         entity
             .Property(x => x.FestivalStartsAt)
             .HasColumnName("festival_starts_at")
