@@ -13,6 +13,7 @@ using FanFan.Api.Features.Sync;
 using FanFan.Api.Features.Tickets;
 using FanFan.Api.Features.Users;
 using FanFan.Api.Features.Voting;
+using JasperFx;
 
 var builder = WebApplication.CreateBuilder(args);
 if (OperatorCli.IsStandaloneCommand(args))
@@ -78,6 +79,12 @@ app.MapQuestEndpoints();
 app.MapNotificationEndpoints();
 app.MapFeedbackEndpoints();
 app.MapFestEngineEndpoints();
+
+if (args.Length > 0 && args[0] is "codegen" or "describe")
+{
+    Environment.ExitCode = await app.RunJasperFxCommands(args);
+    return;
+}
 
 await app.RunAsync();
 
