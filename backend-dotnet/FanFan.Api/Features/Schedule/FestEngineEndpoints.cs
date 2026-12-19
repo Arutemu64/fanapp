@@ -84,7 +84,7 @@ public static class FestEngineEndpoints
                 rawBody,
                 FanFanJson.DefaultOptions
             );
-            if (evt is null || string.IsNullOrEmpty(evt.Type))
+            if (evt is null || string.IsNullOrEmpty(evt.Type) || evt.Data is null)
             {
                 throw new InputValidationException([
                     new ValidationErrorDetail(

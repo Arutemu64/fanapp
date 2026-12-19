@@ -201,6 +201,13 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
         var malformed = await SendSignedAsync(client, malformedBody);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, malformed.StatusCode);
 
+        // Explicit null data with valid signature returns 422 instead of crashing.
+        var nullDataBody = Encoding.UTF8.GetBytes(
+            $$"""{"type":"row.skip","timestamp":"{{DateTimeOffset.UtcNow:O}}","data":null}"""
+        );
+        var nullData = await SendSignedAsync(client, nullDataBody);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, nullData.StatusCode);
+
         // Stale cue returns stale without changing stage.
         var stale = await SendSignedAsync(
             client,

@@ -53,6 +53,28 @@ public sealed class FeedbackTests(PostgresFixture database) : IClassFixture<Post
         );
         Assert.Equal(HttpStatusCode.UnprocessableEntity, tooLong.StatusCode);
 
+        var emojiTooLong = await authorClient.PostAsJsonAsync(
+            "/feedback",
+            new { text = string.Concat(Enumerable.Repeat("😀", 2001)) },
+            Json
+        );
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, emojiTooLong.StatusCode);
+
+        var emojiOk = await authorClient.PostAsJsonAsync(
+            "/feedback",
+            new { text = string.Concat(Enumerable.Repeat("😀", 1500)) },
+            Json
+        );
+        Assert.Equal(HttpStatusCode.Created, emojiOk.StatusCode);
+
+        var whitespaceId = Guid.CreateVersion7();
+        var whitespaceOk = await authorClient.PostAsJsonAsync(
+            "/feedback",
+            new { feedback_id = whitespaceId, text = "   " },
+            Json
+        );
+        Assert.Equal(HttpStatusCode.Created, whitespaceOk.StatusCode);
+
         var unknownField = await authorClient.PostAsJsonAsync(
             "/feedback",
             new { text = "Hi", extra = 1 },
@@ -113,6 +135,8 @@ public sealed class FeedbackTests(PostgresFixture database) : IClassFixture<Post
         var saved = await checkDb.Feedback.SingleAsync(f => f.Id == feedbackId);
         Assert.Equal("  Great festival!  ", saved.Text);
         Assert.Equal(author.Id, saved.UserId);
+        var savedWhitespace = await checkDb.Feedback.SingleAsync(f => f.Id == whitespaceId);
+        Assert.Equal("   ", savedWhitespace.Text);
     }
 
     [Fact]

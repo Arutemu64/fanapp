@@ -48,9 +48,14 @@ public static partial class VapidKeyReader
         using var ecdsa = ECDsa.Create();
         ecdsa.ImportFromPem(privatePem);
         EnsureP256(ecdsa);
-        return EncodeUncompressedPublicPoint(
-            ecdsa.ExportParameters(includePrivateParameters: false)
-        );
+        // Require private parameters so a public-only PEM fails validation before push delivery runs.
+        var parameters = ecdsa.ExportParameters(includePrivateParameters: true);
+        if (parameters.D is not { Length: > 0 })
+        {
+            throw new CryptographicException("Expected a P-256 VAPID private key.");
+        }
+
+        return EncodeUncompressedPublicPoint(parameters);
     }
 
     private static void EnsureP256(ECDsa ecdsa)

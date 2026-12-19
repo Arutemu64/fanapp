@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using FanFan.Api.Cli;
+using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Realtime;
@@ -246,6 +248,23 @@ public sealed class RetentionAndCliTests(PostgresFixture database) : IClassFixtu
             var devEnv = new StubHostEnvironment(Environments.Development, tempDir);
             Assert.Throws<InvalidOperationException>(() =>
                 OperatorCli.RunDoctorChecks(config, devEnv, production: true, tempDir)
+            );
+
+            using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            var publicOnlyDir = Path.Combine(tempDir, "public-only");
+            Directory.CreateDirectory(publicOnlyDir);
+            File.WriteAllText(
+                Path.Combine(publicOnlyDir, OperatorCli.VapidPrivateKeyFileName),
+                ecdsa.ExportSubjectPublicKeyInfoPem()
+            );
+            Assert.Throws<CryptographicException>(() =>
+                OperatorCli.RunDoctorChecks(config, prodEnv, production: true, publicOnlyDir)
+            );
+            Assert.Null(
+                VapidKeyReader.TryLoadPublicKey(
+                    new PushOptions { PrivateKeyPath = OperatorCli.VapidPrivateKeyFileName },
+                    publicOnlyDir
+                )
             );
         }
         finally
