@@ -1,6 +1,7 @@
 using FanFan.Api.Common;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
+using FanFan.Api.Features.Feedback;
 using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Quest;
 using FanFan.Api.Features.Schedule;
@@ -31,6 +32,7 @@ internal static class OpenApiRegistration
             options.AddSchemaTransformer(TicketsResponses.TransformSchemaAsync);
             options.AddSchemaTransformer(QuestResponses.TransformSchemaAsync);
             options.AddSchemaTransformer(NotificationsResponses.TransformSchemaAsync);
+            options.AddSchemaTransformer(FeedbackResponses.TransformSchemaAsync);
             options.AddSchemaTransformer(ScheduleResponses.TransformSchemaAsync);
             options.AddDocumentTransformer(TransformDocumentAsync);
             options.AddOperationTransformer(TransformOperationAsync);

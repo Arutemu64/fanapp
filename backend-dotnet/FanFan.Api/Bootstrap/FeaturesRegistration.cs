@@ -1,6 +1,7 @@
 using FanFan.Api.Common;
 using FanFan.Api.Common.Identity;
 using FanFan.Api.Features.Auth;
+using FanFan.Api.Features.Feedback;
 using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Quest;
 using FanFan.Api.Features.Schedule;
@@ -45,6 +46,7 @@ internal static class FeaturesRegistration
         services.AddScoped<ChannelSender>();
         services.AddScoped<NotificationService>();
         services.AddScoped<ScheduleChangeNotifications>();
+        services.AddScoped<FeedbackService>();
         services.AddScoped<SyncExecutor>();
         services.AddScoped<SyncService>();
     }

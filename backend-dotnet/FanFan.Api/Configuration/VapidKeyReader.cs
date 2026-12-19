@@ -21,13 +21,10 @@ public static partial class VapidKeyReader
     )
     {
         var privatePath = ResolvePath(pushOptions.PrivateKeyPath, baseDirectory);
-        var publicPath = ResolvePath(pushOptions.PublicKeyPath, baseDirectory);
 
         try
         {
-            var derived = DeriveApplicationServerKeyFromPrivatePem(File.ReadAllText(privatePath));
-            VerifyPublicPem(File.ReadAllText(publicPath), derived);
-            return derived;
+            return DeriveApplicationServerKeyFromPrivatePem(File.ReadAllText(privatePath));
         }
         catch (Exception ex)
             when (ex
@@ -54,20 +51,6 @@ public static partial class VapidKeyReader
         return EncodeUncompressedPublicPoint(
             ecdsa.ExportParameters(includePrivateParameters: false)
         );
-    }
-
-    public static void VerifyPublicPem(string publicPem, string expectedKey)
-    {
-        using var ecdsa = ECDsa.Create();
-        ecdsa.ImportFromPem(publicPem);
-        EnsureP256(ecdsa);
-        var actual = EncodeUncompressedPublicPoint(
-            ecdsa.ExportParameters(includePrivateParameters: false)
-        );
-        if (!string.Equals(actual, expectedKey, StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("VAPID public and private keys disagree.");
-        }
     }
 
     private static void EnsureP256(ECDsa ecdsa)

@@ -4,8 +4,54 @@ namespace FanFan.Api.Cli;
 
 public static partial class OperatorCli
 {
+    public static bool IsStandaloneCommand(string[] args) =>
+        args.Length > 0 && args[0] is "generate-vapid" or "doctor";
+
     public static bool IsCliInvocation(string[] args) =>
-        args.Length > 0 && args[0] is "users" or "permissions" or "sync";
+        args.Length > 0 && args[0] is "users" or "permissions" or "sync" or "demo";
+
+    public static int RunStandalone(
+        IConfiguration configuration,
+        IHostEnvironment environment,
+        string[] args,
+        TextWriter? output = null,
+        TextWriter? error = null
+    )
+    {
+        var stdout = output ?? Console.Out;
+        var stderr = error ?? Console.Error;
+
+        try
+        {
+            return args switch
+            {
+                ["generate-vapid", .. var rest] => RunGenerateVapid(rest, stdout, stderr),
+                ["doctor", .. var rest] => RunDoctor(
+                    configuration,
+                    environment,
+                    rest,
+                    stdout,
+                    stderr
+                ),
+                _ => WriteUsageError(
+                    stderr,
+                    "Usage: generate-vapid [output-directory] | doctor [--production] [--secrets-dir <dir>]"
+                ),
+            };
+        }
+        catch (Exception ex)
+            when (ex
+                    is InvalidOperationException
+                        or ArgumentException
+                        or IOException
+                        or UnauthorizedAccessException
+                        or System.Security.Cryptography.CryptographicException
+            )
+        {
+            stderr.WriteLine($"Error: {ex.Message}");
+            return 1;
+        }
+    }
 
     public static async Task<int> RunAsync(
         IServiceProvider services,
@@ -60,9 +106,10 @@ public static partial class OperatorCli
                     stdout,
                     cancellationToken
                 ),
+                ["demo", "seed"] => await RunDemoSeedAsync(services, stdout, cancellationToken),
                 _ => WriteUsageError(
                     stderr,
-                    "Usage: users create <username> <email> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>] | sync <tcloud|cosplay2>"
+                    "Usage: users create <username> <email> [--role <role>] [--password <password>] | permissions <grant|revoke|list> <username> [<permission>] | sync <tcloud|cosplay2> | demo seed | generate-vapid [dir] | doctor [--production] [--secrets-dir <dir>]"
                 ),
             };
         }

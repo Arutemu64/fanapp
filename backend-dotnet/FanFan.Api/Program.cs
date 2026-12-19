@@ -3,6 +3,7 @@ using FanFan.Api.Cli;
 using FanFan.Api.Common;
 using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Debug;
+using FanFan.Api.Features.Feedback;
 using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Quest;
 using FanFan.Api.Features.Realtime;
@@ -14,6 +15,16 @@ using FanFan.Api.Features.Users;
 using FanFan.Api.Features.Voting;
 
 var builder = WebApplication.CreateBuilder(args);
+if (OperatorCli.IsStandaloneCommand(args))
+{
+    Environment.ExitCode = OperatorCli.RunStandalone(
+        builder.Configuration,
+        builder.Environment,
+        args
+    );
+    return;
+}
+
 builder.Logging.UseRedactedConsoleLogger();
 
 builder.WebHost.ConfigureKestrel(kestrel =>
@@ -65,6 +76,8 @@ app.MapSyncEndpoints();
 app.MapVotingEndpoints();
 app.MapQuestEndpoints();
 app.MapNotificationEndpoints();
+app.MapFeedbackEndpoints();
+app.MapFestEngineEndpoints();
 
 await app.RunAsync();
 

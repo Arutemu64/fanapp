@@ -25,6 +25,8 @@ public sealed class FanFanOptions
     public TcloudOptions Tcloud { get; set; } = new();
 
     public Cosplay2Options Cosplay2 { get; set; } = new();
+
+    public FestEngineOptions FestEngine { get; set; } = new();
 }
 
 public sealed class DatabaseOptions
@@ -132,8 +134,6 @@ public sealed class PushOptions
 {
     public string PrivateKeyPath { get; set; } = "secrets/private_key.pem";
 
-    public string PublicKeyPath { get; set; } = "secrets/public_key.pem";
-
     public string Subscriber { get; set; } = "your-email@example.com";
 }
 
@@ -211,9 +211,16 @@ public sealed class MailOptions
 
 public sealed class SchedulerOptions
 {
+    public const string DefaultNotificationRetentionCron = "20 4 * * *";
+    public const string DefaultExpiredStateRetentionCron = "30 4 * * *";
+
     public string? SyncTcloudCron { get; set; }
 
     public string? SyncCosplay2Cron { get; set; }
+
+    public string? NotificationRetentionCron { get; set; } = DefaultNotificationRetentionCron;
+
+    public string? ExpiredStateRetentionCron { get; set; } = DefaultExpiredStateRetentionCron;
 }
 
 public sealed class TcloudOptions
@@ -242,6 +249,11 @@ public sealed class Cosplay2Options
         && !string.IsNullOrWhiteSpace(ApiSecret);
 }
 
+public sealed class FestEngineOptions
+{
+    public string WebhookSecret { get; set; } = string.Empty;
+}
+
 public sealed class FanFanOptionsValidator(IHostEnvironment environment)
     : IValidateOptions<FanFanOptions>
 {
@@ -255,13 +267,15 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment)
     {
         var failures = new List<string>();
 
-        if (!TimeZoneInfo.TryFindSystemTimeZoneById(options.Timezone, out _))
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(options.Timezone, out var timeZone))
         {
             failures.Add($"Invalid IANA timezone '{options.Timezone}'.");
+            timeZone = TimeZoneInfo.Utc;
         }
 
         ValidateWeb(options, failures);
         ValidateIntegrations(options, failures);
+        ValidateCrons(options.Scheduler, timeZone, failures);
         if (!environment.IsDevelopment() && string.IsNullOrWhiteSpace(options.Web.SecretKey))
         {
             failures.Add("Web:SecretKey is required outside Development for email codes.");
@@ -373,6 +387,48 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment)
         )
         {
             failures.Add("Scheduled cosplay sync requires Cosplay2 credentials.");
+        }
+    }
+
+    private static void ValidateCrons(
+        SchedulerOptions scheduler,
+        TimeZoneInfo timeZone,
+        List<string> failures
+    )
+    {
+        ValidateCron("Scheduler:SyncTcloudCron", scheduler.SyncTcloudCron, timeZone, failures);
+        ValidateCron("Scheduler:SyncCosplay2Cron", scheduler.SyncCosplay2Cron, timeZone, failures);
+        ValidateCron(
+            "Scheduler:NotificationRetentionCron",
+            scheduler.NotificationRetentionCron,
+            timeZone,
+            failures
+        );
+        ValidateCron(
+            "Scheduler:ExpiredStateRetentionCron",
+            scheduler.ExpiredStateRetentionCron,
+            timeZone,
+            failures
+        );
+    }
+
+    private static void ValidateCron(
+        string key,
+        string? raw,
+        TimeZoneInfo timeZone,
+        List<string> failures
+    )
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return;
+        }
+
+        var trimmed = raw.Trim();
+        var fields = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (fields.Length != 5 || !Wolverine.CronSchedule.TryParse(trimmed, timeZone, out _))
+        {
+            failures.Add($"{key} must be a valid five-field cron expression.");
         }
     }
 }

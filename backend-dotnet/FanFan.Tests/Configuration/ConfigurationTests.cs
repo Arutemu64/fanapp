@@ -46,6 +46,16 @@ public sealed class ConfigurationTests
     [InlineData("Mail:Timeout", "301", "Mail:Timeout")]
     [InlineData("Web:PublicUrl", "", "Web:PublicUrl")]
     [InlineData("Web:TrustedProxies:0", "not-an-ip-or-cidr", "Web:TrustedProxies")]
+    [InlineData(
+        "Scheduler:NotificationRetentionCron",
+        "not a cron",
+        "Scheduler:NotificationRetentionCron"
+    )]
+    [InlineData(
+        "Scheduler:ExpiredStateRetentionCron",
+        "0 0 4 * * *",
+        "Scheduler:ExpiredStateRetentionCron"
+    )]
     public async Task InvalidProductionSettingsFailOnStartup(
         string key,
         string value,

@@ -52,6 +52,8 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
     public DbSet<NotificationDeliveryEntity> NotificationDeliveries =>
         Set<NotificationDeliveryEntity>();
 
+    public DbSet<FeedbackEntity> Feedback => Set<FeedbackEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new AppSettingsConfiguration());
@@ -77,5 +79,6 @@ public sealed class FanFanDbContext(DbContextOptions<FanFanDbContext> options) :
         modelBuilder.ApplyConfiguration(new NotificationConfiguration());
         modelBuilder.ApplyConfiguration(new PushSubscriptionConfiguration());
         modelBuilder.ApplyConfiguration(new NotificationDeliveryConfiguration());
+        modelBuilder.ApplyConfiguration(new FeedbackConfiguration());
     }
 }

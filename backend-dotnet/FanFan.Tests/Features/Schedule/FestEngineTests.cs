@@ -1,0 +1,371 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using FanFan.Api.Common;
+using FanFan.Api.Data;
+using FanFan.Api.Features.Schedule;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace FanFan.Tests;
+
+public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+{
+    // Standard Webhooks public test secret.
+    private const string TestSecret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"; // gitleaks:allow
+    private const string WebhookPath = "/webhooks/festengine";
+    private static readonly JsonSerializerOptions Json = FanFanJson.DefaultOptions;
+    private static readonly DateTimeOffset Now = new(2026, 10, 27, 15, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData("007", 7)]
+    [InlineData("116", 116)]
+    [InlineData("183a", 183)]
+    [InlineData("brk", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void ParseNumberReadsLeadingDigits(string? raw, int? expected)
+    {
+        Assert.Equal(expected, FestEngineEvents.ParseNumber(raw));
+    }
+
+    [Theory]
+    [InlineData("row.show", "track")]
+    [InlineData("row.play", "dup")]
+    public void ShowAndPlaySetCurrentForStageRows(string eventType, string rowType)
+    {
+        var evt = MakeEvent(eventType, new FestEngineRow("116", rowType));
+        Assert.Equal(
+            new StageConsoleActionInput(StageConsoleAction.SetCurrent, 116),
+            FestEngineEvents.ToActionInput(evt)
+        );
+    }
+
+    [Fact]
+    public void CountdownShowAndUnknownEventsAreIgnored()
+    {
+        Assert.Null(
+            FestEngineEvents.ToActionInput(
+                MakeEvent("row.show", new FestEngineRow(null, "countdown"))
+            )
+        );
+        Assert.Null(
+            FestEngineEvents.ToActionInput(
+                MakeEvent("row.updated", new FestEngineRow("116", "track"))
+            )
+        );
+        Assert.Null(FestEngineEvents.ToActionInput(MakeEvent("row.skip", null)));
+        Assert.Null(
+            FestEngineEvents.ToActionInput(
+                MakeEvent("row.move", new FestEngineRow("116", "track"), afterNum: "brk")
+            )
+        );
+    }
+
+    [Fact]
+    public void CueStalenessAppliesOnlyToShowAndPlay()
+    {
+        var show = MakeEvent("row.show", new FestEngineRow("116", "track"));
+        Assert.True(show.IsStale(Now.AddSeconds(61)));
+        Assert.False(show.IsStale(Now.AddSeconds(59)));
+
+        var skip = MakeEvent("row.skip", new FestEngineRow("116", "track"));
+        Assert.False(skip.IsStale(Now.AddMinutes(9)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("whsec_")]
+    [InlineData("whsec_A")]
+    public void InvalidSecretFailsVerification(string? secret)
+    {
+        var body = Encoding.UTF8.GetBytes("{}");
+        var sig = FestEngineSignature.Sign(TestSecret, "msg_1", Now.ToUnixTimeSeconds(), body);
+        Assert.False(
+            FestEngineSignature.Verify(
+                secret,
+                "msg_1",
+                Now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+                sig,
+                body,
+                Now
+            )
+        );
+    }
+
+    [Fact]
+    public void SignatureSupportsRotationAndRejectsTamperingOrSkew()
+    {
+        var body = Encoding.UTF8.GetBytes("{\"type\":\"row.show\"}");
+        var ts = Now.ToUnixTimeSeconds();
+        var tsStr = ts.ToString(CultureInfo.InvariantCulture);
+        var validSig = FestEngineSignature.Sign(TestSecret, "msg_1", ts, body);
+
+        Assert.True(
+            FestEngineSignature.Verify(
+                TestSecret,
+                "msg_1",
+                tsStr,
+                "v1,bm90LWl0 " + validSig,
+                body,
+                Now
+            )
+        );
+        Assert.False(
+            FestEngineSignature.Verify(TestSecret, "msg_1", tsStr + ".1", validSig, body, Now)
+        );
+        Assert.False(
+            FestEngineSignature.Verify(
+                TestSecret,
+                "msg_1",
+                tsStr,
+                validSig,
+                Encoding.UTF8.GetBytes("{\"type\":\"row.skip\"}"),
+                Now
+            )
+        );
+        Assert.False(
+            FestEngineSignature.Verify(
+                TestSecret,
+                "msg_1",
+                tsStr,
+                validSig,
+                body,
+                Now.AddSeconds(360)
+            )
+        );
+    }
+
+    [Fact]
+    public async Task SignedWebhookAppliesStageActionsAndHonorsGuards()
+    {
+        await using var root = new FanFanWebApplicationFactory(database);
+        await using var app = root.WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration(
+                (_, config) =>
+                    config.AddInMemoryCollection(
+                        new Dictionary<string, string?>(StringComparer.Ordinal)
+                        {
+                            ["FestEngine:WebhookSecret"] = TestSecret,
+                        }
+                    )
+            )
+        );
+
+        Guid act1Id;
+        Guid act2Id;
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            await db.ScheduleChanges.ExecuteDeleteAsync();
+            await db.ScheduleEntries.ExecuteDeleteAsync();
+            var settings = await db.AppSettings.SingleAsync();
+            settings.AnnouncementCooldownSeconds = 0;
+
+            var act1 = new ScheduleEntryEntity
+            {
+                Type = ScheduleEntryType.Event,
+                SortOrder = 1,
+                Number = 101,
+                Title = "First act",
+                DurationSeconds = 180,
+            };
+            var act2 = new ScheduleEntryEntity
+            {
+                Type = ScheduleEntryType.Event,
+                SortOrder = 2,
+                Number = 102,
+                Title = "Second act",
+                DurationSeconds = 180,
+            };
+            db.ScheduleEntries.AddRange(act1, act2);
+            await db.SaveChangesAsync();
+            act1Id = act1.Id;
+            act2Id = act2.Id;
+        }
+
+        using var client = app.CreateClient();
+
+        // Bad signature returns 404.
+        using var badContent = new StringContent("{}", Encoding.UTF8, "application/json");
+        var bad = await client.PostAsync(WebhookPath, badContent);
+        Assert.Equal(HttpStatusCode.NotFound, bad.StatusCode);
+
+        // Malformed payload with valid signature returns 422.
+        var malformedBody = Encoding.UTF8.GetBytes("{\"type\":\"row.show\"}");
+        var malformed = await SendSignedAsync(client, malformedBody);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, malformed.StatusCode);
+
+        // Stale cue returns stale without changing stage.
+        var stale = await SendSignedAsync(
+            client,
+            BuildBody("row.show", DateTimeOffset.UtcNow.AddMinutes(-2), "101", "track")
+        );
+        Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
+        Assert.Equal(
+            "stale",
+            (await stale.Content.ReadFromJsonAsync<JsonElement>(Json))
+                .GetProperty("status")
+                .GetString()
+        );
+
+        // Ignored event returns ignored.
+        var ignored = await SendSignedAsync(
+            client,
+            BuildBody("row.updated", DateTimeOffset.UtcNow, "101", "track")
+        );
+        Assert.Equal(
+            "ignored",
+            (await ignored.Content.ReadFromJsonAsync<JsonElement>(Json))
+                .GetProperty("status")
+                .GetString()
+        );
+
+        // Signed show sets act 101 current as @festengine-bot.
+        var updated = await SendSignedAsync(
+            client,
+            BuildBody("row.show", DateTimeOffset.UtcNow, "101", "track")
+        );
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.Equal(
+            "updated",
+            (await updated.Content.ReadFromJsonAsync<JsonElement>(Json))
+                .GetProperty("status")
+                .GetString()
+        );
+
+        // Replay returns unchanged.
+        var unchanged = await SendSignedAsync(
+            client,
+            BuildBody("row.play", DateTimeOffset.UtcNow, "101", "track")
+        );
+        Assert.Equal(
+            "unchanged",
+            (await unchanged.Content.ReadFromJsonAsync<JsonElement>(Json))
+                .GetProperty("status")
+                .GetString()
+        );
+
+        // Unknown act returns 404.
+        var missing = await SendSignedAsync(
+            client,
+            BuildBody("row.show", DateTimeOffset.UtcNow, "999", "track")
+        );
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+
+        // Move act 101 after act 102, then unmove restores it.
+        var moved = await SendSignedAsync(
+            client,
+            BuildBody("row.move", DateTimeOffset.UtcNow, "101", "track", afterNum: "102")
+        );
+        Assert.Equal(
+            "updated",
+            (await moved.Content.ReadFromJsonAsync<JsonElement>(Json))
+                .GetProperty("status")
+                .GetString()
+        );
+
+        var unmoved = await SendSignedAsync(
+            client,
+            BuildBody("row.unmove", DateTimeOffset.UtcNow, "101", "track", afterNum: "102")
+        );
+        Assert.Equal(
+            "updated",
+            (await unmoved.Content.ReadFromJsonAsync<JsonElement>(Json))
+                .GetProperty("status")
+                .GetString()
+        );
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            var ordered = await db
+                .ScheduleEntries.AsNoTracking()
+                .OrderBy(e => e.SortOrder)
+                .ToListAsync();
+            Assert.Equal([act1Id, act2Id], ordered.Select(e => e.Id).ToArray());
+            Assert.True(ordered[0].IsCurrent);
+
+            var changes = await db.ScheduleChanges.AsNoTracking().ToListAsync();
+            Assert.All(changes, c => Assert.Equal(UserEntity.StageConsoleUserId, c.UserId));
+
+            // Remove schedule:manage from @festengine-bot -> 403.
+            await db
+                .UserPermissions.Where(p => p.UserId == UserEntity.StageConsoleUserId)
+                .ExecuteDeleteAsync();
+        }
+
+        try
+        {
+            var denied = await SendSignedAsync(
+                client,
+                BuildBody("row.skip", DateTimeOffset.UtcNow, "102", "track")
+            );
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        }
+        finally
+        {
+            await using var restore = app.Services.CreateAsyncScope();
+            var db = restore.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            db.UserPermissions.Add(
+                new UserPermissionEntity
+                {
+                    Id = UserEntity.StageConsolePermissionId,
+                    UserId = UserEntity.StageConsoleUserId,
+                    Permission = Permissions.ScheduleManage,
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+    }
+
+    private static FestEngineEvent MakeEvent(
+        string type,
+        FestEngineRow? row,
+        string? afterNum = null
+    ) =>
+        new()
+        {
+            Type = type,
+            Timestamp = Now,
+            Data = new FestEngineEventData(row, afterNum),
+        };
+
+    private static byte[] BuildBody(
+        string type,
+        DateTimeOffset timestamp,
+        string num,
+        string rowType,
+        string? afterNum = null
+    )
+    {
+        var payload = new
+        {
+            type,
+            timestamp = timestamp.UtcDateTime.ToString("O"),
+            data = new { row = new { num, row_type = rowType }, after_num = afterNum },
+            unknown_field = "ignored",
+        };
+        return JsonSerializer.SerializeToUtf8Bytes(payload);
+    }
+
+    private static async Task<HttpResponseMessage> SendSignedAsync(HttpClient client, byte[] body)
+    {
+        var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var sig = FestEngineSignature.Sign(TestSecret, "msg_test", ts, body);
+        using var request = new HttpRequestMessage(HttpMethod.Post, WebhookPath)
+        {
+            Content = new ByteArrayContent(body),
+        };
+        request.Content.Headers.ContentType = new("application/json");
+        request.Headers.Add("webhook-id", "msg_test");
+        request.Headers.Add("webhook-timestamp", ts.ToString(CultureInfo.InvariantCulture));
+        request.Headers.Add("webhook-signature", sig);
+        return await client.SendAsync(request);
+    }
+}

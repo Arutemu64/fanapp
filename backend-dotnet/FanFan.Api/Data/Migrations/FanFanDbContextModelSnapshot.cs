@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218181432_Notifications";
+    public override string LastMigrationId => "20261219073915_Feedback";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -220,6 +220,32 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("DataProtectionKeys");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.FeedbackEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("CreatedAt", "Id");
+
+                b.ToTable("Feedback");
             });
 
         modelBuilder.Entity("FanFan.Api.Data.MailingEntity", b =>
@@ -1059,6 +1085,17 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("FanFan.Api.Data.AuthSessionEntity", b =>
+            {
+                b.HasOne("FanFan.Api.Data.UserEntity", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("FanFan.Api.Data.FeedbackEntity", b =>
             {
                 b.HasOne("FanFan.Api.Data.UserEntity", "User")
                     .WithMany()

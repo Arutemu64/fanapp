@@ -57,6 +57,7 @@ public sealed class OpenApiContractTests
             "VotingStatus",
             "MailingStatus",
             "NotificationType",
+            "FestEngineWebhookStatus",
         ];
         foreach (var enumModel in enumModels)
         {
@@ -162,6 +163,14 @@ public sealed class OpenApiContractTests
             "CheckPushSubscriptionInput",
             "CheckPushSubscriptionOutput",
             "DeletePushSubscriptionInput",
+            "FeedbackDTO",
+            "ListFeedbackOutput",
+            "SubmitFeedbackInput",
+            "SubmitFeedbackOutput",
+            "FestEngineEvent",
+            "FestEngineEventData",
+            "FestEngineRow",
+            "FestEngineWebhookResponse",
         ];
 
         foreach (var model in objectModels)
@@ -218,6 +227,8 @@ public sealed class OpenApiContractTests
                 || name.StartsWith("/tickets", StringComparison.Ordinal)
                 || name == "/ticket-batches"
                 || name == "/webhooks/tcloud/{token}"
+                || name == "/webhooks/festengine"
+                || name == "/feedback"
                 || name.StartsWith("/users", StringComparison.Ordinal)
                 || name.StartsWith("/sync/", StringComparison.Ordinal)
                 || name.StartsWith("/voting/", StringComparison.Ordinal)

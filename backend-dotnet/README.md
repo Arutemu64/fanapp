@@ -6,10 +6,12 @@ rebuilding the API in C# with ASP.NET Core and PostgreSQL. The
 
 The API serves health, configuration, settings, authentication, current
 account, schedule, tickets, user administration, voting, quest, notifications,
-push subscriptions and external sync routes, plus the live event stream.
-Python still serves the rest of the product.
+push subscriptions, feedback, external sync and webhook routes, plus the live
+event stream. All 80 OpenAPI operations, 77 error codes and 14 permissions
+from [INVENTORY.md](INVENTORY.md) have .NET counterparts.
 
-Development is in progress. Some frontend features still depend on Python.
+Development is in progress. Full-stack verification (Batch 9) and deployment
+cutover (Batch 10) remain before retiring Python.
 See the [migration plan](PLAN.md) for milestones and the
 [feature inventory](INVENTORY.md) for the scope of the rewrite.
 
@@ -67,7 +69,12 @@ changeover change triggers `config_updated` from the schedule settings.
 Each announced change reserves a mailing ID. Undo removes the change and
 queues its mailing ID for retraction. `ScheduleUpdatedHandler` delivers
 subscriber reminders, global announcements and editor notices, and retracts
-notifications when undone. FestEngine follows in Batch 8.
+notifications when undone.
+
+`POST /webhooks/festengine` verifies Standard Webhooks v1 HMAC-SHA256 headers
+with integer-second timestamps (±300 s window) when `FestEngine:WebhookSecret`
+is set, drops stale `row.show`/`row.play` cues older than 60 s, and executes
+stage actions as `@festengine-bot` through `ScheduleEditor`.
 
 ## Tickets, user administration and TicketsCloud sync
 
@@ -229,8 +236,8 @@ Command-line arguments override environment variables, then Development user
 secrets, environment-specific JSON and [base settings](FanFan.Api/appsettings.json).
 The API never opens a dotenv file. Use double underscores between sections
 and numeric indices for lists, such as `Web__CorsAllowOrigins__0`.
-Relative push key paths resolve from the API content root. Use absolute
-`Push__PrivateKeyPath` and `Push__PublicKeyPath` for mounted keys.
+Relative push key paths resolve from the API content root. Use an absolute
+`Push__PrivateKeyPath` for a mounted key; the public key is derived from it.
 
 ## Configure staging and production
 

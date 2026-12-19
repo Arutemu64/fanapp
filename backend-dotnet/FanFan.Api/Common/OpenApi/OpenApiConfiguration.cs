@@ -342,7 +342,7 @@ public static class OpenApiConfiguration
                 else if (
                     operation.Parameters[i] is OpenApiParameter
                     {
-                        In: ParameterLocation.Query,
+                        In: ParameterLocation.Query or ParameterLocation.Header,
                         Required: false,
                         Schema: OpenApiSchema { Type: JsonSchemaType.String } querySchema
                     }
@@ -386,10 +386,13 @@ public static class OpenApiConfiguration
             (operation.Parameters is { Count: > 0 }) || operation.RequestBody is not null;
         if (takesInput)
         {
-            operation.Responses["422"] = ProblemRefResponse(
-                "Request validation error.",
-                "ValidationProblem",
-                context.Document
+            operation.Responses.TryAdd(
+                "422",
+                ProblemRefResponse(
+                    "Request validation error.",
+                    "ValidationProblem",
+                    context.Document
+                )
             );
         }
 
