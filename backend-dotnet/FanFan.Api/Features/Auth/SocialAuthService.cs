@@ -12,6 +12,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 
 namespace FanFan.Api.Features.Auth;
 
@@ -166,6 +168,8 @@ public sealed class SocialAuthService(
             if (
                 ex
                 is HttpRequestException
+                    or TimeoutRejectedException
+                    or BrokenCircuitException
                     or JsonException
                     or SecurityTokenException
                     or KeyNotFoundException

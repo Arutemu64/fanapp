@@ -30,12 +30,14 @@ internal static class IntegrationsRegistration
             )
             .AddStandardResilienceHandler();
 
-        services
-            .AddHttpClient<ITicketsCloudClient, TicketsCloudClient>(client =>
-            {
-                client.BaseAddress = new Uri("https://ticketscloud.com/v2/");
-            })
-            .AddStandardResilienceHandler();
+        var ticketsCloud = services.AddHttpClient<ITicketsCloudClient, TicketsCloudClient>();
+        ticketsCloud.AddStandardResilienceHandler();
+        ticketsCloud.ConfigureHttpClient(client =>
+        {
+            client.BaseAddress = new Uri("https://ticketscloud.com/v2/");
+            // The resilience handler finishes at headers. Bound response buffering too.
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
 
         services
             .AddHttpClient<ICosplay2Client, Cosplay2Client>()

@@ -137,11 +137,7 @@ public sealed partial class TicketsCloudClient(
         using var request = new HttpRequestMessage(HttpMethod.Get, relativeUrl);
         request.Headers.Authorization = new AuthenticationHeaderValue("key", apiKey);
 
-        using var response = await httpClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
-            ct
-        );
+        using var response = await httpClient.SendAsync(request, ct);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct)
             ?? throw new JsonException($"Empty JSON response from TicketsCloud for {relativeUrl}.");

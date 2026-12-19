@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -297,6 +298,33 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task TicketsCloudClientTimesOutWhenBodyStallsAfterHeaders()
+    {
+        var pipe = new Pipe();
+        await using var body = pipe.Reader.AsStream();
+        using var handler = new StubAsyncHttpHandler(
+            (_, _, _) =>
+                Task.FromResult(
+                    new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(body) }
+                )
+        );
+        await using var provider = BuildTicketsCloudProvider(
+            handler,
+            clientTimeout: TimeSpan.FromMilliseconds(200)
+        );
+        var client = provider.GetRequiredService<ITicketsCloudClient>();
+        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        var error = await Assert.ThrowsAsync<TaskCanceledException>(() =>
+            client.FetchOrderTicketsAsync("o1", guard.Token)
+        );
+        Assert.IsType<TimeoutException>(error.InnerException);
+        Assert.False(guard.IsCancellationRequested);
+        Assert.Equal(1, handler.Calls);
+        await pipe.Writer.CompleteAsync();
+    }
+
+    [Fact]
     public async Task TicketsCloudClientRetriesTimeoutAndPropagatesCallerCancellation()
     {
         using var timeoutHandler = new StubAsyncHttpHandler(
@@ -342,7 +370,8 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
 
     private static ServiceProvider BuildTicketsCloudProvider(
         HttpMessageHandler handler,
-        TimeSpan? attemptTimeout = null
+        TimeSpan? attemptTimeout = null,
+        TimeSpan? clientTimeout = null
     )
     {
         var services = new ServiceCollection();
@@ -350,7 +379,13 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         services.Configure<FanFanOptions>(o => o.Tcloud.ApiKey = "secret-key");
         FanFan.Api.Bootstrap.IntegrationsRegistration.AddFanFanIntegrations(services);
         services
-            .AddHttpClient<ITicketsCloudClient, TicketsCloudClient>()
+            .AddHttpClient<ITicketsCloudClient, TicketsCloudClient>(client =>
+            {
+                if (clientTimeout is { } timeout)
+                {
+                    client.Timeout = timeout;
+                }
+            })
             .ConfigurePrimaryHttpMessageHandler(() => handler);
         services.ConfigureAll<Microsoft.Extensions.Http.Resilience.HttpStandardResilienceOptions>(
             options =>
