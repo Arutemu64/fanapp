@@ -13,7 +13,7 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class QuestTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class QuestTests(PostgresFixture database)
 {
     private static async Task<(
         HttpClient Client,
@@ -51,7 +51,6 @@ public sealed class QuestTests(PostgresFixture database) : IClassFixture<Postgre
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db.QuestAwards.ExecuteDeleteAsync();
         await db
             .FestivalSettings.Where(s => s.Id == FestivalSettingsEntity.SingletonId)
             .ExecuteUpdateAsync(s =>
@@ -78,7 +77,7 @@ public sealed class QuestTests(PostgresFixture database) : IClassFixture<Postgre
     [Fact]
     public async Task DisabledQuestAndPermissionsAreEnforced()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
+        await using var app = await database.CreateAppAsync();
         await ConfigureQuestAsync(app, enabled: false);
 
         using var anonymous = app.CreateClient();
@@ -122,7 +121,7 @@ public sealed class QuestTests(PostgresFixture database) : IClassFixture<Postgre
     [Fact]
     public async Task AwardReplayValidationAndCancelWindowWorkEndToEnd()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
+        await using var app = await database.CreateAppAsync();
         await ConfigureQuestAsync(app, enabled: true, maxAward: 50, cancelWindowMinutes: 15);
 
         var (player, playerId, playerNumber, playerUsername) = await SignInAsync(app, "Hero_");
@@ -310,7 +309,7 @@ public sealed class QuestTests(PostgresFixture database) : IClassFixture<Postgre
     [Fact]
     public async Task LeaderboardTieBreaksByEarlierTimestampAndShowsOwnEntryBeyondTopTen()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
+        await using var app = await database.CreateAppAsync();
         await ConfigureQuestAsync(app, enabled: true, maxAward: 100);
 
         var users = new List<(Guid Id, DateTimeOffset At)>();

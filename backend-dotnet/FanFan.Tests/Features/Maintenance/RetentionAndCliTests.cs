@@ -14,7 +14,7 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class RetentionAndCliTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class RetentionAndCliTests(PostgresFixture database)
 {
     private sealed class StubHostEnvironment(string name, string contentRoot) : IHostEnvironment
     {
@@ -27,7 +27,7 @@ public sealed class RetentionAndCliTests(PostgresFixture database) : IClassFixtu
     [Fact]
     public async Task PurgeExpiredStateRemovesOnlyExpiredRowsAcrossAllFourTables()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
+        await using var app = await database.CreateAppAsync();
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
@@ -111,7 +111,7 @@ public sealed class RetentionAndCliTests(PostgresFixture database) : IClassFixtu
     [Fact]
     public async Task PurgeNotificationsDeletesOnlyExpiredNotifications()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
+        await using var app = await database.CreateAppAsync();
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
@@ -160,13 +160,7 @@ public sealed class RetentionAndCliTests(PostgresFixture database) : IClassFixtu
     [Fact]
     public async Task DemoSeedCommandIsIdempotentAndOpensVoting()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
-        await using (var clean = app.Services.CreateAsyncScope())
-        {
-            var cleanDb = clean.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            await cleanDb.ScheduleChanges.ExecuteDeleteAsync();
-            await cleanDb.ScheduleEntries.ExecuteDeleteAsync();
-        }
+        await using var app = await database.CreateAppAsync();
 
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();

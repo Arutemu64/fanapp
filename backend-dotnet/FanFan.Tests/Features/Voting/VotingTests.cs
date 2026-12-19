@@ -14,7 +14,7 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class VotingTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class VotingTests(PostgresFixture database)
 {
     private static async Task<(HttpClient Client, Guid UserId, string Username)> SignInAsync(
         WebApplicationFactory<Program> app,
@@ -48,21 +48,6 @@ public sealed class VotingTests(PostgresFixture database) : IClassFixture<Postgr
 
         await TestUser.SignInAsync(db, client, user, token);
         return (client, user.Id, username);
-    }
-
-    private static async Task ResetVotingStateAsync(WebApplicationFactory<Program> app)
-    {
-        await using var scope = app.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db.Votes.ExecuteDeleteAsync();
-        await db.Participants.ExecuteDeleteAsync();
-        await db.Nominations.ExecuteDeleteAsync();
-        await db
-            .FestivalSettings.Where(s => s.Id == FestivalSettingsEntity.SingletonId)
-            .ExecuteUpdateAsync(s =>
-                s.SetProperty(x => x.VotingStartsAt, (DateTimeOffset?)null)
-                    .SetProperty(x => x.VotingEndsAt, (DateTimeOffset?)null)
-            );
     }
 
     private static async Task<(
@@ -125,8 +110,7 @@ public sealed class VotingTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task StatusReflectsAuthenticationTicketAndWindow()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
-        await ResetVotingStateAsync(app);
+        await using var app = await database.CreateAppAsync();
 
         using var anonymous = app.CreateClient();
         var (noTicket, _, _) = await SignInAsync(app, withTicket: false);
@@ -164,8 +148,7 @@ public sealed class VotingTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task VoteLifecycleGuardsConcurrencyAndUnlinkCleanup()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
-        await ResetVotingStateAsync(app);
+        await using var app = await database.CreateAppAsync();
 
         var (openNomId, openCode, pA, pB) = await SeedNominationAsync(
             app,
@@ -317,8 +300,7 @@ public sealed class VotingTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task OrganizerControlsDashboardTimeRangeAndContestDraw()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
-        await ResetVotingStateAsync(app);
+        await using var app = await database.CreateAppAsync();
 
         var (nomA, _, a1, a2) = await SeedNominationAsync(app, isVotable: true, "one");
         var (nomB, _, b1, _) = await SeedNominationAsync(app, isVotable: true, "two");
@@ -464,8 +446,7 @@ public sealed class VotingTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task AddVoteWaitsForTicketLockAndRejectsAfterUnlink()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
-        await ResetVotingStateAsync(app);
+        await using var app = await database.CreateAppAsync();
 
         var (_, _, participantId, _) = await SeedNominationAsync(app, isVotable: true, "lock");
         var (voter, voterId, _) = await SignInAsync(app, withTicket: true);
@@ -520,8 +501,7 @@ public sealed class VotingTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task AddVoteAcquiresUserLockBeforeTicketToAvoidLinkDeadlock()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
-        await ResetVotingStateAsync(app);
+        await using var app = await database.CreateAppAsync();
 
         var (_, _, participantId, _) = await SeedNominationAsync(app, isVotable: true, "linklock");
         var (voter, voterId, _) = await SignInAsync(app, withTicket: true);

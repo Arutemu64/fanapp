@@ -1,10 +1,8 @@
 using System.Threading.Channels;
-using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
 using Xunit;
@@ -39,31 +37,17 @@ public static class ProbeJobHandler
     }
 }
 
-public sealed class BackgroundJobTests
+public sealed class BackgroundJobTests(PostgresFixture database)
 {
     [Fact]
     public async Task OutboxHonorsRollbackAndRecoversScheduledWorkAfterRestart()
     {
-        await using var db = new PostgreSqlBuilder(PostgresFixture.DatabaseImage)
-            .WithDatabase("postgres")
-            .WithUsername("postgres")
-            .WithPassword("postgres")
-            .Build();
-        await db.StartAsync();
+        await using var root = await database.CreateAppAsync();
         var results = new ProbeResults();
-        await using var root = new WebApplicationFactory<Program>();
         WebApplicationFactory<Program> Start() =>
             root.WithWebHostBuilder(builder =>
                 builder.ConfigureTestServices(services =>
                 {
-                    services.PostConfigure<DatabaseOptions>(options =>
-                    {
-                        options.Host = db.Hostname;
-                        options.Port = db.GetMappedPublicPort(5432);
-                        options.Name = "postgres";
-                        options.User = "postgres";
-                        options.Password = "postgres";
-                    });
                     services.AddSingleton(results);
                     services.ConfigureWolverine(options =>
                     {

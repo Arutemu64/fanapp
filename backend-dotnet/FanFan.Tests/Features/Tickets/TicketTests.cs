@@ -18,7 +18,7 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class TicketTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class TicketTests(PostgresFixture database)
 {
     private const string WebhookSecret = "test-tcloud-webhook-secret";
 
@@ -98,7 +98,7 @@ public sealed class TicketTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task TicketEndpointsEnforceAuthAndTicketsManagePermission()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         using var anonymous = app.CreateClient();
         var (visitor, _) = await SignInAsync(app);
@@ -151,7 +151,7 @@ public sealed class TicketTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task BatchGenerationIsIdempotentAndRejectsNonUuid7OrConflicts()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         var (manager, _) = await SignInAsync(app, "organizer", Permissions.TicketsManage);
         var (otherManager, _) = await SignInAsync(app, "organizer", Permissions.TicketsManage);
@@ -243,7 +243,7 @@ public sealed class TicketTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task LinkTicketNormalizesCrockfordElevatesRoleAndPopulatesCurrentUser()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         var (manager, _) = await SignInAsync(app, "organizer", Permissions.TicketsManage);
         var (visitor, _) = await SignInAsync(app, "visitor");
@@ -308,7 +308,7 @@ public sealed class TicketTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task ConcurrentClaimsAllowOnlyOneWinner()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         var (first, _) = await SignInAsync(app, "visitor");
         var (second, _) = await SignInAsync(app, "visitor");
@@ -347,7 +347,7 @@ public sealed class TicketTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task ListTicketsSearchesEscapedLikeAndPaginates()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         var (manager, _) = await SignInAsync(app, "organizer", Permissions.TicketsManage);
         using var _m = manager;
@@ -426,7 +426,7 @@ public sealed class TicketTests(PostgresFixture database) : IClassFixture<Postgr
             ),
         ];
 
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root, fakeClient);
         var (manager, _) = await SignInAsync(app, "organizer", Permissions.TicketsManage);
         using var anonymous = app.CreateClient();
@@ -494,7 +494,7 @@ public sealed class TicketTests(PostgresFixture database) : IClassFixture<Postgr
     [Fact]
     public async Task TicketImportBackfillsLegacyOrderIdAndSupportsResaleAndRevocation()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
 
         var ticketId = "legacy-" + Guid.NewGuid().ToString("N")[..8];
@@ -671,7 +671,7 @@ public sealed class TicketTests(PostgresFixture database) : IClassFixture<Postgr
             new ExternalTicket("race-ord-legacy-" + tag, legacyTicketId, legacyBarcode, "evt")
         );
 
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root, fake);
 
         await using (var seedScope = app.Services.CreateAsyncScope())
@@ -707,16 +707,7 @@ public sealed class TicketTests(PostgresFixture database) : IClassFixture<Postgr
         });
 
         var options = new DbContextOptionsBuilder<FanFanDbContext>()
-            .UseNpgsql(
-                new DatabaseOptions
-                {
-                    Host = database.Container.Hostname,
-                    Port = database.Container.GetMappedPublicPort(5432),
-                    User = "postgres",
-                    Name = "postgres",
-                    Password = "postgres",
-                }.BuildConnectionString()
-            )
+            .UseNpgsql(app.Services.GetRequiredService<Npgsql.NpgsqlDataSource>())
             .AddInterceptors(interceptor)
             .Options;
 

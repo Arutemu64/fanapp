@@ -76,3 +76,8 @@ dotnet_diagnostic.SA1402.severity = warning
 
 [FanFan.Api/Data/Migrations/*.cs]
 generated_code = true
+
+[FanFan.Tests/**.cs]
+# Keep runner cancellation advisory. Tests also exercise independent request,
+# worker and shutdown lifetimes, each with its own cancellation boundary.
+dotnet_diagnostic.xUnit1051.severity = suggestion

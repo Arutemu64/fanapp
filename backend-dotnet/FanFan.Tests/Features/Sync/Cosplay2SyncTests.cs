@@ -20,7 +20,7 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class Cosplay2SyncTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class Cosplay2SyncTests(PostgresFixture database)
 {
     private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
         : HttpMessageHandler
@@ -82,16 +82,6 @@ public sealed class Cosplay2SyncTests(PostgresFixture database) : IClassFixture<
         db.Users.Add(user);
         await TestUser.SignInAsync(db, client, user, token);
         return (client, user.Id);
-    }
-
-    private static async Task ResetVotingAndSyncAsync(WebApplicationFactory<Program> app)
-    {
-        await using var scope = app.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db.Votes.ExecuteDeleteAsync();
-        await db.Participants.ExecuteDeleteAsync();
-        await db.Nominations.ExecuteDeleteAsync();
-        await db.SyncRuns.Where(r => r.Source == SyncSource.Cosplay2).ExecuteDeleteAsync();
     }
 
     [Fact]
@@ -163,9 +153,8 @@ public sealed class Cosplay2SyncTests(PostgresFixture database) : IClassFixture<
             ],
         };
 
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root, fake);
-        await ResetVotingAndSyncAsync(app);
         var (_, userId) = await SignInAsync(app, Permissions.SyncRun);
 
         Guid originalId;
@@ -268,9 +257,8 @@ public sealed class Cosplay2SyncTests(PostgresFixture database) : IClassFixture<
             Participants = [new ExternalParticipant(1, 1, 1, "А")],
         };
 
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root, fake);
-        await ResetVotingAndSyncAsync(app);
         var (client, _) = await SignInAsync(app, Permissions.SyncRun);
         using var _c = client;
 
@@ -330,9 +318,8 @@ public sealed class Cosplay2SyncTests(PostgresFixture database) : IClassFixture<
             ],
         };
 
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root, fake);
-        await ResetVotingAndSyncAsync(app);
         var (_, userId) = await SignInAsync(app, Permissions.SyncRun);
 
         Guid nomAId;

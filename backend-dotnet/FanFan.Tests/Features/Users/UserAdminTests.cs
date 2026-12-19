@@ -13,7 +13,7 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class UserAdminTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class UserAdminTests(PostgresFixture database)
 {
     private static async Task<(HttpClient Client, Guid UserId)> SignInAsync(
         WebApplicationFactory<Program> app,
@@ -53,7 +53,7 @@ public sealed class UserAdminTests(PostgresFixture database) : IClassFixture<Pos
     [Fact]
     public async Task UserAdminPermissionsAreEnforcedStrictly()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
+        await using var app = await database.CreateAppAsync();
         using var anonymous = app.CreateClient();
         var (reader, readerId) = await SignInAsync(app, "organizer", Permissions.UsersRead);
         var (manager, _) = await SignInAsync(app, "organizer", Permissions.UsersManage);
@@ -95,7 +95,7 @@ public sealed class UserAdminTests(PostgresFixture database) : IClassFixture<Pos
     [Fact]
     public async Task ListAndGetUsersFilterByRoleTicketAndSearch()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
+        await using var app = await database.CreateAppAsync();
         var (reader, _) = await SignInAsync(app, "organizer", Permissions.UsersRead);
         using var _r = reader;
 
@@ -169,7 +169,7 @@ public sealed class UserAdminTests(PostgresFixture database) : IClassFixture<Pos
     [Fact]
     public async Task RolePermissionAndTicketUnlinkFollowGuardsAndIdempotency()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
+        await using var app = await database.CreateAppAsync();
         var (superuser, superuserId) = await SignInAsync(app, "organizer", Permissions.Wildcard);
         var (target, targetId) = await SignInAsync(app, "visitor");
         using var _s = superuser;

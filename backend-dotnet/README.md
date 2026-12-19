@@ -216,18 +216,33 @@ Run [`dotnet format style`](https://learn.microsoft.com/en-us/dotnet/core/tools/
 or `dotnet format analyzers` for non-whitespace automatic fixes, then run
 `dotnet csharpier format .` and rerun the checks.
 
-Start Docker and use the Release build from the previous step.
+Start Docker and use the Release build from the previous step. Run from
+`backend-dotnet` so the SDK picks up the
+[Microsoft.Testing.Platform runner](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test-mtp)
+in `global.json`. The test project uses xUnit v3 with MTP v2.
 
 ```sh
 dotnet tool restore
-dotnet test FanFan.slnx --configuration Release --no-build
+dotnet test --solution FanFan.slnx --configuration Release --no-build
 dotnet ef migrations has-pending-model-changes --project FanFan.Api --configuration Release --no-build
 ```
 
 [FanFan.Tests](FanFan.Tests/) covers configuration, HTTP behavior and API
-compatibility. [Infrastructure/](FanFan.Tests/Infrastructure/) provides a
-PostgreSQL fixture per test class and a shared web application factory.
-Use `WithWebHostBuilder` for feature-specific overrides.
+compatibility. For a database test, inject `PostgresFixture database` into the
+test class constructor. Start the test with
+`await using var app = await database.CreateAppAsync();`. Use the same app for
+every request and service scope in that test. Use `app.WithWebHostBuilder`
+for overrides or restarts that need to see the same committed data.
+
+The [xUnit v3 assembly fixture](https://xunit.net/docs/shared-context#assembly-fixture)
+starts one PostgreSQL container on the first call. It runs the API's
+`DatabaseInitializer` once to migrate and seed a template.
+[PostgreSQL cloning](https://www.postgresql.org/docs/current/sql-createdatabase.html)
+requires the template to have no open sessions, so initialization disables
+connection pooling. Each call creates a separate database. Disposing the root
+factory stops its hosts and drops that database. Tests can commit changes
+without restoring rows for the next test. Unit tests that never request an
+app need no running Docker daemon.
 
 [Feature dependency tests](FanFan.Tests/Architecture/FeatureDependencyTests.cs)
 check public constructors and static Wolverine `Handle` parameters for cycles

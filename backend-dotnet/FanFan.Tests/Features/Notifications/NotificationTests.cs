@@ -29,7 +29,7 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class NotificationTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class NotificationTests(PostgresFixture database)
 {
     private static readonly string[] NotificationsSendPermissions = [Permissions.NotificationsSend];
     private static readonly string[] ScheduleAndQuestPermissions =
@@ -242,7 +242,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task FeedPaginationUnreadCountAndMarkReadAreUserScoped()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         var (alice, aliceId, _, _) = await SignInAsync(app);
         var (bob, bobId, _, _) = await SignInAsync(app);
@@ -331,7 +331,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task BroadcastRespectsPermissionsIdempotencyRoleTargetingAndCancel()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         var telegram = new FakeTelegramClient();
         await using var app = CreateApp(root, telegram: telegram);
 
@@ -473,7 +473,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task TestNotificationEnforcesCooldown()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         var (client, _, _, _) = await SignInAsync(app);
 
@@ -492,7 +492,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task PushSubscriptionCrudEnforcesOwnership()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         var (alice, _, _, _) = await SignInAsync(app);
         var (bob, _, _, _) = await SignInAsync(app);
@@ -565,7 +565,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task MessengerActivationValidatesLinkStatusAndCooldown()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         var telegram = new FakeTelegramClient();
         var vk = new FakeVkClient();
         await using var app = CreateApp(root, telegram: telegram, vk: vk);
@@ -644,7 +644,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task DeliveryWorkerRetriesRecoversAndPrunesRevokedChannels()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         var telegram = new FakeTelegramClient();
         var vk = new FakeVkClient();
         var push = new FakeWebPushClient();
@@ -786,7 +786,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task ScheduleChangeAndQuestAwardProduceNotificationsAndUndoRetracts()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
 
         var (editor, editorId, _, _) = await SignInAsync(
@@ -931,7 +931,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task IndividualNotificationCommitsDeliveryCommandsWithDeliveryRows()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         var (_, userId, _, _) = await SignInAsync(app);
         await using var scope = app.Services.CreateAsyncScope();
@@ -957,7 +957,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task SseDeliversNotificationCreatedOnlyToRecipient()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
 
         var (alice, aliceId, _, _) = await SignInAsync(app);
@@ -1047,7 +1047,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task CancelledScheduleChangeLeavesRemindedByChangeIdUnset()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
 
         var (_, userId, _, _) = await SignInAsync(app);
@@ -1125,7 +1125,7 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task AbandonedBroadcastAndScheduleMailingsAreMarkedFailed()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
 
         var (_, userId, _, _) = await SignInAsync(app);
@@ -1217,19 +1217,10 @@ public sealed class NotificationTests(PostgresFixture database) : IClassFixture<
     [Fact]
     public async Task LiveEventsClosesClientStreamsWhenBatchDispatchFails()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
 
-        var dbOptions = Options.Create(
-            new DatabaseOptions
-            {
-                Host = database.Container.Hostname,
-                Port = database.Container.GetMappedPublicPort(5432),
-                User = "postgres",
-                Name = "postgres",
-                Password = "postgres",
-            }
-        );
+        var dbOptions = app.Services.GetRequiredService<IOptions<DatabaseOptions>>();
         // Omit FanFanDbContext from this scope factory so batch reads fail deterministically.
         await using var brokenServices = new ServiceCollection().BuildServiceProvider();
         using var liveEvents = new LiveEvents(
