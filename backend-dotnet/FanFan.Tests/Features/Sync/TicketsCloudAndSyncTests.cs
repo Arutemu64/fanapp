@@ -23,7 +23,6 @@ using Xunit;
 namespace FanFan.Tests;
 
 public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
-    : IClassFixture<PostgresFixture>
 {
     private sealed class StubHttpHandler(
         Func<HttpRequestMessage, int, HttpResponseMessage> responder
@@ -174,7 +173,7 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         var barcode = "SYNC-" + Guid.NewGuid().ToString("N")[..6];
         fake.Tickets.Add(new ExternalTicket("sync-ord-1", "sync-tkt-1", barcode, "evt"));
 
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root, fake);
         using var anonymous = app.CreateClient();
         using var runner = await SignInAsync(app, Permissions.SyncRun);
@@ -185,9 +184,6 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            await db
-                .SyncRuns.Where(r => r.Source == SyncSource.Tcloud && r.FinishedAt == null)
-                .ExecuteDeleteAsync();
             // Insert a stale unfinished run to confirm RequestSync reaps it.
             db.SyncRuns.Add(
                 new SyncRunEntity
@@ -310,7 +306,8 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         );
         await using var provider = BuildTicketsCloudProvider(
             handler,
-            clientTimeout: TimeSpan.FromMilliseconds(200)
+            // Allow cold resilience pipeline startup before the response body stalls.
+            clientTimeout: TimeSpan.FromSeconds(2)
         );
         var client = provider.GetRequiredService<ITicketsCloudClient>();
         using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -404,7 +401,7 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
     public async Task Cosplay2ReportsUnavailableWhenUnconfigured()
     {
         var fake = new FakeTicketsCloudClient();
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root, fake);
         using var runner = await SignInAsync(app, Permissions.SyncRun);
 

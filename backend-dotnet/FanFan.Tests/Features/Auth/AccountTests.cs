@@ -28,7 +28,7 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class AccountTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class AccountTests(PostgresFixture database)
 {
     private const string TestRemoteIpHeader = "X-Test-Remote-Ip";
     private const string SyntheticArgon2IdHash =
@@ -112,19 +112,10 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
         }
     }
 
-    private sealed class ManualTimeProvider(DateTimeOffset initialUtc) : TimeProvider
-    {
-        private DateTimeOffset _utcNow = initialUtc;
-
-        public override DateTimeOffset GetUtcNow() => _utcNow;
-
-        public void Advance(TimeSpan delta) => _utcNow = _utcNow.Add(delta);
-    }
-
     [Fact]
     public async Task DeniedAccessCoversEveryProtectedEndpointAndOfflineMismatch()
     {
-        await using var host = CreateTestApp();
+        await using var host = await CreateTestAppAsync();
         using var anonymous = host.App.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -209,7 +200,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
             Subject = "tg-transferred-sub",
             ProviderUserId = 987654321,
         };
-        await using var host = CreateTestApp(socialProviders: socialProviders);
+        await using var host = await CreateTestAppAsync(socialProviders: socialProviders);
         using var browser = host.App.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -427,7 +418,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
     public async Task AltchaHmacChallengeVerifiesOnceAndRejectsReplayOrTampering()
     {
         var testHmacKey = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
-        await using var host = CreateTestApp(altchaHmacKey: testHmacKey);
+        await using var host = await CreateTestAppAsync(altchaHmacKey: testHmacKey);
         using var client = host.App.CreateClient();
 
         await using var scope = host.App.Services.CreateAsyncScope();
@@ -477,7 +468,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
     [Fact]
     public async Task OtpAttemptBudgetPersistsAcrossResendsAndSmtpFailureReleasesCooldown()
     {
-        await using var host = CreateTestApp();
+        await using var host = await CreateTestAppAsync();
         using var client = host.App.CreateClient();
         await using var scope = host.App.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -568,7 +559,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
     [Fact]
     public async Task TrustedForwardedHeadersIsolateBrowsersAndIgnoreUntrustedSpoofing()
     {
-        await using var host = CreateTestApp();
+        await using var host = await CreateTestAppAsync();
         using var client = host.App.CreateClient();
 
         // Browser 1 behind loopback proxy exhausts its 20-request IP allowance on /auth/request-login-code.
@@ -642,7 +633,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
     [Fact]
     public async Task EmailCodeLoginRejectsAddressRemovedByConcurrentChange()
     {
-        await using var host = CreateTestApp();
+        await using var host = await CreateTestAppAsync();
         using var client = host.App.CreateClient();
         const string email = "before-change@example.org";
         using var issued = await client.PostAsJsonAsync("/auth/request-login-code", new { email });
@@ -691,7 +682,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
     {
         var cutoff = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
         var clock = new ManualTimeProvider(cutoff);
-        await using var host = CreateTestApp(clock: clock);
+        await using var host = await CreateTestAppAsync(clock: clock);
         await using var scope = host.App.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -732,7 +723,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
     {
         // PostgreSQL checks the login code against now() before the test advances session time.
         var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
-        await using var host = CreateTestApp(clock: clock);
+        await using var host = await CreateTestAppAsync(clock: clock);
         using var client = host.App.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -784,7 +775,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
     public async Task ProviderOutageRedirectsOAuthCallback(bool link, string expected)
     {
         var provider = new ConfigurableSocialProviders { Subject = "outage-test" };
-        await using var host = CreateTestApp(socialProviders: provider);
+        await using var host = await CreateTestAppAsync(socialProviders: provider);
         using var client = host.App.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -815,7 +806,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
     public async Task FailedIdentityInsertRollsBackNewSocialUser()
     {
         var provider = new ConfigurableSocialProviders { Subject = "rejected-subject" };
-        await using var host = CreateTestApp(socialProviders: provider);
+        await using var host = await CreateTestAppAsync(socialProviders: provider);
         using var client = host.App.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -827,31 +818,20 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
             CHECK ("Subject" <> 'rejected-subject')
             """
         );
-        try
-        {
-            var before = await db.Users.CountAsync();
-            using var start = await client.GetAsync("/auth/oauth/telegram/start");
-            var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"].ToString();
-            using var finish = await client.GetAsync(
-                $"/auth/oauth/telegram/callback?state={state}&code=ok"
-            );
-            Assert.Equal("/login?oauthLoginError=failed", finish.Headers.Location?.OriginalString);
-            Assert.Equal(before, await db.Users.CountAsync());
-        }
-        finally
-        {
-            await db.Database.ExecuteSqlRawAsync(
-                """
-                ALTER TABLE "SocialIdentities" DROP CONSTRAINT reject_test_subject
-                """
-            );
-        }
+        var before = await db.Users.CountAsync();
+        using var start = await client.GetAsync("/auth/oauth/telegram/start");
+        var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"].ToString();
+        using var finish = await client.GetAsync(
+            $"/auth/oauth/telegram/callback?state={state}&code=ok"
+        );
+        Assert.Equal("/login?oauthLoginError=failed", finish.Headers.Location?.OriginalString);
+        Assert.Equal(before, await db.Users.CountAsync());
     }
 
     [Fact]
     public async Task ProfileValidationUnlinkIdempotencyOAuthRedirectsAndOperatorCliConformToSpec()
     {
-        await using var host = CreateTestApp(enabledProviders: ["telegram"]);
+        await using var host = await CreateTestAppAsync(enabledProviders: ["telegram"]);
         using var client = host.App.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -1106,7 +1086,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
         );
     }
 
-    private TestHostBundle CreateTestApp(
+    private async Task<TestHostBundle> CreateTestAppAsync(
         string? altchaHmacKey = null,
         string[]? enabledProviders = null,
         ConfigurableSocialProviders? socialProviders = null,
@@ -1115,7 +1095,7 @@ public sealed class AccountTests(PostgresFixture database) : IClassFixture<Postg
     {
         var mail = new CapturingMailDelivery();
         var providers = socialProviders ?? new ConfigurableSocialProviders();
-        var root = new FanFanWebApplicationFactory(database);
+        var root = await database.CreateAppAsync();
         var app = root.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
             {

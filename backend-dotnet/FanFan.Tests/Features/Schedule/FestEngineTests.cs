@@ -6,6 +6,7 @@ using System.Text.Json;
 using FanFan.Api.Common;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Schedule;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +15,7 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class FestEngineTests(PostgresFixture database)
 {
     // Standard Webhooks public test secret.
     private const string TestSecret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"; // gitleaks:allow
@@ -140,17 +141,20 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
     [Fact]
     public async Task SignedWebhookAppliesStageActionsAndHonorsGuards()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
+        await using var root = await database.CreateAppAsync();
         await using var app = root.WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration(
-                (_, config) =>
-                    config.AddInMemoryCollection(
-                        new Dictionary<string, string?>(StringComparer.Ordinal)
-                        {
-                            ["FestEngine:WebhookSecret"] = TestSecret,
-                        }
-                    )
-            )
+            builder
+                .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(clock))
+                .ConfigureAppConfiguration(
+                    (_, config) =>
+                        config.AddInMemoryCollection(
+                            new Dictionary<string, string?>(StringComparer.Ordinal)
+                            {
+                                ["FestEngine:WebhookSecret"] = TestSecret,
+                            }
+                        )
+                )
         );
 
         Guid act1Id;
@@ -158,8 +162,6 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            await db.ScheduleChanges.ExecuteDeleteAsync();
-            await db.ScheduleEntries.ExecuteDeleteAsync();
             var settings = await db.FestivalSettings.SingleAsync();
             settings.AnnouncementCooldownSeconds = 0;
 
@@ -199,7 +201,7 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
 
         // Explicit null data with valid signature returns 422 instead of crashing.
         var nullDataBody = Encoding.UTF8.GetBytes(
-            $$"""{"type":"row.skip","timestamp":"{{DateTimeOffset.UtcNow:O}}","data":null}"""
+            $$"""{"type":"row.skip","timestamp":"{{clock.GetUtcNow():O}}","data":null}"""
         );
         var nullData = await SendSignedAsync(client, nullDataBody);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, nullData.StatusCode);
@@ -207,7 +209,7 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
         // Stale cue returns stale without changing stage.
         var stale = await SendSignedAsync(
             client,
-            BuildBody("row.show", DateTimeOffset.UtcNow.AddMinutes(-2), "101", "track")
+            BuildBody("row.show", clock.GetUtcNow().AddMinutes(-2), "101", "track")
         );
         Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
         Assert.Equal(
@@ -220,7 +222,7 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
         // Ignored event returns ignored.
         var ignored = await SendSignedAsync(
             client,
-            BuildBody("row.updated", DateTimeOffset.UtcNow, "101", "track")
+            BuildBody("row.updated", clock.GetUtcNow(), "101", "track")
         );
         Assert.Equal(
             "ignored",
@@ -232,7 +234,7 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
         // Signed show sets act 101 current as @festengine-bot.
         var updated = await SendSignedAsync(
             client,
-            BuildBody("row.show", DateTimeOffset.UtcNow, "101", "track")
+            BuildBody("row.show", clock.GetUtcNow(), "101", "track")
         );
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         Assert.Equal(
@@ -245,7 +247,7 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
         // Replay returns unchanged.
         var unchanged = await SendSignedAsync(
             client,
-            BuildBody("row.play", DateTimeOffset.UtcNow, "101", "track")
+            BuildBody("row.play", clock.GetUtcNow(), "101", "track")
         );
         Assert.Equal(
             "unchanged",
@@ -257,14 +259,15 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
         // Unknown act returns 404.
         var missing = await SendSignedAsync(
             client,
-            BuildBody("row.show", DateTimeOffset.UtcNow, "999", "track")
+            BuildBody("row.show", clock.GetUtcNow(), "999", "track")
         );
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
 
         // Move act 101 after act 102, then unmove restores it.
+        clock.Advance(TimeSpan.FromSeconds(1));
         var moved = await SendSignedAsync(
             client,
-            BuildBody("row.move", DateTimeOffset.UtcNow, "101", "track", afterNum: "102")
+            BuildBody("row.move", clock.GetUtcNow(), "101", "track", afterNum: "102")
         );
         Assert.Equal(
             "updated",
@@ -273,9 +276,10 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
                 .GetString()
         );
 
+        clock.Advance(TimeSpan.FromSeconds(1));
         var unmoved = await SendSignedAsync(
             client,
-            BuildBody("row.unmove", DateTimeOffset.UtcNow, "101", "track", afterNum: "102")
+            BuildBody("row.unmove", clock.GetUtcNow(), "101", "track", afterNum: "102")
         );
         Assert.Equal(
             "updated",
@@ -303,28 +307,11 @@ public sealed class FestEngineTests(PostgresFixture database) : IClassFixture<Po
                 .ExecuteDeleteAsync();
         }
 
-        try
-        {
-            var denied = await SendSignedAsync(
-                client,
-                BuildBody("row.skip", DateTimeOffset.UtcNow, "102", "track")
-            );
-            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-        }
-        finally
-        {
-            await using var restore = app.Services.CreateAsyncScope();
-            var db = restore.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            db.UserPermissions.Add(
-                new UserPermissionEntity
-                {
-                    Id = UserEntity.StageConsolePermissionId,
-                    UserId = UserEntity.StageConsoleUserId,
-                    Permission = Permissions.ScheduleManage,
-                }
-            );
-            await db.SaveChangesAsync();
-        }
+        var denied = await SendSignedAsync(
+            client,
+            BuildBody("row.skip", clock.GetUtcNow(), "102", "track")
+        );
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
     }
 
     private static FestEngineEvent MakeEvent(

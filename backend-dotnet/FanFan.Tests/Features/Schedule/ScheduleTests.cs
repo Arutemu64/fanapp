@@ -8,24 +8,14 @@ using FanFan.Api.Features.Auth;
 using FanFan.Api.Features.Schedule;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class ScheduleTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class ScheduleTests(PostgresFixture database)
 {
-    private sealed class Clock : TimeProvider
-    {
-        private DateTimeOffset _now = DateTimeOffset.UtcNow;
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance() => _now = _now.AddMinutes(1);
-    }
-
-    private readonly Clock _clock = new();
+    private readonly ManualTimeProvider _clock = new(DateTimeOffset.UtcNow);
 
     private WebApplicationFactory<Program> CreateApp(WebApplicationFactory<Program> root) =>
         root.WithWebHostBuilder(builder =>
@@ -86,7 +76,7 @@ public sealed class ScheduleTests(PostgresFixture database) : IClassFixture<Post
     [Fact]
     public async Task SchedulePermissionsAreSeparateAndOfflineWritesRequireMatchingIdentity()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         using var anonymous = app.CreateClient();
         using var visitor = await SignInAsync(app);
@@ -174,13 +164,10 @@ public sealed class ScheduleTests(PostgresFixture database) : IClassFixture<Post
     [Fact]
     public async Task StageChangesSerializeRetriesRevalidateAndUndoInRunningOrder()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         using var editor = await SignInAsync(app, Permissions.Wildcard);
         using var visitor = app.CreateClient();
-        await using var scope = app.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db.ScheduleEntries.ExecuteDeleteAsync();
         await ImportAsync(editor);
         using var initial = await visitor.GetAsync("/schedule");
         var etag = initial.Headers.ETag!;
@@ -221,7 +208,7 @@ public sealed class ScheduleTests(PostgresFixture database) : IClassFixture<Post
         Assert.NotNull(limited.Headers.RetryAfter);
         await ExpectErrorAsync(limited, HttpStatusCode.TooManyRequests, "SCHEDULE_EDIT_TOO_FAST");
 
-        _clock.Advance();
+        _clock.Advance(TimeSpan.FromMinutes(1));
         await ExpectErrorAsync(
             await editor.PatchAsJsonAsync($"/schedule/{first}", new { is_skipped = true }),
             HttpStatusCode.BadRequest,
@@ -253,7 +240,7 @@ public sealed class ScheduleTests(PostgresFixture database) : IClassFixture<Post
             JsonValueKind.Null,
             (await GetAsync(editor)).GetProperty("entries")[3].GetProperty("position").ValueKind
         );
-        _clock.Advance();
+        _clock.Advance(TimeSpan.FromMinutes(1));
         await ExpectErrorAsync(
             await editor.PutAsJsonAsync("/schedule/current", new { event_id = second }),
             HttpStatusCode.BadRequest,
@@ -318,7 +305,7 @@ public sealed class ScheduleTests(PostgresFixture database) : IClassFixture<Post
             HttpStatusCode.Conflict,
             "OUTDATED_SCHEDULE_CHANGE"
         );
-        _clock.Advance();
+        _clock.Advance(TimeSpan.FromMinutes(1));
         Assert.Equal(
             HttpStatusCode.NoContent,
             (await editor.DeleteAsync("/schedule/current")).StatusCode
@@ -342,7 +329,7 @@ public sealed class ScheduleTests(PostgresFixture database) : IClassFixture<Post
     [Fact]
     public async Task ImportPreservesNumberedSubscriptionsAndReplacesBreaks()
     {
-        await using var root = new FanFanWebApplicationFactory(database);
+        await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
         using var setup = await SignInAsync(app, Permissions.ScheduleSetup);
         using var subscriber = await SignInAsync(app);

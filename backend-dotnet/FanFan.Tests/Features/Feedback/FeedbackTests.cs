@@ -9,14 +9,14 @@ using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class FeedbackTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+public sealed class FeedbackTests(PostgresFixture database)
 {
     private static readonly JsonSerializerOptions Json = FanFanJson.DefaultOptions;
 
     [Fact]
     public async Task FeedbackSubmissionSupportsAuthValidationReplayAndConflict()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
+        await using var app = await database.CreateAppAsync();
         using var anon = app.CreateClient();
         var unauth = await anon.PostAsJsonAsync("/feedback", new { text = "Hello" }, Json);
         Assert.Equal(HttpStatusCode.Unauthorized, unauth.StatusCode);
@@ -160,7 +160,7 @@ public sealed class FeedbackTests(PostgresFixture database) : IClassFixture<Post
     [Fact]
     public async Task FeedbackListingRequiresPermissionAndPaginatesNewestFirst()
     {
-        await using var app = new FanFanWebApplicationFactory(database);
+        await using var app = await database.CreateAppAsync();
         UserEntity visitor;
         using var visitorClient = app.CreateClient();
         using var readerClient = app.CreateClient();
@@ -170,7 +170,6 @@ public sealed class FeedbackTests(PostgresFixture database) : IClassFixture<Post
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            await db.Feedback.ExecuteDeleteAsync();
             visitor = new UserEntity { Username = $"fb_v_{Guid.NewGuid():N}"[..16] };
             var reader = new UserEntity
             {

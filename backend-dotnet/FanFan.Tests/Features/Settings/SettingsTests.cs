@@ -3,19 +3,16 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using FanFan.Api.Common;
-using FanFan.Api.Configuration;
 using FanFan.Api.Features.Realtime;
 using FanFan.Api.Features.Settings;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace FanFan.Tests;
 
-public sealed class SettingsTests
+public sealed class SettingsTests(PostgresFixture database)
 {
     [Fact]
     public void FestivalRequiresPositiveDuration()
@@ -29,25 +26,7 @@ public sealed class SettingsTests
     [Fact]
     public async Task FreshDatabaseServesConfigAndProtectsChanges()
     {
-        await using var db = new PostgreSqlBuilder(PostgresFixture.DatabaseImage)
-            .WithDatabase("postgres")
-            .WithUsername("postgres")
-            .WithPassword("postgres")
-            .Build();
-        await db.StartAsync();
-        await using var root = new WebApplicationFactory<Program>();
-        await using var app = root.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services =>
-                services.PostConfigure<DatabaseOptions>(options =>
-                {
-                    options.Host = db.Hostname;
-                    options.Port = db.GetMappedPublicPort(5432);
-                    options.User = "postgres";
-                    options.Name = "postgres";
-                    options.Password = "postgres";
-                })
-            )
-        );
+        await using var app = await database.CreateAppAsync();
         using var client = app.CreateClient();
         var config = await client.GetFromJsonAsync<JsonElement>("/config");
         Assert.Equal(
