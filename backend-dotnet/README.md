@@ -195,7 +195,12 @@ recreating the disposable database.
 5. [Jobs/](FanFan.Api/Jobs/) configures Wolverine queues, schedules and retries.
    Feature folders hold the handlers. Keep existing message namespaces stable
    so workers can read persisted messages. Stage commands before the final
-   EF save, commit the transaction, then flush the outbox.
+   EF save, commit the transaction, then flush the outbox. Release builds use
+   `TypeLoadMode.Static` with pre-generated handlers in
+   `FanFan.Api/Internal/Generated/`. Regenerate them after changing, renaming or
+   removing handlers (clearing the old files first avoids compile errors from
+   stale generated wrappers):
+   `rm -rf FanFan.Api/Internal/Generated && DOTNET_ENVIRONMENT=Development Database__Password=codegen-only dotnet run --project FanFan.Api --no-launch-profile -- codegen write`.
 6. [Cli/](FanFan.Api/Cli/) uses System.CommandLine to dispatch operator commands.
    Append `--help` to a command such as `doctor` or `users create` to see its
    arguments. Response files are disabled so values starting with `@` stay literal.
@@ -231,8 +236,8 @@ just root-lint
 
 EditorConfig Checker checks tracked files under `backend-dotnet`.
 [CSharpier](https://csharpier.com/) owns whitespace and line wrapping; run
-`dotnet csharpier format .` to reformat files (EF migrations are excluded in
-[`.csharpierignore`](.csharpierignore)).
+`dotnet csharpier format .` to reformat files (EF migrations and generated
+Wolverine handlers are excluded in [`.csharpierignore`](.csharpierignore)).
 The build checks nullable references, runs built-in .NET analyzers and
 `Meziantou.Analyzer`, and treats warnings as errors.
 It uses the [C# version for the target framework](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/configure-language-version).
@@ -249,6 +254,8 @@ in `global.json`. The test project uses xUnit v3 with MTP v2.
 dotnet tool restore
 dotnet test --solution FanFan.slnx --configuration Release --no-build
 dotnet ef migrations has-pending-model-changes --project FanFan.Api --configuration Release --no-build
+rm -rf FanFan.Api/Internal/Generated
+DOTNET_ENVIRONMENT=Development Database__Password=codegen-only dotnet run --project FanFan.Api --no-launch-profile -- codegen write
 ```
 
 [FanFan.Tests](FanFan.Tests/) covers configuration, HTTP behavior and API

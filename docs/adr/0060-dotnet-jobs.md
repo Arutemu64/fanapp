@@ -19,7 +19,9 @@ Run the workers in the API. Keep PostgreSQL notifications for live invalidation.
 ## Consequences
 
 Wolverine owns the jobs schema and needs permission to initialize it.
-The API image includes Wolverine's runtime compiler. Monitor dead letters.
+Release builds use pre-generated static handlers (`codegen write`) instead of
+Wolverine's runtime compiler; `WolverineFx.EntityFrameworkCore` still brings
+Roslyn workspace assemblies as transitive dependencies. Monitor dead letters.
 Handlers must tolerate redelivery. A sequential queue serializes local execution,
 but a retry can arrive after newer work. Invalidate the current state and read
 it again. Schedule mutations in Batch 4 will need their own database ordering rule.

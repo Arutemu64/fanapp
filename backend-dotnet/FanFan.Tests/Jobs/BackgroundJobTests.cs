@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using FanFan.Api.Data;
+using JasperFx.CodeGeneration;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,6 +52,8 @@ public sealed class BackgroundJobTests(PostgresFixture database)
                     services.AddSingleton(results);
                     services.ConfigureWolverine(options =>
                     {
+                        // Dynamic keeps test-only handlers in memory instead of writing them into FanFan.Api.
+                        options.CodeGeneration.TypeLoadMode = TypeLoadMode.Dynamic;
                         options.Discovery.IncludeType(typeof(ProbeJobHandler));
                         options.LocalQueueFor<ProbeJob>().Sequential();
                         options.LocalQueueFor<UniqueJob>().Sequential();

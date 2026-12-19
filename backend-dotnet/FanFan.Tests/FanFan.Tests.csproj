@@ -22,6 +22,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="RichardSzalay.MockHttp" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 

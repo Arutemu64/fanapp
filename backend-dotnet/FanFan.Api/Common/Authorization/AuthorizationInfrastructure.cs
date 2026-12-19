@@ -237,6 +237,8 @@ public static class AuthorizationPolicies
 /// <summary>
 /// Renders 401 and 403 authorization rejections as RFC 9457 ProblemDetails JSON.
 /// </summary>
+// Prevent Wolverine's *Handler/HandleAsync convention from treating this middleware as a message handler.
+[Wolverine.Attributes.WolverineIgnore]
 public sealed class ProblemAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
     private readonly AuthorizationMiddlewareResultHandler _fallback = new();
