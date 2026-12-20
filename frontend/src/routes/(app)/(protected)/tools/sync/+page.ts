@@ -1,5 +1,3 @@
-import type { BackTarget } from '#lib/types/navigation.js';
-
 import { listSyncSourcesOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 import { requireTool } from '#lib/data/tools.js';
 import { m } from '#lib/paraglide/messages.js';
@@ -14,7 +12,6 @@ export const load: PageLoad = async ({ parent }) => {
 	void queryClient.query(listSyncSourcesOptions()).catch(() => {});
 
 	return {
-		title: m.tool_sync(),
-		back: { href: 'tools', label: m.tools_back() } satisfies BackTarget
+		title: m.tool_sync()
 	};
 };

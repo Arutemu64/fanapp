@@ -3,6 +3,7 @@
 		type AfterNavigate,
 		afterNavigate,
 		beforeNavigate,
+		goto,
 		type OnNavigate,
 		onNavigate
 	} from '$app/navigation';
@@ -14,6 +15,7 @@
 
 	import SkipLink from '#lib/components/SkipLink.svelte';
 	import { DESKTOP_MEDIA_QUERY } from '#lib/constants/layout.js';
+	import { headerBack } from '#lib/data/back.js';
 	import { PRIMARY_NAV_ITEMS, TAB_ROOTS } from '#lib/data/nav.js';
 	import { currentUserOptions } from '#lib/services/identity.js';
 	import { navItemCurrent } from '#lib/utils/nav.js';
@@ -43,6 +45,12 @@
 		const lastSearches = $state<Record<string, string>>({});
 		const scrollTops: Record<string, number> = {};
 		return { lastSearches, scrollTops };
+	});
+
+	let back = $derived.by(() => {
+		const saved = page.state.notificationOrigin;
+		const origin = saved?.userId === userId ? new URL(saved.href) : undefined;
+		return headerBack(activeUrl, tabMemory.lastSearches, origin);
 	});
 
 	let scrollBehavior: ScrollBehavior = $derived(
@@ -111,10 +119,23 @@
 		}
 	});
 
+	function rememberNotificationOrigin(navigation: AfterNavigate, to: string) {
+		if (navigation.type !== 'link' || to !== resolvePath('notifications') || !userId) return;
+		const from = navigation.from;
+		if (!from?.route.id?.startsWith('/(app)') || from.url.pathname === to) return;
+
+		void goto(resolvePath('notifications'), {
+			shallow: true,
+			replace: true,
+			state: { ...page.state, notificationOrigin: { href: from.url.href, userId } }
+		});
+	}
+
 	afterNavigate((navigation) => {
 		if (navigation.shallow) return;
 		enteredBeforeIdentity = userQuery.data === undefined;
 		const to = navigation.to?.url.pathname ?? '';
+		rememberNotificationOrigin(navigation, to);
 		if (TAB_ROOTS.has(to)) {
 			tabMemory.lastSearches[to] = navigation.to?.url.search ?? '';
 		}
@@ -153,7 +174,7 @@
 		const kind = navTransitionKind({
 			from: navigation.from.url.pathname,
 			to: navigation.to.url.pathname,
-			fromBackHref: page.data.back && resolvePath(page.data.back.href),
+			fromBackHref: back?.pathname,
 			tabRoots: TAB_ROOTS
 		});
 		if (!kind) return;
@@ -206,7 +227,7 @@
 				bind:offsetHeight={navbarHeight}
 				class={['md:border-b', (scrollY.current ?? 0) > 0 ? 'border-border' : 'border-transparent']}
 			>
-				<AppNavbar {user} lastSearches={tabMemory.lastSearches} />
+				<AppNavbar {user} {back} />
 			</div>
 			<ConnectionBanner />
 		</div>
@@ -222,7 +243,7 @@
 			<div
 				class="mx-auto w-full max-w-5xl grow p-4 pb-[calc(var(--bottom-nav-clearance)+1rem)] has-[>[data-fill-column]]:flex has-[>[data-fill-column]]:flex-col md:p-6 md:pt-4 lg:p-8 lg:pt-4"
 			>
-				{#if page.data.back && page.data.title}
+				{#if back && page.data.title}
 					<h1 class="mb-4 text-headline wrap-anywhere text-primary-600 dark:text-primary-200">
 						{page.data.title}
 					</h1>

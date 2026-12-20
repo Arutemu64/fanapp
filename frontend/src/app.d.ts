@@ -1,6 +1,6 @@
 /// <reference types="unplugin-icons/types/svelte" />
 
-import type { BackTarget, NavbarAction } from '#lib/types/navigation.js';
+import type { NavbarAction } from '#lib/types/navigation.js';
 
 declare global {
 	namespace App {
@@ -11,10 +11,10 @@ declare global {
 		}
 		interface PageData {
 			title?: string;
-			back?: BackTarget;
 			actions?: NavbarAction[];
 		}
 		interface PageState {
+			notificationOrigin?: { href: string; userId: string };
 			loginStep?: 'email' | 'password' | 'code';
 			loginCodeEmail?: string;
 		}

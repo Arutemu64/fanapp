@@ -1,5 +1,3 @@
-import type { BackTarget } from '#lib/types/navigation.js';
-
 import { throwApiError } from '#lib/api/errors.js';
 import {
 	getTcloudEventRolesOptions,
@@ -31,7 +29,6 @@ export const load: PageLoad = async ({ parent }) => {
 
 	return {
 		title: m.tool_tickets(),
-		back: { href: 'tools', label: m.tools_back() } satisfies BackTarget,
 		eventRoles
 	};
 };
