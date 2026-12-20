@@ -5,7 +5,7 @@
 	import { createInfiniteQuery } from '@tanstack/svelte-query';
 	import { onMount } from 'svelte';
 
-	import type { NotificationDto } from '#lib/api/generated/index.js';
+	import type { NotificationResponse } from '#lib/api/generated/index.js';
 
 	import { notificationsFeedOptions } from '#lib/api/offlineQueries.js';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -49,7 +49,7 @@
 	let newCount = $derived(notifications.filter(tracking.isNew).length);
 	let listElement = $state<HTMLElement>();
 
-	function announceNotification(notification: NotificationDto) {
+	function announceNotification(notification: NotificationResponse) {
 		liveAnnouncement = m.notifications_announce_new({ title: notification.title });
 	}
 

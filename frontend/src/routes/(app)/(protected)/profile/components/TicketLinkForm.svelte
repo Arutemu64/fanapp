@@ -3,7 +3,7 @@
 	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { CurrentUserDto } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 	import { getApiErrorDetail } from '#lib/api/errors.js';
 	import {
@@ -25,7 +25,7 @@
 	import TicketNumberIllustration from './TicketNumberIllustration.svelte';
 
 	interface Props {
-		user: CurrentUserDto;
+		user: CurrentUserResponse;
 	}
 
 	let { user }: Props = $props();
@@ -106,7 +106,7 @@
 				<TicketNumberIllustration />
 				<Input
 					id="ticket-barcode"
-					name="ticket_barcode"
+					name="ticketBarcode"
 					bind:value={barcode}
 					autocomplete="off"
 					autocapitalize="off"

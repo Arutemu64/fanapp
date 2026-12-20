@@ -17,7 +17,7 @@
 	const feedbackQuery = createInfiniteQuery(() => ({
 		...listFeedbackInfiniteOptions({ query: { limit: FEEDBACK_PAGE_SIZE } }),
 		initialPageParam: {},
-		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined
+		getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined
 	}));
 
 	let feedback = $derived(feedbackQuery.data?.pages.flatMap((page) => page.feedback) ?? []);

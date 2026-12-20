@@ -36,13 +36,6 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "dev: worker",
-			"type": "shell",
-			"command": "just backend-worker",
-			"isBackground": true,
-			"problemMatcher": []
-		},
-		{
 			"label": "dev: frontend",
 			"type": "shell",
 			"command": "just frontend-dev",
@@ -64,13 +57,6 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "typecheck: backend (ty)",
-			"type": "shell",
-			"command": "just backend-typecheck",
-			"group": "test",
-			"problemMatcher": []
-		},
-		{
 			"label": "check: frontend",
 			"type": "shell",
 			"command": "just frontend-check",
@@ -80,7 +66,7 @@
 		{
 			"label": "fix: backend",
 			"type": "shell",
-			"command": "just backend-fix",
+			"command": "just backend-format",
 			"problemMatcher": []
 		},
 		{
@@ -90,16 +76,9 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "test: backend unit",
+			"label": "test: backend",
 			"type": "shell",
 			"command": "just backend-test",
-			"group": "test",
-			"problemMatcher": []
-		},
-		{
-			"label": "test: backend integration",
-			"type": "shell",
-			"command": "just backend-test-integration",
 			"group": "test",
 			"problemMatcher": []
 		},
@@ -115,12 +94,6 @@
 			"type": "shell",
 			"command": "just dev",
 			"isBackground": true,
-			"problemMatcher": []
-		},
-		{
-			"label": "migrate: backend",
-			"type": "shell",
-			"command": "just backend-migrate",
 			"problemMatcher": []
 		},
 		{

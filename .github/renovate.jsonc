@@ -43,7 +43,7 @@
   },
   "packageRules": [
     {
-      "description": "This is an application (frontend is private, backend is a deployed service — neither is published for others to install), so Renovate best practice is to pin runtime deps to exact versions rather than float SemVer ranges (https://docs.renovatebot.com/dependency-pinning/). :pinDevDependencies already pins frontend devDependencies; this rule extends exact pinning to the frontend runtime 'dependencies' that still carry '^' ranges. Scoped to frontend/package.json so it does not rewrite the backend's '>=' floors, which intentionally rely on uv.lock as the real pin. The global rangeStrategy stays 'bump'.",
+      "description": "Pin frontend runtime dependencies.",
       "matchFileNames": ["frontend/package.json"],
       "rangeStrategy": "pin"
     },
@@ -79,24 +79,12 @@
       "automerge": true
     },
     {
-      "description": "Automerge stable runtime patches after 14 days on the frontend and 7 days on the backend, aligned with uv. Keep 0.x runtime releases on review PRs.",
-      "matchDepTypes": ["dependencies", "project.dependencies"],
+      "description": "Automerge stable frontend runtime patches after 14 days.",
+      "matchDepTypes": ["dependencies"],
       "matchUpdateTypes": ["patch"],
       "matchCurrentVersion": "!/^0/",
       "minimumReleaseAge": "14 days",
       "automerge": true
-    },
-    {
-      "description": "Automerge backend dev-group tools on minor/patch updates. The pep621 rule keeps their release age aligned with uv.",
-      "matchFileNames": ["backend/pyproject.toml"],
-      "matchDepTypes": ["dependency-groups"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "automerge": true
-    },
-    {
-      "description": "Keep backend updates on the same 7-day window as uv exclude-newer. A longer Renovate window can reject newer releases selected by uv while relocking.",
-      "matchManagers": ["pep621"],
-      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Review digest-only changes, runner versions and container images separately.",
@@ -130,14 +118,7 @@
       "minimumReleaseAge": "14 days"
     },
     {
-      "description": "Keep exact uv pins together. The native Docker manager owns both GHCR tags and digests. GHCR has no release timestamp, so the entire group is review-only with no cooldown; CI rejects incomplete updates.",
-      "groupName": "uv",
-      "matchPackageNames": ["uv", "uv-build", "astral-sh/uv", "ghcr.io/astral-sh/uv"],
-      "minimumReleaseAge": null,
-      "automerge": false
-    },
-    {
-      "description": "Shared pin (docs/dependencies.md): keep every Postgres image pin identical (compose.yaml + the two Python literals) — a mismatched image risks false migration diffs. One grouped PR. postgres-backup-local's Alpine tag must track the postgres major, so it rides in the same group.",
+      "description": "Group PostgreSQL server, test fixture and backup images.",
       "groupName": "postgres",
       "matchDepNames": ["postgres", "prodrigestivill/postgres-backup-local"]
     },
@@ -149,16 +130,41 @@
       "automerge": false
     },
     {
+      "description": "Keep the .NET SDK pin (global.json) and Docker base images together.",
+      "groupName": "dotnet",
+      "matchPackageNames": [
+        "dotnet",
+        "mcr.microsoft.com/dotnet/sdk",
+        "mcr.microsoft.com/dotnet/aspnet"
+      ]
+    },
+    {
+      "description": "Keep Entity Framework Core packages and the dotnet-ef CLI tool on the same version.",
+      "groupName": "ef-core",
+      "matchPackageNames": ["/^Microsoft\\.EntityFrameworkCore\\b/", "dotnet-ef"]
+    },
+    {
+      "description": "Group ASP.NET Core and BCL servicing packages released on the .NET cadence.",
+      "groupName": "aspnet-core",
+      "matchPackageNames": ["/^Microsoft\\.AspNetCore\\./", "Microsoft.Bcl.Cryptography"]
+    },
+    {
+      "description": "Group WolverineFx packages from the same monorepo.",
+      "groupName": "wolverine",
+      "matchPackageNames": ["/^WolverineFx\\./"]
+    },
+    {
+      "description": "Group Microsoft IdentityModel packages that require matching versions.",
+      "groupName": "identitymodel",
+      "matchPackageNames": [
+        "Microsoft.IdentityModel.Protocols.OpenIdConnect",
+        "System.IdentityModel.Tokens.Jwt"
+      ]
+    },
+    {
       "description": "Keep the mise runtime and Docker image version together; CI reads mise.toml directly.",
       "groupName": "node",
       "matchDepNames": ["node"]
-    },
-    {
-      "description": "Only update the backend Python pin. The root .python-version is a symlink.",
-      "matchManagers": ["pyenv"],
-      "matchFileNames": ["/^\\.python-version$/"],
-      "matchDepNames": ["python"],
-      "enabled": false
     },
     {
       "description": "Keep mise and packageManager together. CI and Docker read frontend/package.json.",
@@ -178,19 +184,12 @@
       "minimumReleaseAge": "14 days"
     },
     {
-      "description": "Review Procrastinate updates against the frozen jobstore schema before merging.",
-      "matchPackageNames": ["procrastinate"],
-      "automerge": false
-    },
-    {
       "description": "Major runtime/image and framework bumps are review-only: no automerge, explicit label so they surface on the dashboard.",
       "matchUpdateTypes": ["major"],
       "matchPackageNames": [
-        "fastapi",
-        "pydantic",
-        "sqlalchemy",
-        "alembic",
-        "procrastinate",
+        "dotnet",
+        "mcr.microsoft.com/dotnet/sdk",
+        "mcr.microsoft.com/dotnet/aspnet",
         "svelte",
         "@sveltejs/kit",
         "vite",
@@ -200,19 +199,11 @@
         "postgres",
         "prodrigestivill/postgres-backup-local",
         "node",
-        "python",
         "nginx",
         "debian"
       ],
       "automerge": false,
       "addLabels": ["major-review"]
-    },
-    {
-      "description": "Keep requires-python at the supported minor. Runtime patch releases update backend/.python-version.",
-      "matchManagers": ["pep621"],
-      "matchFileNames": ["backend/pyproject.toml"],
-      "matchDepNames": ["python"],
-      "rangeStrategy": "replace"
     },
     {
       "description": "Keep the validator on the Node 24 line supported by Renovate 45.",
@@ -230,20 +221,14 @@
         "/^\\.codex/config\\.toml$/",
         "/^\\.vscode/mcp\\.json$/"
       ],
-      "matchStrings": [
-        "@sveltejs/mcp@(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
-      ],
+      "matchStrings": ["@sveltejs/mcp@(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
       "depNameTemplate": "@sveltejs/mcp",
       "datasourceTemplate": "npm"
     },
     {
-      "description": "Shared pin (docs/dependencies.md): Postgres image tag hard-coded as a Python string literal in the migration generator and the integration-test fixture (not visible to the docker-compose manager).",
+      "description": "Track the Testcontainers PostgreSQL image.",
       "customType": "regex",
-      "managerFilePatterns": [
-        "/^backend/scripts/generate_migration\\.py$/",
-        "/^backend/tests/fixtures/db_provider\\.py$/",
-        "/^backend-dotnet/FanFan[.]Tests/Infrastructure/PostgresFixture\\.cs$/"
-      ],
+      "managerFilePatterns": ["/^backend/FanFan[.]Tests/Infrastructure/PostgresFixture\\.cs$/"],
       "matchStrings": [
         "postgres:(?<currentValue>[^\"@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""
       ],
@@ -251,15 +236,6 @@
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker",
       "autoReplaceStringTemplate": "postgres:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}\""
-    },
-    {
-      "description": "Shared uv pin in backend/pyproject.toml [tool.uv] required-version. Feeds the uv group alongside the Docker builder and CI setup-uv pins.",
-      "customType": "regex",
-      "managerFilePatterns": ["/^backend/pyproject\\.toml$/"],
-      "matchStrings": ["required-version = \"==(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\""],
-      "depNameTemplate": "uv",
-      "datasourceTemplate": "pypi",
-      "versioningTemplate": "pep440"
     }
   ]
 }

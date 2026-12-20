@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/sveltekit';
 import { QueryClient, QueryObserver } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { NotificationDto } from '#lib/api/generated/index.js';
+import type { NotificationResponse } from '#lib/api/generated/index.js';
 
 import { EventsClient } from './events.svelte';
 import { isReachable, markReachable, probeReachability } from './reachability';
@@ -51,9 +51,9 @@ class FakeEventSource extends EventTarget {
 
 	handshake() {
 		this.emit('connection_established', {
-			server_time: '2026-12-01T10:00:00Z',
+			serverTime: '2026-12-01T10:00:00Z',
 			authenticated: true,
-			connection_id: 'connection-1'
+			connectionId: 'connection-1'
 		});
 	}
 }
@@ -117,7 +117,7 @@ describe('EventsClient', () => {
 		events.on('connection_established', handler);
 		const source = currentSource();
 		source.onopen?.();
-		source.emit('connection_established', { connection_id: 'connection-1' });
+		source.emit('connection_established', { connectionId: 'connection-1' });
 		expect(isReachable()).toBe(false);
 		expect(handler).not.toHaveBeenCalled();
 
@@ -129,15 +129,15 @@ describe('EventsClient', () => {
 	it('drops invalid notification payloads and delivers the next valid notification', () => {
 		const events = start();
 		const handler = vi.fn();
-		const notification: NotificationDto = {
+		const notification: NotificationResponse = {
 			id: 'notification-1',
 			title: 'Напоминание',
 			body: 'Начинается выступление',
 			type: 'schedule_subscription',
 			path: null,
-			mailing_id: null,
-			created_at: '2026-12-01T10:00:00Z',
-			seen_at: null
+			mailingId: null,
+			createdAt: '2026-12-01T10:00:00Z',
+			seenAt: null
 		};
 		events.on('notification_created', handler);
 		const source = currentSource();

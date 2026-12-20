@@ -13,7 +13,7 @@ export const load: PageLoad = async ({ params, parent }) => {
 
 	const { queryClient } = await parent();
 	const nomination = await queryForLoad(queryClient, {
-		...getVotingNominationOptions({ path: { nomination_code: params.nominationCode } }),
+		...getVotingNominationOptions({ path: { nominationCode: params.nominationCode } }),
 		staleTime: 'static'
 	}).catch((apiError: unknown) => {
 		if (getApiErrorCode(apiError) === 'NOMINATION_NOT_FOUND') {

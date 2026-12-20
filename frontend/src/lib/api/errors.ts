@@ -19,12 +19,6 @@ type ApiProblem = Record<string, unknown> & { code: string };
 
 type ValidationContext = Record<string, unknown>;
 
-interface ApiValidationErrorDetail {
-	loc: (string | number)[];
-	type: string;
-	ctx?: ValidationContext;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return Boolean(value) && typeof value === 'object';
 }
@@ -37,42 +31,29 @@ function getApiProblem(error: unknown): ApiProblem | null {
 	return { ...error, code: error.code };
 }
 
-function getValidationErrors(problem: ApiProblem): ApiValidationErrorDetail[] {
-	const rawErrors = problem.errors;
-	if (!Array.isArray(rawErrors)) {
-		return [];
-	}
-
-	return rawErrors.filter(
-		(item): item is ApiValidationErrorDetail =>
-			isRecord(item) && Array.isArray(item.loc) && typeof item.type === 'string'
-	);
+function getValidationErrors(problem: ApiProblem) {
+	if (!isRecord(problem.errors)) return [];
+	const limits = isRecord(problem.limits) ? problem.limits : {};
+	return Object.entries(problem.errors).flatMap(([key, messages]) => {
+		if (!Array.isArray(messages) || typeof messages[0] !== 'string') return [];
+		const context = limits[key];
+		return [
+			{
+				field: key.replace(/\[\d+\]$/u, ''),
+				type: messages[0],
+				context: isRecord(context) ? context : {}
+			}
+		];
+	});
 }
 
-function getFieldName(path: (string | number)[]): string | null {
-	const [location, ...rest] = path;
-	const isLocation = typeof location === 'string' && ['body', 'query', 'path'].includes(location);
-	const fieldPath = isLocation ? rest : path;
-
-	const lastSegment = fieldPath
-		.filter((segment): segment is string => typeof segment === 'string')
-		.at(-1);
-
-	return lastSegment ?? null;
-}
-
-function getFieldLabel(path: (string | number)[]): string | null {
-	const fieldName = getFieldName(path);
-	if (!fieldName) {
-		return null;
-	}
-
+function getFieldLabel(fieldName: string): string | null {
 	const labels: Record<string, string> = {
 		email: m.field_email(),
-		new_email: m.field_email(),
+		newEmail: m.field_email(),
 		password: m.field_password(),
-		old_password: m.field_old_password(),
-		new_password: m.field_new_password(),
+		oldPassword: m.field_old_password(),
+		newPassword: m.field_new_password(),
 		code: m.field_code(),
 		barcode: m.field_barcode(),
 		username: m.field_username(),
@@ -88,33 +69,28 @@ function uncapitalize(text: string): string {
 }
 
 function tooShortReason(ctx: ValidationContext): string {
-	if (typeof ctx.min_length === 'number') {
-		return uncapitalize(m.validation_min_chars({ count: ctx.min_length }));
+	if (typeof ctx.minLength === 'number') {
+		return uncapitalize(m.validation_min_chars({ count: ctx.minLength }));
 	}
 	return m.validation_too_short();
 }
 
 function tooLongReason(ctx: ValidationContext): string {
-	if (typeof ctx.max_length === 'number') {
-		return uncapitalize(m.validation_max_chars({ count: ctx.max_length }));
+	if (typeof ctx.maxLength === 'number') {
+		return uncapitalize(m.validation_max_chars({ count: ctx.maxLength }));
 	}
 	return m.validation_too_long();
 }
 
 const VALIDATION_TYPE_MESSAGES: Record<string, (ctx: ValidationContext) => string> = {
-	missing: m.validation_missing,
-	string_too_short: tooShortReason,
-	string_too_long: tooLongReason,
-	string_pattern_mismatch: m.validation_bad_format,
-	value_error: m.validation_bad_format,
-	greater_than: m.validation_too_small,
-	greater_than_equal: m.validation_too_small,
-	less_than: m.validation_too_large,
-	less_than_equal: m.validation_too_large,
-	int_parsing: m.validation_number_required,
-	int_type: m.validation_number_required,
-	float_parsing: m.validation_number_required,
-	float_type: m.validation_number_required
+	required: m.validation_missing,
+	tooShort: tooShortReason,
+	tooLong: tooLongReason,
+	pattern: m.validation_bad_format,
+	invalid: m.validation_bad_format,
+	minimum: m.validation_too_small,
+	maximum: m.validation_too_large,
+	number: m.validation_number_required
 };
 
 function capitalize(text: string): string {
@@ -127,8 +103,8 @@ function getValidationMessage(problem: ApiProblem): string {
 		return m.validation_check_form();
 	}
 
-	const fieldLabel = getFieldLabel(firstError.loc);
-	const reason = VALIDATION_TYPE_MESSAGES[firstError.type]?.(firstError.ctx ?? {});
+	const fieldLabel = getFieldLabel(firstError.field);
+	const reason = VALIDATION_TYPE_MESSAGES[firstError.type]?.(firstError.context);
 
 	if (fieldLabel && reason) {
 		return m.validation_check_field_reason({ fieldLabel, reason });
@@ -152,13 +128,13 @@ export function getApiFieldError(error: unknown, field: string): string | null {
 		return null;
 	}
 
-	const fieldError = getValidationErrors(problem).find((item) => getFieldName(item.loc) === field);
+	const fieldError = getValidationErrors(problem).find((item) => item.field === field);
 	if (!fieldError) {
 		return null;
 	}
 
 	const reason = (VALIDATION_TYPE_MESSAGES[fieldError.type] ?? m.validation_bad_format)(
-		fieldError.ctx ?? {}
+		fieldError.context
 	);
 	return capitalize(reason);
 }
@@ -328,7 +304,7 @@ export function getApiErrorDetail(error: unknown): string | null {
 	}
 
 	if ((RETRY_AFTER_CODES as readonly string[]).includes(problem.code)) {
-		return formatRetryAfter(problem.retry_after);
+		return formatRetryAfter(problem.retryAfter);
 	}
 	if (problem.code === 'INVALID_SCHEDULE_FILE') {
 		return getInvalidScheduleFileMessage(problem);
@@ -342,7 +318,7 @@ export function getApiErrorDetail(error: unknown): string | null {
 export function getApiErrorId(error: unknown): string | undefined {
 	const problem = getApiProblem(error);
 	if (problem?.code !== 'INTERNAL_ERROR') return undefined;
-	const id = problem.request_id;
+	const id = problem.requestId;
 	return typeof id === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(id) ? id : undefined;
 }
 

@@ -13,7 +13,7 @@ function stubApi(feedGate: Promise<unknown> = Promise.resolve()) {
 		const url = new URL(input instanceof Request ? input.url : String(input), 'https://api.test');
 		if (!url.pathname.endsWith('/notifications')) return Response.json({});
 		await feedGate;
-		return Response.json({ notifications: [], next_cursor: 'next' });
+		return Response.json({ notifications: [], nextCursor: 'next' });
 	});
 	vi.stubGlobal('fetch', fetchMock);
 	return fetchMock;
@@ -29,7 +29,7 @@ function feedRequests(fetchMock: ReturnType<typeof stubApi>): number {
 function clientWithDeepFeed(): QueryClient {
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	queryClient.setQueryData(currentUserOptions().queryKey, { id: 'user' } as never);
-	const page = { notifications: [], next_cursor: 'next' };
+	const page = { notifications: [], nextCursor: 'next' };
 	queryClient.setQueryData(
 		notificationsFeedOptions().queryKey,
 		{ pages: [page, page, page], pageParams: [{}, 'c1', 'c2'] },

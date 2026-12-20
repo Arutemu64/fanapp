@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/sveltekit';
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/svelte-query';
 import { persistQueryClient } from '@tanstack/svelte-query-persist-client';
 
-import type { PublicConfigDto } from '#lib/api/generated/types.gen.js';
+import type { PublicConfigResponse } from '#lib/api/generated/types.gen.js';
 
 import { getDeployment } from '#lib/api/deployment.js';
 import { gotNoApiAnswer, isUnexpectedRequestError } from '#lib/api/errors.js';
@@ -69,7 +69,8 @@ export const load: LayoutLoad = async () => {
 	});
 	await restored;
 	setEventTimeZone(
-		getDeployment(queryClient.getQueryData<PublicConfigDto>(getPublicConfigQueryKey()))?.timezone
+		getDeployment(queryClient.getQueryData<PublicConfigResponse>(getPublicConfigQueryKey()))
+			?.timezone
 	);
 
 	if (isLogoutPending() || !queryClient.getQueryData(currentUserOptions().queryKey)) {

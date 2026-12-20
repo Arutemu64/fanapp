@@ -13,7 +13,7 @@ Some writes wait out a lost connection instead of failing ([ADR-0038](../adr/003
 | Quest award         | client-generated `award_id` (ADR-0034): a replay returns the original award                | `AwardForm`        |
 | Subscribe to an act | one subscription per user and act: a replay's `SUBSCRIPTION_ALREADY_EXISTS` counts as done | `SubscribeModal`   |
 | Unsubscribe         | targets one subscription: a replay's `SUBSCRIPTION_NOT_FOUND` counts as done               | `UnsubscribeModal` |
-| Feedback            | client-generated `feedback_id` (ADR-0034) and matching author and text                     | feedback page      |
+| Feedback            | client-generated `feedbackId` (ADR-0034) and matching author and text                      | feedback page      |
 
 Votes, profile and account edits, auth and every other staff tool stay online-only (ADR-0022): their state can change while they wait (a voting window closes), or the person needs the answer while the screen is open.
 

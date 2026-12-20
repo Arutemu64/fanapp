@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 
 import type {
-	GetVotingNominationOutput,
-	GetVotingStatusOutput,
-	ListVotingNominationsOutput
+	GetVotingNominationResponse,
+	GetVotingStatusResponse,
+	ListVotingNominationsResponse
 } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, loggedInAs, organizer, test } from '../fixtures';
@@ -53,21 +53,21 @@ test.describe('accessibility (axe)', { tag: '@a11y' }, () => {
 				expectAccessible
 			}) => {
 				api.use({
-					'GET /voting/status': json<GetVotingStatusOutput>({
-						can_vote: true,
+					'GET /voting/status': json<GetVotingStatusResponse>({
+						canVote: true,
 						status: 'open',
-						voting_starts_at: null,
-						voting_ends_at: null
+						votingStartsAt: null,
+						votingEndsAt: null
 					}),
-					'GET /voting/nominations': json<ListVotingNominationsOutput>({
+					'GET /voting/nominations': json<ListVotingNominationsResponse>({
 						nominations: [
 							{
 								id: '01890000-0000-7000-8000-0000000000aa',
 								code: 'best-cosplay',
 								title: 'Лучший косплей',
-								works_url: null,
-								participants_count: 3,
-								user_vote: null
+								worksUrl: null,
+								participantsCount: 3,
+								userVote: null
 							}
 						]
 					})
@@ -85,33 +85,33 @@ test.describe('accessibility (axe)', { tag: '@a11y' }, () => {
 			}) => {
 				api.use(loggedInAs());
 				api.use({
-					'GET /voting/status': json<GetVotingStatusOutput>({
-						can_vote: true,
+					'GET /voting/status': json<GetVotingStatusResponse>({
+						canVote: true,
 						status: 'open',
-						voting_starts_at: null,
-						voting_ends_at: null
+						votingStartsAt: null,
+						votingEndsAt: null
 					}),
-					'GET /voting/nominations/best-cosplay': json<GetVotingNominationOutput>({
+					'GET /voting/nominations/best-cosplay': json<GetVotingNominationResponse>({
 						id: '01890000-0000-7000-8000-0000000000b1',
 						code: 'best-cosplay',
 						title: 'Лучший косплей',
-						works_url: null,
-						participants_count: 2,
-						user_vote: null,
+						worksUrl: null,
+						participantsCount: 2,
+						userVote: null,
 						participants: [
 							{
 								id: '01890000-0000-7000-8000-0000000000c1',
 								title: 'Косплей на Аи-тян',
-								voting_number: 1,
-								votes_count: 3,
-								user_vote: null
+								votingNumber: 1,
+								votesCount: 3,
+								userVote: null
 							},
 							{
 								id: '01890000-0000-7000-8000-0000000000c2',
 								title: 'Косплей на Мику',
-								voting_number: null,
-								votes_count: 0,
-								user_vote: null
+								votingNumber: null,
+								votesCount: 0,
+								userVote: null
 							}
 						]
 					})

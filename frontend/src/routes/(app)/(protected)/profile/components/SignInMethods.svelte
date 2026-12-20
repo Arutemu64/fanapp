@@ -3,7 +3,7 @@
 	import Shield from '@lucide/svelte/icons/shield';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { CurrentUserDto, SocialProvider } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse, SocialProvider } from '#lib/api/generated/index.js';
 
 	import {
 		getCurrentUserQueryKey,
@@ -24,7 +24,7 @@
 	import SocialConnectionRow from './SocialConnectionRow.svelte';
 
 	interface Props {
-		user: CurrentUserDto;
+		user: CurrentUserResponse;
 		enabledProviders: SocialProvider[];
 	}
 
@@ -37,10 +37,10 @@
 	let changeEmailModalOpen = $state(false);
 	const toastService = getToastService();
 	let emailStatus = $derived(user.email ?? m.signin_email_missing());
-	let passwordStatus = $derived(user.has_password ? m.signin_password_set() : m.status_not_set());
+	let passwordStatus = $derived(user.hasPassword ? m.signin_password_set() : m.status_not_set());
 	let emailButtonVariant = $derived<'outline' | 'default'>(user.email ? 'outline' : 'default');
 
-	let linkedProviders = $derived(user.social_identities.map((si) => si.provider));
+	let linkedProviders = $derived(user.socialIdentities.map((si) => si.provider));
 
 	let connectionRows = $derived([
 		...enabledProviders,
@@ -108,7 +108,7 @@
 					aria-disabled={offlineGate.blocked}
 					onclick={offlineGate.guard(() => (changePasswordModalOpen = true))}
 				>
-					{user.has_password ? m.common_change() : m.common_set()}
+					{user.hasPassword ? m.common_change() : m.common_set()}
 				</Button>
 			</Item.Actions>
 		</Item.Root>
@@ -134,7 +134,7 @@
 
 <ChangePasswordModal
 	bind:open={changePasswordModalOpen}
-	hasPassword={user.has_password}
+	hasPassword={user.hasPassword}
 	email={user.email}
 />
 

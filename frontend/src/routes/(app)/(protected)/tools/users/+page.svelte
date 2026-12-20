@@ -42,11 +42,11 @@
 		const query: NonNullable<ListUsersData['query']> = { limit: USERS_PAGE_SIZE };
 		if (filters.search) query.q = filters.search;
 		if (filters.role) query.role = filters.role;
-		if (filters.hasTicket !== null) query.has_ticket = filters.hasTicket;
+		if (filters.hasTicket !== null) query.hasTicket = filters.hasTicket;
 		return {
 			...listUsersInfiniteOptions({ query }),
 			initialPageParam: {},
-			getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+			getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
 			placeholderData: keepPreviousData
 		};
 	});

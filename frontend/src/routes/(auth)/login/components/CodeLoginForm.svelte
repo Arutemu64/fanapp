@@ -78,7 +78,7 @@
 		}
 
 		requestCodeMutation.mutate(
-			{ body: { email: trimmedEmail, captcha_token: captchaToken } },
+			{ body: { email: trimmedEmail, captchaToken } },
 			{
 				onSuccess: () => onCodeSent(trimmedEmail),
 				onError: (error) => {

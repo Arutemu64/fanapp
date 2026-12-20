@@ -25,10 +25,7 @@
 
 <div class="mx-auto flex w-full max-w-2xl flex-col gap-5">
 	<EventTimeEditor>
-		<VotingPeriod
-			startsAt={data.dashboard.voting_starts_at}
-			endsAt={data.dashboard.voting_ends_at}
-		/>
+		<VotingPeriod startsAt={data.dashboard.votingStartsAt} endsAt={data.dashboard.votingEndsAt} />
 	</EventTimeEditor>
 	<PrizeDraw {dashboard} />
 	<NominationSwitches nominations={dashboard.nominations} />

@@ -2,7 +2,7 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleX from '@lucide/svelte/icons/circle-x';
 
-	import type { ChangePasswordInput } from '#lib/api/generated/index.js';
+	import type { ChangePasswordRequest } from '#lib/api/generated/index.js';
 
 	import { getApiErrorDetail } from '#lib/api/errors.js';
 	import FormError from '#lib/components/FormError.svelte';
@@ -17,7 +17,7 @@
 		hasPassword: boolean;
 		email: string | null;
 		pending: boolean;
-		onSave: (body: ChangePasswordInput) => Promise<void>;
+		onSave: (body: ChangePasswordRequest) => Promise<void>;
 	}
 
 	let { hasPassword, email, pending, onSave }: Props = $props();
@@ -45,9 +45,9 @@
 			return;
 		}
 
-		const body: ChangePasswordInput = {
-			old_password: oldPassword || null,
-			new_password: newPassword
+		const body: ChangePasswordRequest = {
+			oldPassword: oldPassword || null,
+			newPassword
 		};
 
 		try {
@@ -76,9 +76,9 @@
 	<Field.FieldGroup class="gap-4">
 		{#if hasPassword}
 			<Field.Field>
-				<Field.FieldLabel for="old_password">{m.password_old_label()}</Field.FieldLabel>
+				<Field.FieldLabel for="oldPassword">{m.password_old_label()}</Field.FieldLabel>
 				<PasswordInput
-					id="old_password"
+					id="oldPassword"
 					name="current_password"
 					autocomplete="current-password"
 					revealLabel={m.password_old_reveal()}
@@ -88,10 +88,10 @@
 			</Field.Field>
 		{/if}
 		<Field.Field data-invalid={newPasswordError ? true : undefined}>
-			<Field.FieldLabel for="new_password">{m.password_new_label()}</Field.FieldLabel>
+			<Field.FieldLabel for="newPassword">{m.password_new_label()}</Field.FieldLabel>
 			<PasswordInput
-				id="new_password"
-				name="new_password"
+				id="newPassword"
+				name="newPassword"
 				autocomplete="new-password"
 				revealLabel={m.field_new_password()}
 				maxlength={MAX_PASSWORD_LENGTH}

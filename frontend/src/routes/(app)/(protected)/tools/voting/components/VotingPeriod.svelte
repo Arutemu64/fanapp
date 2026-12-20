@@ -58,8 +58,8 @@
 		timeRangeMutation.mutate(
 			{
 				body: {
-					voting_starts_at: fromLocalInput(votingStart),
-					voting_ends_at: fromLocalInput(votingEnd)
+					votingStartsAt: fromLocalInput(votingStart),
+					votingEndsAt: fromLocalInput(votingEnd)
 				}
 			},
 			{

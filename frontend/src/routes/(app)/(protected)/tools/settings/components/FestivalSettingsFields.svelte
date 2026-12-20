@@ -17,7 +17,7 @@
 			<Field.FieldLabel for="festival-start">{m.settings_start_label()}</Field.FieldLabel>
 			<Input
 				id="festival-start"
-				name="festival_starts_at"
+				name="festivalStartsAt"
 				type="datetime-local"
 				autocomplete="off"
 				bind:value={form.festivalStart}
@@ -39,7 +39,7 @@
 			<Field.FieldLabel for="festival-end">{m.settings_end_label()}</Field.FieldLabel>
 			<Input
 				id="festival-end"
-				name="festival_ends_at"
+				name="festivalEndsAt"
 				type="datetime-local"
 				autocomplete="off"
 				bind:value={form.festivalEnd}

@@ -16,11 +16,11 @@ test.describe('organizer tools', { tag: '@critical' }, () => {
 		api.use({
 			...organizer(),
 			'GET /settings': json({
-				festival_starts_at: '2027-04-01T09:00:00Z',
-				festival_ends_at: '2027-04-01T19:00:00Z',
-				quest_enabled: true,
-				quest_max_award: 100,
-				quest_cancel_window_minutes: 10
+				festivalStartsAt: '2027-04-01T09:00:00Z',
+				festivalEndsAt: '2027-04-01T19:00:00Z',
+				questEnabled: true,
+				questMaxAward: 100,
+				questCancelWindowMinutes: 10
 			}),
 			'PATCH /settings': (route) => {
 				payload = route.request().postDataJSON();
@@ -43,8 +43,8 @@ test.describe('organizer tools', { tag: '@critical' }, () => {
 		await expect(save).toBeDisabled();
 		expect(api.countCalls('PATCH /settings')).toBe(1);
 		expect(payload).toMatchObject({
-			quest_max_award: 50,
-			festival_starts_at: expect.stringMatching(/^2027-03-31T/)
+			questMaxAward: 50,
+			festivalStartsAt: expect.stringMatching(/^2027-03-31T/)
 		});
 	});
 });

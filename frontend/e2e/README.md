@@ -4,9 +4,7 @@ End-to-end tests that drive the **real production build** in a browser with the
 backend **mocked per test**. This is the tier that covers what Vitest cannot
 (ADR-0011, node-only): SPA routing and guards, the service worker, offline / PWA
 behaviour, and DOM interactions. Backend behaviour itself is already covered by
-the `@pytest.mark.integration` suite, and the frontend↔backend contract by the
-OpenAPI drift guards (`test_openapi_spec.py` + `frontend-check-api`) — so here we
-mock, and keep these tests about the UI. See [docs/testing.md](../../docs/testing.md).
+the [ASP.NET test suite](../../docs/testing/backend.md). CI checks the shared OpenAPI contract and generated client.
 
 ## Running
 

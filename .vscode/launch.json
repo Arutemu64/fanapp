@@ -2,27 +2,10 @@
 	"version": "0.2.0",
 	"configurations": [
 		{
-			"name": "Backend: FastAPI (fanfan.main.web)",
-			"type": "debugpy",
+			"name": "Backend: ASP.NET Core",
+			"type": "dotnet",
 			"request": "launch",
-			"module": "fanfan.main.web",
-			"cwd": "${workspaceFolder}/backend",
-			"python": "${workspaceFolder}/backend/.venv/bin/python",
-			"envFile": "${workspaceFolder}/.env",
-			"console": "integratedTerminal",
-			"justMyCode": true,
-			"subProcess": true
-		},
-		{
-			"name": "Backend: Worker",
-			"type": "debugpy",
-			"request": "launch",
-			"module": "fanfan.main.worker",
-			"cwd": "${workspaceFolder}/backend",
-			"python": "${workspaceFolder}/backend/.venv/bin/python",
-			"envFile": "${workspaceFolder}/.env",
-			"console": "integratedTerminal",
-			"justMyCode": true
+			"projectPath": "${workspaceFolder}/backend/FanFan.Api/FanFan.Api.csproj"
 		},
 		{
 			"name": "Frontend: SvelteKit (pnpm dev)",
@@ -42,10 +25,7 @@
 	"compounds": [
 		{
 			"name": "Dev: Backend + Frontend",
-			"configurations": [
-				"Backend: FastAPI (fanfan.main.web)",
-				"Frontend: SvelteKit (pnpm dev)"
-			],
+			"configurations": ["Backend: ASP.NET Core", "Frontend: SvelteKit (pnpm dev)"],
 			"stopAll": true
 		}
 	]

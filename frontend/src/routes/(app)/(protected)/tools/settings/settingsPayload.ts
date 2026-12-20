@@ -14,10 +14,10 @@ export interface SettingsDraft {
 
 export function buildSettingsPayload(draft: SettingsDraft): UpdateSettingsData['body'] {
 	return {
-		festival_starts_at: fromEventDateTimeLocal(draft.festivalStart),
-		festival_ends_at: fromEventDateTimeLocal(draft.festivalEnd),
-		quest_enabled: draft.quest.enabled,
-		quest_max_award: draft.quest.max_award,
-		quest_cancel_window_minutes: draft.quest.cancel_window_minutes
+		festivalStartsAt: fromEventDateTimeLocal(draft.festivalStart),
+		festivalEndsAt: fromEventDateTimeLocal(draft.festivalEnd),
+		questEnabled: draft.quest.enabled,
+		questMaxAward: draft.quest.max_award,
+		questCancelWindowMinutes: draft.quest.cancel_window_minutes
 	};
 }

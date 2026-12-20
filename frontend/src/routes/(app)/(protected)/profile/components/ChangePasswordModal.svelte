@@ -2,7 +2,7 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { ChangePasswordInput } from '#lib/api/generated/index.js';
+	import type { ChangePasswordRequest } from '#lib/api/generated/index.js';
 
 	import {
 		changeCurrentUserPasswordMutation,
@@ -33,7 +33,7 @@
 		hasPassword ? m.password_modal_description_change() : m.password_modal_description_set()
 	);
 
-	async function save(body: ChangePasswordInput) {
+	async function save(body: ChangePasswordRequest) {
 		await changePasswordMutation.mutateAsync({ body });
 		toastService.add(hasPassword ? m.password_changed() : m.password_set_done(), 'success');
 		open = false;

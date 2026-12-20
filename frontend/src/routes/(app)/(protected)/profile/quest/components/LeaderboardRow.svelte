@@ -1,12 +1,12 @@
 <script lang="ts">
-	import type { LeaderboardEntryDto } from '#lib/api/generated/index.js';
+	import type { LeaderboardEntryResponse } from '#lib/api/generated/index.js';
 
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import Username from '#lib/components/Username.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
 	interface Props {
-		entry: LeaderboardEntryDto;
+		entry: LeaderboardEntryResponse;
 		isOwn: boolean;
 	}
 
@@ -34,7 +34,7 @@
 	>
 		{entry.rank}
 	</span>
-	<UserAvatar seed={entry.player.avatar_seed} class="size-8" />
+	<UserAvatar seed={entry.player.avatarSeed} class="size-8" />
 	<span class="min-w-0 flex-1 text-base">
 		<Username username={entry.player.username} class="text-foreground" />
 		{#if isOwn}

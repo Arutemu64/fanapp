@@ -1,39 +1,39 @@
 import type {
-	GetVotingStatusOutput,
-	ListVotingNominationsOutput,
-	NominationVotingDto
+	GetVotingStatusResponse,
+	ListVotingNominationsResponse,
+	NominationVotingResponse
 } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, test } from '../fixtures';
 
-const CLOSED: GetVotingStatusOutput = {
-	can_vote: false,
+const CLOSED: GetVotingStatusResponse = {
+	canVote: false,
 	status: 'disabled',
-	voting_starts_at: null,
-	voting_ends_at: null
+	votingStartsAt: null,
+	votingEndsAt: null
 };
 
-const OPEN: GetVotingStatusOutput = {
-	can_vote: true,
+const OPEN: GetVotingStatusResponse = {
+	canVote: true,
 	status: 'open',
-	voting_starts_at: null,
-	voting_ends_at: null
+	votingStartsAt: null,
+	votingEndsAt: null
 };
 
-const NOMINATION: NominationVotingDto = {
+const NOMINATION: NominationVotingResponse = {
 	id: '01890000-0000-7000-8000-0000000000aa',
 	code: 'best-cosplay',
 	title: 'Лучший косплей',
-	works_url: null,
-	participants_count: 3,
-	user_vote: null
+	worksUrl: null,
+	participantsCount: 3,
+	userVote: null
 };
 
 test.describe('voting', { tag: ['@critical', '@webkit'] }, () => {
 	test('shows the closed banner when voting is disabled', async ({ page, api }) => {
 		api.use({
 			'GET /voting/status': json(CLOSED),
-			'GET /voting/nominations': json<ListVotingNominationsOutput>({
+			'GET /voting/nominations': json<ListVotingNominationsResponse>({
 				nominations: []
 			})
 		});
@@ -45,7 +45,7 @@ test.describe('voting', { tag: ['@critical', '@webkit'] }, () => {
 	test('lists nominations when voting is open', async ({ page, api }) => {
 		api.use({
 			'GET /voting/status': json(OPEN),
-			'GET /voting/nominations': json<ListVotingNominationsOutput>({
+			'GET /voting/nominations': json<ListVotingNominationsResponse>({
 				nominations: [NOMINATION]
 			})
 		});

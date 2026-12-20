@@ -23,7 +23,6 @@ const workflow = {
 	datasource: "github-tags",
 };
 const frontend = { manager: "npm", packageFile: "frontend/package.json", datasource: "npm" };
-const backend = { manager: "pep621", packageFile: "backend/pyproject.toml", datasource: "pypi" };
 
 function policy(source, depType, depName, updateType, currentVersion = "1.2.3") {
 	return applyPackageRules(
@@ -63,9 +62,6 @@ for (const [source, type, name, update, automerge, age, version] of [
 	[frontend, "devDependencies", "eslint", "minor", true, "14 days"],
 	[frontend, "devDependencies", "new-tool", "minor", false],
 	[frontend, "dependencies", "uuid", "patch", true, "14 days"],
-	[backend, "project.dependencies", "fastapi", "patch", false, "7 days", "0.165.0"],
-	[backend, "project.dependencies", "pydantic", "patch", true, "7 days"],
-	[backend, "project.dependencies", "procrastinate", "patch", false],
 ]) {
 	test(`${name} ${update} automerge=${automerge}`, async () => {
 		const rule = await policy(source, type, name, update, version);

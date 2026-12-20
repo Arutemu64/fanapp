@@ -44,11 +44,11 @@
 			<Card.Root class="w-full max-w-none gap-0 overflow-hidden p-0">
 				<ul class="divide-y divide-border" bind:this={listElement}>
 					{#each awards as award (award.id)}
-						{const cancelled = $derived(award.cancelled_at !== null)}
+						{const cancelled = $derived(award.cancelledAt !== null)}
 						<li class="flex items-start gap-3 p-3 sm:px-4">
 							<div class="min-w-0 flex-1">
 								<p class="text-sm wrap-break-word text-foreground">{award.message}</p>
-								<p class="text-xs text-muted-foreground">{formatRelativeTime(award.created_at)}</p>
+								<p class="text-xs text-muted-foreground">{formatRelativeTime(award.createdAt)}</p>
 							</div>
 							<div class="flex shrink-0 flex-col items-end gap-1">
 								<span

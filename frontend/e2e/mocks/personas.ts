@@ -1,14 +1,17 @@
-import type { CurrentUserDto, UserSettingsDto } from '../../src/lib/api/generated/types.gen';
+import type {
+	CurrentUserResponse,
+	UserSettingsResponse
+} from '../../src/lib/api/generated/types.gen';
 import type { Handlers } from './api';
 
 import { json } from './api';
 
-type User = CurrentUserDto;
+type User = CurrentUserResponse;
 
-const DEFAULT_SETTINGS: UserSettingsDto = {
-	receive_all_announcements: true,
-	receive_telegram_notifications: true,
-	receive_vk_notifications: true
+const DEFAULT_SETTINGS: UserSettingsResponse = {
+	receiveAllAnnouncements: true,
+	receiveTelegramNotifications: true,
+	receiveVkNotifications: true
 };
 
 function user(overrides: Partial<User> = {}): User {
@@ -18,12 +21,12 @@ function user(overrides: Partial<User> = {}): User {
 		username: 'ЛунныйЛис07',
 		role: 'visitor',
 		email: null,
-		avatar_seed: 'e2eSeedVisitor',
-		has_password: true,
+		avatarSeed: 'e2eSeedVisitor',
+		hasPassword: true,
 		ticket: null,
 		permissions: [],
 		settings: DEFAULT_SETTINGS,
-		social_identities: [],
+		socialIdentities: [],
 		...overrides
 	};
 }

@@ -1,0 +1,83 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.WebUtilities;
+
+namespace FanFan.Api.Common;
+
+public static class KeysetCursor
+{
+    public sealed record Token(DateTimeOffset T, Guid Id);
+
+    public static string Encode(DateTimeOffset createdAt, Guid id) =>
+        WebEncoders.Base64UrlEncode(
+            JsonSerializer.SerializeToUtf8Bytes(
+                new Token(createdAt.ToUniversalTime(), id),
+                FanFanJson.DefaultOptions
+            )
+        );
+
+    public static Token Decode(string raw)
+    {
+        try
+        {
+            var data = WebEncoders.Base64UrlDecode(raw);
+            var cursor = JsonSerializer.Deserialize<Token>(data, FanFanJson.DefaultOptions);
+            if (cursor is null || cursor.T == default || cursor.Id == Guid.Empty)
+            {
+                throw new ConstraintViolationException(ErrorCodes.InvalidPageCursor);
+            }
+
+            return cursor with
+            {
+                T = cursor.T.ToUniversalTime(),
+            };
+        }
+        catch (Exception ex) when (ex is FormatException or JsonException)
+        {
+            throw new ConstraintViolationException(ErrorCodes.InvalidPageCursor);
+        }
+    }
+
+    public static void ValidatePageQuery(int limit, string? cursor, string? q = null)
+    {
+        if (limit is < 1 or > 100)
+        {
+            throw new InputValidationException([
+                new ValidationErrorDetail(
+                    ["query", "limit"],
+                    "invalid",
+                    new Dictionary<string, object>(StringComparer.Ordinal)
+                ),
+            ]);
+        }
+
+        if (cursor?.Length > 200)
+        {
+            throw new InputValidationException([
+                new ValidationErrorDetail(
+                    ["query", "cursor"],
+                    "tooLong",
+                    new Dictionary<string, object>(StringComparer.Ordinal) { ["maxLength"] = 200 }
+                ),
+            ]);
+        }
+
+        if (q?.Length > 100)
+        {
+            throw new InputValidationException([
+                new ValidationErrorDetail(
+                    ["query", "q"],
+                    "tooLong",
+                    new Dictionary<string, object>(StringComparer.Ordinal) { ["maxLength"] = 100 }
+                ),
+            ]);
+        }
+    }
+
+    public static string EscapeLikePattern(string term) =>
+        "%"
+        + term.Trim()
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal)
+        + "%";
+}

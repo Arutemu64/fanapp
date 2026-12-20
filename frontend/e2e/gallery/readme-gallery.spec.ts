@@ -3,7 +3,7 @@ import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import type { ListQuestHistoryOutput } from '../../src/lib/api/generated/types.gen';
+import type { ListQuestHistoryResponse } from '../../src/lib/api/generated/types.gen';
 import type { Handlers } from '../mocks/api';
 
 import { expect, json, loggedInAs, test } from '../fixtures';
@@ -30,25 +30,25 @@ const now = GALLERY_NOW.getTime();
 const visitorAtFestival: Handlers = {
 	...loggedInAs({ ticket: null }),
 	'GET /config': json({
-		festival_starts_at: new Date(now - 2 * HOUR_MS).toISOString(),
-		festival_ends_at: new Date(now + 6 * HOUR_MS).toISOString(),
-		quest_enabled: true,
-		quest_max_award: 100,
-		schedule_changeover_seconds: 30
+		festivalStartsAt: new Date(now - 2 * HOUR_MS).toISOString(),
+		festivalEndsAt: new Date(now + 6 * HOUR_MS).toISOString(),
+		questEnabled: true,
+		questMaxAward: 100,
+		scheduleChangeoverSeconds: 30
 	}),
 	'GET /notifications/unread-count': json({ count: 2 }),
 	'GET /voting/status': json({
-		can_vote: true,
+		canVote: true,
 		status: 'open',
-		voting_starts_at: new Date(now - HOUR_MS).toISOString(),
-		voting_ends_at: new Date(now + 4 * HOUR_MS).toISOString()
+		votingStartsAt: new Date(now - HOUR_MS).toISOString(),
+		votingEndsAt: new Date(now + 4 * HOUR_MS).toISOString()
 	}),
-	'GET /schedule': json({ current_event_id: currentEventId, entries: scheduleEntries }),
+	'GET /schedule': json({ currentEventId, entries: scheduleEntries }),
 	'GET /schedule/subscriptions': json({ subscriptions }),
 	'GET /voting/nominations/single': json(singleDefile),
-	'GET /notifications': json({ notifications, next_cursor: null }),
+	'GET /notifications': json({ notifications, nextCursor: null }),
 	'GET /quest': json(questStanding),
-	'GET /quest/history': json<ListQuestHistoryOutput>({ awards: [], next_cursor: null })
+	'GET /quest/history': json<ListQuestHistoryResponse>({ awards: [], nextCursor: null })
 };
 
 async function writeWebp(page: Page, png: Buffer, out: URL): Promise<void> {
@@ -126,7 +126,7 @@ test('profile', async ({ page, api }) => {
 		...loggedInAs({
 			username: 'ПушистыйПингвин42',
 			ticket: { id: 'ticket-1', barcode: '4600000000017', role: 'visitor' },
-			social_identities: [{ provider: 'telegram' }]
+			socialIdentities: [{ provider: 'telegram' }]
 		})
 	});
 	await page.goto('/profile');

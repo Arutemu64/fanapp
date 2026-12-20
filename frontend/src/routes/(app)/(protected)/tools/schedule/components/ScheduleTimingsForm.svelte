@@ -2,7 +2,7 @@
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { untrack } from 'svelte';
 
-	import type { ScheduleSettingsDto } from '#lib/api/generated/index.js';
+	import type { ScheduleSettingsResponse } from '#lib/api/generated/index.js';
 
 	import { getApiErrorDetail, getApiFieldError } from '#lib/api/errors.js';
 	import {
@@ -26,7 +26,7 @@
 	} from '../timingsValidation';
 
 	interface Props {
-		initial: ScheduleSettingsDto;
+		initial: ScheduleSettingsResponse;
 	}
 
 	let { initial }: Props = $props();
@@ -44,16 +44,16 @@
 
 	let saved = $state(untrack(() => ({ ...initial })));
 	let announcementCooldown = $state<number | undefined>(
-		untrack(() => initial.announcement_cooldown_seconds)
+		untrack(() => initial.announcementCooldownSeconds)
 	);
-	let changeover = $state<number | undefined>(untrack(() => initial.changeover_seconds));
+	let changeover = $state<number | undefined>(untrack(() => initial.changeoverSeconds));
 	let announcementCooldownError = $state('');
 	let changeoverError = $state('');
 	let submitError = $state('');
 
 	let hasChanges = $derived(
-		announcementCooldown !== saved.announcement_cooldown_seconds ||
-			changeover !== saved.changeover_seconds
+		announcementCooldown !== saved.announcementCooldownSeconds ||
+			changeover !== saved.changeoverSeconds
 	);
 
 	function validateAnnouncementCooldown() {
@@ -96,8 +96,8 @@
 		}
 
 		const next = {
-			announcement_cooldown_seconds: announcementCooldown,
-			changeover_seconds: changeover
+			announcementCooldownSeconds: announcementCooldown,
+			changeoverSeconds: changeover
 		};
 		saveMutation.mutate(
 			{ body: next },
@@ -107,9 +107,8 @@
 					toastService.add(m.schedule_timings_saved(), 'success');
 				},
 				onError: (error) => {
-					announcementCooldownError =
-						getApiFieldError(error, 'announcement_cooldown_seconds') ?? '';
-					changeoverError = getApiFieldError(error, 'changeover_seconds') ?? '';
+					announcementCooldownError = getApiFieldError(error, 'announcementCooldownSeconds') ?? '';
+					changeoverError = getApiFieldError(error, 'changeoverSeconds') ?? '';
 					if (announcementCooldownError || changeoverError) {
 						return;
 					}
@@ -128,7 +127,7 @@
 			<Field.FieldLabel for="announcement-cooldown">{m.settings_timeout_label()}</Field.FieldLabel>
 			<Input
 				id="announcement-cooldown"
-				name="announcement_cooldown_seconds"
+				name="announcementCooldownSeconds"
 				type="number"
 				min="1"
 				step="1"
@@ -151,7 +150,7 @@
 			<Field.FieldLabel for="changeover">{m.settings_changeover_label()}</Field.FieldLabel>
 			<Input
 				id="changeover"
-				name="changeover_seconds"
+				name="changeoverSeconds"
 				type="number"
 				min="0"
 				max={CHANGEOVER_SECONDS_LIMIT}

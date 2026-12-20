@@ -1,6 +1,0 @@
-{% if current_event_title -%}
-<b>Сейчас:</b> {% if current_event_number is not none %}№{{ '%03d' % current_event_number }} {% endif %}<b>{{ current_event_title }}</b>
-{% endif %}
-{% if next_event_title -%}
-<b>Затем:</b> {% if next_event_number is not none %}№{{ '%03d' % next_event_number }} {% endif %}{{ next_event_title }}
-{% endif %}

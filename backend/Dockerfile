@@ -1,52 +1,19 @@
 # syntax=docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
 
-FROM ghcr.io/astral-sh/uv:0.13.10-trixie-slim@sha256:8b48445a9a356d395bc87d0cc15d6a65e91e67424562f6de9fdcd6205ac3f040 AS builder
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:2a660309f71c98a08ed4f643fa97af262918c1ceb692121c05b08ad9b5e36e01 AS build
+WORKDIR /src
+COPY global.json Directory.*.props ./
+COPY FanFan.Api/FanFan.Api.csproj FanFan.Api/
+RUN --mount=type=cache,target=/root/.nuget/packages \
+    dotnet restore FanFan.Api -p:Configuration=Release
+COPY .editorconfig ./
+COPY FanFan.Api/ FanFan.Api/
+# CI runs Roslyn analyzers and code-style checks; skip them here for faster image builds.
+RUN --mount=type=cache,target=/root/.nuget/packages \
+    dotnet publish FanFan.Api --no-restore -c Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -o /app
 
-ENV UV_NO_DEV=1
-
-ENV UV_PYTHON_INSTALL_DIR=/python
-ENV UV_PYTHON_PREFERENCE=only-managed
-
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:5cc5fe85eb117efd296c76547c44d24ff2aea1e90000a881f0a1c15748efda60
 WORKDIR /app
-
-COPY .python-version .
-RUN uv python install
-RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=bind,source=uv.lock,target=uv.lock \
-    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --locked --no-install-project
-COPY . /app
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked
-
-FROM debian:trixie-slim@sha256:f6b08b09a05725f9431502d3b5714f5c4576e82c1a84fa1debe0c24a7e0c3ec4
-
-# hadolint ignore=DL3008
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
-    && update-ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN groupadd --system --gid 999 nonroot \
-    && useradd --system --gid 999 --uid 999 --create-home nonroot
-
-COPY --from=builder /python /python
-COPY --from=builder --chown=nonroot:nonroot /app /app
-
-ENV PATH="/app/.venv/bin:$PATH"
-
-ENV PYTHONUNBUFFERED=1
-
-ARG APP_BUILD
-RUN printf '%s' "$APP_BUILD" > /app/BUILD_ID
-
-USER nonroot
-WORKDIR /app
-
-EXPOSE 8000
-
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/debug/health', timeout=3)"]
-
-CMD ["uvicorn", "--factory", "fanfan.presentation.web.factory:create_app"]
+COPY --from=build /app .
+USER $APP_UID
+ENTRYPOINT ["dotnet", "FanFan.Api.dll"]

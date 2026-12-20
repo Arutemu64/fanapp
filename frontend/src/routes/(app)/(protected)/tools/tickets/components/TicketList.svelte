@@ -35,7 +35,7 @@
 		return {
 			...listTicketsInfiniteOptions({ query }),
 			initialPageParam: {},
-			getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+			getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
 			placeholderData: keepPreviousData
 		};
 	});
@@ -96,26 +96,26 @@
 										{ticket.barcode}
 									</span>
 									<Badge variant="secondary" class="shrink-0">{getRoleLabel(ticket.role)}</Badge>
-									{#if ticket.revoked_at}
+									{#if ticket.revokedAt}
 										<Badge variant="destructive" class="shrink-0">{m.tickets_revoked()}</Badge>
 									{/if}
 								</div>
 								<div class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-									{#if ticket.used_by && canOpenUsers}
+									{#if ticket.usedBy && canOpenUsers}
 										<a
-											href={resolve(`tools/users/${ticket.used_by.id}`)}
+											href={resolve(`tools/users/${ticket.usedBy.id}`)}
 											class="truncate text-primary underline-offset-4 hover:underline"
 										>
-											{ticket.used_by.username}
+											{ticket.usedBy.username}
 										</a>
-									{:else if ticket.used_by}
-										<span class="truncate text-foreground">{ticket.used_by.username}</span>
+									{:else if ticket.usedBy}
+										<span class="truncate text-foreground">{ticket.usedBy.username}</span>
 									{:else}
 										<span>{m.tickets_not_linked()}</span>
 									{/if}
 									<span aria-hidden="true">·</span>
 									<span class="shrink-0">
-										{ticket.from_ticketscloud
+										{ticket.fromTicketscloud
 											? m.tickets_source_tcloud()
 											: m.tickets_source_generated()}
 									</span>

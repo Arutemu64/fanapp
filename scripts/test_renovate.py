@@ -26,10 +26,7 @@ class RenovateExtractionTests(unittest.TestCase):
     def test_postgres_literals_capture_the_same_tag_and_digest_as_compose(self) -> None:
         compose = (REPO_ROOT / "compose.yaml").read_text()
         image = re.search(r"image: postgres:(\S+)", compose).group(1)
-        for path in (
-            "backend/scripts/generate_migration.py",
-            "backend/tests/fixtures/db_provider.py",
-        ):
+        for path in ("backend/FanFan.Tests/Infrastructure/PostgresFixture.cs",):
             with self.subTest(path=path):
                 match = patterns_for("postgres")[0].search(
                     (REPO_ROOT / path).read_text()
@@ -51,12 +48,6 @@ class RenovateExtractionTests(unittest.TestCase):
                 self.assertEqual(
                     len(pattern.findall((REPO_ROOT / path).read_text())), 1
                 )
-
-    def test_uv_required_version_remains_extractable(self) -> None:
-        project = (REPO_ROOT / "backend/pyproject.toml").read_text()
-        matches = patterns_for("uv")[0].findall(project)
-        self.assertEqual(len(matches), 1)
-        self.assertRegex(matches[0], r"^\d+\.\d+\.\d+$")
 
 
 if __name__ == "__main__":

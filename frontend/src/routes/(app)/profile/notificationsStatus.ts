@@ -1,10 +1,10 @@
-import type { CurrentUserDto } from '#lib/api/generated/index.js';
+import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 import type { DevicePushState } from '#lib/services/pushDevice.svelte.js';
 
 import { m } from '#lib/paraglide/messages.js';
 import { hasMessengerNotifications, type NotificationChannels } from '#lib/utils/users.js';
 
-type ChannelOwner = Pick<CurrentUserDto, 'settings' | 'social_identities'>;
+type ChannelOwner = Pick<CurrentUserResponse, 'settings' | 'socialIdentities'>;
 
 export function notificationsStatus(
 	devicePush: DevicePushState,

@@ -25,9 +25,9 @@ export async function installSseDouble(context: BrowserContext): Promise<void> {
 					this.onopen?.(new Event('open'));
 					this.dispatchEvent(new Event('open'));
 					const handshake = JSON.stringify({
-						server_time: new Date().toISOString(),
+						serverTime: new Date().toISOString(),
 						authenticated: false,
-						connection_id: 'e2e-fake-connection'
+						connectionId: 'e2e-fake-connection'
 					});
 					this.dispatchEvent(new MessageEvent('connection_established', { data: handshake }));
 				});

@@ -96,7 +96,7 @@
 		broadcastMutation.mutate(
 			{
 				body: {
-					mailing_id: mailingId,
+					mailingId,
 					body: bodyText.trim(),
 					roles: selectedRoles
 				}

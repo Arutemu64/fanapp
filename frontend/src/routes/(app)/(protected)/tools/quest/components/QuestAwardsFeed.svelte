@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createInfiniteQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { QuestAwardItemDto } from '#lib/api/generated/index.js';
+	import type { QuestAwardItemResponse } from '#lib/api/generated/index.js';
 
 	import { getApiErrorDetail } from '#lib/api/errors.js';
 	import {
@@ -35,7 +35,7 @@
 	const awardsQuery = createInfiniteQuery(() => ({
 		...listQuestAwardsInfiniteOptions({ query: { limit: PAGE_SIZE } }),
 		initialPageParam: {},
-		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined
+		getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined
 	}));
 
 	let awards = $derived(awardsQuery.data?.pages.flatMap((page) => page.awards) ?? []);
@@ -48,7 +48,7 @@
 	);
 
 	let confirmOpen = $state(false);
-	let awardToCancel = $state.raw<QuestAwardItemDto | null>(null);
+	let awardToCancel = $state.raw<QuestAwardItemResponse | null>(null);
 	let pointsToCancel = $derived(m.quest_points({ count: awardToCancel?.amount ?? 0 }));
 
 	const cancelMutation = createMutation(() => ({
@@ -59,7 +59,7 @@
 		onSettled: () => queryClient.invalidateQueries({ queryKey: listQuestAwardsQueryKey() })
 	}));
 
-	function askToCancel(award: QuestAwardItemDto) {
+	function askToCancel(award: QuestAwardItemResponse) {
 		awardToCancel = award;
 		confirmOpen = true;
 	}
@@ -70,7 +70,7 @@
 		}
 		// bits-ui AlertDialog.Action does not auto-close on click.
 		confirmOpen = false;
-		cancelMutation.mutate({ path: { award_id: awardToCancel.id } });
+		cancelMutation.mutate({ path: { awardId: awardToCancel.id } });
 	}
 
 	let listElement = $state<HTMLElement | null>(null);

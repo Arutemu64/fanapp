@@ -165,7 +165,7 @@
 						class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left outline-none first:rounded-t-xl last:rounded-b-xl hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted"
 						onclick={() => onPick(player)}
 					>
-						<UserAvatar seed={player.avatar_seed} class="size-8" />
+						<UserAvatar seed={player.avatarSeed} class="size-8" />
 						<Username username={player.username} class="min-w-0 flex-1 text-base" />
 						<span class="shrink-0 text-sm text-muted-foreground tabular-nums">
 							{m.quest_points({ count: player.points })}

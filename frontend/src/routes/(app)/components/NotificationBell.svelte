@@ -5,7 +5,7 @@
 	import { createQuery } from '@tanstack/svelte-query';
 	import { onMount } from 'svelte';
 
-	import type { NotificationDto } from '#lib/api/generated/index.js';
+	import type { NotificationResponse } from '#lib/api/generated/index.js';
 
 	import { countUnreadNotificationsOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 	import { NOTIFICATION_BADGE_MAX } from '#lib/constants/notifications.js';
@@ -32,7 +32,7 @@
 
 	let sessionEnded = false;
 
-	function handleNewNotification(notification: NotificationDto) {
+	function handleNewNotification(notification: NotificationResponse) {
 		if (page.route.id === '/(app)/(protected)/notifications') return;
 		void pushShowsOverOpenApp().then((osShowsIt) => {
 			if (!osShowsIt && !sessionEnded) {

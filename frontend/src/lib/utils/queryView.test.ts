@@ -71,7 +71,7 @@ describe('queryView', () => {
 	});
 
 	it('passes the server reference to inline errors', () => {
-		const error = { code: 'INTERNAL_ERROR', status: 500, request_id: 'server-42' };
+		const error = { code: 'INTERNAL_ERROR', status: 500, requestId: 'server-42' };
 		const view = queryView(snapshot({ isError: true, error }), {
 			policy: 'cached',
 			reachable: true,

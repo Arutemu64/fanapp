@@ -1,4 +1,4 @@
-import type { GetVotingStatusOutput } from '#lib/api/generated/index.js';
+import type { GetVotingStatusResponse } from '#lib/api/generated/index.js';
 
 export function isVotingWindowOpen(
 	start: string | null | undefined,
@@ -9,9 +9,9 @@ export function isVotingWindowOpen(
 	return new Date(start).getTime() <= now && now < new Date(end).getTime();
 }
 
-export function isVotingOpenNow(state: GetVotingStatusOutput | undefined, now: number): boolean {
+export function isVotingOpenNow(state: GetVotingStatusResponse | undefined, now: number): boolean {
 	if (state === undefined || state.status === 'disabled') return false;
-	return isVotingWindowOpen(state.voting_starts_at, state.voting_ends_at, now);
+	return isVotingWindowOpen(state.votingStartsAt, state.votingEndsAt, now);
 }
 
 export function hasVotingEnded(end: string | null | undefined, now: number): boolean {

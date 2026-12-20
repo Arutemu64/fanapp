@@ -27,7 +27,7 @@ export const load: LayoutLoad = async ({ parent, url }) => {
 	const toolConfig = await queryForLoad(queryClient, {
 		...getPublicConfigOptions(),
 		staleTime: 'static'
-	}).catch(() => ({ quest_enabled: true }));
+	}).catch(() => ({ questEnabled: true }));
 
 	return { offlineUnavailable: offline, toolConfig };
 };

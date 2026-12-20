@@ -4,7 +4,7 @@
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { SvelteMap } from 'svelte/reactivity';
 
-	import type { VotingDashboardNominationDto } from '#lib/api/generated/index.js';
+	import type { VotingDashboardNominationResponse } from '#lib/api/generated/index.js';
 
 	import {
 		getVotingDashboardQueryKey,
@@ -19,7 +19,7 @@
 
 	import ToolSection from '../../components/ToolSection.svelte';
 
-	let { nominations }: { nominations: VotingDashboardNominationDto[] } = $props();
+	let { nominations }: { nominations: VotingDashboardNominationResponse[] } = $props();
 	const toastService = getToastService();
 	const queryClient = useQueryClient();
 
@@ -38,8 +38,8 @@
 		pendingVotable.set(nominationId, isVotable);
 		try {
 			await votableMutation.mutateAsync({
-				path: { nomination_id: nominationId },
-				body: { is_votable: isVotable }
+				path: { nominationId },
+				body: { isVotable }
 			});
 		} catch (error) {
 			toastService.error(error, m.voting_nomination_toggle_failed());
@@ -65,7 +65,7 @@
 						<Switch
 							id={switchId}
 							bind:checked={
-								() => pendingVotable.get(nomination.id) ?? nomination.is_votable,
+								() => pendingVotable.get(nomination.id) ?? nomination.isVotable,
 								(isVotable: boolean) => void setVotable(nomination.id, isVotable)
 							}
 							disabled={pendingVotable.has(nomination.id)}
@@ -78,8 +78,8 @@
 							</span>
 							<Badge>
 								{m.voting_leader_votes({
-									count: nomination.leader.votes_count,
-									total: nomination.total_votes
+									count: nomination.leader.votesCount,
+									total: nomination.totalVotes
 								})}
 							</Badge>
 						</div>

@@ -1,9 +1,9 @@
 import type {
-	GetQuestOutput,
-	ListQuestAwardsOutput,
-	ListQuestHistoryOutput,
-	PublicConfigDto,
-	QuestPlayerDto
+	GetQuestResponse,
+	ListQuestAwardsResponse,
+	ListQuestHistoryResponse,
+	PublicConfigResponse,
+	QuestPlayerResponse
 } from '../../src/lib/api/generated/types.gen';
 import type { Handlers } from './api';
 
@@ -23,30 +23,30 @@ const NAMES = [
 	'ЗолотойГрифон58'
 ];
 
-export function questPlayer(index: number, points: number): QuestPlayerDto {
+export function questPlayer(index: number, points: number): QuestPlayerResponse {
 	return {
 		id: `01890000-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`,
 		number: 731400 + index,
 		username: NAMES[index] ?? `player_${index}`,
-		avatar_seed: `questSeed${index}`,
+		avatarSeed: `questSeed${index}`,
 		points
 	};
 }
 
-export const QUEST: GetQuestOutput = {
+export const QUEST: GetQuestResponse = {
 	points: 35,
 	rank: 23,
-	leaderboard_entries: NAMES.map((_, index) => ({
+	leaderboardEntries: NAMES.map((_, index) => ({
 		rank: index + 1,
 		player: questPlayer(index, 240 - index * 15)
 	})),
-	own_entry: {
+	ownEntry: {
 		rank: 23,
 		player: {
 			id: '01890000-0000-7000-8000-000000000001',
 			number: 482913,
 			username: 'ЛунныйЛис07',
-			avatar_seed: 'e2eSeedVisitor',
+			avatarSeed: 'e2eSeedVisitor',
 			points: 35
 		}
 	}
@@ -54,65 +54,65 @@ export const QUEST: GetQuestOutput = {
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
-export const QUEST_HISTORY: ListQuestHistoryOutput = {
-	next_cursor: null,
+export const QUEST_HISTORY: ListQuestHistoryResponse = {
+	nextCursor: null,
 	awards: [
 		{
 			id: '01890000-0000-7000-8000-000000000401',
 			amount: 15,
 			message: 'Косплей-фотозона',
-			created_at: minutesAgo(5),
-			cancelled_at: null
+			createdAt: minutesAgo(5),
+			cancelledAt: null
 		},
 		{
 			id: '01890000-0000-7000-8000-000000000402',
 			amount: 20,
 			message: 'Викторина на главной сцене',
-			created_at: minutesAgo(40),
-			cancelled_at: null
+			createdAt: minutesAgo(40),
+			cancelledAt: null
 		},
 		{
 			id: '01890000-0000-7000-8000-000000000403',
 			amount: 10,
 			message: 'Ошибочное начисление',
-			created_at: minutesAgo(50),
-			cancelled_at: minutesAgo(45)
+			createdAt: minutesAgo(50),
+			cancelledAt: minutesAgo(45)
 		}
 	]
 };
 
-export const QUEST_AWARDS: ListQuestAwardsOutput = {
-	next_cursor: null,
+export const QUEST_AWARDS: ListQuestAwardsResponse = {
+	nextCursor: null,
 	awards: [
 		{
 			id: '01890000-0000-7000-8000-000000000301',
 			amount: 20,
 			message: 'Нашла все пасхалки на карте',
-			created_at: minutesAgo(2),
-			cancelled_at: null,
+			createdAt: minutesAgo(2),
+			cancelledAt: null,
 			user: { id: questPlayer(0, 0).id, username: 'РыжийКот09' },
-			awarded_by: { id: '01890000-0000-7000-8000-000000000002', username: 'ЛовкийСтраж12' },
-			can_cancel: true
+			awardedBy: { id: '01890000-0000-7000-8000-000000000002', username: 'ЛовкийСтраж12' },
+			canCancel: true
 		},
 		{
 			id: '01890000-0000-7000-8000-000000000302',
 			amount: 10,
 			message: 'Викторина по Гибли',
-			created_at: minutesAgo(40),
-			cancelled_at: null,
+			createdAt: minutesAgo(40),
+			cancelledAt: null,
 			user: { id: questPlayer(2, 0).id, username: 'НочнойФилин88' },
-			awarded_by: { id: '01890000-0000-7000-8000-000000000002', username: 'ЛовкийСтраж12' },
-			can_cancel: false
+			awardedBy: { id: '01890000-0000-7000-8000-000000000002', username: 'ЛовкийСтраж12' },
+			canCancel: false
 		},
 		{
 			id: '01890000-0000-7000-8000-000000000303',
 			amount: 50,
 			message: 'Косплей-челлендж',
-			created_at: minutesAgo(55),
-			cancelled_at: minutesAgo(50),
+			createdAt: minutesAgo(55),
+			cancelledAt: minutesAgo(50),
 			user: { id: questPlayer(5, 0).id, username: 'ОгненныйРамен21' },
-			awarded_by: { id: '01890000-0000-7000-8000-000000000002', username: 'ЛовкийСтраж12' },
-			can_cancel: false
+			awardedBy: { id: '01890000-0000-7000-8000-000000000002', username: 'ЛовкийСтраж12' },
+			canCancel: false
 		}
 	]
 };
@@ -121,13 +121,13 @@ export function questConfig(): Handlers {
 	const now = Date.now();
 	const day = 24 * 60 * 60 * 1000;
 	return {
-		'GET /config': json<PublicConfigDto>({
+		'GET /config': json<PublicConfigResponse>({
 			deployment,
-			festival_starts_at: new Date(now - day).toISOString(),
-			festival_ends_at: new Date(now + day).toISOString(),
-			quest_enabled: true,
-			quest_max_award: 100,
-			schedule_changeover_seconds: 30
+			festivalStartsAt: new Date(now - day).toISOString(),
+			festivalEndsAt: new Date(now + day).toISOString(),
+			questEnabled: true,
+			questMaxAward: 100,
+			scheduleChangeoverSeconds: 30
 		}),
 		'GET /quest': json(QUEST),
 		'GET /quest/history': json(QUEST_HISTORY)

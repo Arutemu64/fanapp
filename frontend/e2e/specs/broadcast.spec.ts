@@ -1,25 +1,28 @@
-import type { ListBroadcastsOutput, MailingDto } from '../../src/lib/api/generated/types.gen';
+import type {
+	ListBroadcastsResponse,
+	MailingResponse
+} from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, organizer, test } from '../fixtures';
 
 const BODY = 'Скоро начнётся церемония открытия на главной сцене';
 
-const FINISHED: MailingDto = {
+const FINISHED: MailingResponse = {
 	id: '01890000-0000-7000-8000-0000000000b1',
 	status: 'finished',
-	created_by: { id: '01890000-0000-7000-8000-000000000001', username: 'ЯркийФеникс7' },
+	createdBy: { id: '01890000-0000-7000-8000-000000000001', username: 'ЯркийФеникс7' },
 	body: BODY,
 	roles: ['visitor'],
-	total_count: 10,
-	created_at: new Date().toISOString()
+	totalCount: 10,
+	createdAt: new Date().toISOString()
 };
 
 test.describe('broadcast history', { tag: '@critical' }, () => {
 	test('organizer sees a sent broadcast and can recall it', async ({ page, api }) => {
 		api.use(organizer());
 		api.use({
-			'GET /notifications/broadcasts': json<ListBroadcastsOutput>({
-				next_cursor: null,
+			'GET /notifications/broadcasts': json<ListBroadcastsResponse>({
+				nextCursor: null,
 				mailings: [FINISHED]
 			}),
 			[`POST /notifications/broadcasts/${FINISHED.id}/cancel`]: json({}, 204)
@@ -33,8 +36,8 @@ test.describe('broadcast history', { tag: '@critical' }, () => {
 		await expect(page.getByText('10 получателей', { exact: false })).toBeVisible();
 
 		api.use({
-			'GET /notifications/broadcasts': json<ListBroadcastsOutput>({
-				next_cursor: null,
+			'GET /notifications/broadcasts': json<ListBroadcastsResponse>({
+				nextCursor: null,
 				mailings: [{ ...FINISHED, status: 'cancelled' }]
 			})
 		});
@@ -51,8 +54,8 @@ test.describe('broadcast history', { tag: '@critical' }, () => {
 	test('shows the empty state when nothing has been sent', async ({ page, api }) => {
 		api.use(organizer());
 		api.use({
-			'GET /notifications/broadcasts': json<ListBroadcastsOutput>({
-				next_cursor: null,
+			'GET /notifications/broadcasts': json<ListBroadcastsResponse>({
+				nextCursor: null,
 				mailings: []
 			})
 		});

@@ -24,7 +24,7 @@ export function getStageSnapshot(
 	const currentIndex = schedule.findIndex((event) => event.is_current);
 	const current = schedule[currentIndex] ?? null;
 
-	const upcoming = schedule.slice(currentIndex + 1).filter((event) => !event.is_skipped);
+	const upcoming = schedule.slice(currentIndex + 1).filter((event) => !event.isSkipped);
 
 	let featured: FeaturedAct | null = null;
 	let afterFeatured = upcoming;

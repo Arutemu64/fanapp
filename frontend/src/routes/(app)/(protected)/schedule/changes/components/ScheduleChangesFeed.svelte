@@ -18,10 +18,10 @@
 			query: { limit: SCHEDULE_CHANGES_PAGE_SIZE }
 		}),
 		initialPageParam: {},
-		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined
+		getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined
 	}));
 
-	let changes = $derived(changesQuery.data?.pages.flatMap((page) => page.schedule_changes) ?? []);
+	let changes = $derived(changesQuery.data?.pages.flatMap((page) => page.scheduleChanges) ?? []);
 	let changesView = $derived(
 		queryView(changesQuery, {
 			policy: 'cached',

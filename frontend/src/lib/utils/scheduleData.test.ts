@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ScheduleDto, SubscriptionFullDto } from '#lib/api/generated/index.js';
+import type { ScheduleResponse, SubscriptionFullResponse } from '#lib/api/generated/index.js';
 import type { ScheduleEventWithSubscription } from '#lib/types/schedule.js';
 
 import { mergeSubscriptions, secondsUntilActs } from './scheduleData';
 
-const schedule: ScheduleDto = {
-	current_event_id: null,
+const schedule: ScheduleResponse = {
+	currentEventId: null,
 	entries: [
 		{
 			type: 'event',
 			id: 'a',
 			number: null,
 			title: 'A',
-			duration_seconds: 300,
-			is_skipped: false,
-			nomination_title: null,
+			durationSeconds: 300,
+			isSkipped: false,
+			nominationTitle: null,
 			position: null
 		},
 		{
@@ -23,9 +23,9 @@ const schedule: ScheduleDto = {
 			id: 'b',
 			number: null,
 			title: 'B',
-			duration_seconds: 300,
-			is_skipped: false,
-			nomination_title: null,
+			durationSeconds: 300,
+			isSkipped: false,
+			nominationTitle: null,
 			position: null
 		}
 	]
@@ -33,9 +33,9 @@ const schedule: ScheduleDto = {
 
 const subscriptionToA = {
 	id: 'sub-a',
-	lead_minutes: 10,
+	leadMinutes: 10,
 	event: { id: 'a' }
-} as SubscriptionFullDto;
+} as SubscriptionFullResponse;
 
 function subscriptionOf(entries: ReturnType<typeof mergeSubscriptions>, id: string) {
 	const entry = entries.find((candidate) => candidate.id === id);
@@ -44,7 +44,7 @@ function subscriptionOf(entries: ReturnType<typeof mergeSubscriptions>, id: stri
 
 describe('mergeSubscriptions', () => {
 	it('marks the event the schedule names as current', () => {
-		const merged = mergeSubscriptions({ ...schedule, current_event_id: 'b' }, []);
+		const merged = mergeSubscriptions({ ...schedule, currentEventId: 'b' }, []);
 
 		const current = merged.filter((entry) => entry.type === 'event' && entry.is_current);
 		expect(current.map((entry) => entry.id)).toEqual(['b']);
@@ -53,17 +53,17 @@ describe('mergeSubscriptions', () => {
 	it("attaches the server's subscriptions by event", () => {
 		const merged = mergeSubscriptions(schedule, [subscriptionToA]);
 
-		expect(subscriptionOf(merged, 'a')).toEqual({ id: 'sub-a', lead_minutes: 10, queued: false });
+		expect(subscriptionOf(merged, 'a')).toEqual({ id: 'sub-a', leadMinutes: 10, queued: false });
 		expect(subscriptionOf(merged, 'b')).toBeNull();
 	});
 
 	it('shows a subscribe still in the queue, without an ID', () => {
 		const merged = mergeSubscriptions(schedule, [], {
-			subscribing: [{ event_id: 'b', lead_minutes: 25 }],
+			subscribing: [{ eventId: 'b', leadMinutes: 25 }],
 			unsubscribing: []
 		});
 
-		expect(subscriptionOf(merged, 'b')).toEqual({ id: null, lead_minutes: 25, queued: true });
+		expect(subscriptionOf(merged, 'b')).toEqual({ id: null, leadMinutes: 25, queued: true });
 	});
 
 	it('hides a subscription whose unsubscribe is still in the queue', () => {
@@ -77,11 +77,11 @@ describe('mergeSubscriptions', () => {
 
 	it("prefers the server's copy once a queued subscribe has landed", () => {
 		const merged = mergeSubscriptions(schedule, [subscriptionToA], {
-			subscribing: [{ event_id: 'a', lead_minutes: 45 }],
+			subscribing: [{ eventId: 'a', leadMinutes: 45 }],
 			unsubscribing: []
 		});
 
-		expect(subscriptionOf(merged, 'a')).toEqual({ id: 'sub-a', lead_minutes: 10, queued: false });
+		expect(subscriptionOf(merged, 'a')).toEqual({ id: 'sub-a', leadMinutes: 10, queued: false });
 	});
 });
 
@@ -97,10 +97,10 @@ describe('secondsUntilActs', () => {
 			id,
 			number: null,
 			title: id,
-			duration_seconds: duration,
+			durationSeconds: duration,
 			is_current: isCurrent,
-			is_skipped: position === null,
-			nomination_title: null,
+			isSkipped: position === null,
+			nominationTitle: null,
 			position,
 			user_subscription: null
 		};

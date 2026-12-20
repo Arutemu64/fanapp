@@ -122,7 +122,7 @@
 		}
 
 		resendMutation.mutate(
-			{ body: { email, captcha_token: captchaToken } },
+			{ body: { email, captchaToken } },
 			{
 				onSuccess: () => {
 					loginCode = '';

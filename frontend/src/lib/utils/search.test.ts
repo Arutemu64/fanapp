@@ -10,26 +10,26 @@ interface ScheduleRow {
 	number: number;
 	title: string;
 	block_title: string | null;
-	nomination_title: string | null;
+	nominationTitle: string | null;
 }
 
 const rows: ScheduleRow[] = [
-	{ number: 1, title: 'Опенинг: Наруто', block_title: 'Блок А', nomination_title: 'Караоке' },
-	{ number: 2, title: 'Café Européen', block_title: null, nomination_title: null },
+	{ number: 1, title: 'Опенинг: Наруто', block_title: 'Блок А', nominationTitle: 'Караоке' },
+	{ number: 2, title: 'Café Européen', block_title: null, nominationTitle: null },
 	{
 		number: 12,
 		title: 'Re:Zero — дефиле',
 		block_title: 'Блок Б',
-		nomination_title: 'Одиночное дефиле'
+		nominationTitle: 'Одиночное дефиле'
 	},
-	{ number: 3, title: 'Ёжик в тумане', block_title: 'Блок Б', nomination_title: 'Караоке' }
+	{ number: 3, title: 'Ёжик в тумане', block_title: 'Блок Б', nominationTitle: 'Караоке' }
 ];
 
 const rowIndex = createSearchIndex(rows, (row) => [
 	row.number,
 	row.title,
 	row.block_title,
-	row.nomination_title
+	row.nominationTitle
 ]);
 
 const matchedTitles = (query: string) => rowIndex.filter(query).map((row) => row.title);

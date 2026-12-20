@@ -11,17 +11,17 @@ function event(
 		type: 'event',
 		number: null,
 		title: 'Выступление',
-		duration_seconds: 300,
+		durationSeconds: 300,
 		is_current: false,
-		is_skipped: false,
-		nomination_title: null,
+		isSkipped: false,
+		nominationTitle: null,
 		position: null,
 		user_subscription: null,
 		...overrides
 	};
 }
 
-const SUBSCRIPTION = { id: 'sub', lead_minutes: 15, queued: false } as const;
+const SUBSCRIPTION = { id: 'sub', leadMinutes: 15, queued: false } as const;
 
 function ids(events: ScheduleEventWithSubscription[]): string[] {
 	return events.map((item) => item.id);
@@ -45,7 +45,7 @@ describe('getStageSnapshot', () => {
 
 	it('features the opening act, not live, before the first act is marked', () => {
 		const schedule = [
-			event({ id: 'skipped', is_skipped: true }),
+			event({ id: 'skipped', isSkipped: true }),
 			event({ id: 'a' }),
 			event({ id: 'b' })
 		];
@@ -66,7 +66,7 @@ describe('getStageSnapshot', () => {
 		const schedule = [
 			event({ id: 'now', is_current: true }),
 			event({ id: 'a' }),
-			event({ id: 'skipped', is_skipped: true }),
+			event({ id: 'skipped', isSkipped: true }),
 			event({ id: 'b' }),
 			event({ id: 'c' }),
 			event({ id: 'd' })

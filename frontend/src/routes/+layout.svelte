@@ -7,7 +7,7 @@
 	import { createQuery, focusManager, QueryClientProvider } from '@tanstack/svelte-query';
 	import { onDestroy, onMount } from 'svelte';
 
-	import type { NotificationDto } from '#lib/api/generated/index.js';
+	import type { NotificationResponse } from '#lib/api/generated/index.js';
 
 	import { getDeployment } from '#lib/api/deployment.js';
 	import { getApiErrorDetail } from '#lib/api/errors.js';
@@ -159,7 +159,7 @@
 		void queryClient.invalidateQueries({ queryKey: getVotingStatusQueryKey() });
 	}
 
-	function handleNotificationCreated(notification: NotificationDto) {
+	function handleNotificationCreated(notification: NotificationResponse) {
 		void queryClient.invalidateQueries({ queryKey: countUnreadNotificationsQueryKey() });
 		void queryClient.invalidateQueries({ queryKey: listUserNotificationsQueryKey() });
 		if (notification.type === 'quest') {

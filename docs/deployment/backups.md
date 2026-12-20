@@ -94,11 +94,9 @@ sh scripts/restore.sh verify backups/daily/fanfan-latest.dump
 ```
 
 The script checks the archive list, creates a separate database from
-`template0`, then restores the entire dump in one transaction. It reports the Alembic
-revision before counting rows. Backups from before migration `d3e4f5a6b7c8`
-use `schedule_events`. Newer backups use `schedule`. The script requires
-exactly one of those tables and leaves migrations to deployment. Compare the
-reported user and schedule counts and Alembic revision with the expected values.
+`template0`, then restores the entire dump in one transaction. Check the latest EF migration in `__EFMigrationsHistory`
+and compare the counts from `Users` and `ScheduleEntries` with the expected values.
+This procedure requires a dump from the ASP.NET deployment.
 Verification removes only its own temporary database after successful queries.
 A failed restore or check leaves the named staging database for inspection.
 Resolve the error before retrying. Each attempt creates a new database.

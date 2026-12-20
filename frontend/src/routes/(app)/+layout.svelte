@@ -209,7 +209,7 @@
 	<AppSidebar
 		{activeIndex}
 		{activeUrl}
-		avatarSeed={user?.avatar_seed ?? null}
+		avatarSeed={user?.avatarSeed ?? null}
 		lastSearches={tabMemory.lastSearches}
 		scrollToTop={scrollPageToTop}
 	/>
@@ -256,7 +256,7 @@
 	<AppBottomNav
 		{activeIndex}
 		{activeUrl}
-		avatarSeed={user?.avatar_seed ?? null}
+		avatarSeed={user?.avatarSeed ?? null}
 		lastSearches={tabMemory.lastSearches}
 		scrollToTop={scrollPageToTop}
 	/>

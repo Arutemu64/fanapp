@@ -10,6 +10,7 @@ import json
 import re
 import sys
 import tomllib
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,7 +40,6 @@ SITES = (
         "frontend/Dockerfile",
         r"(?mi)^FROM\s+(?:--platform=\S+\s+)?node:([^\s]+)",
     ),
-    PinSite("uv", "backend/Dockerfile", r"ghcr\.io/astral-sh/uv:([^\s]+)"),
     PinSite(
         "playwright",
         ".github/workflows/ci.yml",
@@ -49,10 +49,9 @@ SITES = (
     ),
     POSTGRES_SOURCE,
     PinSite(
-        "postgres", "backend/scripts/generate_migration.py", r'postgres:([^"\s]+)"'
-    ),
-    PinSite(
-        "postgres", "backend/tests/fixtures/db_provider.py", r'postgres:([^"\s]+)"'
+        "postgres",
+        "backend/FanFan.Tests/Infrastructure/PostgresFixture.cs",
+        r'postgres:([^"\s]+)"',
     ),
     PinSite("postgres-backup-local", "compose.yaml", r"postgres-backup-local:([^\s]+)"),
     PinSite(
@@ -111,7 +110,7 @@ def normalize(tool: str, value: str) -> str:
 
 def source_versions(root: Path) -> dict[str, str]:
     versions = {"@sveltejs/mcp": read_matches(root, MCP_SOURCE)[0]}
-    for tool in ("node", "pnpm", "uv", "hadolint", "gitleaks"):
+    for tool in ("node", "pnpm", "hadolint", "gitleaks"):
         versions[tool] = normalize(tool, read_version(root, "mise.toml", "tools", tool))
     versions["playwright"] = normalize(
         "playwright",
@@ -127,7 +126,7 @@ def source_versions(root: Path) -> dict[str, str]:
 
 def compare_pin(tool: str, value: str, expected: str, label: str) -> list[str]:
     try:
-        if label.endswith("Dockerfile") and tool in {"node", "uv"}:
+        if label.endswith("Dockerfile") and tool == "node":
             tag, _, digest = value.partition("@")
             if not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
                 raise ValueError(f"{tool}: expected an OCI digest in {value!r}")
@@ -140,20 +139,12 @@ def compare_pin(tool: str, value: str, expected: str, label: str) -> list[str]:
     return [f"{label}: {tool} is {actual!r}; expected {expected!r}"]
 
 
-def check_python_pin(root: Path) -> None:
-    source = Path("backend/.python-version")
-    normalize(str(source), (root / source).read_text().strip())
-    alias = root / ".python-version"
-    if not alias.is_symlink() or alias.readlink() != source:
-        raise ValueError(f".python-version must link to {source}")
-    mise = tomllib.loads((root / "mise.toml").read_text())
-    enabled = mise.get("settings", {}).get("idiomatic_version_file_enable_tools", [])
-    if "python" in mise["tools"] or "python" not in enabled:
-        raise ValueError("mise.toml: enable Python discovery through .python-version")
-
-
 def check_manifest_pins(root: Path, versions: dict[str, str]) -> list[str]:
-    check_python_pin(root)
+    project = ET.parse(root / "backend/FanFan.Api/FanFan.Api.csproj")
+    version = project.findtext("PropertyGroup/Version")
+    contract = json.loads((root / "shared/openapi/openapi.json").read_text())
+    if not version or version != contract["info"]["version"]:
+        raise ValueError("FanFan.Api.csproj and OpenAPI versions must agree")
     for tool in ("node", "npm:renovate"):
         normalize(tool, read_version(root, ".github/renovate/mise.toml", "tools", tool))
     manager = read_version(root, "frontend/package.json", "packageManager")
@@ -161,14 +152,6 @@ def check_manifest_pins(root: Path, versions: dict[str, str]) -> list[str]:
         raise ValueError("frontend/package.json: packageManager must pin pnpm")
     errors = compare_pin(
         "pnpm", manager[5:].split("+", 1)[0], versions["pnpm"], "frontend/package.json"
-    )
-    required = read_version(
-        root, "backend/pyproject.toml", "tool", "uv", "required-version"
-    )
-    if not required.startswith("=="):
-        raise ValueError("backend/pyproject.toml: required-version must pin uv with ==")
-    errors.extend(
-        compare_pin("uv", required[2:], versions["uv"], "backend/pyproject.toml")
     )
     return errors
 
@@ -183,7 +166,7 @@ def check(root: Path) -> list[str]:
                     compare_pin(site.tool, value, versions[site.tool], site.path)
                 )
         return errors
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as error:
         return [str(error)]
 
 

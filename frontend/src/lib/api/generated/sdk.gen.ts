@@ -272,6 +272,121 @@ export type Options<
 	meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
 
+export const streamEvents = <ThrowOnError extends boolean = false>(
+	options?: Options<StreamEventsData, ThrowOnError, unknown>
+): Promise<ServerSentEventsResult<StreamEventsResponses>> =>
+	(options?.client ?? client).sse.get<StreamEventsResponses, StreamEventsErrors, ThrowOnError>({
+		url: '/events',
+		...options
+	});
+
+/**
+ * Get public config
+ *
+ * Returns the public festival config the SPA needs before login.
+ */
+export const getPublicConfig = <ThrowOnError extends boolean = false>(
+	options?: Options<GetPublicConfigData, ThrowOnError>
+): RequestResult<GetPublicConfigResponses, GetPublicConfigErrors, ThrowOnError> =>
+	(options?.client ?? client).get<GetPublicConfigResponses, GetPublicConfigErrors, ThrowOnError>({
+		url: '/config',
+		...options
+	});
+
+/**
+ * Link ticket
+ *
+ * Links provided ticket to current user.
+ */
+export const linkTicket = <ThrowOnError extends boolean = false>(
+	options: Options<LinkTicketData, ThrowOnError>
+): RequestResult<LinkTicketResponses, LinkTicketErrors, ThrowOnError> =>
+	(options.client ?? client).post<LinkTicketResponses, LinkTicketErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/me/ticket',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
+/**
+ * Generate a batch of tickets
+ *
+ * Generates a batch of new tickets for the given role. Repeating the same batchId returns the existing barcodes.
+ */
+export const createTicketBatch = <ThrowOnError extends boolean = false>(
+	options: Options<CreateTicketBatchData, ThrowOnError>
+): RequestResult<CreateTicketBatchResponses, CreateTicketBatchErrors, ThrowOnError> =>
+	(options.client ?? client).post<
+		CreateTicketBatchResponses,
+		CreateTicketBatchErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/ticket-batches',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
+/**
+ * Process TicketsCloud webhook
+ *
+ * Handles incoming webhook events from TicketsCloud ticketing system.
+ */
+export const processTcloudOrder = <ThrowOnError extends boolean = false>(
+	options: Options<ProcessTcloudOrderData, ThrowOnError>
+): RequestResult<ProcessTcloudOrderResponses, ProcessTcloudOrderErrors, ThrowOnError> =>
+	(options.client ?? client).post<
+		ProcessTcloudOrderResponses,
+		ProcessTcloudOrderErrors,
+		ThrowOnError
+	>({
+		url: '/webhooks/tcloud/{token}',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
+/**
+ * Process FestEngine webhook
+ *
+ * Applies stage events from the FestEngine playback console: the current act, skips and moves. Signed per Standard Webhooks.
+ */
+export const processFestengineEvent = <ThrowOnError extends boolean = false>(
+	options: Options<ProcessFestengineEventData, ThrowOnError>
+): RequestResult<ProcessFestengineEventResponses, ProcessFestengineEventErrors, ThrowOnError> =>
+	(options.client ?? client).post<
+		ProcessFestengineEventResponses,
+		ProcessFestengineEventErrors,
+		ThrowOnError
+	>({
+		url: '/webhooks/festengine',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
 /**
  * Health Check
  */
@@ -280,6 +395,280 @@ export const healthCheck = <ThrowOnError extends boolean = false>(
 ): RequestResult<HealthCheckResponses, HealthCheckErrors, ThrowOnError> =>
 	(options?.client ?? client).get<HealthCheckResponses, HealthCheckErrors, ThrowOnError>({
 		url: '/debug/health',
+		...options
+	});
+
+/**
+ * Get festival settings
+ *
+ * Returns the current festival settings that organizers can manage.
+ */
+export const getSettings = <ThrowOnError extends boolean = false>(
+	options?: Options<GetSettingsData, ThrowOnError>
+): RequestResult<GetSettingsResponses, GetSettingsErrors, ThrowOnError> =>
+	(options?.client ?? client).get<GetSettingsResponses, GetSettingsErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/settings',
+		...options
+	});
+
+/**
+ * Update festival settings
+ *
+ * Updates festival settings that are available to organizers.
+ */
+export const updateSettings = <ThrowOnError extends boolean = false>(
+	options: Options<UpdateSettingsData, ThrowOnError>
+): RequestResult<UpdateSettingsResponses, UpdateSettingsErrors, ThrowOnError> =>
+	(options.client ?? client).patch<UpdateSettingsResponses, UpdateSettingsErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/settings',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
+export const getSchedule = <ThrowOnError extends boolean = false>(
+	options?: Options<GetScheduleData, ThrowOnError>
+): RequestResult<GetScheduleResponses, GetScheduleErrors, ThrowOnError> =>
+	(options?.client ?? client).get<GetScheduleResponses, GetScheduleErrors, ThrowOnError>({
+		url: '/schedule',
+		...options
+	});
+
+export const importSchedule = <ThrowOnError extends boolean = false>(
+	options: Options<ImportScheduleData, ThrowOnError>
+): RequestResult<ImportScheduleResponses, ImportScheduleErrors, ThrowOnError> =>
+	(options.client ?? client).post<ImportScheduleResponses, ImportScheduleErrors, ThrowOnError>({
+		...formDataBodySerializer,
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/import',
+		...options,
+		headers: {
+			'Content-Type': null,
+			...options.headers
+		}
+	});
+
+export const getScheduleSettings = <ThrowOnError extends boolean = false>(
+	options?: Options<GetScheduleSettingsData, ThrowOnError>
+): RequestResult<GetScheduleSettingsResponses, GetScheduleSettingsErrors, ThrowOnError> =>
+	(options?.client ?? client).get<
+		GetScheduleSettingsResponses,
+		GetScheduleSettingsErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/settings',
+		...options
+	});
+
+export const updateScheduleSettings = <ThrowOnError extends boolean = false>(
+	options: Options<UpdateScheduleSettingsData, ThrowOnError>
+): RequestResult<UpdateScheduleSettingsResponses, UpdateScheduleSettingsErrors, ThrowOnError> =>
+	(options.client ?? client).patch<
+		UpdateScheduleSettingsResponses,
+		UpdateScheduleSettingsErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/settings',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
+export const clearCurrentEvent = <ThrowOnError extends boolean = false>(
+	options?: Options<ClearCurrentEventData, ThrowOnError>
+): RequestResult<ClearCurrentEventResponses, ClearCurrentEventErrors, ThrowOnError> =>
+	(options?.client ?? client).delete<
+		ClearCurrentEventResponses,
+		ClearCurrentEventErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/current',
+		...options
+	});
+
+export const setCurrentEvent = <ThrowOnError extends boolean = false>(
+	options: Options<SetCurrentEventData, ThrowOnError>
+): RequestResult<SetCurrentEventResponses, SetCurrentEventErrors, ThrowOnError> =>
+	(options.client ?? client).put<SetCurrentEventResponses, SetCurrentEventErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/current',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
+export const updateScheduleEvent = <ThrowOnError extends boolean = false>(
+	options: Options<UpdateScheduleEventData, ThrowOnError>
+): RequestResult<UpdateScheduleEventResponses, UpdateScheduleEventErrors, ThrowOnError> =>
+	(options.client ?? client).patch<
+		UpdateScheduleEventResponses,
+		UpdateScheduleEventErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/{eventId}',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
+export const listScheduleChanges = <ThrowOnError extends boolean = false>(
+	options?: Options<ListScheduleChangesData, ThrowOnError>
+): RequestResult<ListScheduleChangesResponses, ListScheduleChangesErrors, ThrowOnError> =>
+	(options?.client ?? client).get<
+		ListScheduleChangesResponses,
+		ListScheduleChangesErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/changes',
+		...options
+	});
+
+export const undoScheduleChange = <ThrowOnError extends boolean = false>(
+	options: Options<UndoScheduleChangeData, ThrowOnError>
+): RequestResult<UndoScheduleChangeResponses, UndoScheduleChangeErrors, ThrowOnError> =>
+	(options.client ?? client).delete<
+		UndoScheduleChangeResponses,
+		UndoScheduleChangeErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/changes/{scheduleChangeId}',
+		...options
+	});
+
+export const listSubscriptions = <ThrowOnError extends boolean = false>(
+	options?: Options<ListSubscriptionsData, ThrowOnError>
+): RequestResult<ListSubscriptionsResponses, ListSubscriptionsErrors, ThrowOnError> =>
+	(options?.client ?? client).get<
+		ListSubscriptionsResponses,
+		ListSubscriptionsErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/subscriptions',
+		...options
+	});
+
+export const createSubscription = <ThrowOnError extends boolean = false>(
+	options: Options<CreateSubscriptionData, ThrowOnError>
+): RequestResult<CreateSubscriptionResponses, CreateSubscriptionErrors, ThrowOnError> =>
+	(options.client ?? client).post<
+		CreateSubscriptionResponses,
+		CreateSubscriptionErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/subscriptions',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
+export const deleteSubscription = <ThrowOnError extends boolean = false>(
+	options: Options<DeleteSubscriptionData, ThrowOnError>
+): RequestResult<DeleteSubscriptionResponses, DeleteSubscriptionErrors, ThrowOnError> =>
+	(options.client ?? client).delete<
+		DeleteSubscriptionResponses,
+		DeleteSubscriptionErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/schedule/subscriptions/{subscriptionId}',
 		...options
 	});
 
@@ -302,33 +691,9 @@ export const login = <ThrowOnError extends boolean = false>(
 	});
 
 /**
- * Confirm user email with code
- *
- * Confirms the new email address using a one-time code received at that address.
- */
-export const confirmEmailCode = <ThrowOnError extends boolean = false>(
-	options: Options<ConfirmEmailCodeData, ThrowOnError>
-): RequestResult<ConfirmEmailCodeResponses, ConfirmEmailCodeErrors, ThrowOnError> =>
-	(options.client ?? client).post<ConfirmEmailCodeResponses, ConfirmEmailCodeErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/auth/confirm-email-code',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
-	});
-
-/**
  * Get a captcha challenge
  *
- * Issues a single-use ALTCHA proof-of-work challenge for the login-code request. The client solves it and sends the result as `captcha_token`. `challenge` is null when captcha is disabled; send no token then.
+ * Issues a single-use ALTCHA proof-of-work challenge for the login-code request.
  */
 export const getCaptchaChallenge = <ThrowOnError extends boolean = false>(
 	options?: Options<GetCaptchaChallengeData, ThrowOnError>
@@ -342,7 +707,7 @@ export const getCaptchaChallenge = <ThrowOnError extends boolean = false>(
 /**
  * Request email login code
  *
- * Sends a one-time six-digit sign-in code to the requested email address. Creates an account automatically when the email is new. The code is sent before the response returns, so a delivery failure is reported instead of being swallowed.
+ * Sends a one-time six-digit sign-in code to the requested email address.
  */
 export const requestLoginCode = <ThrowOnError extends boolean = false>(
 	options: Options<RequestLoginCodeData, ThrowOnError>
@@ -374,6 +739,30 @@ export const loginWithCode = <ThrowOnError extends boolean = false>(
 	});
 
 /**
+ * Confirm user email with code
+ *
+ * Confirms the new email address using a one-time code received at that address.
+ */
+export const confirmEmailCode = <ThrowOnError extends boolean = false>(
+	options: Options<ConfirmEmailCodeData, ThrowOnError>
+): RequestResult<ConfirmEmailCodeResponses, ConfirmEmailCodeErrors, ThrowOnError> =>
+	(options.client ?? client).post<ConfirmEmailCodeResponses, ConfirmEmailCodeErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/auth/confirm-email-code',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
+/**
  * Logout user
  *
  * Clears session cookie and deletes the server-side session; also emits Clear-Site-Data so the browser drops cookies itself.
@@ -389,7 +778,7 @@ export const logout = <ThrowOnError extends boolean = false>(
 /**
  * List enabled social login providers
  *
- * Returns the social login providers this deployment offers, in display order. The login screen renders one button per provider; a provider missing here is disabled and its start endpoint is rejected. Unauthenticated on purpose — it only reveals which buttons to draw, which is not sensitive.
+ * Returns the social login providers this deployment offers, in display order.
  */
 export const listOauthProviders = <ThrowOnError extends boolean = false>(
 	options?: Options<ListOauthProvidersData, ThrowOnError>
@@ -403,7 +792,7 @@ export const listOauthProviders = <ThrowOnError extends boolean = false>(
 /**
  * Start social login
  *
- * Redirects the browser to the provider's OAuth page to begin signing in. The provider then calls back to the callback endpoint to finish. An optional `next` in-app path is kept server-side and becomes the post-login destination; anything that is not a same-site path is ignored. If the redirect cannot be built the browser goes back to the login page with an `oauthLoginError` query param instead.
+ * Redirects the browser to the provider's OAuth page to begin signing in.
  */
 export const startSocialLogin = <ThrowOnError extends boolean = false>(
 	options: Options<StartSocialLoginData, ThrowOnError>
@@ -416,26 +805,13 @@ export const startSocialLogin = <ThrowOnError extends boolean = false>(
 /**
  * Finish a social login or account link
  *
- * OAuth callback shared by both flows; which one it is comes from the intent stored in the OAuth state, never from the request. On a login it sets the session cookie and redirects to the `next` path given at the start, or the app root; on a link it attaches the account and redirects to the profile page. Every failure also redirects, carrying an `oauthLoginError` or `oauthLinkError` query param the frontend turns into a toast; this route never answers with an error body, because the browser would render it as the page. Invoked by the provider, not called directly by the frontend.
+ * OAuth callback shared by both flows; intent comes from the OAuth state cookie.
  */
 export const oauthCallback = <ThrowOnError extends boolean = false>(
 	options: Options<OauthCallbackData, ThrowOnError>
 ): RequestResult<OauthCallbackResponses, OauthCallbackErrors, ThrowOnError> =>
 	(options.client ?? client).get<OauthCallbackResponses, OauthCallbackErrors, ThrowOnError>({
 		url: '/auth/oauth/{provider}/callback',
-		...options
-	});
-
-/**
- * Get public config
- *
- * Returns the public festival config the SPA needs before login.
- */
-export const getPublicConfig = <ThrowOnError extends boolean = false>(
-	options?: Options<GetPublicConfigData, ThrowOnError>
-): RequestResult<GetPublicConfigResponses, GetPublicConfigErrors, ThrowOnError> =>
-	(options?.client ?? client).get<GetPublicConfigResponses, GetPublicConfigErrors, ThrowOnError>({
-		url: '/config',
 		...options
 	});
 
@@ -490,7 +866,7 @@ export const updateCurrentUser = <ThrowOnError extends boolean = false>(
 /**
  * Suggest a username
  *
- * Generates a random free username for the profile editor to offer. Nothing is saved: the name is only reserved once the user saves it, so it can still be taken in between.
+ * Generates a random free username for the profile editor to offer.
  */
 export const suggestUsername = <ThrowOnError extends boolean = false>(
 	options?: Options<SuggestUsernameData, ThrowOnError>
@@ -540,6 +916,102 @@ export const updateCurrentUserSettings = <ThrowOnError extends boolean = false>(
 	});
 
 /**
+ * Unlink social account
+ *
+ * Unlinks the provider's account from the currently authenticated user.
+ */
+export const unlinkSocialAccount = <ThrowOnError extends boolean = false>(
+	options: Options<UnlinkSocialAccountData, ThrowOnError>
+): RequestResult<UnlinkSocialAccountResponses, UnlinkSocialAccountErrors, ThrowOnError> =>
+	(options.client ?? client).delete<
+		UnlinkSocialAccountResponses,
+		UnlinkSocialAccountErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/me/connections/{provider}',
+		...options
+	});
+
+/**
+ * Start account linking
+ *
+ * Redirects the browser to the provider's OAuth page to begin linking the account to the current user.
+ */
+export const startAccountLink = <ThrowOnError extends boolean = false>(
+	options: Options<StartAccountLinkData, ThrowOnError>
+): RequestResult<StartAccountLinkResponses, StartAccountLinkErrors, ThrowOnError> =>
+	(options.client ?? client).get<StartAccountLinkResponses, StartAccountLinkErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/me/connections/{provider}',
+		...options
+	});
+
+/**
+ * Turn on VK notifications
+ *
+ * Asks VK whether its community may message the current user's linked VK account and, if so, turns VK notifications on.
+ */
+export const enableVkNotifications = <ThrowOnError extends boolean = false>(
+	options?: Options<EnableVkNotificationsData, ThrowOnError>
+): RequestResult<EnableVkNotificationsResponses, EnableVkNotificationsErrors, ThrowOnError> =>
+	(options?.client ?? client).post<
+		EnableVkNotificationsResponses,
+		EnableVkNotificationsErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/me/connections/vk/notifications',
+		...options
+	});
+
+/**
+ * Turn on Telegram notifications
+ *
+ * Sends a confirmation message through the bot to the current user's linked Telegram account and, if it arrives, turns Telegram notifications on.
+ */
+export const enableTelegramNotifications = <ThrowOnError extends boolean = false>(
+	options?: Options<EnableTelegramNotificationsData, ThrowOnError>
+): RequestResult<
+	EnableTelegramNotificationsResponses,
+	EnableTelegramNotificationsErrors,
+	ThrowOnError
+> =>
+	(options?.client ?? client).post<
+		EnableTelegramNotificationsResponses,
+		EnableTelegramNotificationsErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/me/connections/telegram/notifications',
+		...options
+	});
+
+/**
  * Change current user password
  *
  * Changes the authenticated user's password. Requires the current password for verification when one is already set.
@@ -574,7 +1046,7 @@ export const changeCurrentUserPassword = <ThrowOnError extends boolean = false>(
 /**
  * Change current user email
  *
- * Sends a confirmation code to the new address. The stored email changes only once that code is confirmed. The code is sent before the response returns, so a delivery failure is reported instead of swallowed.
+ * Sends a confirmation code to the new address. The stored email changes only once that code is confirmed.
  */
 export const changeCurrentUserEmail = <ThrowOnError extends boolean = false>(
 	options: Options<ChangeCurrentUserEmailData, ThrowOnError>
@@ -600,18 +1072,14 @@ export const changeCurrentUserEmail = <ThrowOnError extends boolean = false>(
 	});
 
 /**
- * Unlink social account
+ * List tickets
  *
- * Unlinks the provider's account from the currently authenticated user.
+ * Newest-first list of every ticket, generated or imported from TicketsCloud, with the user who linked it.
  */
-export const unlinkSocialAccount = <ThrowOnError extends boolean = false>(
-	options: Options<UnlinkSocialAccountData, ThrowOnError>
-): RequestResult<UnlinkSocialAccountResponses, UnlinkSocialAccountErrors, ThrowOnError> =>
-	(options.client ?? client).delete<
-		UnlinkSocialAccountResponses,
-		UnlinkSocialAccountErrors,
-		ThrowOnError
-	>({
+export const listTickets = <ThrowOnError extends boolean = false>(
+	options?: Options<ListTicketsData, ThrowOnError>
+): RequestResult<ListTicketsResponses, ListTicketsErrors, ThrowOnError> =>
+	(options?.client ?? client).get<ListTicketsResponses, ListTicketsErrors, ThrowOnError>({
 		security: [
 			{
 				in: 'cookie',
@@ -619,212 +1087,21 @@ export const unlinkSocialAccount = <ThrowOnError extends boolean = false>(
 				type: 'apiKey'
 			}
 		],
-		url: '/me/connections/{provider}',
+		url: '/tickets',
 		...options
 	});
 
 /**
- * Start account linking
+ * Get TicketsCloud event roles
  *
- * Redirects the browser to the provider's OAuth page to begin linking the account to the current user. The provider then calls back to the shared callback (`/auth/oauth/{provider}/callback`) to finish. If the redirect cannot be built the browser goes back to the profile page with an `oauthLinkError` query param instead.
+ * Returns which role a ticket bought for each TicketsCloud event grants, and whether TicketsCloud is configured.
  */
-export const startAccountLink = <ThrowOnError extends boolean = false>(
-	options: Options<StartAccountLinkData, ThrowOnError>
-): RequestResult<StartAccountLinkResponses, StartAccountLinkErrors, ThrowOnError> =>
-	(options.client ?? client).get<StartAccountLinkResponses, StartAccountLinkErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/me/connections/{provider}',
-		...options
-	});
-
-/**
- * Turn on VK notifications
- *
- * Asks VK whether its community may message the current user's linked VK account and, if so, turns VK notifications on. Turning them off goes through the settings endpoint.
- */
-export const enableVkNotifications = <ThrowOnError extends boolean = false>(
-	options?: Options<EnableVkNotificationsData, ThrowOnError>
-): RequestResult<EnableVkNotificationsResponses, EnableVkNotificationsErrors, ThrowOnError> =>
-	(options?.client ?? client).post<
-		EnableVkNotificationsResponses,
-		EnableVkNotificationsErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/me/connections/vk/notifications',
-		...options
-	});
-
-/**
- * Turn on Telegram notifications
- *
- * Sends a confirmation message through the bot to the current user's linked Telegram account and, if it arrives, turns Telegram notifications on. Turning them off goes through the settings endpoint.
- */
-export const enableTelegramNotifications = <ThrowOnError extends boolean = false>(
-	options?: Options<EnableTelegramNotificationsData, ThrowOnError>
-): RequestResult<
-	EnableTelegramNotificationsResponses,
-	EnableTelegramNotificationsErrors,
-	ThrowOnError
-> =>
-	(options?.client ?? client).post<
-		EnableTelegramNotificationsResponses,
-		EnableTelegramNotificationsErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/me/connections/telegram/notifications',
-		...options
-	});
-
-/**
- * Link ticket
- *
- * Links provided ticket to current user.
- */
-export const linkTicket = <ThrowOnError extends boolean = false>(
-	options: Options<LinkTicketData, ThrowOnError>
-): RequestResult<LinkTicketResponses, LinkTicketErrors, ThrowOnError> =>
-	(options.client ?? client).post<LinkTicketResponses, LinkTicketErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/me/ticket',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
-	});
-
-/**
- * Get festival settings
- *
- * Returns the current festival settings that organizers can manage.
- */
-export const getSettings = <ThrowOnError extends boolean = false>(
-	options?: Options<GetSettingsData, ThrowOnError>
-): RequestResult<GetSettingsResponses, GetSettingsErrors, ThrowOnError> =>
-	(options?.client ?? client).get<GetSettingsResponses, GetSettingsErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/settings',
-		...options
-	});
-
-/**
- * Update festival settings
- *
- * Updates festival settings that are available to organizers.
- */
-export const updateSettings = <ThrowOnError extends boolean = false>(
-	options: Options<UpdateSettingsData, ThrowOnError>
-): RequestResult<UpdateSettingsResponses, UpdateSettingsErrors, ThrowOnError> =>
-	(options.client ?? client).patch<UpdateSettingsResponses, UpdateSettingsErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/settings',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
-	});
-
-/**
- * Stream events via SSE
- *
- * Opens a Server-Sent Events connection to receive real-time event updates.
- */
-export const streamEvents = <ThrowOnError extends boolean = false>(
-	options?: Options<StreamEventsData, ThrowOnError, unknown>
-): Promise<ServerSentEventsResult<StreamEventsResponses>> =>
-	(options?.client ?? client).sse.get<StreamEventsResponses, StreamEventsErrors, ThrowOnError>({
-		url: '/events',
-		...options
-	});
-
-/**
- * Get current schedule
- *
- * Returns the full public schedule with an ETag for conditional revalidation.
- */
-export const getSchedule = <ThrowOnError extends boolean = false>(
-	options?: Options<GetScheduleData, ThrowOnError>
-): RequestResult<GetScheduleResponses, GetScheduleErrors, ThrowOnError> =>
-	(options?.client ?? client).get<GetScheduleResponses, GetScheduleErrors, ThrowOnError>({
-		url: '/schedule',
-		...options
-	});
-
-/**
- * Import schedule
- *
- * Syncs the programme to the rows of an .xlsx spreadsheet (the downloadable template): matching entries are updated in place, new rows added and missing ones deleted. Requires 'schedule:setup'.
- */
-export const importSchedule = <ThrowOnError extends boolean = false>(
-	options: Options<ImportScheduleData, ThrowOnError>
-): RequestResult<ImportScheduleResponses, ImportScheduleErrors, ThrowOnError> =>
-	(options.client ?? client).post<ImportScheduleResponses, ImportScheduleErrors, ThrowOnError>({
-		...formDataBodySerializer,
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/schedule/import',
-		...options,
-		headers: {
-			'Content-Type': null,
-			...options.headers
-		}
-	});
-
-/**
- * Get schedule settings
- *
- * Returns the cooldown between announced schedule edits and the changeover added per act to wait estimates. Requires 'schedule:setup'.
- */
-export const getScheduleSettings = <ThrowOnError extends boolean = false>(
-	options?: Options<GetScheduleSettingsData, ThrowOnError>
-): RequestResult<GetScheduleSettingsResponses, GetScheduleSettingsErrors, ThrowOnError> =>
+export const getTcloudEventRoles = <ThrowOnError extends boolean = false>(
+	options?: Options<GetTcloudEventRolesData, ThrowOnError>
+): RequestResult<GetTcloudEventRolesResponses, GetTcloudEventRolesErrors, ThrowOnError> =>
 	(options?.client ?? client).get<
-		GetScheduleSettingsResponses,
-		GetScheduleSettingsErrors,
+		GetTcloudEventRolesResponses,
+		GetTcloudEventRolesErrors,
 		ThrowOnError
 	>({
 		security: [
@@ -834,21 +1111,21 @@ export const getScheduleSettings = <ThrowOnError extends boolean = false>(
 				type: 'apiKey'
 			}
 		],
-		url: '/schedule/settings',
+		url: '/tickets/tcloud-event-roles',
 		...options
 	});
 
 /**
- * Update schedule settings
+ * Replace TicketsCloud event roles
  *
- * Updates the schedule settings; an omitted field is left as is. Requires 'schedule:setup'.
+ * Replaces the whole event-to-role mapping for future ticket imports.
  */
-export const updateScheduleSettings = <ThrowOnError extends boolean = false>(
-	options: Options<UpdateScheduleSettingsData, ThrowOnError>
-): RequestResult<UpdateScheduleSettingsResponses, UpdateScheduleSettingsErrors, ThrowOnError> =>
-	(options.client ?? client).patch<
-		UpdateScheduleSettingsResponses,
-		UpdateScheduleSettingsErrors,
+export const setTcloudEventRoles = <ThrowOnError extends boolean = false>(
+	options: Options<SetTcloudEventRolesData, ThrowOnError>
+): RequestResult<SetTcloudEventRolesResponses, SetTcloudEventRolesErrors, ThrowOnError> =>
+	(options.client ?? client).put<
+		SetTcloudEventRolesResponses,
+		SetTcloudEventRolesErrors,
 		ThrowOnError
 	>({
 		security: [
@@ -858,7 +1135,7 @@ export const updateScheduleSettings = <ThrowOnError extends boolean = false>(
 				type: 'apiKey'
 			}
 		],
-		url: '/schedule/settings',
+		url: '/tickets/tcloud-event-roles',
 		...options,
 		headers: {
 			'Content-Type': 'application/json',
@@ -867,18 +1144,14 @@ export const updateScheduleSettings = <ThrowOnError extends boolean = false>(
 	});
 
 /**
- * Unset current schedule event
+ * List users
  *
- * Clears the currently active event from the schedule. Subject to rate limiting. If no event is current, nothing is announced.
+ * Newest-first, filterable directory of all users. Requires users:read.
  */
-export const clearCurrentEvent = <ThrowOnError extends boolean = false>(
-	options?: Options<ClearCurrentEventData, ThrowOnError>
-): RequestResult<ClearCurrentEventResponses, ClearCurrentEventErrors, ThrowOnError> =>
-	(options?.client ?? client).delete<
-		ClearCurrentEventResponses,
-		ClearCurrentEventErrors,
-		ThrowOnError
-	>({
+export const listUsers = <ThrowOnError extends boolean = false>(
+	options?: Options<ListUsersData, ThrowOnError>
+): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> =>
+	(options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
 		security: [
 			{
 				in: 'cookie',
@@ -886,19 +1159,19 @@ export const clearCurrentEvent = <ThrowOnError extends boolean = false>(
 				type: 'apiKey'
 			}
 		],
-		url: '/schedule/current',
+		url: '/users',
 		...options
 	});
 
 /**
- * Set specific event as current
+ * Get user details
  *
- * Updates the schedule state to mark a specific event as active. Validates timing and event status. If that event is already current, nothing is changed or announced.
+ * Profile basics, linked external accounts and granted permissions for one user. Requires users:read.
  */
-export const setCurrentEvent = <ThrowOnError extends boolean = false>(
-	options: Options<SetCurrentEventData, ThrowOnError>
-): RequestResult<SetCurrentEventResponses, SetCurrentEventErrors, ThrowOnError> =>
-	(options.client ?? client).put<SetCurrentEventResponses, SetCurrentEventErrors, ThrowOnError>({
+export const getUser = <ThrowOnError extends boolean = false>(
+	options: Options<GetUserData, ThrowOnError>
+): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError> =>
+	(options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError>({
 		security: [
 			{
 				in: 'cookie',
@@ -906,7 +1179,27 @@ export const setCurrentEvent = <ThrowOnError extends boolean = false>(
 				type: 'apiKey'
 			}
 		],
-		url: '/schedule/current',
+		url: '/users/{userId}',
+		...options
+	});
+
+/**
+ * Change a user's role
+ *
+ * Sets another user's role. Requires users:manage; an organizer cannot change their own role.
+ */
+export const setUserRole = <ThrowOnError extends boolean = false>(
+	options: Options<SetUserRoleData, ThrowOnError>
+): RequestResult<SetUserRoleResponses, SetUserRoleErrors, ThrowOnError> =>
+	(options.client ?? client).put<SetUserRoleResponses, SetUserRoleErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/users/{userId}/role',
 		...options,
 		headers: {
 			'Content-Type': 'application/json',
@@ -915,68 +1208,16 @@ export const setCurrentEvent = <ThrowOnError extends boolean = false>(
 	});
 
 /**
- * Update a schedule event
+ * Unlink a user's ticket
  *
- * Applies one change per request. `is_skipped` skips the event or restores it; the current event cannot be skipped. `place_after_entry_id` moves the event right after that entry, or to the top when null. Requesting the state that already holds changes and announces nothing.
+ * Frees the user's ticket for linking again. The role is left unchanged. Idempotent. Requires users:manage.
  */
-export const updateScheduleEvent = <ThrowOnError extends boolean = false>(
-	options: Options<UpdateScheduleEventData, ThrowOnError>
-): RequestResult<UpdateScheduleEventResponses, UpdateScheduleEventErrors, ThrowOnError> =>
-	(options.client ?? client).patch<
-		UpdateScheduleEventResponses,
-		UpdateScheduleEventErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/schedule/{event_id}',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
-	});
-
-/**
- * List schedule audit log
- *
- * Returns a history of all modifications made to the schedule, including skips, moves, and status changes.
- */
-export const listScheduleChanges = <ThrowOnError extends boolean = false>(
-	options?: Options<ListScheduleChangesData, ThrowOnError>
-): RequestResult<ListScheduleChangesResponses, ListScheduleChangesErrors, ThrowOnError> =>
-	(options?.client ?? client).get<
-		ListScheduleChangesResponses,
-		ListScheduleChangesErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/schedule/changes',
-		...options
-	});
-
-/**
- * Undo a specific schedule change
- *
- * Reverts a previously made change to the schedule using its unique change ID.
- */
-export const undoScheduleChange = <ThrowOnError extends boolean = false>(
-	options: Options<UndoScheduleChangeData, ThrowOnError>
-): RequestResult<UndoScheduleChangeResponses, UndoScheduleChangeErrors, ThrowOnError> =>
+export const unlinkUserTicket = <ThrowOnError extends boolean = false>(
+	options: Options<UnlinkUserTicketData, ThrowOnError>
+): RequestResult<UnlinkUserTicketResponses, UnlinkUserTicketErrors, ThrowOnError> =>
 	(options.client ?? client).delete<
-		UndoScheduleChangeResponses,
-		UndoScheduleChangeErrors,
+		UnlinkUserTicketResponses,
+		UnlinkUserTicketErrors,
 		ThrowOnError
 	>({
 		security: [
@@ -986,73 +1227,21 @@ export const undoScheduleChange = <ThrowOnError extends boolean = false>(
 				type: 'apiKey'
 			}
 		],
-		url: '/schedule/changes/{schedule_change_id}',
+		url: '/users/{userId}/ticket',
 		...options
 	});
 
 /**
- * List the current user's subscriptions
+ * Revoke a permission
  *
- * Returns every schedule event the current user is subscribed to. Served separately from the schedule so the schedule itself stays universal and cacheable offline.
+ * Revokes one permission from another user; idempotent. Requires the superuser grant.
  */
-export const listSubscriptions = <ThrowOnError extends boolean = false>(
-	options?: Options<ListSubscriptionsData, ThrowOnError>
-): RequestResult<ListSubscriptionsResponses, ListSubscriptionsErrors, ThrowOnError> =>
-	(options?.client ?? client).get<
-		ListSubscriptionsResponses,
-		ListSubscriptionsErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/schedule/subscriptions',
-		...options
-	});
-
-/**
- * Create a new event subscription
- *
- * Subscribes the current user to a specific schedule event. Prevents duplicate subscriptions.
- */
-export const createSubscription = <ThrowOnError extends boolean = false>(
-	options: Options<CreateSubscriptionData, ThrowOnError>
-): RequestResult<CreateSubscriptionResponses, CreateSubscriptionErrors, ThrowOnError> =>
-	(options.client ?? client).post<
-		CreateSubscriptionResponses,
-		CreateSubscriptionErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/schedule/subscriptions',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
-	});
-
-/**
- * Remove a subscription
- *
- * Deletes an existing subscription by its unique ID.
- */
-export const deleteSubscription = <ThrowOnError extends boolean = false>(
-	options: Options<DeleteSubscriptionData, ThrowOnError>
-): RequestResult<DeleteSubscriptionResponses, DeleteSubscriptionErrors, ThrowOnError> =>
+export const revokeUserPermission = <ThrowOnError extends boolean = false>(
+	options: Options<RevokeUserPermissionData, ThrowOnError>
+): RequestResult<RevokeUserPermissionResponses, RevokeUserPermissionErrors, ThrowOnError> =>
 	(options.client ?? client).delete<
-		DeleteSubscriptionResponses,
-		DeleteSubscriptionErrors,
+		RevokeUserPermissionResponses,
+		RevokeUserPermissionErrors,
 		ThrowOnError
 	>({
 		security: [
@@ -1062,14 +1251,76 @@ export const deleteSubscription = <ThrowOnError extends boolean = false>(
 				type: 'apiKey'
 			}
 		],
-		url: '/schedule/subscriptions/{subscription_id}',
+		url: '/users/{userId}/permissions/{permission}',
+		...options
+	});
+
+/**
+ * Grant a permission
+ *
+ * Grants one permission to another user; idempotent. Requires the superuser grant.
+ */
+export const grantUserPermission = <ThrowOnError extends boolean = false>(
+	options: Options<GrantUserPermissionData, ThrowOnError>
+): RequestResult<GrantUserPermissionResponses, GrantUserPermissionErrors, ThrowOnError> =>
+	(options.client ?? client).put<
+		GrantUserPermissionResponses,
+		GrantUserPermissionErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/users/{userId}/permissions/{permission}',
+		...options
+	});
+
+/**
+ * List sync sources with their last run
+ *
+ * Returns every vendor sync source, whether it is configured, and its most recent run.
+ */
+export const listSyncSources = <ThrowOnError extends boolean = false>(
+	options?: Options<ListSyncSourcesData, ThrowOnError>
+): RequestResult<ListSyncSourcesResponses, ListSyncSourcesErrors, ThrowOnError> =>
+	(options?.client ?? client).get<ListSyncSourcesResponses, ListSyncSourcesErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/sync/sources',
+		...options
+	});
+
+/**
+ * Request a sync
+ *
+ * Queues a sync of the given source and returns immediately with the created run.
+ */
+export const requestSync = <ThrowOnError extends boolean = false>(
+	options: Options<RequestSyncData, ThrowOnError>
+): RequestResult<RequestSyncResponses, RequestSyncErrors, ThrowOnError> =>
+	(options.client ?? client).post<RequestSyncResponses, RequestSyncErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/sync/{source}',
 		...options
 	});
 
 /**
  * Get current voting state
- *
- * Retrieves the current phase of the voting process (e.g., active, closed) and reasoning.
  */
 export const getVotingStatus = <ThrowOnError extends boolean = false>(
 	options?: Options<GetVotingStatusData, ThrowOnError>
@@ -1081,8 +1332,6 @@ export const getVotingStatus = <ThrowOnError extends boolean = false>(
 
 /**
  * List all nominations for the current vote
- *
- * Retrieves a list of all candidates or items eligible for voting in the current session.
  */
 export const listVotingNominations = <ThrowOnError extends boolean = false>(
 	options?: Options<ListVotingNominationsData, ThrowOnError>
@@ -1095,8 +1344,6 @@ export const listVotingNominations = <ThrowOnError extends boolean = false>(
 
 /**
  * Get voting nomination details
- *
- * Retrieves detailed information about a specific nomination.
  */
 export const getVotingNomination = <ThrowOnError extends boolean = false>(
 	options: Options<GetVotingNominationData, ThrowOnError>
@@ -1105,12 +1352,10 @@ export const getVotingNomination = <ThrowOnError extends boolean = false>(
 		GetVotingNominationResponses,
 		GetVotingNominationErrors,
 		ThrowOnError
-	>({ url: '/voting/nominations/{nomination_code}', ...options });
+	>({ url: '/voting/nominations/{nominationCode}', ...options });
 
 /**
  * Cast a vote
- *
- * Submits a vote for the given participant. The nomination is derived from the participant.
  */
 export const addVote = <ThrowOnError extends boolean = false>(
 	options: Options<AddVoteData, ThrowOnError>
@@ -1133,8 +1378,6 @@ export const addVote = <ThrowOnError extends boolean = false>(
 
 /**
  * Cancel a vote
- *
- * Removes a previously cast vote by its ID. Allowed only while voting is open, like casting one.
  */
 export const cancelVote = <ThrowOnError extends boolean = false>(
 	options: Options<CancelVoteData, ThrowOnError>
@@ -1147,14 +1390,12 @@ export const cancelVote = <ThrowOnError extends boolean = false>(
 				type: 'apiKey'
 			}
 		],
-		url: '/voting/votes/{vote_id}',
+		url: '/voting/votes/{voteId}',
 		...options
 	});
 
 /**
  * Get the organizer voting dashboard
- *
- * Voting time range, every nomination with whether it is in voting and its leading participant, and the size of the prize-draw pool. Requires voting:manage.
  */
 export const getVotingDashboard = <ThrowOnError extends boolean = false>(
 	options?: Options<GetVotingDashboardData, ThrowOnError>
@@ -1177,8 +1418,6 @@ export const getVotingDashboard = <ThrowOnError extends boolean = false>(
 
 /**
  * Set voting time range
- *
- * Replaces the time range during which visitors can vote; both bounds null closes voting. Requires voting:manage.
  */
 export const setVotingTimeRange = <ThrowOnError extends boolean = false>(
 	options: Options<SetVotingTimeRangeData, ThrowOnError>
@@ -1205,8 +1444,6 @@ export const setVotingTimeRange = <ThrowOnError extends boolean = false>(
 
 /**
  * Update a nomination
- *
- * JSON Merge Patch. `is_votable` sets whether visitors can see and vote in the nomination; votes already cast stay. Requesting the state that already holds changes nothing. Requires voting:manage.
  */
 export const updateNomination = <ThrowOnError extends boolean = false>(
 	options: Options<UpdateNominationData, ThrowOnError>
@@ -1220,7 +1457,7 @@ export const updateNomination = <ThrowOnError extends boolean = false>(
 					type: 'apiKey'
 				}
 			],
-			url: '/voting/nominations/{nomination_id}',
+			url: '/voting/nominations/{nominationId}',
 			...options,
 			headers: {
 				'Content-Type': 'application/json',
@@ -1231,8 +1468,6 @@ export const updateNomination = <ThrowOnError extends boolean = false>(
 
 /**
  * Draw a random voting-contest winner
- *
- * Picks one random user who voted in every votable nomination. Stateless — repeated draws may return the same user. Requires voting:manage.
  */
 export const drawVotingContestWinner = <ThrowOnError extends boolean = false>(
 	options?: Options<DrawVotingContestWinnerData, ThrowOnError>
@@ -1254,19 +1489,110 @@ export const drawVotingContestWinner = <ThrowOnError extends boolean = false>(
 	});
 
 /**
- * Process TicketsCloud webhook
- *
- * Handles incoming webhook events from TicketsCloud ticketing system.
+ * Get the quest
  */
-export const processTcloudOrder = <ThrowOnError extends boolean = false>(
-	options: Options<ProcessTcloudOrderData, ThrowOnError>
-): RequestResult<ProcessTcloudOrderResponses, ProcessTcloudOrderErrors, ThrowOnError> =>
-	(options.client ?? client).post<
-		ProcessTcloudOrderResponses,
-		ProcessTcloudOrderErrors,
-		ThrowOnError
-	>({
-		url: '/webhooks/tcloud/{token}',
+export const getQuest = <ThrowOnError extends boolean = false>(
+	options?: Options<GetQuestData, ThrowOnError>
+): RequestResult<GetQuestResponses, GetQuestErrors, ThrowOnError> =>
+	(options?.client ?? client).get<GetQuestResponses, GetQuestErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/quest',
+		...options
+	});
+
+/**
+ * List my quest awards
+ */
+export const listQuestHistory = <ThrowOnError extends boolean = false>(
+	options?: Options<ListQuestHistoryData, ThrowOnError>
+): RequestResult<ListQuestHistoryResponses, ListQuestHistoryErrors, ThrowOnError> =>
+	(options?.client ?? client).get<ListQuestHistoryResponses, ListQuestHistoryErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/quest/history',
+		...options
+	});
+
+/**
+ * Find quest players
+ */
+export const findQuestPlayers = <ThrowOnError extends boolean = false>(
+	options: Options<FindQuestPlayersData, ThrowOnError>
+): RequestResult<FindQuestPlayersResponses, FindQuestPlayersErrors, ThrowOnError> =>
+	(options.client ?? client).get<FindQuestPlayersResponses, FindQuestPlayersErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/quest/players',
+		...options
+	});
+
+/**
+ * Get a quest player
+ */
+export const getQuestPlayer = <ThrowOnError extends boolean = false>(
+	options: Options<GetQuestPlayerData, ThrowOnError>
+): RequestResult<GetQuestPlayerResponses, GetQuestPlayerErrors, ThrowOnError> =>
+	(options.client ?? client).get<GetQuestPlayerResponses, GetQuestPlayerErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/quest/players/{number}',
+		...options
+	});
+
+/**
+ * List quest awards
+ */
+export const listQuestAwards = <ThrowOnError extends boolean = false>(
+	options?: Options<ListQuestAwardsData, ThrowOnError>
+): RequestResult<ListQuestAwardsResponses, ListQuestAwardsErrors, ThrowOnError> =>
+	(options?.client ?? client).get<ListQuestAwardsResponses, ListQuestAwardsErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/quest/awards',
+		...options
+	});
+
+/**
+ * Award quest points
+ */
+export const awardQuestPoints = <ThrowOnError extends boolean = false>(
+	options: Options<AwardQuestPointsData, ThrowOnError>
+): RequestResult<AwardQuestPointsResponses, AwardQuestPointsErrors, ThrowOnError> =>
+	(options.client ?? client).post<AwardQuestPointsResponses, AwardQuestPointsErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/quest/awards',
 		...options,
 		headers: {
 			'Content-Type': 'application/json',
@@ -1275,24 +1601,21 @@ export const processTcloudOrder = <ThrowOnError extends boolean = false>(
 	});
 
 /**
- * Process FestEngine webhook
- *
- * Applies stage events from the FestEngine playback console: the current act, skips and moves. Signed per Standard Webhooks.
+ * Cancel a quest award
  */
-export const processFestengineEvent = <ThrowOnError extends boolean = false>(
-	options: Options<ProcessFestengineEventData, ThrowOnError>
-): RequestResult<ProcessFestengineEventResponses, ProcessFestengineEventErrors, ThrowOnError> =>
-	(options.client ?? client).post<
-		ProcessFestengineEventResponses,
-		ProcessFestengineEventErrors,
-		ThrowOnError
-	>({
-		url: '/webhooks/festengine',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
+export const cancelQuestAward = <ThrowOnError extends boolean = false>(
+	options: Options<CancelQuestAwardData, ThrowOnError>
+): RequestResult<CancelQuestAwardResponses, CancelQuestAwardErrors, ThrowOnError> =>
+	(options.client ?? client).post<CancelQuestAwardResponses, CancelQuestAwardErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/quest/awards/{awardId}/cancel',
+		...options
 	});
 
 /**
@@ -1322,7 +1645,7 @@ export const listUserNotifications = <ThrowOnError extends boolean = false>(
 /**
  * Count unread notifications
  *
- * Returns the total number of unread notifications for the authenticated user, independent of any page size — the bell badge is driven by this.
+ * Returns the total number of unread notifications for the authenticated user.
  */
 export const countUnreadNotifications = <ThrowOnError extends boolean = false>(
 	options?: Options<CountUnreadNotificationsData, ThrowOnError>
@@ -1370,7 +1693,7 @@ export const markAllNotificationsRead = <ThrowOnError extends boolean = false>(
 /**
  * Mark specific notifications as read
  *
- * Marks the given notifications as read for the authenticated user. Used when opening the notifications panel or page marks the visible items seen.
+ * Marks the given notifications as read for the authenticated user.
  */
 export const markNotificationsRead = <ThrowOnError extends boolean = false>(
 	options: Options<MarkNotificationsReadData, ThrowOnError>
@@ -1398,7 +1721,7 @@ export const markNotificationsRead = <ThrowOnError extends boolean = false>(
 /**
  * Send test notification
  *
- * Creates a test notification for the authenticated user and sends it through all connected channels. One test per user per minute.
+ * Creates a test notification for the authenticated user and sends it through all connected channels.
  */
 export const sendTestNotification = <ThrowOnError extends boolean = false>(
 	options?: Options<SendTestNotificationData, ThrowOnError>
@@ -1422,7 +1745,7 @@ export const sendTestNotification = <ThrowOnError extends boolean = false>(
 /**
  * List broadcasts
  *
- * Returns organizer broadcasts newest-first, paginated. Schedule-change fan-outs are excluded — only role-targeted broadcasts appear.
+ * Returns organizer broadcasts newest-first, paginated.
  */
 export const listBroadcasts = <ThrowOnError extends boolean = false>(
 	options?: Options<ListBroadcastsData, ThrowOnError>
@@ -1442,7 +1765,7 @@ export const listBroadcasts = <ThrowOnError extends boolean = false>(
 /**
  * Send broadcast notification
  *
- * Creates a new mailing broadcast for specified user roles. The client supplies the mailing ID, so repeating the same request returns the existing mailing instead of sending the broadcast again.
+ * Creates a new mailing broadcast for specified user roles.
  */
 export const sendBroadcast = <ThrowOnError extends boolean = false>(
 	options: Options<SendBroadcastData, ThrowOnError>
@@ -1466,7 +1789,7 @@ export const sendBroadcast = <ThrowOnError extends boolean = false>(
 /**
  * Cancel a mailing
  *
- * Cancels a mailing: marks it cancelled and deletes its still-undelivered notifications. Messages already delivered to a device cannot be recalled.
+ * Cancels a mailing and deletes its stored notifications.
  */
 export const cancelBroadcast = <ThrowOnError extends boolean = false>(
 	options: Options<CancelBroadcastData, ThrowOnError>
@@ -1479,7 +1802,7 @@ export const cancelBroadcast = <ThrowOnError extends boolean = false>(
 				type: 'apiKey'
 			}
 		],
-		url: '/notifications/broadcasts/{mailing_id}/cancel',
+		url: '/notifications/broadcasts/{mailingId}/cancel',
 		...options
 	});
 
@@ -1514,7 +1837,7 @@ export const createPushSubscription = <ThrowOnError extends boolean = false>(
 /**
  * Check push subscription
  *
- * Reports whether the given endpoint is registered for the authenticated user. The client only needs this yes/no answer for its own device, so the full subscription list (incl. its keys) is not exposed. Read-only; a POST only to keep the endpoint out of the URL.
+ * Reports whether the given endpoint is registered for the authenticated user.
  */
 export const checkPushSubscription = <ThrowOnError extends boolean = false>(
 	options: Options<CheckPushSubscriptionData, ThrowOnError>
@@ -1609,424 +1932,4 @@ export const submitFeedback = <ThrowOnError extends boolean = false>(
 			'Content-Type': 'application/json',
 			...options.headers
 		}
-	});
-
-/**
- * List tickets
- *
- * Newest-first list of every ticket, generated or imported from TicketsCloud, with the user who linked it. Search matches a case-insensitive substring of the ticket number. Requires 'tickets:manage'.
- */
-export const listTickets = <ThrowOnError extends boolean = false>(
-	options?: Options<ListTicketsData, ThrowOnError>
-): RequestResult<ListTicketsResponses, ListTicketsErrors, ThrowOnError> =>
-	(options?.client ?? client).get<ListTicketsResponses, ListTicketsErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/tickets',
-		...options
-	});
-
-/**
- * Get TicketsCloud event roles
- *
- * Returns which role a ticket bought for each TicketsCloud event grants, and whether TicketsCloud is configured for this deployment. An event left out grants the visitor role. Requires 'tickets:manage'.
- */
-export const getTcloudEventRoles = <ThrowOnError extends boolean = false>(
-	options?: Options<GetTcloudEventRolesData, ThrowOnError>
-): RequestResult<GetTcloudEventRolesResponses, GetTcloudEventRolesErrors, ThrowOnError> =>
-	(options?.client ?? client).get<
-		GetTcloudEventRolesResponses,
-		GetTcloudEventRolesErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/tickets/tcloud-event-roles',
-		...options
-	});
-
-/**
- * Replace TicketsCloud event roles
- *
- * Replaces the whole event-to-role mapping. Applies to tickets imported from now on; stored tickets keep their role. Requires 'tickets:manage'.
- */
-export const setTcloudEventRoles = <ThrowOnError extends boolean = false>(
-	options: Options<SetTcloudEventRolesData, ThrowOnError>
-): RequestResult<SetTcloudEventRolesResponses, SetTcloudEventRolesErrors, ThrowOnError> =>
-	(options.client ?? client).put<
-		SetTcloudEventRolesResponses,
-		SetTcloudEventRolesErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/tickets/tcloud-event-roles',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
-	});
-
-/**
- * Generate a batch of tickets
- *
- * Generates a batch of new tickets for the given role. Requires the 'tickets:manage' permission. Returns the created barcodes. The client supplies the batch ID, so repeating the same request returns the existing batch instead of generating another.
- */
-export const createTicketBatch = <ThrowOnError extends boolean = false>(
-	options: Options<CreateTicketBatchData, ThrowOnError>
-): RequestResult<CreateTicketBatchResponses, CreateTicketBatchErrors, ThrowOnError> =>
-	(options.client ?? client).post<
-		CreateTicketBatchResponses,
-		CreateTicketBatchErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/ticket-batches',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
-	});
-
-/**
- * List sync sources with their last run
- *
- * Returns every vendor sync source, whether it is configured for this deployment, and its most recent run. Requires the 'sync:run' permission.
- */
-export const listSyncSources = <ThrowOnError extends boolean = false>(
-	options?: Options<ListSyncSourcesData, ThrowOnError>
-): RequestResult<ListSyncSourcesResponses, ListSyncSourcesErrors, ThrowOnError> =>
-	(options?.client ?? client).get<ListSyncSourcesResponses, ListSyncSourcesErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/sync/sources',
-		...options
-	});
-
-/**
- * Request a sync
- *
- * Queues a sync of the given source and returns immediately with the created run. The work runs in the worker, so progress arrives over SSE ('sync_run_updated') and the run's final state is readable from GET /sync/sources. Requires the 'sync:run' permission.
- */
-export const requestSync = <ThrowOnError extends boolean = false>(
-	options: Options<RequestSyncData, ThrowOnError>
-): RequestResult<RequestSyncResponses, RequestSyncErrors, ThrowOnError> =>
-	(options.client ?? client).post<RequestSyncResponses, RequestSyncErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/sync/{source}',
-		...options
-	});
-
-/**
- * List users
- *
- * Newest-first, filterable directory of all users. Search matches a case-insensitive substring of the username, email or ticket number; the filters combine with AND. Requires users:read.
- */
-export const listUsers = <ThrowOnError extends boolean = false>(
-	options?: Options<ListUsersData, ThrowOnError>
-): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> =>
-	(options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/users',
-		...options
-	});
-
-/**
- * Get user details
- *
- * Profile basics, linked external accounts and granted permissions for one user. Requires users:read.
- */
-export const getUser = <ThrowOnError extends boolean = false>(
-	options: Options<GetUserData, ThrowOnError>
-): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError> =>
-	(options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/users/{user_id}',
-		...options
-	});
-
-/**
- * Change a user's role
- *
- * Sets another user's role. Requires users:manage; an organizer cannot change their own role.
- */
-export const setUserRole = <ThrowOnError extends boolean = false>(
-	options: Options<SetUserRoleData, ThrowOnError>
-): RequestResult<SetUserRoleResponses, SetUserRoleErrors, ThrowOnError> =>
-	(options.client ?? client).put<SetUserRoleResponses, SetUserRoleErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/users/{user_id}/role',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
-	});
-
-/**
- * Revoke a permission
- *
- * Revokes one permission from another user; idempotent. Requires the superuser grant. The superuser grant itself is CLI-only.
- */
-export const revokeUserPermission = <ThrowOnError extends boolean = false>(
-	options: Options<RevokeUserPermissionData, ThrowOnError>
-): RequestResult<RevokeUserPermissionResponses, RevokeUserPermissionErrors, ThrowOnError> =>
-	(options.client ?? client).delete<
-		RevokeUserPermissionResponses,
-		RevokeUserPermissionErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/users/{user_id}/permissions/{permission}',
-		...options
-	});
-
-/**
- * Grant a permission
- *
- * Grants one permission to another user; idempotent. Requires the superuser grant. The superuser grant itself is CLI-only.
- */
-export const grantUserPermission = <ThrowOnError extends boolean = false>(
-	options: Options<GrantUserPermissionData, ThrowOnError>
-): RequestResult<GrantUserPermissionResponses, GrantUserPermissionErrors, ThrowOnError> =>
-	(options.client ?? client).put<
-		GrantUserPermissionResponses,
-		GrantUserPermissionErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/users/{user_id}/permissions/{permission}',
-		...options
-	});
-
-/**
- * Unlink a user's ticket
- *
- * Frees the user's ticket for linking again and deletes the user's votes, which the ticket entitled. The role is left unchanged. Idempotent. Requires users:manage.
- */
-export const unlinkUserTicket = <ThrowOnError extends boolean = false>(
-	options: Options<UnlinkUserTicketData, ThrowOnError>
-): RequestResult<UnlinkUserTicketResponses, UnlinkUserTicketErrors, ThrowOnError> =>
-	(options.client ?? client).delete<
-		UnlinkUserTicketResponses,
-		UnlinkUserTicketErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/users/{user_id}/ticket',
-		...options
-	});
-
-/**
- * Get the quest
- *
- * Returns the current user's points and rank with the top of the leaderboard. Ties rank by who reached the score first.
- */
-export const getQuest = <ThrowOnError extends boolean = false>(
-	options?: Options<GetQuestData, ThrowOnError>
-): RequestResult<GetQuestResponses, GetQuestErrors, ThrowOnError> =>
-	(options?.client ?? client).get<GetQuestResponses, GetQuestErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/quest',
-		...options
-	});
-
-/**
- * List my quest awards
- *
- * Lists the awards the current user received, newest first, cancelled ones included.
- */
-export const listQuestHistory = <ThrowOnError extends boolean = false>(
-	options?: Options<ListQuestHistoryData, ThrowOnError>
-): RequestResult<ListQuestHistoryResponses, ListQuestHistoryErrors, ThrowOnError> =>
-	(options?.client ?? client).get<ListQuestHistoryResponses, ListQuestHistoryErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/quest/history',
-		...options
-	});
-
-/**
- * Find quest players
- *
- * Finds players whose username starts with the search term, or whose user number it is. Requires the quest:award permission.
- */
-export const findQuestPlayers = <ThrowOnError extends boolean = false>(
-	options: Options<FindQuestPlayersData, ThrowOnError>
-): RequestResult<FindQuestPlayersResponses, FindQuestPlayersErrors, ThrowOnError> =>
-	(options.client ?? client).get<FindQuestPlayersResponses, FindQuestPlayersErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/quest/players',
-		...options
-	});
-
-/**
- * Get a quest player
- *
- * Returns one player by user number, with their points, for the award form after a QR scan. Requires the quest:award permission.
- */
-export const getQuestPlayer = <ThrowOnError extends boolean = false>(
-	options: Options<GetQuestPlayerData, ThrowOnError>
-): RequestResult<GetQuestPlayerResponses, GetQuestPlayerErrors, ThrowOnError> =>
-	(options.client ?? client).get<GetQuestPlayerResponses, GetQuestPlayerErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/quest/players/{number}',
-		...options
-	});
-
-/**
- * List quest awards
- *
- * Lists the awards the current user gave, newest first; holders of quest:manage see every award. Requires quest:award or quest:manage.
- */
-export const listQuestAwards = <ThrowOnError extends boolean = false>(
-	options?: Options<ListQuestAwardsData, ThrowOnError>
-): RequestResult<ListQuestAwardsResponses, ListQuestAwardsErrors, ThrowOnError> =>
-	(options?.client ?? client).get<ListQuestAwardsResponses, ListQuestAwardsErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/quest/awards',
-		...options
-	});
-
-/**
- * Award quest points
- *
- * Gives a player points for a quest task. Replaying the same award ID with the same payload returns the original award. Requires the quest:award permission.
- */
-export const awardQuestPoints = <ThrowOnError extends boolean = false>(
-	options: Options<AwardQuestPointsData, ThrowOnError>
-): RequestResult<AwardQuestPointsResponses, AwardQuestPointsErrors, ThrowOnError> =>
-	(options.client ?? client).post<AwardQuestPointsResponses, AwardQuestPointsErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/quest/awards',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
-	});
-
-/**
- * Cancel a quest award
- *
- * Takes an award's points back. A volunteer may cancel their own award within the cancel window; quest:manage cancels any award at any time.
- */
-export const cancelQuestAward = <ThrowOnError extends boolean = false>(
-	options: Options<CancelQuestAwardData, ThrowOnError>
-): RequestResult<CancelQuestAwardResponses, CancelQuestAwardErrors, ThrowOnError> =>
-	(options.client ?? client).post<CancelQuestAwardResponses, CancelQuestAwardErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/quest/awards/{award_id}/cancel',
-		...options
 	});

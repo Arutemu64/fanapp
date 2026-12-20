@@ -1,7 +1,7 @@
 import { MutationObserver, onlineManager, QueryClient } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CurrentUserDto } from '#lib/api/generated/index.js';
+import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 import { HttpFailure } from '#lib/api/transport.js';
 import { currentUserOptions } from '#lib/services/identity.js';
@@ -28,7 +28,7 @@ vi.mock('#lib/api/generated/index.js', async (importOriginal) => ({
 	createSubscription
 }));
 
-const SUBSCRIBE = { body: { event_id: 'event-1', lead_minutes: 15 } };
+const SUBSCRIBE = { body: { eventId: 'event-1', leadMinutes: 15 } };
 
 function subscribeObserver(queryClient: QueryClient) {
 	return new MutationObserver(queryClient, queuedSubscribeOptions('event-1'));
@@ -43,10 +43,10 @@ describe('write queue', () => {
 
 	beforeEach(() => {
 		queryClient = new QueryClient({ defaultOptions: { mutations: { networkMode: 'always' } } });
-		queryClient.setQueryData(currentUserOptions().queryKey, { id: 'one' } as CurrentUserDto);
+		queryClient.setQueryData(currentUserOptions().queryKey, { id: 'one' } as CurrentUserResponse);
 		registerQueuedWrites(queryClient);
 		queryClient.mount();
-		createSubscription.mockResolvedValue({ data: { subscription_id: 'sub-1' } });
+		createSubscription.mockResolvedValue({ data: { subscriptionId: 'sub-1' } });
 	});
 
 	afterEach(() => {
@@ -78,7 +78,7 @@ describe('write queue', () => {
 		onlineManager.setOnline(false);
 		void subscribeObserver(queryClient).mutate(SUBSCRIBE);
 		await vi.waitFor(() => expect(pendingWrites(queryClient)).toHaveLength(1));
-		queryClient.setQueryData(currentUserOptions().queryKey, { id: 'two' } as CurrentUserDto);
+		queryClient.setQueryData(currentUserOptions().queryKey, { id: 'two' } as CurrentUserResponse);
 		expect(pendingWrites(queryClient)).toHaveLength(0);
 	});
 
@@ -112,7 +112,7 @@ describe('write queue', () => {
 		onlineManager.setOnline(false);
 
 		onlineManager.setOnline(true);
-		await expect(sent).resolves.toEqual({ subscription_id: 'sub-1' });
+		await expect(sent).resolves.toEqual({ subscriptionId: 'sub-1' });
 	});
 
 	it('counts a replayed subscribe the server already has as done', async () => {
@@ -156,12 +156,12 @@ describe('write queue', () => {
 		});
 		createSubscription.mockImplementation(() => {
 			sent.push('subscribe');
-			return Promise.resolve({ data: { subscription_id: 'sub-2' } });
+			return Promise.resolve({ data: { subscriptionId: 'sub-2' } });
 		});
 
 		onlineManager.setOnline(false);
 		void new MutationObserver(queryClient, queuedUnsubscribeOptions('event-1')).mutate({
-			path: { subscription_id: 'sub-1' }
+			path: { subscriptionId: 'sub-1' }
 		});
 		void subscribeObserver(queryClient).mutate(SUBSCRIBE);
 		await vi.waitFor(() => expect(pendingWrites(queryClient)).toHaveLength(2));

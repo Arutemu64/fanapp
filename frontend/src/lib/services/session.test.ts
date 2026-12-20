@@ -6,7 +6,7 @@ import {
 } from '@tanstack/svelte-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CurrentUserDto } from '#lib/api/generated/index.js';
+import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 import { queuedFeedbackOptions, registerQueuedWrites } from '#lib/api/writeQueue.js';
 import { currentUserOptions, isLogoutPending, markLogoutPending } from '#lib/services/identity.js';
@@ -18,7 +18,7 @@ const getCurrentUser = vi.hoisted(() => vi.fn());
 const logout = vi.hoisted(() => vi.fn());
 vi.mock('#lib/api/generated/index.js', () => ({ getCurrentUser, logout }));
 
-const USER = { id: '1', username: 'neko' } as CurrentUserDto;
+const USER = { id: '1', username: 'neko' } as CurrentUserResponse;
 
 function setup({ reachable = true } = {}) {
 	const queryClient = new QueryClient();
@@ -60,7 +60,7 @@ beforeEach(() => {
 describe('Session.loggedIn', () => {
 	it('loads the new identity before navigating, then redials the stream', async () => {
 		const identity = Promise.withResolvers<{
-			data: CurrentUserDto;
+			data: CurrentUserResponse;
 			response: { status: number };
 		}>();
 		getCurrentUser.mockReturnValue(identity.promise);
@@ -158,7 +158,7 @@ it.each(['logOut', 'expired'] as const)(
 		const { queryClient, session, userKey } = setup({ reachable: false });
 		queryClient.setQueryData(userKey, USER);
 		registerQueuedWrites(queryClient);
-		const send = vi.fn().mockResolvedValue({ feedback_id: 'feedback-1' });
+		const send = vi.fn().mockResolvedValue({ feedbackId: 'feedback-1' });
 		const feedback = new MutationObserver(queryClient, {
 			...queuedFeedbackOptions(),
 			mutationFn: send
@@ -167,11 +167,11 @@ it.each(['logOut', 'expired'] as const)(
 		onlineManager.setOnline(false);
 		try {
 			void feedback.mutate({
-				body: { feedback_id: '01890000-0000-7000-8000-000000000022', text: 'Спасибо' }
+				body: { feedbackId: '01890000-0000-7000-8000-000000000022', text: 'Спасибо' }
 			});
 			await vi.waitFor(() => expect(feedback.getCurrentResult().isPaused).toBe(true));
 			await session[end](vi.fn());
-			const nextUser: CurrentUserDto = { ...USER, id: '2' };
+			const nextUser: CurrentUserResponse = { ...USER, id: '2' };
 			queryClient.setQueryData(userKey, nextUser);
 			onlineManager.setOnline(true);
 			await queryClient.resumePausedMutations();

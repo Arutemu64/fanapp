@@ -38,12 +38,12 @@ Install Docker with [Compose Watch](https://docs.docker.com/compose/how-tos/file
 Run `docker compose version` to check your installation. The development
 configuration was validated with Compose v2.40.3.
 
-Install the tools pinned in [`mise.toml`](mise.toml),
-[`.python-version`](.python-version), and [`global.json`](global.json). If you use mise, follow its
+Install the tools pinned in [`mise.toml`](mise.toml)
+and [`global.json`](global.json). If you use mise, follow its
 [shell activation guide](https://mise.jdx.dev/getting-started.html), then
 review the project configuration before [trusting it](https://mise.jdx.dev/cli/trust.html).
 Run `mise install` from the repository root to install the pinned tools, including
-the .NET SDK.
+the .NET SDK. Repository checks also need Python 3.11 or newer.
 
 Development is supported on Linux, macOS, and WSL. In WSL, clone into the Linux filesystem.
 
@@ -58,9 +58,8 @@ just dev
 ```
 
 `just setup` installs locked dependencies and prepares local configuration and
-keys. `just doctor` checks the configuration, key pair, Compose file, and Docker
-engine. `just dev` starts the frontend, API, worker, and Postgres with hot
-reload and applies database migrations.
+keys. `just doctor` checks the configuration, VAPID key, Compose file, and Docker
+engine. `just dev` starts the frontend, ASP.NET API and Postgres and applies database migrations.
 
 Once the stack is ready, open a second terminal at the repository root.
 Use the following command only with a local development database. It adds
@@ -82,12 +81,12 @@ The development server skips service worker caching. See the
 ### Advanced: run app processes on the host
 
 See [host development](CONTRIBUTING.md#run-app-processes-on-the-host) for running
-the API, worker, and frontend outside Docker. The contributor guide also covers
+the API and frontend outside Docker. The contributor guide also covers
 [local configuration](CONTRIBUTING.md#local-configuration).
 
 ## Repository layout
 
-- [`backend/`](backend/) contains the FastAPI app and worker. The stack uses PostgreSQL and Procrastinate.
+- [`backend/`](backend/) contains the ASP.NET Core API, EF Core migrations and Wolverine background jobs.
 - [`frontend/`](frontend/) contains the SvelteKit app with TanStack Query, shadcn-svelte, and Tailwind CSS.
 - [`shared/`](shared/) contains the OpenAPI contract. See [API integration](docs/api.md) for how to regenerate the client after changing the API.
 

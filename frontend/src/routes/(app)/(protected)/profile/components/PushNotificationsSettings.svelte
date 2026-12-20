@@ -3,7 +3,7 @@
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { CurrentUserDto, UpdateUserSettingsInput } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse, UpdateUserSettingsRequest } from '#lib/api/generated/index.js';
 	import type { MessageTagProps } from '#lib/types/markup.js';
 
 	import { getDeployment } from '#lib/api/deployment.js';
@@ -28,7 +28,7 @@
 	import SettingsSection from './SettingsSection.svelte';
 
 	interface Props {
-		user: CurrentUserDto;
+		user: CurrentUserResponse;
 	}
 
 	let { user }: Props = $props();
@@ -48,15 +48,13 @@
 
 	const toastService = getToastService();
 	let hasVkAccount = $derived(
-		user.social_identities.some((socialIdentity) => socialIdentity.provider === 'vk')
+		user.socialIdentities.some((socialIdentity) => socialIdentity.provider === 'vk')
 	);
-	let receiveVk = $derived(hasVkAccount && user.settings.receive_vk_notifications);
+	let receiveVk = $derived(hasVkAccount && user.settings.receiveVkNotifications);
 	let hasTelegramAccount = $derived(
-		user.social_identities.some((socialIdentity) => socialIdentity.provider === 'telegram')
+		user.socialIdentities.some((socialIdentity) => socialIdentity.provider === 'telegram')
 	);
-	let receiveTelegram = $derived(
-		hasTelegramAccount && user.settings.receive_telegram_notifications
-	);
+	let receiveTelegram = $derived(hasTelegramAccount && user.settings.receiveTelegramNotifications);
 	let showTelegramModal = $state(false);
 	let vkDescription = $derived(
 		hasVkAccount ? m.vk_notifications_on_description() : m.vk_notifications_connect_first()
@@ -65,13 +63,13 @@
 	const config = createQuery(() => getPublicConfigOptions());
 	let channels = $derived(getDeployment(config.data)?.notifications);
 	let vkGroupUrl = $derived(
-		channels?.vk_group_id == null ? null : `https://vk.ru/write-${channels.vk_group_id}`
+		channels?.vkGroupId == null ? null : `https://vk.ru/write-${channels.vkGroupId}`
 	);
 	let telegramBotUrl = $derived(
-		channels?.telegram_bot_username ? `https://t.me/${channels.telegram_bot_username}` : null
+		channels?.telegramBotUsername ? `https://t.me/${channels.telegramBotUsername}` : null
 	);
 
-	function updateSettings(nextSettings: Partial<UpdateUserSettingsInput>, rollback: () => void) {
+	function updateSettings(nextSettings: Partial<UpdateUserSettingsRequest>, rollback: () => void) {
 		settingsMutation.mutate(
 			{ body: nextSettings },
 			{
@@ -90,8 +88,8 @@
 			return;
 		}
 		receiveTelegram = false;
-		updateSettings({ receive_telegram_notifications: false }, () => {
-			receiveTelegram = hasTelegramAccount && user.settings.receive_telegram_notifications;
+		updateSettings({ receiveTelegramNotifications: false }, () => {
+			receiveTelegram = hasTelegramAccount && user.settings.receiveTelegramNotifications;
 		});
 	}
 
@@ -101,8 +99,8 @@
 			return;
 		}
 		receiveVk = false;
-		updateSettings({ receive_vk_notifications: false }, () => {
-			receiveVk = hasVkAccount && user.settings.receive_vk_notifications;
+		updateSettings({ receiveVkNotifications: false }, () => {
+			receiveVk = hasVkAccount && user.settings.receiveVkNotifications;
 		});
 	}
 
@@ -126,9 +124,9 @@
 
 	<SettingsSection title={m.push_channels_title()}>
 		<MenuGroup class="divide-y divide-border">
-			<DevicePushRow vapidKey={channels?.vapid_public_key} />
+			<DevicePushRow vapidKey={channels?.vapidPublicKey} />
 
-			{#if hasTelegramAccount && channels?.telegram_enabled}
+			{#if hasTelegramAccount && channels?.telegramEnabled}
 				<SwitchRow
 					id="telegram-notifications"
 					title={getSocialProviderLabel('telegram')}
@@ -140,7 +138,7 @@
 				/>
 			{/if}
 
-			{#if channels?.vk_enabled}
+			{#if channels?.vkEnabled}
 				<SwitchRow
 					id="vk-notifications"
 					title={m.social_vk()}
@@ -193,7 +191,7 @@
 	</div>
 </div>
 
-{#if channels?.vk_enabled}
+{#if channels?.vkEnabled}
 	<MessengerNotificationsDialog
 		bind:open={showVkModal}
 		title={m.vk_modal_title()}
@@ -224,7 +222,7 @@
 	</MessengerNotificationsDialog>
 {/if}
 
-{#if channels?.telegram_enabled}
+{#if channels?.telegramEnabled}
 	<MessengerNotificationsDialog
 		bind:open={showTelegramModal}
 		title={m.telegram_modal_title()}

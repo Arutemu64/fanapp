@@ -80,7 +80,7 @@
 		}
 
 		generateMutation.mutate(
-			{ body: { batch_id: batchId, role: selectedRole, amount } },
+			{ body: { batchId, role: selectedRole, amount } },
 			{
 				onSuccess: (data) => {
 					batchId = uuidv7();

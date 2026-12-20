@@ -166,8 +166,8 @@
 				{/if}
 				<div class="min-w-0">
 					<p class="text-lg leading-snug font-semibold sm:text-xl">{featured.event.title}</p>
-					{#if featured.event.nomination_title}
-						<p class="mt-0.5 text-sm text-white/85">{featured.event.nomination_title}</p>
+					{#if featured.event.nominationTitle}
+						<p class="mt-0.5 text-sm text-white/85">{featured.event.nominationTitle}</p>
 					{/if}
 				</div>
 			</div>

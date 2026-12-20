@@ -61,7 +61,7 @@
 		});
 	});
 
-	let questEnabled = $derived((configQuery.data ?? FALLBACK_CONFIG).quest_enabled);
+	let questEnabled = $derived((configQuery.data ?? FALLBACK_CONFIG).questEnabled);
 	let showTools = $derived(
 		isStaff(user) && toolsFor(user, configQuery.data ?? FALLBACK_CONFIG).length > 0
 	);
@@ -110,7 +110,7 @@
 					{#snippet child({ props })}
 						<a href={resolve('profile/account')} {...props}>
 							<Item.Media>
-								<UserAvatar seed={user.avatar_seed} class="size-12" />
+								<UserAvatar seed={user.avatarSeed} class="size-12" />
 							</Item.Media>
 							<Item.Content class="min-w-0">
 								<Item.Title class="line-clamp-none max-w-full text-base">

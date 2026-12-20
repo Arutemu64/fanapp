@@ -1,7 +1,7 @@
 import type {
-	ScheduleDto,
-	ScheduleEntryDto,
-	SubscriptionFullDto
+	ScheduleEntryResponse,
+	ScheduleResponse,
+	SubscriptionFullResponse
 } from '#lib/api/generated/index.js';
 import type {
 	EventSubscription,
@@ -10,35 +10,35 @@ import type {
 } from '#lib/types/schedule.js';
 
 export interface QueuedSubscriptionChanges {
-	subscribing: readonly { event_id: string; lead_minutes: number }[];
+	subscribing: readonly { eventId: string; leadMinutes: number }[];
 	unsubscribing: readonly string[];
 }
 
 const NO_QUEUED_CHANGES: QueuedSubscriptionChanges = { subscribing: [], unsubscribing: [] };
 
-export const EMPTY_SCHEDULE: ScheduleDto = { current_event_id: null, entries: [] };
+export const EMPTY_SCHEDULE: ScheduleResponse = { currentEventId: null, entries: [] };
 
 export function mergeSubscriptions(
-	schedule: ScheduleDto,
-	subscriptions: SubscriptionFullDto[],
+	schedule: ScheduleResponse,
+	subscriptions: SubscriptionFullResponse[],
 	queued: QueuedSubscriptionChanges = NO_QUEUED_CHANGES
 ): ScheduleEntryWithSubscription[] {
 	const leaving = new Set(queued.unsubscribing);
 	const byEventId = new Map<string, EventSubscription>();
 	for (const sub of subscriptions) {
 		if (leaving.has(sub.id)) continue;
-		byEventId.set(sub.event.id, { id: sub.id, lead_minutes: sub.lead_minutes, queued: false });
+		byEventId.set(sub.event.id, { id: sub.id, leadMinutes: sub.leadMinutes, queued: false });
 	}
-	for (const { event_id, lead_minutes } of queued.subscribing) {
-		if (byEventId.has(event_id)) continue;
-		byEventId.set(event_id, { id: null, lead_minutes, queued: true });
+	for (const { eventId, leadMinutes } of queued.subscribing) {
+		if (byEventId.has(eventId)) continue;
+		byEventId.set(eventId, { id: null, leadMinutes, queued: true });
 	}
 
 	return schedule.entries.map((entry) => {
 		if (entry.type === 'block_start') return entry;
 		return {
 			...entry,
-			is_current: entry.id === schedule.current_event_id,
+			is_current: entry.id === schedule.currentEventId,
 			user_subscription: byEventId.get(entry.id) ?? null
 		};
 	});
@@ -67,13 +67,13 @@ export function secondsUntilActs(
 		if (!event.is_current && planned > 0) {
 			ahead.set(event.id, elapsed);
 		}
-		elapsed += event.duration_seconds + changeoverSeconds;
-		planned += event.duration_seconds;
+		elapsed += event.durationSeconds + changeoverSeconds;
+		planned += event.durationSeconds;
 	}
 	return ahead;
 }
 
-export function blockTitleByEventId(entries: ScheduleEntryDto[]): Map<string, string> {
+export function blockTitleByEventId(entries: ScheduleEntryResponse[]): Map<string, string> {
 	const titles = new Map<string, string>();
 	let blockTitle: string | null = null;
 

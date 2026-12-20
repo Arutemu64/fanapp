@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CurrentUserDto } from '#lib/api/generated/index.js';
+import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 import { getNotificationsOn, getReadySteps, type ReadyStepsInput } from './readySteps';
 
@@ -69,36 +69,36 @@ describe('getReadySteps', () => {
 	});
 });
 
-function member(overrides: Partial<CurrentUserDto> = {}): CurrentUserDto {
+function member(overrides: Partial<CurrentUserResponse> = {}): CurrentUserResponse {
 	return {
 		id: 'u',
 		number: 100000,
 		username: 'visitor',
 		role: 'visitor',
 		email: null,
-		avatar_seed: 'testSeed',
-		has_password: true,
+		avatarSeed: 'testSeed',
+		hasPassword: true,
 		ticket: null,
 		permissions: [],
 		settings: {
-			receive_all_announcements: true,
-			receive_telegram_notifications: true,
-			receive_vk_notifications: true
+			receiveAllAnnouncements: true,
+			receiveTelegramNotifications: true,
+			receiveVkNotifications: true
 		},
-		social_identities: [],
+		socialIdentities: [],
 		...overrides
 	};
 }
 
-const channels = { telegram_enabled: true, vk_enabled: true, vapid_public_key: 'key' };
+const channels = { telegramEnabled: true, vkEnabled: true, vapidPublicKey: 'key' };
 
 describe('getNotificationsOn', () => {
 	it('skips the reminder when the server offers no notification channels', () => {
 		expect(
 			getNotificationsOn(member(), 'off', {
-				telegram_enabled: false,
-				vk_enabled: false,
-				vapid_public_key: null
+				telegramEnabled: false,
+				vkEnabled: false,
+				vapidPublicKey: null
 			})
 		).toBeNull();
 	});
@@ -111,7 +111,7 @@ describe('getNotificationsOn', () => {
 
 	it('counts a linked messenger with notifications on, whatever the device says', () => {
 		const telegram = member({
-			social_identities: [{ provider: 'telegram' }]
+			socialIdentities: [{ provider: 'telegram' }]
 		});
 
 		expect(getNotificationsOn(telegram, 'off', channels)).toBe(true);
@@ -119,11 +119,11 @@ describe('getNotificationsOn', () => {
 
 	it('ignores a linked messenger whose notifications are off', () => {
 		const vkMuted = member({
-			social_identities: [{ provider: 'vk' }],
+			socialIdentities: [{ provider: 'vk' }],
 			settings: {
-				receive_all_announcements: true,
-				receive_telegram_notifications: true,
-				receive_vk_notifications: false
+				receiveAllAnnouncements: true,
+				receiveTelegramNotifications: true,
+				receiveVkNotifications: false
 			}
 		});
 

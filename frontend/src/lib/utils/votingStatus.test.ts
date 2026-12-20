@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { GetVotingStatusOutput } from '#lib/api/generated/index.js';
+import type { GetVotingStatusResponse } from '#lib/api/generated/index.js';
 
 import { hasVotingEnded, isVotingOpenNow, isVotingWindowOpen } from './votingStatus';
 
@@ -35,8 +35,8 @@ describe('hasVotingEnded', () => {
 });
 
 describe('isVotingOpenNow', () => {
-	function state(status: GetVotingStatusOutput['status']): GetVotingStatusOutput {
-		return { can_vote: status === 'open', status, voting_starts_at: START, voting_ends_at: END };
+	function state(status: GetVotingStatusResponse['status']): GetVotingStatusResponse {
+		return { canVote: status === 'open', status, votingStartsAt: START, votingEndsAt: END };
 	}
 
 	it('trusts the server over a client clock that runs ahead', () => {

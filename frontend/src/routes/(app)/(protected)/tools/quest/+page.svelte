@@ -20,7 +20,7 @@
 	let canManage = $derived(canManageQuest(data.user));
 
 	const configQuery = createQuery(() => getPublicConfigOptions());
-	let maxAward = $derived((configQuery.data ?? FALLBACK_CONFIG).quest_max_award);
+	let maxAward = $derived((configQuery.data ?? FALLBACK_CONFIG).questMaxAward);
 
 	let player = $state.raw<AwardTarget | null>(null);
 	let amount = $state('');

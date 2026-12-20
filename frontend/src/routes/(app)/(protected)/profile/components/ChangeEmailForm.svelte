@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Mail from '@lucide/svelte/icons/mail';
 
-	import type { ChangeEmailInput } from '#lib/api/generated/index.js';
+	import type { ChangeEmailRequest } from '#lib/api/generated/index.js';
 
 	import { getApiErrorCode, getApiErrorDetail, getApiFieldError } from '#lib/api/errors.js';
 	import FormError from '#lib/components/FormError.svelte';
@@ -21,7 +21,7 @@
 		currentEmail?: string | null;
 		sending: boolean;
 		confirming: boolean;
-		onSendCode: (body: ChangeEmailInput) => Promise<void>;
+		onSendCode: (body: ChangeEmailRequest) => Promise<void>;
 		onConfirm: (code: string) => Promise<void>;
 	}
 
@@ -52,7 +52,7 @@
 		verificationCodeError = '';
 		formError = '';
 		try {
-			await onSendCode({ new_email: normalizeEmail(newEmail) });
+			await onSendCode({ newEmail: normalizeEmail(newEmail) });
 		} catch (error) {
 			formError = getApiErrorDetail(error) ?? m.email_change_send_code_failed();
 			return;
@@ -74,9 +74,9 @@
 		}
 
 		try {
-			await onSendCode({ new_email: trimmedEmail });
+			await onSendCode({ newEmail: trimmedEmail });
 		} catch (error) {
-			const emailFieldError = getApiFieldError(error, 'new_email');
+			const emailFieldError = getApiFieldError(error, 'newEmail');
 			if (emailFieldError) {
 				emailError = emailFieldError;
 				return;
@@ -147,14 +147,14 @@
 			{/if}
 
 			<Field.Field data-invalid={emailError ? true : undefined}>
-				<Field.FieldLabel for="new_email">{m.email_new_label()}</Field.FieldLabel>
+				<Field.FieldLabel for="newEmail">{m.email_new_label()}</Field.FieldLabel>
 				<InputGroup.Root>
 					<InputGroup.Addon>
 						<Mail aria-hidden="true" />
 					</InputGroup.Addon>
 					<InputGroup.Input
-						id="new_email"
-						name="new_email"
+						id="newEmail"
+						name="newEmail"
 						type="email"
 						placeholder="name@example.com"
 						autocomplete="email"

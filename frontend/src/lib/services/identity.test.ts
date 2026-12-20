@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/svelte-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CurrentUserDto } from '#lib/api/generated/index.js';
+import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 import { fakeStorage } from '#lib/testing/storage.js';
 
@@ -17,7 +17,7 @@ const getCurrentUser = vi.hoisted(() => vi.fn());
 const logout = vi.hoisted(() => vi.fn());
 vi.mock('#lib/api/generated/index.js', () => ({ getCurrentUser, logout }));
 
-const USER = { id: '1', username: 'neko' } as CurrentUserDto;
+const USER = { id: '1', username: 'neko' } as CurrentUserResponse;
 
 beforeEach(() => {
 	vi.stubGlobal('localStorage', fakeStorage());

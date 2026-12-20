@@ -41,7 +41,7 @@ export function isOfflineQuery(queryKey: QueryKey): boolean {
 
 export const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-export const QUERY_CACHE_BUSTER = '10';
+export const QUERY_CACHE_BUSTER = '11';
 
 const QUEST_HISTORY_PAGE_SIZE = 20;
 
@@ -51,8 +51,7 @@ export function notificationsFeedOptions() {
 	return {
 		...listUserNotificationsInfiniteOptions({ query: { limit: NOTIFICATION_PAGE_SIZE } }),
 		initialPageParam: {},
-		getNextPageParam: (lastPage: { next_cursor?: string | null }) =>
-			lastPage.next_cursor ?? undefined
+		getNextPageParam: (lastPage: { nextCursor?: string | null }) => lastPage.nextCursor ?? undefined
 	};
 }
 
@@ -60,8 +59,7 @@ export function questHistoryFeedOptions() {
 	return {
 		...listQuestHistoryInfiniteOptions({ query: { limit: QUEST_HISTORY_PAGE_SIZE } }),
 		initialPageParam: {},
-		getNextPageParam: (lastPage: { next_cursor?: string | null }) =>
-			lastPage.next_cursor ?? undefined
+		getNextPageParam: (lastPage: { nextCursor?: string | null }) => lastPage.nextCursor ?? undefined
 	};
 }
 
@@ -101,7 +99,7 @@ export async function warmOfflineCache(queryClient: QueryClient): Promise<void> 
 
 	const config = await configFetch;
 	const stillSignedIn = queryClient.getQueryData(currentUserOptions().queryKey);
-	if (config?.quest_enabled && stillSignedIn) {
+	if (config?.questEnabled && stillSignedIn) {
 		void queryClient.query(getQuestOptions()).catch(() => {});
 		const questHistoryFeed = questHistoryFeedOptions();
 		const questHistoryTrimmed = trimOffScreenFeed(queryClient, questHistoryFeed.queryKey);

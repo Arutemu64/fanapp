@@ -1,55 +1,55 @@
 import type {
-	ListSyncSourcesOutput,
-	ListTicketsOutput,
-	SetTCloudEventRolesInput,
-	SyncSourceStatusDto,
-	TCloudEventRolesOutput
+	ListSyncSourcesResponse,
+	ListTicketsResponse,
+	SetTCloudEventRolesRequest,
+	SyncSourceStatusResponse,
+	TCloudEventRolesResponse
 } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, organizer, test } from '../fixtures';
 
 const HOLDER_ID = '01890000-0000-7000-8000-0000000000c1';
 
-const TICKETS: ListTicketsOutput = {
+const TICKETS: ListTicketsResponse = {
 	total: 2,
-	next_cursor: null,
+	nextCursor: null,
 	tickets: [
 		{
 			id: '01890000-0000-7000-8000-0000000000d1',
 			barcode: 'FAN-ABCD-1234',
 			role: 'participant',
-			used_by: { id: HOLDER_ID, username: 'ЛунныйКот42' },
-			from_ticketscloud: false,
-			revoked_at: null,
-			created_at: new Date().toISOString()
+			usedBy: { id: HOLDER_ID, username: 'ЛунныйКот42' },
+			fromTicketscloud: false,
+			revokedAt: null,
+			createdAt: new Date().toISOString()
 		},
 		{
 			id: '01890000-0000-7000-8000-0000000000d2',
 			barcode: '7700112233',
 			role: 'visitor',
-			used_by: null,
-			from_ticketscloud: true,
-			revoked_at: new Date().toISOString(),
-			created_at: new Date().toISOString()
+			usedBy: null,
+			fromTicketscloud: true,
+			revokedAt: new Date().toISOString(),
+			createdAt: new Date().toISOString()
 		}
 	]
 };
 
-const SOURCES: SyncSourceStatusDto[] = [
-	{ source: 'cosplay2', available: true, last_run: null },
-	{ source: 'tcloud', available: true, last_run: null }
+const SOURCES: SyncSourceStatusResponse[] = [
+	{ source: 'cosplay2', available: true, lastRun: null },
+	{ source: 'tcloud', available: true, lastRun: null }
 ];
 
 test.describe('tickets tool', () => {
 	test('lists tickets with the user who linked each', async ({ page, api }) => {
 		api.use(organizer());
 		api.use({
-			'GET /tickets': json<ListTicketsOutput>(TICKETS),
-			'GET /tickets/tcloud-event-roles': json<TCloudEventRolesOutput>({
+			'GET /tickets': json<ListTicketsResponse>(TICKETS),
+			'GET /tickets/tcloud-event-roles': json<TCloudEventRolesResponse>({
 				available: true,
-				event_roles: []
+				eventRoles: []
 			}),
-			'GET /sync/sources': json<ListSyncSourcesOutput>({ sources: SOURCES })
+			'GET /sync/sources': json<ListSyncSourcesResponse>({ sources: SOURCES })
 		});
 
 		await page.goto('/tools/tickets');
@@ -64,17 +64,17 @@ test.describe('tickets tool', () => {
 	});
 
 	test('saves the TicketsCloud event roles', async ({ page, api }) => {
-		let saved: SetTCloudEventRolesInput | null = null;
+		let saved: SetTCloudEventRolesRequest | null = null;
 		api.use(organizer());
 		api.use({
-			'GET /tickets': json<ListTicketsOutput>({ total: 0, next_cursor: null, tickets: [] }),
-			'GET /tickets/tcloud-event-roles': json<TCloudEventRolesOutput>({
+			'GET /tickets': json<ListTicketsResponse>({ total: 0, nextCursor: null, tickets: [] }),
+			'GET /tickets/tcloud-event-roles': json<TCloudEventRolesResponse>({
 				available: true,
-				event_roles: [{ event_id: 'event-volunteers', role: 'volunteer' }]
+				eventRoles: [{ eventId: 'event-volunteers', role: 'volunteer' }]
 			}),
-			'GET /sync/sources': json<ListSyncSourcesOutput>({ sources: SOURCES }),
+			'GET /sync/sources': json<ListSyncSourcesResponse>({ sources: SOURCES }),
 			'PUT /tickets/tcloud-event-roles': (route) => {
-				saved = route.request().postDataJSON() as SetTCloudEventRolesInput;
+				saved = route.request().postDataJSON() as SetTCloudEventRolesRequest;
 				return { status: 204 };
 			}
 		});
@@ -90,9 +90,9 @@ test.describe('tickets tool', () => {
 
 		await expect(page.getByText('Роли сохранены')).toBeVisible();
 		expect(saved).toEqual({
-			event_roles: [
-				{ event_id: 'event-volunteers', role: 'volunteer' },
-				{ event_id: 'event-cosplay', role: 'participant' }
+			eventRoles: [
+				{ eventId: 'event-volunteers', role: 'volunteer' },
+				{ eventId: 'event-cosplay', role: 'participant' }
 			]
 		});
 	});
