@@ -14,6 +14,7 @@ declare global {
 			actions?: NavbarAction[];
 		}
 		interface PageState {
+			notificationOrigin?: { href: string; userId: string };
 			loginStep?: 'email' | 'password' | 'code';
 			loginCodeEmail?: string;
 		}

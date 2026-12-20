@@ -3,6 +3,7 @@
 		type AfterNavigate,
 		afterNavigate,
 		beforeNavigate,
+		goto,
 		type OnNavigate,
 		onNavigate
 	} from '$app/navigation';
@@ -43,13 +44,14 @@
 		userId;
 		const lastSearches = $state<Record<string, string>>({});
 		const scrollTops: Record<string, number> = {};
-		const origins = $state<{ notifications?: URL }>({});
-		return { lastSearches, scrollTops, origins };
+		return { lastSearches, scrollTops };
 	});
 
-	let back = $derived(
-		headerBack(activeUrl, tabMemory.lastSearches, tabMemory.origins.notifications)
-	);
+	let back = $derived.by(() => {
+		const saved = page.state.notificationOrigin;
+		const origin = saved?.userId === userId ? new URL(saved.href) : undefined;
+		return headerBack(activeUrl, tabMemory.lastSearches, origin);
+	});
 
 	let scrollBehavior: ScrollBehavior = $derived(
 		prefersReducedMotion.current ? 'instant' : 'smooth'
@@ -118,11 +120,15 @@
 	});
 
 	function rememberNotificationOrigin(navigation: AfterNavigate, to: string) {
-		if (to === resolvePath('notifications') && navigation.from?.url.pathname !== to) {
-			const from = navigation.from;
-			tabMemory.origins.notifications =
-				navigation.type === 'link' && from?.route.id?.startsWith('/(app)') ? from.url : undefined;
-		}
+		if (navigation.type !== 'link' || to !== resolvePath('notifications') || !userId) return;
+		const from = navigation.from;
+		if (!from?.route.id?.startsWith('/(app)') || from.url.pathname === to) return;
+
+		void goto(resolvePath('notifications'), {
+			shallow: true,
+			replace: true,
+			state: { ...page.state, notificationOrigin: { href: from.url.href, userId } }
+		});
 	}
 
 	afterNavigate((navigation) => {

@@ -397,6 +397,25 @@ test.describe('header navigation', { tag: '@desktop' }, () => {
 		});
 	}
 
+	test('browser Back restores the notification entry’s origin', async ({ page, api }) => {
+		api.use(loggedInAs());
+		await page.goto('/feedback');
+		const header = page.getByRole('banner');
+		await header.getByRole('link', { name: /Открыть уведомления/ }).click();
+		await expect(page).toHaveURL('/notifications');
+		await page
+			.getByRole('navigation', { name: 'Разделы' })
+			.getByRole('link', { name: 'Карта' })
+			.click();
+		await expect(page).toHaveURL('/map');
+		await page.goBack();
+		await expect(page).toHaveURL('/notifications');
+		const back = header.getByRole('link', { name: 'Назад', exact: true });
+		await expect(back).toHaveAttribute('href', /\/feedback$/);
+		await back.click();
+		await expect(page).toHaveURL('/feedback');
+	});
+
 	test('notifications return to the bell origin or home on direct entry', async ({ page, api }) => {
 		api.use(loggedInAs());
 		await page.goto('/feedback');
