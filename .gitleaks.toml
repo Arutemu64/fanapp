@@ -4,3 +4,19 @@ useDefault = true
 [[allowlists]]
 description = "Vendored upstream skills: their prose examples (`const mockToken = '...'`) trip the entropy rules, and a fix there cannot survive the next `npx skills` sync."
 paths = ['''^\.agents/skills/''']
+
+[[allowlists]]
+description = "Historical Python bootstrap.py false positive in git history (`allow_new=fresh`)."
+targetRules = ["generic-api-key"]
+condition = "AND"
+commits = ["c127c3bf0b5570f820aca9f0a611ae56db990631"]
+paths = ['''^backend/src/fanfan/main/bootstrap\.py$''']
+regexes = ['''^allow_new=fresh$''']
+
+[[allowlists]]
+description = "Historical Python generate_vapid.py false positive in git history (`ec.SECP256R1`)."
+targetRules = ["generic-api-key"]
+condition = "AND"
+commits = ["c127c3bf0b5570f820aca9f0a611ae56db990631"]
+paths = ['''^backend/src/fanfan/main/generate_vapid\.py$''']
+regexes = ['''^ec\.SECP256R1$''']
