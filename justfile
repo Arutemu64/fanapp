@@ -157,7 +157,11 @@ frontend-e2e-install-webkit:
     cd frontend && pnpm exec playwright install --with-deps webkit
 
 [group("generation")]
-frontend-generate-api:
+backend-generate-openapi:
+    cd backend && DOTNET_ENVIRONMENT=Development Database__Password=export-only dotnet run --project FanFan.Api --no-launch-profile -- export-openapi ../../shared/openapi/openapi.json
+
+[group("generation")]
+frontend-generate-api: backend-generate-openapi
     cd frontend && pnpm generate-api
 
 # Regenerate the API client and fail on changed or untracked output.

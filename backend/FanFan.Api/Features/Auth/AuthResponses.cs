@@ -53,9 +53,14 @@ internal static class AuthResponses
 
     internal static void ChangeCurrentUserPassword(OpenApiResponses responses, OpenApiDocument? doc)
     {
+        responses.TryAdd("429", RateLimitedProblemResponse(doc));
         responses.TryAdd(
             "400",
-            ProblemRefResponse("Current password is incorrect.", "ProblemDetails", doc)
+            ProblemRefResponse(
+                "Incorrect password, missing email or weak new password.",
+                "ProblemDetails",
+                doc
+            )
         );
         responses.TryAdd("404", ProblemRefResponse("User not found.", "ProblemDetails", doc));
     }

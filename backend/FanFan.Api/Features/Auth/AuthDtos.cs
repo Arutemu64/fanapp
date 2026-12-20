@@ -10,7 +10,7 @@ public static class ClientIpResolver
         context.Connection.RemoteIpAddress?.ToString();
 }
 
-/// <summary>Form payload for email and password sign-in.</summary>
+/// <summary>JSON payload for email and password sign-in.</summary>
 public sealed record LoginRequest : IInputModel
 {
     [Required, StrictEmailAddress]
@@ -61,11 +61,13 @@ public sealed record ChangeEmailRequest : IInputModel
 public sealed record ChangePasswordRequest : IInputModel
 {
     [MaxLength(128)]
-    public required string? OldPassword { get; init; }
+    public string? OldPassword { get; init; }
 
-    [Required, MinLength(10), MaxLength(128)]
+    [Required, MinLength(PasswordPolicy.MinimumLength), MaxLength(128)]
     public required string NewPassword { get; init; }
 }
 
 /// <summary>Enabled OAuth providers in configured display order.</summary>
 public sealed record OAuthProvidersResponse(IReadOnlyList<SocialProvider> Providers);
+
+public sealed record AccountLinkResponse(Uri AuthorizationUrl);

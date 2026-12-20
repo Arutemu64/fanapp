@@ -7,6 +7,8 @@ namespace FanFan.Api.Data;
 [Index(nameof(ExpiresAt))]
 public sealed class AuthSessionEntity
 {
+    public static readonly TimeSpan AbsoluteLifetime = TimeSpan.FromDays(90);
+
     public required string TokenHash { get; set; }
 
     public Guid UserId { get; set; }
@@ -16,4 +18,6 @@ public sealed class AuthSessionEntity
     public DateTimeOffset ExpiresAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset? EmailVerifiedAt { get; set; }
 }

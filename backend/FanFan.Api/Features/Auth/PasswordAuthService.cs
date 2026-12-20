@@ -34,10 +34,9 @@ public sealed class PasswordAuthService(
             cancellationToken
         );
 
-        string? ipBucket = null;
         if (!string.IsNullOrEmpty(clientIp))
         {
-            ipBucket = $"login:ip:{clientIp}";
+            var ipBucket = $"login:ip:{clientIp}";
             await stateStore.HitRateLimitAsync(
                 ipBucket,
                 IpAttemptLimit,
@@ -74,9 +73,7 @@ public sealed class PasswordAuthService(
         }
 
         var token = await sessions.SaveSessionAsync(user.Id, cancellationToken);
-        await db
-            .RateLimits.Where(r => r.Key == emailBucket || r.Key == ipBucket)
-            .ExecuteDeleteAsync(cancellationToken);
+        await db.RateLimits.Where(r => r.Key == emailBucket).ExecuteDeleteAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return token;
     }
@@ -104,7 +101,15 @@ public sealed class PasswordAuthService(
 
         // Authentication already tracked this user before the row lock was acquired.
         await db.Entry(user).ReloadAsync(cancellationToken);
-        if (user.HashedPassword is not null)
+        if (user.Email is null)
+        {
+            throw new ConstraintViolationException(ErrorCodes.UserHasNoEmail);
+        }
+        if (user.HashedPassword is null)
+        {
+            currentUser.RequireRecentSession();
+        }
+        else if (input.OldPassword is not null || !currentUser.CanRecoverPassword)
         {
             if (
                 string.IsNullOrEmpty(input.OldPassword)
@@ -119,10 +124,14 @@ public sealed class PasswordAuthService(
             }
         }
 
+        if (!PasswordPolicy.IsAllowed(input.NewPassword, user.Email, user.Username))
+        {
+            throw new ConstraintViolationException(ErrorCodes.WeakPassword);
+        }
+
         user.HashedPassword = await hasher.HashAsync(input.NewPassword, cancellationToken);
         user.UpdatedAt = clock.GetUtcNow();
-        await sessions.RevokeUserSessionsAsync(user.Id, cancellationToken);
-        var token = await sessions.SaveSessionAsync(user.Id, cancellationToken);
+        var token = await sessions.RotateAsync(cancellationToken);
         await db.RateLimits.Where(r => r.Key == bucket).ExecuteDeleteAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return token;

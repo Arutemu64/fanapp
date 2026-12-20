@@ -80,6 +80,12 @@ app.MapNotificationEndpoints();
 app.MapFeedbackEndpoints();
 app.MapFestEngineEndpoints();
 
+if (args is ["export-openapi", var output])
+{
+    await app.ExportOpenApiAsync(output);
+    return;
+}
+
 if (args.Length > 0 && args[0] is "codegen" or "describe")
 {
     Environment.ExitCode = await app.RunJasperFxCommands(args);

@@ -9,7 +9,7 @@ function user(
 	settings: { receiveVkNotifications?: boolean; receiveTelegramNotifications?: boolean } = {}
 ) {
 	return {
-		socialIdentities: providers.map((provider) => ({ provider })),
+		socialIdentities: providers.map((provider) => ({ provider, canUnlink: false })),
 		settings: {
 			receiveAllAnnouncements: true,
 			receiveVkNotifications: true,

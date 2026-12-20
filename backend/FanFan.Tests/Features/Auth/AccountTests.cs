@@ -142,12 +142,8 @@ public sealed class AccountTests(PostgresFixture database)
                 "/me/email",
                 JsonContent.Create(new { newEmail = "anon@example.org" })
             ),
-            (
-                HttpMethod.Post,
-                "/auth/confirm-email-code",
-                JsonContent.Create(new { code = "123456" })
-            ),
-            (HttpMethod.Get, "/me/connections/telegram", null),
+            (HttpMethod.Post, "/me/email/confirm", JsonContent.Create(new { code = "123456" })),
+            (HttpMethod.Post, "/me/connections/telegram", null),
             (HttpMethod.Delete, "/me/connections/telegram", null),
             (HttpMethod.Post, "/me/connections/telegram/notifications", null),
             (HttpMethod.Post, "/me/connections/vk/notifications", null),
@@ -193,7 +189,7 @@ public sealed class AccountTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task SyntheticTransferredRowsPreserveArgon2IdHashesUuidsAndAllowSocialOnlyPasswordSetup()
+    public async Task SyntheticTransferredRowsPreserveArgon2IdHashesUuidsAndRequireEmailForPasswordSetup()
     {
         var socialProviders = new ConfigurableSocialProviders
         {
@@ -256,8 +252,9 @@ public sealed class AccountTests(PostgresFixture database)
             """
         );
 
+        browser.DefaultRequestHeaders.Add(TestRemoteIpHeader, "203.0.113.91");
         // 1. Wrong password leaves imported Argon2id hash untouched.
-        using var wrongForm = new FormUrlEncodedContent(
+        using var wrongForm = JsonContent.Create(
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["email"] = "legacy@example.org",
@@ -275,7 +272,7 @@ public sealed class AccountTests(PostgresFixture database)
         Assert.Equal(SyntheticArgon2IdHash, hashAfterFailure);
 
         // 2. Correct password authenticates, preserves UUID & Argon2id hash byte-for-byte, and honors transferred permission.
-        using var rightForm = new FormUrlEncodedContent(
+        using var rightForm = JsonContent.Create(
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["email"] = " Legacy@Example.org ",
@@ -286,6 +283,10 @@ public sealed class AccountTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.NoContent, loggedIn.StatusCode);
         var cookieHeader = loggedIn.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
 
+        Assert.Equal(
+            2,
+            (await db.RateLimits.SingleAsync(r => r.Key == "login:ip:203.0.113.91")).Hits
+        );
         var hashAfterSuccess = await db
             .Users.AsNoTracking()
             .Where(u => u.Id == importedPasswordUserId)
@@ -325,7 +326,7 @@ public sealed class AccountTests(PostgresFixture database)
             Assert.Throws<AuthenticationAppException>(() => identity.RequireId());
         }
 
-        // 3. Social login resolves transferred (Provider, Subject) to original UUID and allows password setup without email!
+        // Social login resolves the transferred provider subject to the original UUID.
         using var socialClient = host.App.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -353,7 +354,26 @@ public sealed class AccountTests(PostgresFixture database)
             .SingleAsync();
         Assert.Equal(987654321L, refreshedProviderUserId);
 
-        // Codex P2 regression: social-only user without email can set and change password.
+        using var noEmail = await socialClient.PostAsJsonAsync(
+            "/me/password",
+            new { newPassword = "SocialOnlyPassword1!" }
+        );
+        Assert.Equal(HttpStatusCode.BadRequest, noEmail.StatusCode);
+        Assert.Equal(
+            ErrorCodes.UserHasNoEmail,
+            (await noEmail.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString()
+        );
+        const string address = "linked@example.org";
+        using var request = await socialClient.PostAsJsonAsync(
+            "/me/email",
+            new { newEmail = address }
+        );
+        Assert.Equal(HttpStatusCode.NoContent, request.StatusCode);
+        using var confirmation = await socialClient.PostAsJsonAsync(
+            "/me/email/confirm",
+            new { code = host.Mail.GetCode(address) }
+        );
+        Assert.Equal(HttpStatusCode.NoContent, confirmation.StatusCode);
         using var setPw = await socialClient.PostAsJsonAsync(
             "/me/password",
             new { oldPassword = (string?)null, newPassword = "SocialOnlyPassword1!" }
@@ -391,7 +411,7 @@ public sealed class AccountTests(PostgresFixture database)
         var staleInput = new ChangePasswordRequest
         {
             OldPassword = "SocialOnlyPassword1!",
-            NewPassword = "OtherPassword!",
+            NewPassword = "OtherPassword123!",
         };
         var error = await Assert.ThrowsAsync<ConstraintViolationException>(() =>
             stalePasswords.ChangePasswordAsync(staleInput, CancellationToken.None)
@@ -402,16 +422,17 @@ public sealed class AccountTests(PostgresFixture database)
         {
             using var failed = await socialClient.PostAsJsonAsync(
                 "/me/password",
-                new { oldPassword = "wrong", newPassword = "OtherPassword!" }
+                new { oldPassword = "wrong", newPassword = "OtherPassword123!" }
             );
             Assert.Equal(HttpStatusCode.BadRequest, failed.StatusCode);
         }
 
         using var blocked = await socialClient.PostAsJsonAsync(
             "/me/password",
-            new { oldPassword = "SocialOnlyPassword2!", newPassword = "OtherPassword!" }
+            new { oldPassword = "SocialOnlyPassword2!", newPassword = "OtherPassword123!" }
         );
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        Assert.NotNull(blocked.Headers.RetryAfter);
     }
 
     [Fact]
@@ -517,7 +538,8 @@ public sealed class AccountTests(PostgresFixture database)
             new { email }
         );
         Assert.Equal(HttpStatusCode.NoContent, firstReq.StatusCode);
-        Assert.NotNull(host.Mail.LastUsername);
+        Assert.Null(host.Mail.LastUsername);
+        Assert.False(await db.Users.AnyAsync(u => u.Email == email));
 
         // 2. Submit 4 wrong guesses (budget is 5 per 15m).
         for (var i = 0; i < 4; i++)
@@ -657,11 +679,249 @@ public sealed class AccountTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task EmailConfirmationOnlyWorksInTheRequestingSession()
+    {
+        await using var host = await CreateTestAppAsync();
+        using var first = host.App.CreateClient();
+        using var second = host.App.CreateClient();
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var user = new UserEntity { Username = "Visitor", Email = "old@example.org" };
+        db.Users.Add(user);
+        await TestUser.SignInAsync(db, first, user, Guid.NewGuid().ToString("N"));
+        await TestUser.SignInAsync(db, second, user, Guid.NewGuid().ToString("N"));
+
+        const string newEmail = "verified@example.org";
+        using var request = await first.PostAsJsonAsync("/me/email", new { newEmail });
+        Assert.Equal(HttpStatusCode.NoContent, request.StatusCode);
+        var body = new { code = host.Mail.GetCode(newEmail) };
+        using var wrong = await second.PostAsJsonAsync("/me/email/confirm", body);
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        using var confirmed = await first.PostAsJsonAsync("/me/email/confirm", body);
+        Assert.Equal(HttpStatusCode.NoContent, confirmed.StatusCode);
+        Assert.Equal(
+            newEmail,
+            (await db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id)).Email
+        );
+        using var revoked = await second.GetAsync("/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+    }
+
+    [Fact]
+    public async Task LinkingRequiresTheOriginalSessionEvenWhenTheUserSignsInAgain()
+    {
+        await using var host = await CreateTestAppAsync();
+        using var client = host.App.CreateClient(
+            new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
+        );
+
+        async Task SignInAsync()
+        {
+            using var start = await client.GetAsync("/auth/oauth/telegram/start");
+            var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"];
+            using var finish = await client.GetAsync(
+                $"/auth/oauth/telegram/callback?state={state}&code=ok"
+            );
+            Assert.Equal(HttpStatusCode.SeeOther, finish.StatusCode);
+        }
+        async Task<string> StartAsync()
+        {
+            using var start = await client.PostAsync("/me/connections/vk", null);
+            var url = (
+                await start.Content.ReadFromJsonAsync<AccountLinkResponse>()
+            )!.AuthorizationUrl;
+            var state = QueryHelpers.ParseQuery(url.Query)["state"];
+            return $"/auth/oauth/vk/callback?state={state}&code=ok&device_id=test";
+        }
+
+        await SignInAsync();
+        var callback = await StartAsync();
+        await SignInAsync();
+        using var mismatch = await client.GetAsync(callback);
+        Assert.Equal(
+            "/profile/account?oauthLinkError=session_changed",
+            mismatch.Headers.Location?.OriginalString
+        );
+        var before = await client.GetFromJsonAsync<JsonElement>("/me");
+        Assert.Single(before.GetProperty("socialIdentities").EnumerateArray());
+        using var success = await client.GetAsync(await StartAsync());
+        Assert.Equal("/profile/account", success.Headers.Location?.OriginalString);
+        var after = await client.GetFromJsonAsync<JsonElement>("/me");
+        var methods = after.GetProperty("socialIdentities");
+        Assert.Equal(2, methods.GetArrayLength());
+        Assert.All(methods.EnumerateArray(), method =>
+            Assert.True(method.GetProperty("canUnlink").GetBoolean())
+        );
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        Assert.Single(await db.AuthSessions.ToListAsync());
+    }
+
+    [Fact]
+    public async Task DisabledProviderCannotBeTheLastRemainingSignInMethod()
+    {
+        await using var host = await CreateTestAppAsync(enabledProviders: ["telegram"]);
+        using var client = host.App.CreateClient();
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var user = new UserEntity { Username = "Visitor" };
+        foreach (var provider in new[] { "telegram", "vk" })
+        {
+            user.SocialIdentities.Add(
+                new SocialIdentityEntity
+                {
+                    Provider = provider,
+                    Subject = "test",
+                    ProviderUserId = 42,
+                }
+            );
+        }
+        db.Users.Add(user);
+        await TestUser.SignInAsync(db, client, user, Guid.NewGuid().ToString("N"));
+        var me = await client.GetFromJsonAsync<JsonElement>("/me");
+        var telegram = me.GetProperty("socialIdentities")
+            .EnumerateArray()
+            .Single(m => m.GetProperty("provider").GetString() == "telegram");
+        Assert.False(telegram.GetProperty("canUnlink").GetBoolean());
+        using var denied = await client.DeleteAsync("/me/connections/telegram");
+        Assert.Equal(HttpStatusCode.Conflict, denied.StatusCode);
+    }
+
+    [Fact]
+    public async Task BrowserWritesRequireClientHeaderEvenWithoutOrigin()
+    {
+        await using var host = await CreateTestAppAsync();
+        using var client = host.App.CreateClient();
+        client.DefaultRequestHeaders.Remove("X-FanFan-Client");
+        using var response = await client.PostAsync("/auth/logout", null);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
+    public async Task EmailVerificationCannotClaimAnAddressLinkedAfterTheCodeWasIssued()
+    {
+        await using var host = await CreateTestAppAsync();
+        using var client = host.App.CreateClient();
+        const string email = "claimed@example.org";
+        using var issued = await client.PostAsJsonAsync("/auth/request-login-code", new { email });
+        Assert.Equal(HttpStatusCode.NoContent, issued.StatusCode);
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        db.Users.Add(new UserEntity { Username = "Linked", Email = email });
+        await db.SaveChangesAsync();
+
+        using var response = await client.PostAsJsonAsync(
+            "/auth/login-with-code",
+            new { email, code = host.Mail.GetCode(email) }
+        );
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
+    public async Task PasswordRecoveryRequiresFreshEmailProofAndRevokesOtherSessions()
+    {
+        var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
+        await using var host = await CreateTestAppAsync(clock: clock);
+        using var first = host.App.CreateClient();
+        using var second = host.App.CreateClient();
+        const string email = "recover@example.org";
+        const string original = "Initial password 123";
+        using var requested = await first.PostAsJsonAsync(
+            "/auth/request-login-code",
+            new { email }
+        );
+        Assert.Equal(HttpStatusCode.NoContent, requested.StatusCode);
+        using var login = await first.PostAsJsonAsync(
+            "/auth/login-with-code",
+            new { email, code = host.Mail.GetCode(email) }
+        );
+        Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+        using var weak = await first.PostAsJsonAsync(
+            "/me/password",
+            new { newPassword = "123456789012345" }
+        );
+        Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
+        using var setup = await first.PostAsJsonAsync(
+            "/me/password",
+            new { newPassword = original }
+        );
+        Assert.Equal(HttpStatusCode.NoContent, setup.StatusCode);
+        using var byPassword = await second.PostAsJsonAsync(
+            "/auth/login",
+            new { email, password = original }
+        );
+        Assert.Equal(HttpStatusCode.NoContent, byPassword.StatusCode);
+        var replacement = new { newPassword = "A better third password" };
+        using var denied = await second.PostAsJsonAsync("/me/password", replacement);
+        Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
+
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        await db.Cooldowns.Where(c => c.Key == $"email_code_request:{email}").ExecuteDeleteAsync();
+        using var resend = await first.PostAsJsonAsync("/auth/request-login-code", new { email });
+        Assert.Equal(HttpStatusCode.NoContent, resend.StatusCode);
+        using var proof = await first.PostAsJsonAsync(
+            "/auth/login-with-code",
+            new { email, code = host.Mail.GetCode(email) }
+        );
+        Assert.Equal(HttpStatusCode.NoContent, proof.StatusCode);
+        var session = await first.GetFromJsonAsync<JsonElement>("/me");
+        Assert.True(session.GetProperty("canRecoverPassword").GetBoolean());
+        await db.Cooldowns.Where(c => c.Key == $"email_code_request:{email}").ExecuteDeleteAsync();
+        using var pending = await second.PostAsJsonAsync("/auth/request-login-code", new { email });
+        Assert.Equal(HttpStatusCode.NoContent, pending.StatusCode);
+        using var reset = await first.PostAsJsonAsync("/me/password", replacement);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+        var rotated = await first.GetFromJsonAsync<JsonElement>("/me");
+        Assert.False(rotated.GetProperty("canRecoverPassword").GetBoolean());
+        using var discarded = await second.PostAsJsonAsync(
+            "/auth/login-with-code",
+            new { email, code = host.Mail.GetCode(email) }
+        );
+        Assert.Equal(HttpStatusCode.BadRequest, discarded.StatusCode);
+        using var repeated = await first.PostAsJsonAsync("/me/password", replacement);
+        Assert.Equal(HttpStatusCode.BadRequest, repeated.StatusCode);
+        using var expired = await second.GetAsync("/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode);
+        clock.Advance(TimeSpan.FromMinutes(16));
+        using var stale = await first.PostAsJsonAsync(
+            "/me/email",
+            new { newEmail = "other@example.org" }
+        );
+        Assert.Equal(HttpStatusCode.Forbidden, stale.StatusCode);
+        using var link = await first.PostAsync("/me/connections/vk", null);
+        Assert.Equal(HttpStatusCode.Forbidden, link.StatusCode);
+    }
+
+    [Fact]
+    public async Task SessionCannotOutliveAbsoluteLimitEvenWhenExpiryIsLater()
+    {
+        await using var host = await CreateTestAppAsync();
+        using var client = host.App.CreateClient();
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var user = new UserEntity { Username = "Older" };
+        db.Users.Add(user);
+        await TestUser.SignInAsync(db, client, user, Guid.NewGuid().ToString("N"));
+        var session = await db.AuthSessions.SingleAsync();
+        session.CreatedAt = DateTimeOffset.UtcNow.AddDays(-91);
+        await db.SaveChangesAsync();
+        using var expired = await client.GetAsync("/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode);
+    }
+
+    [Fact]
     public async Task EmailCodeLoginRejectsAddressRemovedByConcurrentChange()
     {
         await using var host = await CreateTestAppAsync();
         using var client = host.App.CreateClient();
         const string email = "before-change@example.org";
+        await using var seed = host.App.Services.CreateAsyncScope();
+        await seed
+            .ServiceProvider.GetRequiredService<UserRegistrationService>()
+            .CreateVisitorAsync(email, CancellationToken.None);
         using var issued = await client.PostAsJsonAsync("/auth/request-login-code", new { email });
         Assert.Equal(HttpStatusCode.NoContent, issued.StatusCode);
 
@@ -817,10 +1077,13 @@ public sealed class AccountTests(PostgresFixture database)
         }
 
         provider.Failure = link ? new BrokenCircuitException() : new TimeoutRejectedException();
-        using var start = await client.GetAsync(
-            link ? "/me/connections/vk" : "/auth/oauth/vk/start?next=%2Fschedule"
-        );
-        var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"];
+        using var start = link
+            ? await client.PostAsync("/me/connections/vk", null)
+            : await client.GetAsync("/auth/oauth/vk/start?next=%2Fschedule");
+        var url = link
+            ? (await start.Content.ReadFromJsonAsync<AccountLinkResponse>())!.AuthorizationUrl
+            : start.Headers.Location!;
+        var state = QueryHelpers.ParseQuery(url.Query)["state"];
         using var finish = await client.GetAsync(
             $"/auth/oauth/vk/callback?state={state}&code=ok&device_id=test"
         );
@@ -862,14 +1125,13 @@ public sealed class AccountTests(PostgresFixture database)
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
 
-        // 1. Non-form POST /auth/login returns 415 HTTP_ERROR; invalid form email returns 400 with field loc.
-        using var jsonLogin = await client.PostAsJsonAsync(
-            "/auth/login",
-            new { email = "a@b.co", password = "pw" }
-        );
-        Assert.Equal(HttpStatusCode.UnsupportedMediaType, jsonLogin.StatusCode);
+        using var legacy = new FormUrlEncodedContent([
+            new KeyValuePair<string, string>("email", "a@b.co"),
+        ]);
+        using var oldLogin = await client.PostAsync("/auth/login", legacy);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, oldLogin.StatusCode);
 
-        using var badForm = new FormUrlEncodedContent(
+        using var badForm = JsonContent.Create(
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["email"] = "not-an-email",
@@ -948,7 +1210,7 @@ public sealed class AccountTests(PostgresFixture database)
         );
         Assert.Equal(HttpStatusCode.NoContent, addEmail.StatusCode);
         using var confirmEmail = await client.PostAsJsonAsync(
-            "/auth/confirm-email-code",
+            "/me/email/confirm",
             new { code = host.Mail.GetCode("social-linked@example.org") }
         );
         Assert.Equal(HttpStatusCode.NoContent, confirmEmail.StatusCode);
@@ -979,7 +1241,7 @@ public sealed class AccountTests(PostgresFixture database)
         Assert.Equal(0, createExit);
 
         using var organizer = host.App.CreateClient();
-        using var loginForm = new FormUrlEncodedContent(
+        using var loginForm = JsonContent.Create(
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["email"] = "organizer@example.org",
@@ -995,7 +1257,10 @@ public sealed class AccountTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         Assert.False(denied.Headers.Contains("Set-Cookie"));
 
-        using var login = await organizer.PostAsync("/auth/login", loginForm);
+        using var login = await organizer.PostAsJsonAsync(
+            "/auth/login",
+            new { email = "organizer@example.org", password = "CliOrganizerPass123" }
+        );
         Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
         var profile = await organizer.GetFromJsonAsync<JsonElement>("/me");
         Assert.Equal("ОргКли", profile.GetProperty("username").GetString());

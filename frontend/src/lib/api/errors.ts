@@ -204,6 +204,8 @@ const ERROR_MESSAGES = {
 	EMAIL_DELIVERY_FAILED: m.error_email_delivery_failed,
 	EVENT_NOT_FOUND: m.error_event_not_found,
 	INCORRECT_PASSWORD: m.error_incorrect_password,
+	REAUTHENTICATION_REQUIRED: m.error_reauthentication_required,
+	WEAK_PASSWORD: m.error_weak_password,
 	INVALID_CREDENTIALS: m.error_invalid_credentials,
 	INVALID_EMAIL: m.error_invalid_email,
 	INVALID_FESTIVAL_TIME_RANGE: m.error_invalid_festival_time_range,

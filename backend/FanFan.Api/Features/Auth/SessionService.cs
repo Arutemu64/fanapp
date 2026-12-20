@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using FanFan.Api.Common;
 using FanFan.Api.Common.Identity;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
@@ -21,6 +22,14 @@ public sealed class SessionService(
 
     private readonly WebOptions _web = options.Value.Web;
     private bool _cookieMutated;
+    private TimeSpan? _cookieLifetime;
+
+    private DateTimeOffset Expiry(DateTimeOffset createdAt, DateTimeOffset now)
+    {
+        var sliding = now.AddSeconds(_web.SessionTtlSeconds);
+        var absolute = createdAt + AuthSessionEntity.AbsoluteLifetime;
+        return sliding < absolute ? sliding : absolute;
+    }
 
     public static string HashToken(string token) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
@@ -30,7 +39,7 @@ public sealed class SessionService(
         CancellationToken cancellationToken
     )
     {
-        currentUser.User = null;
+        currentUser.Session = null;
         if (
             !context.Request.Cookies.TryGetValue(CookieName, out var token)
             || string.IsNullOrWhiteSpace(token)
@@ -42,6 +51,7 @@ public sealed class SessionService(
 
         var tokenHash = HashToken(token);
         var now = clock.GetUtcNow();
+        var oldest = now - AuthSessionEntity.AbsoluteLifetime;
         var session = await db
             .AuthSessions.Include(s => s.User)
                 .ThenInclude(u => u.Permissions)
@@ -50,7 +60,7 @@ public sealed class SessionService(
             .Include(s => s.User)
                 .ThenInclude(u => u.Ticket)
             .SingleOrDefaultAsync(
-                s => s.TokenHash == tokenHash && s.ExpiresAt > now,
+                s => s.TokenHash == tokenHash && s.ExpiresAt > now && s.CreatedAt > oldest,
                 cancellationToken
             );
 
@@ -60,9 +70,10 @@ public sealed class SessionService(
         }
 
         var threshold = TimeSpan.FromSeconds(_web.SessionTouchThresholdSeconds);
-        if (session.ExpiresAt - now <= threshold)
+        var renewedExpiry = Expiry(session.CreatedAt, now);
+        if (session.ExpiresAt - now <= threshold && renewedExpiry > session.ExpiresAt)
         {
-            var renewedExpiry = now.AddSeconds(_web.SessionTtlSeconds);
+            _cookieLifetime = renewedExpiry - now;
             var updated = await db
                 .AuthSessions.Where(s => s.TokenHash == tokenHash && s.ExpiresAt > now)
                 .ExecuteUpdateAsync(
@@ -87,31 +98,30 @@ public sealed class SessionService(
             });
         }
 
-        currentUser.User = session.User;
+        currentUser.Session = session;
         return session.User;
     }
 
-    public async Task CreateSessionAsync(
-        HttpContext context,
+    internal async Task<string> SaveSessionAsync(
         Guid userId,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        bool verifiedEmail = false,
+        DateTimeOffset? originalLogin = null
     )
-    {
-        var token = await SaveSessionAsync(userId, cancellationToken);
-        SetSessionCookie(context, token);
-    }
-
-    internal async Task<string> SaveSessionAsync(Guid userId, CancellationToken cancellationToken)
     {
         var token = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
         var now = clock.GetUtcNow();
+        var createdAt = originalLogin ?? now;
+        var expiresAt = Expiry(createdAt, now);
+        _cookieLifetime = expiresAt - now;
         db.AuthSessions.Add(
             new AuthSessionEntity
             {
                 TokenHash = HashToken(token),
                 UserId = userId,
-                ExpiresAt = now.AddSeconds(_web.SessionTtlSeconds),
-                CreatedAt = now,
+                ExpiresAt = expiresAt,
+                CreatedAt = createdAt,
+                EmailVerifiedAt = verifiedEmail ? now : null,
             }
         );
         await db.SaveChangesAsync(cancellationToken);
@@ -124,8 +134,26 @@ public sealed class SessionService(
         AppendCookie(context, token);
     }
 
-    public Task RevokeUserSessionsAsync(Guid userId, CancellationToken cancellationToken) =>
-        db.AuthSessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+    // Called inside the credential transaction while the user row is locked.
+    internal async Task<string> RotateAsync(CancellationToken ct)
+    {
+        var session = currentUser.Session ?? throw new AuthenticationAppException();
+        var now = clock.GetUtcNow();
+        var removed = await db
+            .AuthSessions.Where(s => s.TokenHash == session.TokenHash && s.ExpiresAt > now)
+            .ExecuteDeleteAsync(ct);
+        if (removed == 0 || session.CreatedAt + AuthSessionEntity.AbsoluteLifetime <= now)
+        {
+            throw new AuthenticationAppException(ErrorCodes.UserNotAuthenticated);
+        }
+
+        await db.AuthSessions.Where(s => s.UserId == session.UserId).ExecuteDeleteAsync(ct);
+        var userKey = session.UserId.ToString();
+        await db
+            .AuthCodes.Where(c => c.Value == userKey || c.Subject == session.TokenHash)
+            .ExecuteDeleteAsync(ct);
+        return await SaveSessionAsync(session.UserId, ct, originalLogin: session.CreatedAt);
+    }
 
     public async Task LogoutAsync(HttpContext context, CancellationToken cancellationToken)
     {
@@ -143,7 +171,7 @@ public sealed class SessionService(
                 .ExecuteDeleteAsync(cancellationToken);
         }
 
-        currentUser.User = null;
+        currentUser.Session = null;
         _cookieMutated = true;
         context.Response.Cookies.Delete(
             CookieName,
@@ -169,7 +197,7 @@ public sealed class SessionService(
                 Secure = _web.CookieSecure,
                 Path = "/",
                 SameSite = SameSiteMode.Lax,
-                MaxAge = TimeSpan.FromSeconds(_web.SessionTtlSeconds),
+                MaxAge = _cookieLifetime,
             }
         );
     }

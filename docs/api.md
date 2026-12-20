@@ -6,12 +6,29 @@ The generator (config in `frontend/openapi-ts.config.ts`) emits, into `frontend/
 
 ## API contract and generation
 
-The [shared OpenAPI contract](../shared/openapi/openapi.json) drives the TypeScript client.
-Update it alongside the ASP.NET endpoint and DTOs. Compare the development
-document at `http://localhost:8000/openapi/v1.json` with the intended change.
-The [contract tests](../backend/FanFan.Tests/Contracts/) check compatibility.
-Run `just backend-test`, then `just frontend-generate-api`. Review the generated
-diff and commit it with the contract. CI runs `just frontend-check-api` to detect drift.
+ASP.NET Core owns the contract. After changing endpoints or DTOs, run `just frontend-generate-api`
+at the repository root. This exports [OpenAPI](../shared/openapi/openapi.json) from .NET
+and regenerates the TypeScript client. Review and commit both generated diffs.
+Run `just backend-test` to check the [contract snapshot](../backend/FanFan.Tests/Contracts/).
+CI runs `just frontend-check-api` to detect stale client code.
+
+### Browser authentication
+
+The [transport](../frontend/src/lib/api/transport.ts) sets `X-FanFan-Client: web` on writes,
+including anonymous login and uploads. Send this header in scripts too. A cross-origin
+browser request must pass CORS preflight. The server checks any supplied `Origin`
+against the configured origins. Provider webhooks have their own authentication.
+
+- `POST /auth/login` accepts JSON with `email` and `password`.
+- `POST /me/email` sends a code. Submit `{ "code": "123456" }` to `POST /me/email/confirm`
+  in the same session.
+- `POST /me/connections/{provider}` returns `authorizationUrl`. Navigate to it in
+  the same browser. `DELETE` on that path removes the connection.
+- `GET /me` exposes `recentlyAuthenticated` and `canRecoverPassword` on the account.
+  Each social identity includes `canUnlink`. The server checks each change again.
+  On `REAUTHENTICATION_REQUIRED`, sign in again before retrying.
+
+See the [session and recovery rules](../backend/README.md#authentication-and-accounts).
 
 ## One configured client, one query cache
 

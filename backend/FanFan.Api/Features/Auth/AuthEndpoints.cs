@@ -18,10 +18,13 @@ public static class AuthEndpoints
                     CancellationToken ct
                 ) =>
                 {
-                    var (email, password) = await LoginFormReader.ReadAsync(httpContext, ct);
+                    var input = await InputModelBinder.BindAndValidateAsync<LoginRequest>(
+                        httpContext,
+                        ct
+                    );
                     var token = await passwords.LoginAsync(
-                        email,
-                        password,
+                        EmailNormalizer.NormalizeOrThrowDomain(input.Email),
+                        input.Password,
                         ClientIpResolver.GetClientIp(httpContext),
                         ct
                     );
@@ -29,7 +32,7 @@ public static class AuthEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<LoginRequest>("application/x-www-form-urlencoded")
+            .Accepts<LoginRequest>("application/json")
             .Produces(StatusCodes.Status204NoContent)
             .WithName("Login")
             .WithContract(AuthResponses.Login)
@@ -112,33 +115,6 @@ public static class AuthEndpoints
             .WithSummary("Login with email code")
             .WithDescription("Consumes a one-time email code and sets session cookie.")
             .AllowAnonymous();
-
-        auth.MapPost(
-                "/confirm-email-code",
-                async (
-                    HttpContext httpContext,
-                    EmailCodeService emailCodes,
-                    CancellationToken ct
-                ) =>
-                {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<ConfirmEmailCodeRequest>(
-                            httpContext,
-                            ct
-                        );
-                    await emailCodes.ConfirmEmailCodeAsync(input, ct);
-                    return TypedResults.NoContent();
-                }
-            )
-            .Accepts<ConfirmEmailCodeRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
-            .RequireAuthorization()
-            .WithName("ConfirmEmailCode")
-            .WithContract(AuthResponses.LoginWithCode)
-            .WithSummary("Confirm user email with code")
-            .WithDescription(
-                "Confirms the new email address using a one-time code received at that address."
-            );
 
         auth.MapPost(
                 "/logout",

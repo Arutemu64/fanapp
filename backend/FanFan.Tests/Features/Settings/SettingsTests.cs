@@ -1,12 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Claims;
 using System.Text.Json;
 using FanFan.Api.Common;
+using FanFan.Api.Data;
 using FanFan.Api.Features.Realtime;
 using FanFan.Api.Features.Settings;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -44,14 +42,13 @@ public sealed class SettingsTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         Assert.Equal("application/problem+json", denied.Content.Headers.ContentType?.MediaType);
 
-        await using var admin = app.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services =>
-                services
-                    .AddAuthentication("Test")
-                    .AddScheme<AuthenticationSchemeOptions, Organizer>("Test", _ => { })
-            )
-        );
-        using var organizer = admin.CreateClient();
+        using var organizer = app.CreateClient();
+        var user = new UserEntity { Username = "Organizer", Role = "organizer" };
+        user.Permissions.Add(new UserPermissionEntity { Permission = Permissions.SettingsManage });
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        db.Users.Add(user);
+        await TestUser.SignInAsync(db, organizer, user, Guid.NewGuid().ToString("N"));
         using var invalid = await organizer.PatchAsJsonAsync(
             "/settings",
             new { questMaxAward = 0 }
@@ -93,9 +90,9 @@ public sealed class SettingsTests(PostgresFixture database)
         using var privateReader = new StreamReader(await organizer.GetStreamAsync("/events", ct));
         var authenticated = await ReadFrameAsync(privateReader, "connection_established", ct);
         Assert.True(authenticated.GetProperty("authenticated").GetBoolean());
-        var events = admin.Services.GetRequiredService<LiveEvents>();
+        var events = app.Services.GetRequiredService<LiveEvents>();
         events.NotifyUser(Guid.NewGuid(), JsonSerializer.SerializeToElement(new { id = "other" }));
-        events.NotifyUser(Organizer.Id, JsonSerializer.SerializeToElement(new { id = "mine" }));
+        events.NotifyUser(user.Id, JsonSerializer.SerializeToElement(new { id = "mine" }));
         var notification = await ReadFrameAsync(privateReader, "notification_created", ct);
         Assert.Equal("mine", notification.GetProperty("id").GetString());
 
@@ -106,6 +103,7 @@ public sealed class SettingsTests(PostgresFixture database)
         );
         Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
         await ReadFrameAsync(reader, "config_updated", ct);
+        await ReadFrameAsync(privateReader, "config_updated", ct);
         var after = await client.GetFromJsonAsync<JsonElement>("/config");
         Assert.Equal(77, after.GetProperty("questMaxAward").GetInt32());
         Assert.Equal(
@@ -116,6 +114,12 @@ public sealed class SettingsTests(PostgresFixture database)
         using var rescheduled = await organizer.PatchAsJsonAsync("/settings", nextEdition, ct);
         Assert.Equal(HttpStatusCode.NoContent, rescheduled.StatusCode);
         await ReadFrameAsync(reader, "config_updated", ct);
+        await ReadFrameAsync(privateReader, "config_updated", ct);
+
+        using var logout = await organizer.PostAsync("/auth/logout", null, ct);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        events.NotifyUser(user.Id, JsonSerializer.SerializeToElement(new { id = "after-logout" }));
+        Assert.Null(await privateReader.ReadLineAsync(ct));
 
         await using var restarted = app.WithWebHostBuilder(_ => { });
         using var freshClient = restarted.CreateClient();
@@ -149,28 +153,6 @@ public sealed class SettingsTests(PostgresFixture database)
                 Assert.Equal($"event: {expected}", name);
                 return JsonSerializer.Deserialize<JsonElement>(data[6..]);
             }
-        }
-    }
-
-    private sealed class Organizer(
-        Microsoft.Extensions.Options.IOptionsMonitor<AuthenticationSchemeOptions> options,
-        Microsoft.Extensions.Logging.ILoggerFactory logger,
-        System.Text.Encodings.Web.UrlEncoder encoder
-    ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
-    {
-        public static Guid Id { get; } = Guid.NewGuid();
-
-        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-        {
-            var identity = new ClaimsIdentity(
-                [
-                    new Claim(ClaimTypes.NameIdentifier, Id.ToString()),
-                    new Claim(Permissions.ClaimType, Permissions.SettingsManage),
-                ],
-                "Test"
-            );
-            var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), "Test");
-            return Task.FromResult(AuthenticateResult.Success(ticket));
         }
     }
 }

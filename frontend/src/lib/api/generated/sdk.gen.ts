@@ -7,8 +7,7 @@ import {
 	type Options as Options2,
 	type RequestResult,
 	type ServerSentEventsResult,
-	type TDataShape,
-	urlSearchParamsBodySerializer
+	type TDataShape
 } from './client';
 import { client } from './client.gen';
 import type {
@@ -681,11 +680,10 @@ export const login = <ThrowOnError extends boolean = false>(
 	options: Options<LoginData, ThrowOnError>
 ): RequestResult<LoginResponses, LoginErrors, ThrowOnError> =>
 	(options.client ?? client).post<LoginResponses, LoginErrors, ThrowOnError>({
-		...urlSearchParamsBodySerializer,
 		url: '/auth/login',
 		...options,
 		headers: {
-			'Content-Type': 'application/x-www-form-urlencoded',
+			'Content-Type': 'application/json',
 			...options.headers
 		}
 	});
@@ -731,30 +729,6 @@ export const loginWithCode = <ThrowOnError extends boolean = false>(
 ): RequestResult<LoginWithCodeResponses, LoginWithCodeErrors, ThrowOnError> =>
 	(options.client ?? client).post<LoginWithCodeResponses, LoginWithCodeErrors, ThrowOnError>({
 		url: '/auth/login-with-code',
-		...options,
-		headers: {
-			'Content-Type': 'application/json',
-			...options.headers
-		}
-	});
-
-/**
- * Confirm user email with code
- *
- * Confirms the new email address using a one-time code received at that address.
- */
-export const confirmEmailCode = <ThrowOnError extends boolean = false>(
-	options: Options<ConfirmEmailCodeData, ThrowOnError>
-): RequestResult<ConfirmEmailCodeResponses, ConfirmEmailCodeErrors, ThrowOnError> =>
-	(options.client ?? client).post<ConfirmEmailCodeResponses, ConfirmEmailCodeErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/auth/confirm-email-code',
 		...options,
 		headers: {
 			'Content-Type': 'application/json',
@@ -916,50 +890,6 @@ export const updateCurrentUserSettings = <ThrowOnError extends boolean = false>(
 	});
 
 /**
- * Unlink social account
- *
- * Unlinks the provider's account from the currently authenticated user.
- */
-export const unlinkSocialAccount = <ThrowOnError extends boolean = false>(
-	options: Options<UnlinkSocialAccountData, ThrowOnError>
-): RequestResult<UnlinkSocialAccountResponses, UnlinkSocialAccountErrors, ThrowOnError> =>
-	(options.client ?? client).delete<
-		UnlinkSocialAccountResponses,
-		UnlinkSocialAccountErrors,
-		ThrowOnError
-	>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/me/connections/{provider}',
-		...options
-	});
-
-/**
- * Start account linking
- *
- * Redirects the browser to the provider's OAuth page to begin linking the account to the current user.
- */
-export const startAccountLink = <ThrowOnError extends boolean = false>(
-	options: Options<StartAccountLinkData, ThrowOnError>
-): RequestResult<StartAccountLinkResponses, StartAccountLinkErrors, ThrowOnError> =>
-	(options.client ?? client).get<StartAccountLinkResponses, StartAccountLinkErrors, ThrowOnError>({
-		security: [
-			{
-				in: 'cookie',
-				name: 'session_id',
-				type: 'apiKey'
-			}
-		],
-		url: '/me/connections/{provider}',
-		...options
-	});
-
-/**
  * Turn on VK notifications
  *
  * Asks VK whether its community may message the current user's linked VK account and, if so, turns VK notifications on.
@@ -1014,7 +944,7 @@ export const enableTelegramNotifications = <ThrowOnError extends boolean = false
 /**
  * Change current user password
  *
- * Changes the authenticated user's password. Requires the current password for verification when one is already set.
+ * Requires an email address. Use a recent login for setup, or the current password or a recent email-code login for replacement. Revokes other sessions.
  */
 export const changeCurrentUserPassword = <ThrowOnError extends boolean = false>(
 	options: Options<ChangeCurrentUserPasswordData, ThrowOnError>
@@ -1069,6 +999,74 @@ export const changeCurrentUserEmail = <ThrowOnError extends boolean = false>(
 			'Content-Type': 'application/json',
 			...options.headers
 		}
+	});
+
+/**
+ * Confirm user email with code
+ *
+ * Confirms the new address in the same recently authenticated session and revokes other sessions.
+ */
+export const confirmEmailCode = <ThrowOnError extends boolean = false>(
+	options: Options<ConfirmEmailCodeData, ThrowOnError>
+): RequestResult<ConfirmEmailCodeResponses, ConfirmEmailCodeErrors, ThrowOnError> =>
+	(options.client ?? client).post<ConfirmEmailCodeResponses, ConfirmEmailCodeErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/me/email/confirm',
+		...options,
+		headers: {
+			'Content-Type': 'application/json',
+			...options.headers
+		}
+	});
+
+/**
+ * Unlink social account
+ *
+ * Unlinks the provider's account from the currently authenticated user.
+ */
+export const unlinkSocialAccount = <ThrowOnError extends boolean = false>(
+	options: Options<UnlinkSocialAccountData, ThrowOnError>
+): RequestResult<UnlinkSocialAccountResponses, UnlinkSocialAccountErrors, ThrowOnError> =>
+	(options.client ?? client).delete<
+		UnlinkSocialAccountResponses,
+		UnlinkSocialAccountErrors,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/me/connections/{provider}',
+		...options
+	});
+
+/**
+ * Start account linking
+ *
+ * Returns the provider authorization URL to begin linking the account to the current user.
+ */
+export const startAccountLink = <ThrowOnError extends boolean = false>(
+	options: Options<StartAccountLinkData, ThrowOnError>
+): RequestResult<StartAccountLinkResponses, StartAccountLinkErrors, ThrowOnError> =>
+	(options.client ?? client).post<StartAccountLinkResponses, StartAccountLinkErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/me/connections/{provider}',
+		...options
 	});
 
 /**

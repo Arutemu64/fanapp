@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219165432_DropAppSettingsIdDefault";
+    public override string LastMigrationId => "20261220113724_RecordSessionEmailProof";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -67,6 +67,9 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("timestamp with time zone")
                     .HasDefaultValueSql("now()");
+
+                b.Property<DateTimeOffset?>("EmailVerifiedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone");

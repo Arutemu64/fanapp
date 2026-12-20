@@ -17,10 +17,16 @@
 	interface Props {
 		open: boolean;
 		hasPassword?: boolean;
+		canRecoverPassword: boolean;
 		email?: string | null;
 	}
 
-	let { open = $bindable(false), hasPassword = true, email = null }: Props = $props();
+	let {
+		open = $bindable(false),
+		hasPassword = true,
+		canRecoverPassword,
+		email = null
+	}: Props = $props();
 	const queryClient = useQueryClient();
 	const toastService = getToastService();
 
@@ -50,8 +56,13 @@
 			<Dialog.Description class="sr-only">{dialogDescription}</Dialog.Description>
 		</Dialog.Header>
 
+		{#if hasPassword}
+			<p class="text-sm text-muted-foreground">
+				{canRecoverPassword ? m.signin_recovery_ready() : m.signin_recovery_hint()}
+			</p>
+		{/if}
 		<ChangePasswordForm
-			{hasPassword}
+			hasPassword={hasPassword && !canRecoverPassword}
 			{email}
 			pending={changePasswordMutation.isPending}
 			onSave={save}

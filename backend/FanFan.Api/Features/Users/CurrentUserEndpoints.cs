@@ -59,23 +59,6 @@ public static class CurrentUserEndpoints
             .WithSummary("Update current user settings")
             .WithDescription("Updates the currently authenticated user's profile settings.");
 
-        me.MapDelete(
-                "/connections/{provider}",
-                async (string provider, SocialAccountService service, CancellationToken ct) =>
-                {
-                    var parsed = SocialProvidersCatalog.ParseProviderPathParameter(provider);
-                    await service.UnlinkSocialAccountAsync(parsed, ct);
-                    return TypedResults.NoContent();
-                }
-            )
-            .Produces(StatusCodes.Status204NoContent)
-            .WithName("UnlinkSocialAccount")
-            .WithContract(UsersResponses.UnlinkSocialAccount)
-            .WithSummary("Unlink social account")
-            .WithDescription(
-                "Unlinks the provider's account from the currently authenticated user."
-            );
-
         me.MapPost(
                 "/connections/vk/notifications",
                 async (CurrentUserService service, CancellationToken ct) =>

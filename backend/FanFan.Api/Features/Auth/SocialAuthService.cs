@@ -21,6 +21,7 @@ public sealed class SocialAuthService(
     IOptions<FanFanOptions> settings,
     ISocialProviders providers,
     SessionService sessions,
+    FanFanDbContext db,
     CurrentUserProvider currentUser,
     IDataProtectionProvider protection,
     SocialAccountService accounts
@@ -58,18 +59,39 @@ public sealed class SocialAuthService(
             return BuildLoginErrorRedirect("failed", returnPath);
         }
 
-        return IssueAuthorizationRedirect(context, provider, initiatorUserId: null, returnPath);
+        return Results.Redirect(BeginFlow(context, provider, initiatorUserId: null, returnPath));
     }
 
-    public IResult StartLink(HttpContext context, SocialProvider provider)
+    public AccountLinkResponse StartLink(HttpContext context, SocialProvider provider)
     {
+        currentUser.RequireRecentSession();
         var userId = currentUser.RequireId();
         if (!IsProviderEnabled(provider))
         {
-            return BuildProfileRedirect("failed");
+            throw new AccessDeniedException();
         }
 
-        return IssueAuthorizationRedirect(context, provider, userId, returnPath: null);
+        return new AccountLinkResponse(
+            new Uri(BeginFlow(context, provider, userId, returnPath: null))
+        );
+    }
+
+    public async Task UnlinkAsync(
+        HttpContext context,
+        SocialProvider provider,
+        CancellationToken ct
+    )
+    {
+        currentUser.RequireRecentSession();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (!await accounts.UnlinkSocialAccountAsync(provider, ct))
+        {
+            return;
+        }
+
+        var token = await sessions.RotateAsync(ct);
+        await tx.CommitAsync(ct);
+        sessions.SetSessionCookie(context, token);
     }
 
     public async Task<IResult> FinishCallbackAsync(
@@ -119,7 +141,14 @@ public sealed class SocialAuthService(
                 : BuildLoginErrorRedirect("failed", flow.ReturnPath);
         }
 
-        if (isLinkIntent && currentUser.Id != flow.Initiator)
+        if (
+            isLinkIntent
+            && (
+                currentUser.Id != flow.Initiator
+                || !currentUser.RecentlyAuthenticated
+                || currentUser.Session?.TokenHash != flow.InitiatorSession
+            )
+        )
         {
             return BuildProfileRedirect("session_changed");
         }
@@ -150,16 +179,33 @@ public sealed class SocialAuthService(
 
             if (isLinkIntent)
             {
+                await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
                 var reason = await accounts.FinishLinkAsync(
                     verified,
                     flow.Initiator!.Value,
                     cancellationToken
                 );
+                if (reason is null)
+                {
+                    currentUser.RequireRecentSession();
+                    var token = await sessions.RotateAsync(cancellationToken);
+                    await tx.CommitAsync(cancellationToken);
+                    sessions.SetSessionCookie(context, token);
+                }
                 return BuildProfileRedirect(reason);
             }
+            await using var login = await db.Database.BeginTransactionAsync(cancellationToken);
             var userId = await accounts.ResolveLoginAsync(verified, cancellationToken);
-            await sessions.CreateSessionAsync(context, userId, cancellationToken);
+            var loginToken = await sessions.SaveSessionAsync(userId, cancellationToken);
+            await login.CommitAsync(cancellationToken);
+            sessions.SetSessionCookie(context, loginToken);
             return BuildSeeOther(flow.ReturnPath ?? "/");
+        }
+        catch (AppException)
+        {
+            return isLinkIntent
+                ? BuildProfileRedirect("session_changed")
+                : BuildLoginErrorRedirect("failed", flow.ReturnPath);
         }
         catch (Exception ex)
             when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested
@@ -190,7 +236,7 @@ public sealed class SocialAuthService(
         }
     }
 
-    private IResult IssueAuthorizationRedirect(
+    private string BeginFlow(
         HttpContext context,
         SocialProvider provider,
         Guid? initiatorUserId,
@@ -203,7 +249,8 @@ public sealed class SocialAuthService(
             RandomToken(),
             RandomToken(),
             initiatorUserId,
-            returnPath
+            returnPath,
+            initiatorUserId.HasValue ? currentUser.RequireRecentSession() : null
         );
 
         var ttl = TimeSpan.FromMinutes(FlowCookieMinutes);
@@ -242,7 +289,7 @@ public sealed class SocialAuthService(
             ),
         };
 
-        return Results.Redirect(QueryHelpers.AddQueryString(authorizeEndpoint, queryParams));
+        return QueryHelpers.AddQueryString(authorizeEndpoint, queryParams);
     }
 
     private bool IsProviderEnabled(SocialProvider provider) =>

@@ -234,7 +234,10 @@ between features. Users must stay independent of Auth. The check cannot see
 services resolved inside method bodies.
 
 The [contract tests](FanFan.Tests/Contracts/OpenApiContractTests.cs)
-compare implemented routes and models with the [reference OpenAPI document](../shared/openapi/openapi.json).
+compare implemented routes and models with the [OpenAPI snapshot](../shared/openapi/openapi.json).
+Run `just frontend-generate-api` at the repository root to regenerate both the
+snapshot and the client. `just backend-generate-openapi` exports only the snapshot.
+Neither recipe starts the web server or requires a running database.
 
 ## Run the API without Docker Compose
 
@@ -292,8 +295,31 @@ map routes on the authorized `/me` group in [Program.cs](FanFan.Api/Program.cs).
 Auth calls [UserRegistrationService](FanFan.Api/Features/Users/UserRegistrationService.cs)
 for email sign-in and passes verified provider identities to
 [SocialAccountService](FanFan.Api/Features/Users/SocialAccountService.cs).
-A new social account and its first identity share a transaction. Email
-registration retries uniqueness conflicts in separate scopes.
+A new account, its verified identity and its first session share a transaction.
+Requesting a login code leaves the address available until verification. A code
+for a new address cannot sign in to an account linked after issuance.
+
+- Browser writes require the [client header](../docs/api.md#browser-authentication).
+  Password login takes JSON. Successful login clears the account attempt counter
+  and leaves the shared IP limit in effect.
+- A session renews for up to 30 days by default, with an absolute limit of 90 days
+  from login. A password, email or provider change replaces the current cookie
+  and revokes other sessions in the same transaction. The new session retains
+  the original login time. Live streams check the session before each private
+  notification and at each heartbeat.
+- Sign in within the last 15 minutes to add or change an email, link or unlink
+  a provider, or set a first password. Confirm email and provider links in the
+  initiating session. Removing a provider requires an email or another enabled provider.
+- Passwords require an email. To replace a password, provide the current password
+  or sign in with a code sent to the account email within the last 15 minutes.
+  Credential changes clear this recovery permission. Existing sessions start with
+  no recovery permission after migration.
+- New passwords need 15 to 128 characters. The API and operator CLI reject repeated
+  patterns, selected common sequences and exact email or username matches.
+  Existing hashes remain valid.
+
+See the [authentication review](../docs/research/dotnet-auth-and-openapi.md)
+for the tradeoffs behind keeping server-side sessions and Argon2id.
 
 ## Read identity in interactors
 
@@ -307,7 +333,7 @@ and before each authentication attempt. Keep authorization policies on the endpo
 ## Create an organizer and manage permissions
 
 Start the API and wait for migrations. From the repository root, run the following against the active Compose stack. `users create` reads one
-password line from standard input when `--password` is omitted. Choose 10 to
+password line from standard input when `--password` is omitted. Choose 15 to
 128 characters. Replace `organizer@example.org` with the organizer's own
 sign-in address.
 

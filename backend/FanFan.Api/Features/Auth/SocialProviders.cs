@@ -19,7 +19,8 @@ public sealed record OAuthFlow(
     string Verifier,
     string Nonce,
     Guid? Initiator,
-    string? ReturnPath
+    string? ReturnPath,
+    string? InitiatorSession = null
 );
 
 public interface ISocialProviders

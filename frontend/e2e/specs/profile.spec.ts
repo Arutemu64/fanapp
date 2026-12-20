@@ -70,7 +70,7 @@ test.describe('profile hub', () => {
 	});
 
 	test('counts linked VK as a notification channel on the hub', async ({ page, api }) => {
-		api.use(loggedInAs({ socialIdentities: [{ provider: 'vk' }] }));
+		api.use(loggedInAs({ socialIdentities: [{ provider: 'vk', canUnlink: false }] }));
 		await page.goto('/profile');
 
 		await expect(page.getByRole('main').getByRole('link', { name: /Уведомления/ })).toContainText(
@@ -82,7 +82,7 @@ test.describe('profile hub', () => {
 		let allowed = false;
 		api.use({
 			...loggedInAs({
-				socialIdentities: [{ provider: 'vk' }],
+				socialIdentities: [{ provider: 'vk', canUnlink: false }],
 				settings: {
 					receiveAllAnnouncements: true,
 					receiveTelegramNotifications: true,
@@ -109,7 +109,7 @@ test.describe('profile hub', () => {
 		let blocked = true;
 		api.use({
 			...loggedInAs({
-				socialIdentities: [{ provider: 'telegram' }],
+				socialIdentities: [{ provider: 'telegram', canUnlink: false }],
 				settings: {
 					receiveAllAnnouncements: true,
 					receiveTelegramNotifications: false,
@@ -352,20 +352,41 @@ test.describe('account dialogs start fresh on reopen', () => {
 		await expect(username).toHaveValue('ЛунныйЛис07');
 	});
 
+	test('a recent email code lets the user replace a forgotten password', async ({ page, api }) => {
+		const newPassword = 'Visitor recovery passphrase';
+		api.use({
+			...loggedInAs({ email: 'visitor@example.org', hasPassword: true, canRecoverPassword: true }),
+			'POST /me/password': (route) => {
+				expect(route.request().postDataJSON()).toEqual({ newPassword });
+				return { status: 204 };
+			}
+		});
+		await page.goto('/profile/account');
+		await page.getByRole('button', { name: 'Сменить пароль' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Изменение пароля' });
+		await expect(dialog.getByText(/Старый пароль не нужен/)).toBeVisible();
+		await expect(dialog.getByLabel('Старый пароль', { exact: true })).toHaveCount(0);
+		const input = dialog.getByLabel('Новый пароль', { exact: true });
+		await input.fill(newPassword);
+		await input.press('Enter');
+		await expect(dialog).toBeHidden();
+		expect(api.countCalls('POST /me/password')).toBe(1);
+	});
+
 	test('change password drops the typed password and its error', async ({ page, api }) => {
-		api.use(loggedInAs());
+		api.use(loggedInAs({ email: 'visitor@example.org', hasPassword: true }));
 		await page.goto('/profile/account');
 		const dialog = page.getByRole('dialog', { name: 'Изменение пароля' });
 		const newPassword = dialog.getByLabel('Новый пароль', { exact: true });
 
-		await page.getByRole('button', { name: 'Изменить' }).click();
+		await page.getByRole('button', { name: 'Сменить пароль' }).click();
 		await newPassword.fill('short');
 		await newPassword.press('Enter');
 		await expect(dialog.getByText(/^Новый пароль должен быть/)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(dialog).toBeHidden();
 
-		await page.getByRole('button', { name: 'Изменить' }).click();
+		await page.getByRole('button', { name: 'Сменить пароль' }).click();
 		await expect(newPassword).toHaveValue('');
 		await expect(dialog.getByText(/^Новый пароль должен быть/)).toBeHidden();
 	});

@@ -14,7 +14,8 @@ try {
 	const staff = await browser.newPage(options);
 	const visitor = await browser.newPage(options);
 	const login = await staff.request.post('/api/auth/login', {
-		form: { email: 'stageadmin@example.org', password: (await new Response(process.stdin).text()).trim() }
+		headers: { 'X-FanFan-Client': 'web' },
+		data: { email: 'stageadmin@example.org', password: (await new Response(process.stdin).text()).trim() }
 	});
 	assert.equal(login.status(), 204);
 	const initial = await visitor.request.get('/api/schedule');
