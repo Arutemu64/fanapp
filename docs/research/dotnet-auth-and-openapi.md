@@ -12,6 +12,8 @@ and [API integration guide](../api.md#api-contract-and-generation).
 The password policy uses a small local list of common patterns. A comprehensive
 check against known breached passwords remains open.
 
+[Mobile password recovery after an email-code login](../assets/auth-recovery.png)
+
 ## Should Fanapp adopt ASP.NET Core Identity?
 
 **Keep the current ASP.NET Core authentication scheme.**
