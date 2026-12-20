@@ -4,23 +4,23 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 
 	import type { CurrentUserDto } from '#lib/api/generated/index.js';
+	import type { headerBack } from '#lib/data/back.js';
 
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { tabHref } from '#lib/utils/nav.js';
 	import { resolvePath } from '#lib/utils/paths.js';
 
 	import NotificationBell from './NotificationBell.svelte';
 
 	let pageTitle = $derived(page.data.title);
-	let back = $derived(page.data.back);
+
 	let isHome = $derived(page.route.id === '/(app)');
 
 	interface Props {
 		user: CurrentUserDto | null;
-		lastSearches: Readonly<Record<string, string>>;
+		back: ReturnType<typeof headerBack>;
 	}
 
-	let { user, lastSearches }: Props = $props();
+	let { user, back }: Props = $props();
 	let actions = $derived(page.data.actions?.filter((action) => action.visibleFor?.(user) ?? true));
 </script>
 
@@ -29,13 +29,7 @@
 >
 	<div class="flex min-h-11 min-w-0 flex-1 items-center gap-1">
 		{#if back}
-			<Button
-				href={tabHref(back.href, lastSearches)}
-				variant="ghost"
-				size="icon"
-				class="-ml-2"
-				aria-label={back.label}
-			>
+			<Button href={back.href} variant="ghost" size="icon" class="-ml-2" aria-label={back.label}>
 				<ArrowLeft class="size-5" />
 			</Button>
 		{/if}

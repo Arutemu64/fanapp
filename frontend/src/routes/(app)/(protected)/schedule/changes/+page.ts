@@ -1,7 +1,5 @@
 import { error } from '@sveltejs/kit';
 
-import type { BackTarget } from '#lib/types/navigation.js';
-
 import { m } from '#lib/paraglide/messages.js';
 import { canManageSchedule } from '#lib/utils/permissions.js';
 
@@ -15,7 +13,6 @@ export const load: PageLoad = async ({ parent }) => {
 	}
 
 	return {
-		title: m.schedule_changes_title(),
-		back: { href: 'schedule', label: m.schedule_back() } satisfies BackTarget
+		title: m.schedule_changes_title()
 	};
 };

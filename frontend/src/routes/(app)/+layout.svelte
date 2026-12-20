@@ -14,6 +14,7 @@
 
 	import SkipLink from '#lib/components/SkipLink.svelte';
 	import { DESKTOP_MEDIA_QUERY } from '#lib/constants/layout.js';
+	import { headerBack } from '#lib/data/back.js';
 	import { PRIMARY_NAV_ITEMS, TAB_ROOTS } from '#lib/data/nav.js';
 	import { currentUserOptions } from '#lib/services/identity.js';
 	import { navItemCurrent } from '#lib/utils/nav.js';
@@ -42,8 +43,13 @@
 		userId;
 		const lastSearches = $state<Record<string, string>>({});
 		const scrollTops: Record<string, number> = {};
-		return { lastSearches, scrollTops };
+		const origins = $state<{ notifications?: URL }>({});
+		return { lastSearches, scrollTops, origins };
 	});
+
+	let back = $derived(
+		headerBack(activeUrl, tabMemory.lastSearches, tabMemory.origins.notifications)
+	);
 
 	let scrollBehavior: ScrollBehavior = $derived(
 		prefersReducedMotion.current ? 'instant' : 'smooth'
@@ -111,10 +117,19 @@
 		}
 	});
 
+	function rememberNotificationOrigin(navigation: AfterNavigate, to: string) {
+		if (to === resolvePath('notifications') && navigation.from?.url.pathname !== to) {
+			const from = navigation.from;
+			tabMemory.origins.notifications =
+				navigation.type === 'link' && from?.route.id?.startsWith('/(app)') ? from.url : undefined;
+		}
+	}
+
 	afterNavigate((navigation) => {
 		if (navigation.shallow) return;
 		enteredBeforeIdentity = userQuery.data === undefined;
 		const to = navigation.to?.url.pathname ?? '';
+		rememberNotificationOrigin(navigation, to);
 		if (TAB_ROOTS.has(to)) {
 			tabMemory.lastSearches[to] = navigation.to?.url.search ?? '';
 		}
@@ -153,7 +168,7 @@
 		const kind = navTransitionKind({
 			from: navigation.from.url.pathname,
 			to: navigation.to.url.pathname,
-			fromBackHref: page.data.back && resolvePath(page.data.back.href),
+			fromBackHref: back?.pathname,
 			tabRoots: TAB_ROOTS
 		});
 		if (!kind) return;
@@ -206,7 +221,7 @@
 				bind:offsetHeight={navbarHeight}
 				class={['md:border-b', (scrollY.current ?? 0) > 0 ? 'border-border' : 'border-transparent']}
 			>
-				<AppNavbar {user} lastSearches={tabMemory.lastSearches} />
+				<AppNavbar {user} {back} />
 			</div>
 			<ConnectionBanner />
 		</div>
@@ -222,7 +237,7 @@
 			<div
 				class="mx-auto w-full max-w-5xl grow p-4 pb-[calc(var(--bottom-nav-clearance)+1rem)] has-[>[data-fill-column]]:flex has-[>[data-fill-column]]:flex-col md:p-6 md:pt-4 lg:p-8 lg:pt-4"
 			>
-				{#if page.data.back && page.data.title}
+				{#if back && page.data.title}
 					<h1 class="mb-4 text-headline wrap-anywhere text-primary-600 dark:text-primary-200">
 						{page.data.title}
 					</h1>

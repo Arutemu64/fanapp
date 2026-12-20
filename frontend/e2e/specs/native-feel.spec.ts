@@ -386,3 +386,27 @@ test.describe('native feel', { tag: '@webkit' }, () => {
 		}
 	);
 });
+
+test.describe('header navigation', { tag: '@desktop' }, () => {
+	for (const path of ['/tools', '/feedback']) {
+		test(`direct entry to ${path} returns to profile`, async ({ page, api }) => {
+			api.use(organizer());
+			await page.goto(path);
+			await page.getByRole('banner').getByRole('link', { name: 'Назад в профиль' }).click();
+			await expect(page).toHaveURL('/profile');
+		});
+	}
+
+	test('notifications return to the bell origin or home on direct entry', async ({ page, api }) => {
+		api.use(loggedInAs());
+		await page.goto('/feedback');
+		const header = page.getByRole('banner');
+		await header.getByRole('link', { name: /Открыть уведомления/ }).click();
+		await expect(page).toHaveURL('/notifications');
+		await header.getByRole('link', { name: 'Назад', exact: true }).click();
+		await expect(page).toHaveURL('/feedback');
+		await page.goto('/notifications');
+		await header.getByRole('link', { name: 'На главную' }).click();
+		await expect(page).toHaveURL('/');
+	});
+});

@@ -1,5 +1,3 @@
-import type { BackTarget } from '#lib/types/navigation.js';
-
 import { requireTool } from '#lib/data/tools.js';
 import { m } from '#lib/paraglide/messages.js';
 
@@ -11,7 +9,6 @@ export const load: PageLoad = async ({ parent }) => {
 	requireTool('feedback', user, toolConfig);
 
 	return {
-		title: m.tool_feedback(),
-		back: { href: 'tools', label: m.tools_back() } satisfies BackTarget
+		title: m.tool_feedback()
 	};
 };

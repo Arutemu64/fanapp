@@ -1,5 +1,3 @@
-import type { BackTarget } from '#lib/types/navigation.js';
-
 import { throwApiError } from '#lib/api/errors.js';
 import { getSettingsOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 import { queryForLoad } from '#lib/api/index.js';
@@ -19,7 +17,6 @@ export const load: PageLoad = async ({ parent }) => {
 
 	return {
 		title: m.tool_settings(),
-		back: { href: 'tools', label: m.tools_back() } satisfies BackTarget,
 		settings
 	};
 };

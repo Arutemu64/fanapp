@@ -1,7 +1,5 @@
 import { error } from '@sveltejs/kit';
 
-import type { BackTarget } from '#lib/types/navigation.js';
-
 import { getApiErrorCode, throwApiError } from '#lib/api/errors.js';
 import { getUserOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 import { queryForLoad } from '#lib/api/index.js';
@@ -27,7 +25,6 @@ export const load: PageLoad = async ({ parent, params }) => {
 
 	return {
 		title: m.user_title(),
-		back: { href: 'tools/users', label: m.users_back() } satisfies BackTarget,
 		profile: data
 	};
 };
