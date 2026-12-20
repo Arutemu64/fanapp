@@ -1,4 +1,3 @@
-using System.Data;
 using System.Data.Common;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -9,6 +8,7 @@ using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Users;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -27,13 +27,13 @@ public sealed class EmailCodeService(
     IOptions<FanFanOptions> options
 )
 {
+    private const string PendingRegistration = "new";
     private const string PurposeLogin = "email_login";
     private const string PurposeConfirmation = "email_confirmation";
     private const int RequestIpMaxAttempts = 20;
     private const int RequestIpWindowSeconds = 600;
     private const int RequestCooldownSeconds = 60;
-    private const int LoginCodeTtlSeconds = 15 * 60;
-    private const int ConfirmationCodeTtlSeconds = 60 * 60;
+    internal const int CodeLifetimeMinutes = 15;
     private const int OtpMaxAttempts = 5;
     private const int OtpAttemptWindowSeconds = 15 * 60;
 
@@ -72,19 +72,23 @@ public sealed class EmailCodeService(
 
         try
         {
-            var user = await registration.GetOrCreateVisitorByEmailAsync(email, cancellationToken);
+            var user = await db
+                .Users.AsNoTracking()
+                .Where(u => u.Email == email)
+                .Select(u => new { u.Id, u.Username })
+                .SingleOrDefaultAsync(cancellationToken);
             var code = GenerateSixDigitCode();
             await IssueCodeAsync(
                 PurposeLogin,
                 email,
                 code,
-                user.Id.ToString(),
-                LoginCodeTtlSeconds,
+                user?.Id.ToString() ?? PendingRegistration,
+                CodeLifetimeMinutes * 60,
                 cancellationToken
             );
             await delivery.SendAsync(
                 email,
-                user.Username,
+                user?.Username,
                 code,
                 confirmation: false,
                 cancellationToken
@@ -103,29 +107,41 @@ public sealed class EmailCodeService(
     )
     {
         var email = EmailNormalizer.NormalizeOrThrowDomain(input.Email);
+        await CountAttemptAsync(PurposeLogin, email, cancellationToken);
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        // Use the same lock order as credential changes, which also invalidate unused codes.
+        var user = await db
+            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Email\" = {email} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
         var matchedValue = await ConsumeCodeAsync(
             PurposeLogin,
             email,
             input.Code,
             cancellationToken
         );
-        if (!Guid.TryParse(matchedValue, out var userId))
+        if (matchedValue == PendingRegistration && user is null)
+        {
+            try
+            {
+                user = await registration.CreateVisitorAsync(email, cancellationToken);
+            }
+            catch (ConflictException ex) when (ex.Code == ErrorCodes.EmailAlreadyExists)
+            {
+                // Never use a registration code to sign in to a subsequently linked account.
+                throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
+            }
+        }
+        else if (user is null || matchedValue != user.Id.ToString())
         {
             throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
         }
 
-        // Keep the address valid until session issuance commits, even during an email change.
-        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        var user = await db
-            .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
-            .AsNoTracking()
-            .SingleOrDefaultAsync(cancellationToken);
-        if (user?.Email != email)
-        {
-            throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
-        }
-
-        var token = await sessions.SaveSessionAsync(user.Id, cancellationToken);
+        var token = await sessions.SaveSessionAsync(
+            user.Id,
+            cancellationToken,
+            verifiedEmail: true
+        );
         await tx.CommitAsync(cancellationToken);
         return token;
     }
@@ -147,6 +163,7 @@ public sealed class EmailCodeService(
             );
         }
 
+        var sessionHash = currentUser.RequireRecentSession();
         var newEmail = EmailNormalizer.NormalizeOrThrowDomain(input.NewEmail);
         var actor = currentUser.RequireUser();
         if (string.Equals(actor.Email, newEmail, StringComparison.Ordinal))
@@ -174,10 +191,10 @@ public sealed class EmailCodeService(
             var code = GenerateSixDigitCode();
             await IssueCodeAsync(
                 PurposeConfirmation,
-                actor.Id.ToString(),
+                sessionHash,
                 code,
                 newEmail,
-                ConfirmationCodeTtlSeconds,
+                CodeLifetimeMinutes * 60,
                 cancellationToken
             );
             await delivery.SendAsync(
@@ -195,30 +212,27 @@ public sealed class EmailCodeService(
         }
     }
 
-    public async Task ConfirmEmailCodeAsync(
+    public async Task<string> ConfirmEmailCodeAsync(
         ConfirmEmailCodeRequest input,
         CancellationToken cancellationToken
     )
     {
         var userId = currentUser.RequireId();
-        var targetEmailValue = await ConsumeCodeAsync(
-            PurposeConfirmation,
-            userId.ToString(),
-            input.Code,
-            cancellationToken
-        );
-        if (targetEmailValue is null)
-        {
-            throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
-        }
-
-        var targetEmail = EmailNormalizer.NormalizeOrThrowDomain(targetEmailValue);
-
+        var session = currentUser.RequireRecentSession();
+        await CountAttemptAsync(PurposeConfirmation, session, cancellationToken);
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var lockedUser = await db
             .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound);
+
+        var targetEmail = await ConsumeCodeAsync(
+            PurposeConfirmation,
+            session,
+            input.Code,
+            cancellationToken
+        );
+        currentUser.RequireRecentSession();
 
         var takenByOther = await db
             .Users.AsNoTracking()
@@ -232,8 +246,9 @@ public sealed class EmailCodeService(
         lockedUser.UpdatedAt = clock.GetUtcNow();
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
+            var token = await sessions.RotateAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
+            return token;
         }
         catch (DbUpdateException ex)
             when (ex.InnerException
@@ -280,34 +295,34 @@ public sealed class EmailCodeService(
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    private async Task<string?> ConsumeCodeAsync(
+    private static string AttemptsKey(string purpose, string subject) =>
+        $"{purpose}:attempts:{subject}";
+
+    private Task CountAttemptAsync(string purpose, string subject, CancellationToken ct) =>
+        stateStore.HitRateLimitAsync(
+            AttemptsKey(purpose, subject),
+            OtpMaxAttempts,
+            OtpAttemptWindowSeconds,
+            ErrorCodes.TooManyOtpAttempts,
+            ct
+        );
+
+    private async Task<string> ConsumeCodeAsync(
         string purpose,
         string subject,
         string code,
         CancellationToken cancellationToken
     )
     {
-        var attemptsKey = $"{purpose}:attempts:{subject}";
-        await stateStore.HitRateLimitAsync(
-            attemptsKey,
-            OtpMaxAttempts,
-            OtpAttemptWindowSeconds,
-            ErrorCodes.TooManyOtpAttempts,
-            cancellationToken
-        );
-
         var codeHash = HashCode(purpose, subject, code);
-        await using var scope = scopes.CreateAsyncScope();
-        var codeDb = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await codeDb.Database.OpenConnectionAsync(cancellationToken);
-
-        await using var cmd = codeDb.Database.GetDbConnection().CreateCommand();
+        await using var cmd = db.Database.GetDbConnection().CreateCommand();
+        cmd.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
         cmd.CommandText = """
             DELETE FROM "AuthCodes"
             WHERE "Purpose" = @purpose
                 AND "Subject" = @subject
                 AND "CodeHash" = @codeHash
-                AND "ExpiresAt" > now()
+                AND "ExpiresAt" > statement_timestamp()
             RETURNING "Value"
             """;
         AddParameter(cmd, "purpose", purpose);
@@ -315,13 +330,14 @@ public sealed class EmailCodeService(
         AddParameter(cmd, "codeHash", codeHash);
 
         var raw = await cmd.ExecuteScalarAsync(cancellationToken);
-        if (raw is string matched)
+        if (raw is not string matched)
         {
-            await stateStore.ResetRateLimitAsync(attemptsKey, cancellationToken);
-            return matched;
+            throw new ConstraintViolationException(ErrorCodes.InvalidOtpCode);
         }
 
-        return null;
+        var attemptsKey = AttemptsKey(purpose, subject);
+        await db.RateLimits.Where(r => r.Key == attemptsKey).ExecuteDeleteAsync(cancellationToken);
+        return matched;
     }
 
     private string HashCode(string purpose, string subject, string code)

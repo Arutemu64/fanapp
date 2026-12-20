@@ -221,7 +221,7 @@ public static class OpenApiConfiguration
             Description =
                 "Backend of the FAN FAN anime convention companion app: the programme, "
                 + "voting, notifications, the quest and the staff tools. Errors are RFC 9457 "
-                + "problem details; map them by `code`.",
+                + "problem details; map them by `code`. Browser writes require the X-FanFan-Client: web header.",
             Version = typeof(OpenApiConfiguration).Assembly.GetName().Version?.ToString(3)
                 ?? "2.1.0",
             Contact = new OpenApiContact
@@ -364,6 +364,24 @@ public static class OpenApiConfiguration
         var metadata = context.Description.ActionDescriptor.EndpointMetadata;
         var allowAnonymous = metadata.OfType<IAllowAnonymous>().Any();
         var authorize = !allowAnonymous && metadata.OfType<IAuthorizeData>().Any();
+
+        if (
+            context.Description.HttpMethod is "POST" or "PUT" or "PATCH" or "DELETE"
+            && context.Description.RelativePath?.StartsWith(
+                "webhooks/",
+                StringComparison.OrdinalIgnoreCase
+            ) != true
+        )
+        {
+            operation.Responses.TryAdd(
+                "403",
+                ProblemRefResponse(
+                    "Access denied, missing client header or untrusted origin.",
+                    "ProblemDetails",
+                    context.Document
+                )
+            );
+        }
 
         if (authorize)
         {

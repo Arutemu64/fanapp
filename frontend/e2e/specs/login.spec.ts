@@ -36,6 +36,7 @@ test.describe('email login', { tag: ['@critical', '@webkit'] }, () => {
 		api.use({
 			'POST /auth/request-login-code': { status: 204 },
 			'POST /auth/login-with-code': (route) => {
+				expect(route.request().headers()['x-fanfan-client']).toBe('web');
 				const submitted: unknown = route.request().postDataJSON();
 				expect(submitted).toEqual({ email: address, code: otp });
 				api.use(loggedInAs({ email: address }));
@@ -239,6 +240,28 @@ test.describe('email login', { tag: ['@critical', '@webkit'] }, () => {
 		await expect(code).toHaveValue('');
 		await expect(code).toBeFocused();
 	});
+});
+
+test('password login sends JSON with the browser write header', async ({ page, api }) => {
+	const address = 'ann@example.com';
+	const password = 'Sample login passphrase';
+	api.use({
+		'POST /auth/login': (route) => {
+			const request = route.request();
+			expect(request.headers()['x-fanfan-client']).toBe('web');
+			expect(request.headers()['content-type']).toContain('application/json');
+			expect(request.postDataJSON()).toEqual({ email: address, password });
+			api.use(loggedInAs({ email: address, hasPassword: true }));
+			return { status: 204 };
+		}
+	});
+	const email = await openEmailStep(page, '/login?next=%2Fprofile');
+	await email.fill(address);
+	await page.getByRole('button', { name: 'Войти с паролем' }).click();
+	const field = page.getByLabel('Пароль', { exact: true });
+	await field.fill(password);
+	await field.press('Enter');
+	await expect(page).toHaveURL('/profile');
 });
 
 test('password login offers the code as the way out', { tag: '@webkit' }, async ({ page }) => {

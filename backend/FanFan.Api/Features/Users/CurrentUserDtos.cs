@@ -14,7 +14,7 @@ public sealed record UserSettingsResponse(
 );
 
 /// <summary>Social identity provider linked to the current user.</summary>
-public sealed record UserSocialIdentityResponse(SocialProvider Provider);
+public sealed record UserSocialIdentityResponse(SocialProvider Provider, bool CanUnlink);
 
 /// <summary>Profile, access grants and preferences for the signed-in user.</summary>
 public sealed record CurrentUserResponse(
@@ -25,6 +25,8 @@ public sealed record CurrentUserResponse(
     [property: StrictEmailAddress] string? Email,
     string AvatarSeed,
     bool HasPassword,
+    bool CanRecoverPassword,
+    bool RecentlyAuthenticated,
     UserTicketResponse? Ticket,
     IReadOnlyList<PermissionGrant> Permissions,
     UserSettingsResponse Settings,

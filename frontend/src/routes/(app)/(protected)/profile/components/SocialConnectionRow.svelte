@@ -11,13 +11,15 @@
 		icon: Snippet;
 		label: string;
 		connected: boolean;
-		connectHref: string;
+		onConnect: () => Promise<void>;
+		connecting: boolean;
 		unlinkPrompt: string;
-		hasEmail: boolean;
+		canUnlink: boolean;
 		onUnlink: () => Promise<void>;
 	}
 
-	let { icon, label, connected, connectHref, unlinkPrompt, hasEmail, onUnlink }: Props = $props();
+	let { icon, label, connected, onConnect, connecting, unlinkPrompt, canUnlink, onUnlink }: Props =
+		$props();
 
 	const offlineGate = offlineWriteGate();
 
@@ -28,7 +30,7 @@
 		if (!connected) {
 			return m.social_not_connected();
 		}
-		if (!hasEmail) {
+		if (!canUnlink) {
 			return m.social_connected_need_email();
 		}
 		return m.social_connected();
@@ -59,12 +61,12 @@
 	{#if !connected}
 		<Item.Actions>
 			<Button
-				href={connectHref}
+				disabled={connecting}
 				variant="outline"
 				size="sm"
 				class="min-h-11"
 				aria-disabled={offlineGate.blocked}
-				onclick={offlineGate.guard(() => {})}
+				onclick={offlineGate.guard(() => void onConnect())}
 			>
 				{m.common_connect()}
 			</Button>
@@ -75,7 +77,7 @@
 				variant="outline"
 				size="sm"
 				class="min-h-11"
-				disabled={!hasEmail}
+				disabled={!canUnlink}
 				aria-disabled={offlineGate.blocked}
 				onclick={offlineGate.guard(() => (isConfirming = true))}
 			>
@@ -90,7 +92,7 @@
 					variant="destructive"
 					size="sm"
 					class="min-h-11 flex-1"
-					disabled={isUnlinking || !hasEmail}
+					disabled={isUnlinking || !canUnlink}
 					aria-disabled={offlineGate.blocked}
 					onclick={offlineGate.guard(() => void confirmUnlink())}
 				>

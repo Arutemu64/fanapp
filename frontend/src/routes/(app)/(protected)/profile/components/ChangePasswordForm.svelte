@@ -27,10 +27,10 @@
 	let formError = $state('');
 	let newPasswordError = $state('');
 
-	const MIN_PASSWORD_LENGTH = 10;
+	const MIN_PASSWORD_LENGTH = 15;
 	const MAX_PASSWORD_LENGTH = 128;
 
-	let hasMinLength = $derived(newPassword.length >= MIN_PASSWORD_LENGTH);
+	let hasMinLength = $derived(Array.from(newPassword.trim()).length >= MIN_PASSWORD_LENGTH);
 	let withinMaxLength = $derived(newPassword.length <= MAX_PASSWORD_LENGTH);
 	let isValid = $derived(hasMinLength && withinMaxLength);
 
@@ -46,7 +46,7 @@
 		}
 
 		const body: ChangePasswordRequest = {
-			oldPassword: oldPassword || null,
+			...(hasPassword && { oldPassword }),
 			newPassword
 		};
 

@@ -10,6 +10,12 @@ namespace FanFan.Tests;
 internal sealed class FanFanWebApplicationFactory(PostgreSqlContainer server, string name)
     : WebApplicationFactory<Program>
 {
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add("X-FanFan-Client", "web");
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureTestServices(services =>

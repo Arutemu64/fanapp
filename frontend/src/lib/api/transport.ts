@@ -25,6 +25,22 @@ function recordBodyReadFailures(response: Response): Response {
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
+function writeOptions(
+	input: RequestInfo | URL,
+	init: RequestInit | undefined,
+	signal: AbortSignal
+): RequestInit {
+	const request = input instanceof Request ? input : undefined;
+	const method = (init?.method ?? request?.method ?? 'GET').toUpperCase();
+	const options = { ...init, signal };
+	if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+		const headers = new Headers(init?.headers ?? request?.headers);
+		headers.set('X-FanFan-Client', 'web');
+		options.headers = headers;
+	}
+	return options;
+}
+
 export function fetchRecordingConnectionFailures(
 	input: RequestInfo | URL,
 	init?: RequestInit
@@ -33,7 +49,7 @@ export function fetchRecordingConnectionFailures(
 	const deadline = timeoutSignal(REQUEST_TIMEOUT_MS);
 	const signal = callerSignal ? anySignal([callerSignal, deadline]) : deadline;
 	return globalThis
-		.fetch(input, { ...init, signal })
+		.fetch(input, writeOptions(input, init, signal))
 		.then(recordBodyReadFailures, recordConnectionFailure);
 }
 

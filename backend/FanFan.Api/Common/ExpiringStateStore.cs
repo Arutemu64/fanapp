@@ -59,13 +59,6 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         }
     }
 
-    public async Task ResetRateLimitAsync(string key, CancellationToken cancellationToken)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db.RateLimits.Where(r => r.Key == key).ExecuteDeleteAsync(cancellationToken);
-    }
-
     public async Task<CooldownLease> ClaimCooldownAsync(
         string key,
         int seconds,

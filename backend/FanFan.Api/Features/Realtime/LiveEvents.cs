@@ -1,9 +1,9 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
-using System.Security.Claims;
 using System.Text.Json;
 using System.Threading.Channels;
 using FanFan.Api.Common;
+using FanFan.Api.Common.Identity;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Notifications;
@@ -271,23 +271,34 @@ public sealed partial class LiveEvents(
     )
     {
         context.Response.Headers["X-Accel-Buffering"] = "no";
-        Guid? userId = Guid.TryParse(
-            context.User.FindFirstValue(ClaimTypes.NameIdentifier),
-            out var id
-        )
-            ? id
-            : null;
+        var session =
+            context.User.Identity?.IsAuthenticated == true
+                ? context.RequestServices.GetRequiredService<CurrentUserProvider>().Session
+                : null;
         return TypedResults.ServerSentEvents(
-            ReadEventsAsync(userId, lifetime.ApplicationStopping, context.RequestAborted)
+            ReadEventsAsync(session, lifetime.ApplicationStopping, context.RequestAborted)
+        );
+    }
+
+    private async Task<bool> IsActiveAsync(string tokenHash, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+        var oldest = now - AuthSessionEntity.AbsoluteLifetime;
+        return await db.AuthSessions.AnyAsync(
+            s => s.TokenHash == tokenHash && s.ExpiresAt > now && s.CreatedAt > oldest,
+            ct
         );
     }
 
     private async IAsyncEnumerable<SseItem<string>> ReadEventsAsync(
-        Guid? userId,
+        AuthSessionEntity? session,
         CancellationToken applicationStopping,
         [EnumeratorCancellation] CancellationToken requestAborted
     )
     {
+        var userId = session?.UserId;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(
             requestAborted,
             applicationStopping
@@ -324,7 +335,15 @@ public sealed partial class LiveEvents(
                     available,
                     ct
                 );
-                if (!hasNext)
+                // Recheck on heartbeats and before sending private data, including across replicas.
+                if (
+                    !hasNext
+                    || (
+                        session is not null
+                        && item.EventType is "ping" or "notification_created"
+                        && !await IsActiveAsync(session.TokenHash, ct)
+                    )
+                )
                 {
                     break;
                 }

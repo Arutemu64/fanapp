@@ -84,6 +84,7 @@ export {
 	updateSettings
 } from './sdk.gen';
 export type {
+	AccountLinkResponse,
 	AddVoteData,
 	AddVoteError,
 	AddVoteErrors,

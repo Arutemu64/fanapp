@@ -117,7 +117,7 @@ internal sealed partial class CodeDelivery(
         MailOptions mail
     )
     {
-        var minutes = confirmation ? 60 : 15;
+        const int minutes = EmailCodeService.CodeLifetimeMinutes;
         var subjectSuffix = confirmation ? "подтверди почту в ФАН ФАН" : "код входа в ФАН ФАН";
         var sender = ParseSender(mail.Sender);
         var recipientName = string.IsNullOrWhiteSpace(username) ? DefaultRecipientName : username;

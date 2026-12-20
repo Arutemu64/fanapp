@@ -12,6 +12,7 @@ namespace FanFan.Api.Features.Users;
 public sealed partial class CurrentUserService(
     FanFanDbContext db,
     CurrentUserProvider currentUser,
+    SocialAccountService accounts,
     ExpiringStateStore expiringState,
     IVkCommunityClient vkClient,
     ChannelSender channelSender,
@@ -50,7 +51,12 @@ public sealed partial class CurrentUserService(
         {
             if (SocialProvidersCatalog.TryParse(social.Provider, out var parsedProvider))
             {
-                identities.Add(new UserSocialIdentityResponse(parsedProvider));
+                identities.Add(
+                    new UserSocialIdentityResponse(
+                        parsedProvider,
+                        accounts.CanUnlink(user.Email, user.SocialIdentities, social.Provider)
+                    )
+                );
             }
         }
 
@@ -73,6 +79,8 @@ public sealed partial class CurrentUserService(
             user.Email,
             user.AvatarSeed,
             user.HashedPassword is not null,
+            user.HashedPassword is not null && currentUser.CanRecoverPassword,
+            currentUser.RecentlyAuthenticated,
             ticket,
             permissions,
             new UserSettingsResponse(

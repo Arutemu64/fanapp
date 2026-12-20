@@ -1,4 +1,5 @@
 using FanFan.Api.Common;
+using FanFan.Api.Features.Users;
 
 namespace FanFan.Api.Features.Auth;
 
@@ -30,7 +31,7 @@ public static class CredentialEndpoints
             .WithContract(AuthResponses.ChangeCurrentUserPassword)
             .WithSummary("Change current user password")
             .WithDescription(
-                "Changes the authenticated user's password. Requires the current password for verification when one is already set."
+                "Requires an email address. Use a recent login for setup, or the current password or a recent email-code login for replacement. Revokes other sessions."
             );
 
         me.MapPost(
@@ -62,20 +63,68 @@ public static class CredentialEndpoints
                 "Sends a confirmation code to the new address. The stored email changes only once that code is confirmed."
             );
 
-        me.MapGet(
+        me.MapPost(
+                "/email/confirm",
+                async (
+                    HttpContext httpContext,
+                    SessionService sessions,
+                    EmailCodeService emailCodes,
+                    CancellationToken ct
+                ) =>
+                {
+                    var input =
+                        await InputModelBinder.BindAndValidateAsync<ConfirmEmailCodeRequest>(
+                            httpContext,
+                            ct
+                        );
+                    var token = await emailCodes.ConfirmEmailCodeAsync(input, ct);
+                    sessions.SetSessionCookie(httpContext, token);
+                    return TypedResults.NoContent();
+                }
+            )
+            .Accepts<ConfirmEmailCodeRequest>("application/json")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithName("ConfirmEmailCode")
+            .WithContract(AuthResponses.LoginWithCode)
+            .WithSummary("Confirm user email with code")
+            .WithDescription(
+                "Confirms the new address in the same recently authenticated session and revokes other sessions."
+            );
+
+        me.MapDelete(
+                "/connections/{provider}",
+                async (
+                    string provider,
+                    HttpContext httpContext,
+                    SocialAuthService service,
+                    CancellationToken ct
+                ) =>
+                {
+                    var parsed = SocialProvidersCatalog.ParseProviderPathParameter(provider);
+                    await service.UnlinkAsync(httpContext, parsed, ct);
+                    return TypedResults.NoContent();
+                }
+            )
+            .Produces(StatusCodes.Status204NoContent)
+            .WithName("UnlinkSocialAccount")
+            .WithContract(UsersResponses.UnlinkSocialAccount)
+            .WithSummary("Unlink social account")
+            .WithDescription(
+                "Unlinks the provider's account from the currently authenticated user."
+            );
+
+        me.MapPost(
                 "/connections/{provider}",
                 (string provider, HttpContext httpContext, SocialAuthService social) =>
                 {
                     var parsed = SocialProvidersCatalog.ParseProviderPathParameter(provider);
-                    return social.StartLink(httpContext, parsed);
+                    return TypedResults.Ok(social.StartLink(httpContext, parsed));
                 }
             )
-            .Produces(StatusCodes.Status302Found)
             .WithName("StartAccountLink")
-            .WithContract(AuthResponses.StartSocialLogin)
             .WithSummary("Start account linking")
             .WithDescription(
-                "Redirects the browser to the provider's OAuth page to begin linking the account to the current user."
+                "Returns the provider authorization URL to begin linking the account to the current user."
             );
     }
 }

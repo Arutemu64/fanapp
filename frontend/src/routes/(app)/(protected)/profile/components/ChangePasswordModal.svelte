@@ -4,6 +4,7 @@
 
 	import type { ChangePasswordRequest } from '#lib/api/generated/index.js';
 
+	import { getApiErrorCode } from '#lib/api/errors.js';
 	import {
 		changeCurrentUserPasswordMutation,
 		getCurrentUserQueryKey
@@ -17,17 +18,32 @@
 	interface Props {
 		open: boolean;
 		hasPassword?: boolean;
+		canRecoverPassword: boolean;
 		email?: string | null;
 	}
 
-	let { open = $bindable(false), hasPassword = true, email = null }: Props = $props();
+	let {
+		open = $bindable(false),
+		hasPassword = true,
+		canRecoverPassword,
+		email = null
+	}: Props = $props();
 	const queryClient = useQueryClient();
 	const toastService = getToastService();
 
 	const changePasswordMutation = createMutation(() => ({
 		...changeCurrentUserPasswordMutation(),
-		onSuccess: () => void queryClient.invalidateQueries({ queryKey: getCurrentUserQueryKey() })
+		onSuccess: refreshAccount,
+		onError: (error) => {
+			if (canRecoverPassword && getApiErrorCode(error) === 'INCORRECT_PASSWORD') {
+				refreshAccount();
+			}
+		}
 	}));
+
+	function refreshAccount() {
+		void queryClient.invalidateQueries({ queryKey: getCurrentUserQueryKey() });
+	}
 
 	let dialogDescription = $derived(
 		hasPassword ? m.password_modal_description_change() : m.password_modal_description_set()
@@ -50,8 +66,13 @@
 			<Dialog.Description class="sr-only">{dialogDescription}</Dialog.Description>
 		</Dialog.Header>
 
+		{#if hasPassword}
+			<p class="text-sm text-muted-foreground">
+				{canRecoverPassword ? m.signin_recovery_ready() : m.signin_recovery_hint()}
+			</p>
+		{/if}
 		<ChangePasswordForm
-			{hasPassword}
+			hasPassword={hasPassword && !canRecoverPassword}
 			{email}
 			pending={changePasswordMutation.isPending}
 			onSave={save}

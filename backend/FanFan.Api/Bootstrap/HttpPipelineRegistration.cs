@@ -21,10 +21,25 @@ internal static class HttpPipelineRegistration
             {
                 var request = context.Request;
                 if (
-                    !HttpMethods.IsGet(request.Method)
-                    && !HttpMethods.IsHead(request.Method)
-                    && request.Headers.Origin is { Count: > 0 } origin
+                    HttpMethods.IsGet(request.Method)
+                    || HttpMethods.IsHead(request.Method)
+                    || HttpMethods.IsOptions(request.Method)
+                    || request.Path.StartsWithSegments(
+                        "/webhooks",
+                        StringComparison.OrdinalIgnoreCase
+                    )
                 )
+                {
+                    await next(context);
+                    return;
+                }
+
+                // HTML forms cannot set this header. Cross-origin fetch must pass credentialed CORS.
+                if (request.Headers["X-FanFan-Client"] != "web")
+                {
+                    throw new AccessDeniedException();
+                }
+                if (request.Headers.Origin is { Count: > 0 } origin)
                 {
                     var web = context
                         .RequestServices.GetRequiredService<IOptions<FanFanOptions>>()

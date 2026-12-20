@@ -47,10 +47,10 @@ public static partial class OperatorCli
         UsernameCatalog.EnsureClean(username);
 
         var password = passwordOption ?? await ReadPasswordAsync(reader, stdout, hasExplicitReader);
-        if (password.Length is < 10 or > 128)
+        if (!PasswordPolicy.IsAllowed(password, email, username))
         {
             throw new ArgumentException(
-                "password: must be between 10 and 128 characters.",
+                "password: choose a non-common password of 15 to 128 characters.",
                 nameof(args)
             );
         }

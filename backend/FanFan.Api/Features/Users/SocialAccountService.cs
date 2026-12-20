@@ -1,13 +1,16 @@
 using FanFan.Api.Common;
 using FanFan.Api.Common.Identity;
+using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace FanFan.Api.Features.Users;
 
 public sealed class SocialAccountService(
     UserRegistrationService registration,
+    IOptions<FanFanOptions> settings,
     CurrentUserProvider currentUser,
     FanFanDbContext db,
     TimeProvider clock
@@ -25,7 +28,6 @@ public sealed class SocialAccountService(
         }
 
         var providerWire = SocialProvidersCatalog.ToWireValue(verified.Provider);
-        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
 
         _ = await db
             .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {initiatorId} FOR UPDATE")
@@ -50,7 +52,6 @@ public sealed class SocialAccountService(
                 await db.SaveChangesAsync(cancellationToken);
             }
 
-            await tx.CommitAsync(cancellationToken);
             return null;
         }
 
@@ -79,7 +80,6 @@ public sealed class SocialAccountService(
         try
         {
             await db.SaveChangesAsync(cancellationToken);
-            await tx.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException ex)
             when (ex.InnerException
@@ -97,7 +97,7 @@ public sealed class SocialAccountService(
         return null;
     }
 
-    public async Task UnlinkSocialAccountAsync(
+    public async Task<bool> UnlinkSocialAccountAsync(
         SocialProvider provider,
         CancellationToken cancellationToken
     )
@@ -105,7 +105,6 @@ public sealed class SocialAccountService(
         var userId = currentUser.RequireId();
         var providerWire = SocialProvidersCatalog.ToWireValue(provider);
 
-        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var lockedUser = await db
             .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken)
@@ -118,17 +117,31 @@ public sealed class SocialAccountService(
         var target = identities.SingleOrDefault(s => s.Provider == providerWire);
         if (target is null)
         {
-            return;
+            return false;
         }
 
-        if (lockedUser.Email is null && identities.Count <= 1)
+        if (!CanUnlink(lockedUser.Email, identities, providerWire))
         {
             throw new ConflictException(ErrorCodes.CannotRemoveLastSignInMethod);
         }
 
         db.SocialIdentities.Remove(target);
         await db.SaveChangesAsync(cancellationToken);
-        await tx.CommitAsync(cancellationToken);
+
+        return true;
+    }
+
+    internal bool CanUnlink(
+        string? email,
+        IEnumerable<SocialIdentityEntity> identities,
+        string provider
+    )
+    {
+        var enabled = settings.Value.Web.DeduplicatedOAuthProviders();
+        return email is not null
+            || identities.Any(i =>
+                i.Provider != provider && enabled.Contains(i.Provider, StringComparer.Ordinal)
+            );
     }
 
     public async Task<Guid> ResolveLoginAsync(
@@ -145,20 +158,36 @@ public sealed class SocialAccountService(
         Guid userId;
         if (existingIdentity is not null)
         {
+            // Serialize sign-in with unlink, then verify the identity still belongs to this user.
+            userId = existingIdentity.UserId;
+            _ = await db
+                .Users.FromSql($"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE")
+                .AsNoTracking()
+                .SingleAsync(cancellationToken);
+            if (
+                !await db.SocialIdentities.AnyAsync(
+                    s =>
+                        s.UserId == userId
+                        && s.Provider == providerWire
+                        && s.Subject == verified.Subject,
+                    cancellationToken
+                )
+            )
+            {
+                throw new AuthenticationAppException(ErrorCodes.InvalidCredentials);
+            }
+
             if (existingIdentity.ProviderUserId != verified.ProviderUserId)
             {
                 existingIdentity.ProviderUserId = verified.ProviderUserId;
                 existingIdentity.UpdatedAt = clock.GetUtcNow();
                 await db.SaveChangesAsync(cancellationToken);
             }
-
-            userId = existingIdentity.UserId;
         }
         else
         {
-            await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
             var now = clock.GetUtcNow();
-            var user = await registration.CreateSocialVisitorAsync(cancellationToken);
+            var user = await registration.CreateVisitorAsync(null, cancellationToken);
             db.SocialIdentities.Add(
                 new SocialIdentityEntity
                 {
@@ -171,7 +200,6 @@ public sealed class SocialAccountService(
                 }
             );
             await db.SaveChangesAsync(cancellationToken);
-            await tx.CommitAsync(cancellationToken);
             userId = user.Id;
         }
 

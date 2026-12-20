@@ -126,7 +126,7 @@ test('profile', async ({ page, api }) => {
 		...loggedInAs({
 			username: 'ПушистыйПингвин42',
 			ticket: { id: 'ticket-1', barcode: '4600000000017', role: 'visitor' },
-			socialIdentities: [{ provider: 'telegram' }]
+			socialIdentities: [{ provider: 'telegram', canUnlink: false }]
 		})
 	});
 	await page.goto('/profile');

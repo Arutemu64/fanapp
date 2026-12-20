@@ -10,6 +10,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(url.hostname));
 const browser = await chromium.launch({ executablePath });
 const email = `synthetic${Date.now()}@example.org`;
 const password = crypto.randomUUID();
+const headers = { 'X-FanFan-Client': 'web' };
 
 async function openLogin() {
 	const page = await browser.newPage({ baseURL: site, serviceWorkers: 'block' });
@@ -30,6 +31,7 @@ try {
 	const profile = await (await page.request.get('/api/me')).json();
 	assert.equal(profile.email, email);
 	const result = await page.request.post('/api/me/password', {
+		headers,
 		data: { oldPassword: null, newPassword: password }
 	});
 	assert.equal(result.status(), 204);
@@ -43,7 +45,7 @@ try {
 	await second.waitForURL('**/profile/account');
 	const again = await (await second.request.get('/api/me')).json();
 	assert.equal(again.id, profile.id);
-	assert.equal((await second.request.post('/api/auth/logout')).status(), 204);
+	assert.equal((await second.request.post('/api/auth/logout', { headers })).status(), 204);
 	assert.equal((await second.request.get('/api/me')).status(), 401);
 } finally {
 	await browser.close();

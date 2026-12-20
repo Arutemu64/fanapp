@@ -1039,35 +1039,6 @@ export const loginWithCodeMutation = (
 };
 
 /**
- * Confirm user email with code
- *
- * Confirms the new email address using a one-time code received at that address.
- */
-export const confirmEmailCodeMutation = (
-	options?: Partial<Options<ConfirmEmailCodeData>>
-): MutationOptions<
-	ConfirmEmailCodeResponse,
-	ConfirmEmailCodeError,
-	Options<ConfirmEmailCodeData>
-> => {
-	const mutationOptions: MutationOptions<
-		ConfirmEmailCodeResponse,
-		ConfirmEmailCodeError,
-		Options<ConfirmEmailCodeData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await confirmEmailCode({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
  * Logout user
  *
  * Clears session cookie and deletes the server-side session; also emits Clear-Site-Data so the browser drops cookies itself.
@@ -1282,62 +1253,6 @@ export const updateCurrentUserSettingsMutation = (
 };
 
 /**
- * Unlink social account
- *
- * Unlinks the provider's account from the currently authenticated user.
- */
-export const unlinkSocialAccountMutation = (
-	options?: Partial<Options<UnlinkSocialAccountData>>
-): MutationOptions<
-	UnlinkSocialAccountResponse,
-	UnlinkSocialAccountError,
-	Options<UnlinkSocialAccountData>
-> => {
-	const mutationOptions: MutationOptions<
-		UnlinkSocialAccountResponse,
-		UnlinkSocialAccountError,
-		Options<UnlinkSocialAccountData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await unlinkSocialAccount({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const startAccountLinkQueryKey = (options: Options<StartAccountLinkData>) =>
-	createQueryKey('startAccountLink', options);
-
-/**
- * Start account linking
- *
- * Redirects the browser to the provider's OAuth page to begin linking the account to the current user.
- */
-export const startAccountLinkOptions = (options: Options<StartAccountLinkData>) =>
-	queryOptions<
-		StartAccountLinkResponse,
-		StartAccountLinkError,
-		StartAccountLinkResponse,
-		ReturnType<typeof startAccountLinkQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await startAccountLink({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: startAccountLinkQueryKey(options)
-	});
-
-/**
  * Turn on VK notifications
  *
  * Asks VK whether its community may message the current user's linked VK account and, if so, turns VK notifications on.
@@ -1398,7 +1313,7 @@ export const enableTelegramNotificationsMutation = (
 /**
  * Change current user password
  *
- * Changes the authenticated user's password. Requires the current password for verification when one is already set.
+ * Requires an email address. Use a recent login for setup, or the current password or a recent email-code login for replacement. Revokes other sessions.
  */
 export const changeCurrentUserPasswordMutation = (
 	options?: Partial<Options<ChangeCurrentUserPasswordData>>
@@ -1443,6 +1358,93 @@ export const changeCurrentUserEmailMutation = (
 	> = {
 		mutationFn: async (fnOptions) => {
 			const { data } = await changeCurrentUserEmail({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Confirm user email with code
+ *
+ * Confirms the new address in the same recently authenticated session and revokes other sessions.
+ */
+export const confirmEmailCodeMutation = (
+	options?: Partial<Options<ConfirmEmailCodeData>>
+): MutationOptions<
+	ConfirmEmailCodeResponse,
+	ConfirmEmailCodeError,
+	Options<ConfirmEmailCodeData>
+> => {
+	const mutationOptions: MutationOptions<
+		ConfirmEmailCodeResponse,
+		ConfirmEmailCodeError,
+		Options<ConfirmEmailCodeData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await confirmEmailCode({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Unlink social account
+ *
+ * Unlinks the provider's account from the currently authenticated user.
+ */
+export const unlinkSocialAccountMutation = (
+	options?: Partial<Options<UnlinkSocialAccountData>>
+): MutationOptions<
+	UnlinkSocialAccountResponse,
+	UnlinkSocialAccountError,
+	Options<UnlinkSocialAccountData>
+> => {
+	const mutationOptions: MutationOptions<
+		UnlinkSocialAccountResponse,
+		UnlinkSocialAccountError,
+		Options<UnlinkSocialAccountData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await unlinkSocialAccount({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Start account linking
+ *
+ * Returns the provider authorization URL to begin linking the account to the current user.
+ */
+export const startAccountLinkMutation = (
+	options?: Partial<Options<StartAccountLinkData>>
+): MutationOptions<
+	StartAccountLinkResponse,
+	StartAccountLinkError,
+	Options<StartAccountLinkData>
+> => {
+	const mutationOptions: MutationOptions<
+		StartAccountLinkResponse,
+		StartAccountLinkError,
+		Options<StartAccountLinkData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await startAccountLink({
 				...options,
 				...fnOptions,
 				throwOnError: true

@@ -4,6 +4,10 @@ export type ClientOptions = {
 	baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AccountLinkResponse = {
+	authorizationUrl: string;
+};
+
 export type AddVoteRequest = {
 	participantId: string;
 };
@@ -42,7 +46,7 @@ export type ChangeEmailRequest = {
 };
 
 export type ChangePasswordRequest = {
-	oldPassword: null | string;
+	oldPassword?: null | string;
 	newPassword: string;
 };
 
@@ -87,6 +91,8 @@ export type CurrentUserResponse = {
 	email: null | string;
 	avatarSeed: string;
 	hasPassword: boolean;
+	canRecoverPassword: boolean;
+	recentlyAuthenticated: boolean;
 	ticket: null | UserTicketResponse;
 	permissions: Array<Permission>;
 	settings: UserSettingsResponse;
@@ -421,6 +427,7 @@ export type ProblemDetails = {
 		| 'QUEST_AWARD_CANCEL_WINDOW_EXPIRED'
 		| 'QUEST_AWARD_NOT_FOUND'
 		| 'QUEST_DISABLED'
+		| 'REAUTHENTICATION_REQUIRED'
 		| 'SAME_EVENTS_ARE_NOT_ALLOWED'
 		| 'SCHEDULE_CHANGE_NOT_FOUND'
 		| 'SCHEDULE_EDIT_TOO_FAST'
@@ -453,7 +460,8 @@ export type ProblemDetails = {
 		| 'VK_MESSAGES_NOT_ALLOWED'
 		| 'VOTE_NOT_FOUND'
 		| 'VOTING_DISABLED'
-		| 'VOTING_TICKET_REQUIRED';
+		| 'VOTING_TICKET_REQUIRED'
+		| 'WEAK_PASSWORD';
 	errors?: {
 		[key: string]: Array<string>;
 	};
@@ -767,6 +775,7 @@ export type UserSettingsResponse = {
 
 export type UserSocialIdentityResponse = {
 	provider: SocialProvider;
+	canUnlink: boolean;
 };
 
 export type UserSocialLinkResponse = {
@@ -856,7 +865,7 @@ export type LinkTicketErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -901,7 +910,7 @@ export type CreateTicketBatchErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1093,7 +1102,7 @@ export type UpdateSettingsErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1159,7 +1168,7 @@ export type ImportScheduleErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1230,7 +1239,7 @@ export type UpdateScheduleSettingsErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1265,7 +1274,7 @@ export type ClearCurrentEventErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1307,7 +1316,7 @@ export type SetCurrentEventErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1354,7 +1363,7 @@ export type UpdateScheduleEventErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1443,7 +1452,7 @@ export type UndoScheduleChangeErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1519,7 +1528,7 @@ export type CreateSubscriptionErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1567,7 +1576,7 @@ export type DeleteSubscriptionErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1608,6 +1617,10 @@ export type LoginErrors = {
 	 * Invalid email or password.
 	 */
 	401: ProblemDetails;
+	/**
+	 * Access denied, missing client header or untrusted origin.
+	 */
+	403: ProblemDetails;
 	/**
 	 * Rate limited — too many requests.
 	 */
@@ -1672,7 +1685,7 @@ export type RequestLoginCodeErrors = {
 	 */
 	400: ProblemDetails;
 	/**
-	 * Captcha verification failed.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -1713,6 +1726,10 @@ export type LoginWithCodeErrors = {
 	 */
 	400: ProblemDetails;
 	/**
+	 * Access denied, missing client header or untrusted origin.
+	 */
+	403: ProblemDetails;
+	/**
 	 * User not found.
 	 */
 	404: ProblemDetails;
@@ -1737,51 +1754,6 @@ export type LoginWithCodeResponses = {
 
 export type LoginWithCodeResponse = LoginWithCodeResponses[keyof LoginWithCodeResponses];
 
-export type ConfirmEmailCodeData = {
-	body: ConfirmEmailCodeRequest;
-	path?: never;
-	query?: never;
-	url: '/auth/confirm-email-code';
-};
-
-export type ConfirmEmailCodeErrors = {
-	/**
-	 * Invalid request.
-	 */
-	400: ProblemDetails;
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Rate limited — too many requests.
-	 */
-	429: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type ConfirmEmailCodeError = ConfirmEmailCodeErrors[keyof ConfirmEmailCodeErrors];
-
-export type ConfirmEmailCodeResponses = {
-	/**
-	 * No Content
-	 */
-	204: void;
-};
-
-export type ConfirmEmailCodeResponse = ConfirmEmailCodeResponses[keyof ConfirmEmailCodeResponses];
-
 export type LogoutData = {
 	body?: never;
 	path?: never;
@@ -1790,6 +1762,10 @@ export type LogoutData = {
 };
 
 export type LogoutErrors = {
+	/**
+	 * Access denied, missing client header or untrusted origin.
+	 */
+	403: ProblemDetails;
 	/**
 	 * Unexpected error.
 	 */
@@ -1947,7 +1923,7 @@ export type UpdateCurrentUserErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2022,7 +1998,7 @@ export type UpdateCurrentUserSettingsErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2044,93 +2020,6 @@ export type UpdateCurrentUserSettingsResponses = {
 export type UpdateCurrentUserSettingsResponse =
 	UpdateCurrentUserSettingsResponses[keyof UpdateCurrentUserSettingsResponses];
 
-export type UnlinkSocialAccountData = {
-	body?: never;
-	path: {
-		provider: SocialProvider;
-	};
-	query?: never;
-	url: '/me/connections/{provider}';
-};
-
-export type UnlinkSocialAccountErrors = {
-	/**
-	 * Invalid request.
-	 */
-	400: ProblemDetails;
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Cannot remove the user's last remaining sign-in method.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type UnlinkSocialAccountError = UnlinkSocialAccountErrors[keyof UnlinkSocialAccountErrors];
-
-export type UnlinkSocialAccountResponses = {
-	/**
-	 * No Content
-	 */
-	204: void;
-};
-
-export type UnlinkSocialAccountResponse =
-	UnlinkSocialAccountResponses[keyof UnlinkSocialAccountResponses];
-
-export type StartAccountLinkData = {
-	body?: never;
-	path: {
-		provider: SocialProvider;
-	};
-	query?: never;
-	url: '/me/connections/{provider}';
-};
-
-export type StartAccountLinkErrors = {
-	/**
-	 * Invalid request.
-	 */
-	400: ProblemDetails;
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type StartAccountLinkError = StartAccountLinkErrors[keyof StartAccountLinkErrors];
-
-export type StartAccountLinkResponses = {
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type StartAccountLinkResponse = StartAccountLinkResponses[keyof StartAccountLinkResponses];
-
 export type EnableVkNotificationsData = {
 	body?: never;
 	path?: never;
@@ -2144,7 +2033,7 @@ export type EnableVkNotificationsErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2191,7 +2080,7 @@ export type EnableTelegramNotificationsErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2242,13 +2131,17 @@ export type ChangeCurrentUserPasswordErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
 	 * User not found.
 	 */
 	404: ProblemDetails;
+	/**
+	 * Rate limited — too many requests.
+	 */
+	429: ProblemDetails;
 	/**
 	 * Unexpected error.
 	 */
@@ -2285,7 +2178,7 @@ export type ChangeCurrentUserEmailErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2318,6 +2211,138 @@ export type ChangeCurrentUserEmailResponses = {
 
 export type ChangeCurrentUserEmailResponse =
 	ChangeCurrentUserEmailResponses[keyof ChangeCurrentUserEmailResponses];
+
+export type ConfirmEmailCodeData = {
+	body: ConfirmEmailCodeRequest;
+	path?: never;
+	query?: never;
+	url: '/me/email/confirm';
+};
+
+export type ConfirmEmailCodeErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied, missing client header or untrusted origin.
+	 */
+	403: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Rate limited — too many requests.
+	 */
+	429: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ConfirmEmailCodeError = ConfirmEmailCodeErrors[keyof ConfirmEmailCodeErrors];
+
+export type ConfirmEmailCodeResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type ConfirmEmailCodeResponse = ConfirmEmailCodeResponses[keyof ConfirmEmailCodeResponses];
+
+export type UnlinkSocialAccountData = {
+	body?: never;
+	path: {
+		provider: SocialProvider;
+	};
+	query?: never;
+	url: '/me/connections/{provider}';
+};
+
+export type UnlinkSocialAccountErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied, missing client header or untrusted origin.
+	 */
+	403: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Cannot remove the user's last remaining sign-in method.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type UnlinkSocialAccountError = UnlinkSocialAccountErrors[keyof UnlinkSocialAccountErrors];
+
+export type UnlinkSocialAccountResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type UnlinkSocialAccountResponse =
+	UnlinkSocialAccountResponses[keyof UnlinkSocialAccountResponses];
+
+export type StartAccountLinkData = {
+	body?: never;
+	path: {
+		provider: SocialProvider;
+	};
+	query?: never;
+	url: '/me/connections/{provider}';
+};
+
+export type StartAccountLinkErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied, missing client header or untrusted origin.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type StartAccountLinkError = StartAccountLinkErrors[keyof StartAccountLinkErrors];
+
+export type StartAccountLinkResponses = {
+	/**
+	 * OK
+	 */
+	200: AccountLinkResponse;
+};
+
+export type StartAccountLinkResponse = StartAccountLinkResponses[keyof StartAccountLinkResponses];
 
 export type ListTicketsData = {
 	body?: never;
@@ -2411,7 +2436,7 @@ export type SetTcloudEventRolesErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2537,7 +2562,7 @@ export type SetUserRoleErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2580,7 +2605,7 @@ export type UnlinkUserTicketErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2620,7 +2645,7 @@ export type RevokeUserPermissionErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2666,7 +2691,7 @@ export type GrantUserPermissionErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2743,7 +2768,7 @@ export type RequestSyncErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2872,7 +2897,7 @@ export type AddVoteErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2919,7 +2944,7 @@ export type CancelVoteErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -2994,7 +3019,7 @@ export type SetVotingTimeRangeErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3038,7 +3063,7 @@ export type UpdateNominationErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3075,7 +3100,7 @@ export type DrawVotingContestWinnerErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3309,7 +3334,7 @@ export type AwardQuestPointsErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3356,7 +3381,7 @@ export type CancelQuestAwardErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3474,7 +3499,7 @@ export type MarkAllNotificationsReadErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3513,7 +3538,7 @@ export type MarkNotificationsReadErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3548,7 +3573,7 @@ export type SendTestNotificationErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3631,7 +3656,7 @@ export type SendBroadcastErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3674,7 +3699,7 @@ export type CancelBroadcastErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3719,7 +3744,7 @@ export type CreatePushSubscriptionErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3762,7 +3787,7 @@ export type CheckPushSubscriptionErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3801,7 +3826,7 @@ export type DeletePushSubscriptionErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3884,7 +3909,7 @@ export type SubmitFeedbackErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Access denied, missing client header or untrusted origin.
 	 */
 	403: ProblemDetails;
 	/**

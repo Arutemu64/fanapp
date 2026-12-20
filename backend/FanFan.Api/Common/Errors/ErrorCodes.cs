@@ -46,6 +46,8 @@ public static class ErrorCodes
     public const string QuestAwardCancelWindowExpired = "QUEST_AWARD_CANCEL_WINDOW_EXPIRED";
     public const string QuestAwardNotFound = "QUEST_AWARD_NOT_FOUND";
     public const string QuestDisabled = "QUEST_DISABLED";
+    public const string ReauthenticationRequired = "REAUTHENTICATION_REQUIRED";
+    public const string WeakPassword = "WEAK_PASSWORD";
     public const string SameEventsAreNotAllowed = "SAME_EVENTS_ARE_NOT_ALLOWED";
     public const string ScheduleChangeNotFound = "SCHEDULE_CHANGE_NOT_FOUND";
     public const string ScheduleEditTooFast = "SCHEDULE_EDIT_TOO_FAST";
@@ -130,6 +132,7 @@ public static class ErrorCodes
         "QUEST_AWARD_CANCEL_WINDOW_EXPIRED",
         "QUEST_AWARD_NOT_FOUND",
         "QUEST_DISABLED",
+        ReauthenticationRequired,
         SameEventsAreNotAllowed,
         ScheduleChangeNotFound,
         ScheduleEditTooFast,
@@ -163,5 +166,6 @@ public static class ErrorCodes
         "VOTE_NOT_FOUND",
         "VOTING_DISABLED",
         "VOTING_TICKET_REQUIRED",
+        WeakPassword,
     ];
 }

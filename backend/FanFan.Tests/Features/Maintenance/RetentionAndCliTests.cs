@@ -31,8 +31,8 @@ public sealed class RetentionAndCliTests(PostgresFixture database)
     {
         await using var app = await database.CreateAppAsync();
         string[] options = equals
-            ? ["--role=volunteer", "--password=@literal-secret"]
-            : ["--role", "volunteer", "--password", "@literal-secret"];
+            ? ["--role=volunteer", "--password=@literal-secret-long"]
+            : ["--role", "volunteer", "--password", "@literal-secret-long"];
         using var output = new StringWriter();
         var exit = await OperatorCli.RunAsync(
             app.Services,

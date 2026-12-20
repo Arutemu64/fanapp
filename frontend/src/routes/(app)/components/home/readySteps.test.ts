@@ -78,6 +78,8 @@ function member(overrides: Partial<CurrentUserResponse> = {}): CurrentUserRespon
 		email: null,
 		avatarSeed: 'testSeed',
 		hasPassword: true,
+		canRecoverPassword: false,
+		recentlyAuthenticated: true,
 		ticket: null,
 		permissions: [],
 		settings: {
@@ -111,7 +113,7 @@ describe('getNotificationsOn', () => {
 
 	it('counts a linked messenger with notifications on, whatever the device says', () => {
 		const telegram = member({
-			socialIdentities: [{ provider: 'telegram' }]
+			socialIdentities: [{ provider: 'telegram', canUnlink: false }]
 		});
 
 		expect(getNotificationsOn(telegram, 'off', channels)).toBe(true);
@@ -119,7 +121,7 @@ describe('getNotificationsOn', () => {
 
 	it('ignores a linked messenger whose notifications are off', () => {
 		const vkMuted = member({
-			socialIdentities: [{ provider: 'vk' }],
+			socialIdentities: [{ provider: 'vk', canUnlink: false }],
 			settings: {
 				receiveAllAnnouncements: true,
 				receiveTelegramNotifications: true,
