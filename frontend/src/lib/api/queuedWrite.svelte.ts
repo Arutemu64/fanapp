@@ -29,7 +29,7 @@ export function useQueuedSubscriptionChanges(): QueuedSubscriptionChanges {
 	const unsubscribing = useMutationState({
 		filters: { mutationKey: QUEUED_WRITES.unsubscribe, status: 'pending' },
 		select: (mutation) =>
-			(mutation.state.variables as Options<DeleteSubscriptionData>).path.subscription_id
+			(mutation.state.variables as Options<DeleteSubscriptionData>).path.subscriptionId
 	});
 	return {
 		get subscribing() {

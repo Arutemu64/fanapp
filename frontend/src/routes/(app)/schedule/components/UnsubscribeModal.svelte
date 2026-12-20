@@ -49,7 +49,7 @@
 
 		formError = '';
 		unsubscribeMutation.mutate(
-			{ path: { subscription_id: event.user_subscription.id } },
+			{ path: { subscriptionId: event.user_subscription.id } },
 			{
 				onSuccess: () => {
 					toastService.add(m.unsubscribe_done(), 'success');

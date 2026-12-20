@@ -93,10 +93,10 @@ import {
 import type {
 	AddVoteData,
 	AddVoteError,
-	AddVoteResponse,
+	AddVoteResponse2,
 	AwardQuestPointsData,
 	AwardQuestPointsError,
-	AwardQuestPointsResponse,
+	AwardQuestPointsResponse2,
 	CancelBroadcastData,
 	CancelBroadcastError,
 	CancelBroadcastResponse,
@@ -114,7 +114,7 @@ import type {
 	ChangeCurrentUserPasswordResponse,
 	CheckPushSubscriptionData,
 	CheckPushSubscriptionError,
-	CheckPushSubscriptionResponse,
+	CheckPushSubscriptionResponse2,
 	ClearCurrentEventData,
 	ClearCurrentEventError,
 	ClearCurrentEventResponse,
@@ -129,7 +129,7 @@ import type {
 	CreatePushSubscriptionResponse,
 	CreateSubscriptionData,
 	CreateSubscriptionError,
-	CreateSubscriptionResponse,
+	CreateSubscriptionResponse2,
 	CreateTicketBatchData,
 	CreateTicketBatchError,
 	CreateTicketBatchResponse,
@@ -141,7 +141,7 @@ import type {
 	DeleteSubscriptionResponse,
 	DrawVotingContestWinnerData,
 	DrawVotingContestWinnerError,
-	DrawVotingContestWinnerResponse,
+	DrawVotingContestWinnerResponse2,
 	EnableTelegramNotificationsData,
 	EnableTelegramNotificationsError,
 	EnableTelegramNotificationsResponse,
@@ -150,7 +150,7 @@ import type {
 	EnableVkNotificationsResponse,
 	FindQuestPlayersData,
 	FindQuestPlayersError,
-	FindQuestPlayersResponse,
+	FindQuestPlayersResponse2,
 	GetCaptchaChallengeData,
 	GetCaptchaChallengeError,
 	GetCaptchaChallengeResponse,
@@ -165,7 +165,7 @@ import type {
 	GetQuestPlayerData,
 	GetQuestPlayerError,
 	GetQuestPlayerResponse,
-	GetQuestResponse,
+	GetQuestResponse2,
 	GetScheduleData,
 	GetScheduleError,
 	GetScheduleResponse,
@@ -183,19 +183,19 @@ import type {
 	GetUserResponse,
 	GetVotingDashboardData,
 	GetVotingDashboardError,
-	GetVotingDashboardResponse,
+	GetVotingDashboardResponse2,
 	GetVotingNominationData,
 	GetVotingNominationError,
-	GetVotingNominationResponse,
+	GetVotingNominationResponse2,
 	GetVotingStatusData,
 	GetVotingStatusError,
-	GetVotingStatusResponse,
+	GetVotingStatusResponse2,
 	GrantUserPermissionData,
 	GrantUserPermissionError,
 	GrantUserPermissionResponse,
 	HealthCheckData,
 	HealthCheckError,
-	HealthCheckResponse,
+	HealthCheckResponse2,
 	ImportScheduleData,
 	ImportScheduleError,
 	ImportScheduleResponse,
@@ -204,40 +204,40 @@ import type {
 	LinkTicketResponse,
 	ListBroadcastsData,
 	ListBroadcastsError,
-	ListBroadcastsResponse,
+	ListBroadcastsResponse2,
 	ListFeedbackData,
 	ListFeedbackError,
-	ListFeedbackResponse,
+	ListFeedbackResponse2,
 	ListOauthProvidersData,
 	ListOauthProvidersError,
 	ListOauthProvidersResponse,
 	ListQuestAwardsData,
 	ListQuestAwardsError,
-	ListQuestAwardsResponse,
+	ListQuestAwardsResponse2,
 	ListQuestHistoryData,
 	ListQuestHistoryError,
-	ListQuestHistoryResponse,
+	ListQuestHistoryResponse2,
 	ListScheduleChangesData,
 	ListScheduleChangesError,
-	ListScheduleChangesResponse,
+	ListScheduleChangesResponse2,
 	ListSubscriptionsData,
 	ListSubscriptionsError,
-	ListSubscriptionsResponse,
+	ListSubscriptionsResponse2,
 	ListSyncSourcesData,
 	ListSyncSourcesError,
-	ListSyncSourcesResponse,
+	ListSyncSourcesResponse2,
 	ListTicketsData,
 	ListTicketsError,
-	ListTicketsResponse,
+	ListTicketsResponse2,
 	ListUserNotificationsData,
 	ListUserNotificationsError,
-	ListUserNotificationsResponse,
+	ListUserNotificationsResponse2,
 	ListUsersData,
 	ListUsersError,
-	ListUsersResponse,
+	ListUsersResponse2,
 	ListVotingNominationsData,
 	ListVotingNominationsError,
-	ListVotingNominationsResponse,
+	ListVotingNominationsResponse2,
 	LoginData,
 	LoginError,
 	LoginResponse,
@@ -273,7 +273,7 @@ import type {
 	RevokeUserPermissionResponse,
 	SendBroadcastData,
 	SendBroadcastError,
-	SendBroadcastResponse,
+	SendBroadcastResponse2,
 	SendTestNotificationData,
 	SendTestNotificationError,
 	SendTestNotificationResponse,
@@ -297,7 +297,7 @@ import type {
 	StartSocialLoginResponse,
 	SubmitFeedbackData,
 	SubmitFeedbackError,
-	SubmitFeedbackResponse,
+	SubmitFeedbackResponse2,
 	SuggestUsernameData,
 	SuggestUsernameError,
 	SuggestUsernameResponse,
@@ -369,264 +369,6 @@ const createQueryKey = <TOptions extends Options>(
 	return [params];
 };
 
-export const healthCheckQueryKey = (options?: Options<HealthCheckData>) =>
-	createQueryKey('healthCheck', options);
-
-/**
- * Health Check
- */
-export const healthCheckOptions = (options?: Options<HealthCheckData>) =>
-	queryOptions<
-		HealthCheckResponse,
-		HealthCheckError,
-		HealthCheckResponse,
-		ReturnType<typeof healthCheckQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await healthCheck({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: healthCheckQueryKey(options)
-	});
-
-/**
- * Login and create session
- *
- * Authenticates user with email and password. Sets an HttpOnly cookie with an opaque session id.
- */
-export const loginMutation = (
-	options?: Partial<Options<LoginData>>
-): MutationOptions<LoginResponse, LoginError, Options<LoginData>> => {
-	const mutationOptions: MutationOptions<LoginResponse, LoginError, Options<LoginData>> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await login({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Confirm user email with code
- *
- * Confirms the new email address using a one-time code received at that address.
- */
-export const confirmEmailCodeMutation = (
-	options?: Partial<Options<ConfirmEmailCodeData>>
-): MutationOptions<
-	ConfirmEmailCodeResponse,
-	ConfirmEmailCodeError,
-	Options<ConfirmEmailCodeData>
-> => {
-	const mutationOptions: MutationOptions<
-		ConfirmEmailCodeResponse,
-		ConfirmEmailCodeError,
-		Options<ConfirmEmailCodeData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await confirmEmailCode({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const getCaptchaChallengeQueryKey = (options?: Options<GetCaptchaChallengeData>) =>
-	createQueryKey('getCaptchaChallenge', options);
-
-/**
- * Get a captcha challenge
- *
- * Issues a single-use ALTCHA proof-of-work challenge for the login-code request. The client solves it and sends the result as `captcha_token`. `challenge` is null when captcha is disabled; send no token then.
- */
-export const getCaptchaChallengeOptions = (options?: Options<GetCaptchaChallengeData>) =>
-	queryOptions<
-		GetCaptchaChallengeResponse,
-		GetCaptchaChallengeError,
-		GetCaptchaChallengeResponse,
-		ReturnType<typeof getCaptchaChallengeQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await getCaptchaChallenge({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: getCaptchaChallengeQueryKey(options)
-	});
-
-/**
- * Request email login code
- *
- * Sends a one-time six-digit sign-in code to the requested email address. Creates an account automatically when the email is new. The code is sent before the response returns, so a delivery failure is reported instead of being swallowed.
- */
-export const requestLoginCodeMutation = (
-	options?: Partial<Options<RequestLoginCodeData>>
-): MutationOptions<
-	RequestLoginCodeResponse,
-	RequestLoginCodeError,
-	Options<RequestLoginCodeData>
-> => {
-	const mutationOptions: MutationOptions<
-		RequestLoginCodeResponse,
-		RequestLoginCodeError,
-		Options<RequestLoginCodeData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await requestLoginCode({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Login with email code
- *
- * Consumes a one-time email code and sets session cookie.
- */
-export const loginWithCodeMutation = (
-	options?: Partial<Options<LoginWithCodeData>>
-): MutationOptions<LoginWithCodeResponse, LoginWithCodeError, Options<LoginWithCodeData>> => {
-	const mutationOptions: MutationOptions<
-		LoginWithCodeResponse,
-		LoginWithCodeError,
-		Options<LoginWithCodeData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await loginWithCode({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Logout user
- *
- * Clears session cookie and deletes the server-side session; also emits Clear-Site-Data so the browser drops cookies itself.
- */
-export const logoutMutation = (
-	options?: Partial<Options<LogoutData>>
-): MutationOptions<LogoutResponse, LogoutError, Options<LogoutData>> => {
-	const mutationOptions: MutationOptions<LogoutResponse, LogoutError, Options<LogoutData>> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await logout({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const listOauthProvidersQueryKey = (options?: Options<ListOauthProvidersData>) =>
-	createQueryKey('listOauthProviders', options);
-
-/**
- * List enabled social login providers
- *
- * Returns the social login providers this deployment offers, in display order. The login screen renders one button per provider; a provider missing here is disabled and its start endpoint is rejected. Unauthenticated on purpose — it only reveals which buttons to draw, which is not sensitive.
- */
-export const listOauthProvidersOptions = (options?: Options<ListOauthProvidersData>) =>
-	queryOptions<
-		ListOauthProvidersResponse,
-		ListOauthProvidersError,
-		ListOauthProvidersResponse,
-		ReturnType<typeof listOauthProvidersQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await listOauthProviders({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: listOauthProvidersQueryKey(options)
-	});
-
-export const startSocialLoginQueryKey = (options: Options<StartSocialLoginData>) =>
-	createQueryKey('startSocialLogin', options);
-
-/**
- * Start social login
- *
- * Redirects the browser to the provider's OAuth page to begin signing in. The provider then calls back to the callback endpoint to finish. An optional `next` in-app path is kept server-side and becomes the post-login destination; anything that is not a same-site path is ignored. If the redirect cannot be built the browser goes back to the login page with an `oauthLoginError` query param instead.
- */
-export const startSocialLoginOptions = (options: Options<StartSocialLoginData>) =>
-	queryOptions<
-		StartSocialLoginResponse,
-		StartSocialLoginError,
-		StartSocialLoginResponse,
-		ReturnType<typeof startSocialLoginQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await startSocialLogin({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: startSocialLoginQueryKey(options)
-	});
-
-export const oauthCallbackQueryKey = (options: Options<OauthCallbackData>) =>
-	createQueryKey('oauthCallback', options);
-
-/**
- * Finish a social login or account link
- *
- * OAuth callback shared by both flows; which one it is comes from the intent stored in the OAuth state, never from the request. On a login it sets the session cookie and redirects to the `next` path given at the start, or the app root; on a link it attaches the account and redirects to the profile page. Every failure also redirects, carrying an `oauthLoginError` or `oauthLinkError` query param the frontend turns into a toast; this route never answers with an error body, because the browser would render it as the page. Invoked by the provider, not called directly by the frontend.
- */
-export const oauthCallbackOptions = (options: Options<OauthCallbackData>) =>
-	queryOptions<
-		OauthCallbackResponse,
-		OauthCallbackError,
-		OauthCallbackResponse,
-		ReturnType<typeof oauthCallbackQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await oauthCallback({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: oauthCallbackQueryKey(options)
-	});
-
 export const getPublicConfigQueryKey = (options?: Options<GetPublicConfigData>) =>
 	createQueryKey('getPublicConfig', options);
 
@@ -654,290 +396,6 @@ export const getPublicConfigOptions = (options?: Options<GetPublicConfigData>) =
 		queryKey: getPublicConfigQueryKey(options)
 	});
 
-export const getCurrentUserQueryKey = (options?: Options<GetCurrentUserData>) =>
-	createQueryKey('getCurrentUser', options);
-
-/**
- * Get current user
- *
- * Retrieves the currently authenticated user's profile information.
- */
-export const getCurrentUserOptions = (options?: Options<GetCurrentUserData>) =>
-	queryOptions<
-		GetCurrentUserResponse,
-		GetCurrentUserError,
-		GetCurrentUserResponse,
-		ReturnType<typeof getCurrentUserQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await getCurrentUser({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: getCurrentUserQueryKey(options)
-	});
-
-/**
- * Update current user
- *
- * Updates the currently authenticated user's profile information.
- */
-export const updateCurrentUserMutation = (
-	options?: Partial<Options<UpdateCurrentUserData>>
-): MutationOptions<
-	UpdateCurrentUserResponse,
-	UpdateCurrentUserError,
-	Options<UpdateCurrentUserData>
-> => {
-	const mutationOptions: MutationOptions<
-		UpdateCurrentUserResponse,
-		UpdateCurrentUserError,
-		Options<UpdateCurrentUserData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await updateCurrentUser({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const suggestUsernameQueryKey = (options?: Options<SuggestUsernameData>) =>
-	createQueryKey('suggestUsername', options);
-
-/**
- * Suggest a username
- *
- * Generates a random free username for the profile editor to offer. Nothing is saved: the name is only reserved once the user saves it, so it can still be taken in between.
- */
-export const suggestUsernameOptions = (options?: Options<SuggestUsernameData>) =>
-	queryOptions<
-		SuggestUsernameResponse,
-		SuggestUsernameError,
-		SuggestUsernameResponse,
-		ReturnType<typeof suggestUsernameQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await suggestUsername({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: suggestUsernameQueryKey(options)
-	});
-
-/**
- * Update current user settings
- *
- * Updates the currently authenticated user's profile settings.
- */
-export const updateCurrentUserSettingsMutation = (
-	options?: Partial<Options<UpdateCurrentUserSettingsData>>
-): MutationOptions<
-	UpdateCurrentUserSettingsResponse,
-	UpdateCurrentUserSettingsError,
-	Options<UpdateCurrentUserSettingsData>
-> => {
-	const mutationOptions: MutationOptions<
-		UpdateCurrentUserSettingsResponse,
-		UpdateCurrentUserSettingsError,
-		Options<UpdateCurrentUserSettingsData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await updateCurrentUserSettings({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Change current user password
- *
- * Changes the authenticated user's password. Requires the current password for verification when one is already set.
- */
-export const changeCurrentUserPasswordMutation = (
-	options?: Partial<Options<ChangeCurrentUserPasswordData>>
-): MutationOptions<
-	ChangeCurrentUserPasswordResponse,
-	ChangeCurrentUserPasswordError,
-	Options<ChangeCurrentUserPasswordData>
-> => {
-	const mutationOptions: MutationOptions<
-		ChangeCurrentUserPasswordResponse,
-		ChangeCurrentUserPasswordError,
-		Options<ChangeCurrentUserPasswordData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await changeCurrentUserPassword({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Change current user email
- *
- * Sends a confirmation code to the new address. The stored email changes only once that code is confirmed. The code is sent before the response returns, so a delivery failure is reported instead of swallowed.
- */
-export const changeCurrentUserEmailMutation = (
-	options?: Partial<Options<ChangeCurrentUserEmailData>>
-): MutationOptions<
-	ChangeCurrentUserEmailResponse,
-	ChangeCurrentUserEmailError,
-	Options<ChangeCurrentUserEmailData>
-> => {
-	const mutationOptions: MutationOptions<
-		ChangeCurrentUserEmailResponse,
-		ChangeCurrentUserEmailError,
-		Options<ChangeCurrentUserEmailData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await changeCurrentUserEmail({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Unlink social account
- *
- * Unlinks the provider's account from the currently authenticated user.
- */
-export const unlinkSocialAccountMutation = (
-	options?: Partial<Options<UnlinkSocialAccountData>>
-): MutationOptions<
-	UnlinkSocialAccountResponse,
-	UnlinkSocialAccountError,
-	Options<UnlinkSocialAccountData>
-> => {
-	const mutationOptions: MutationOptions<
-		UnlinkSocialAccountResponse,
-		UnlinkSocialAccountError,
-		Options<UnlinkSocialAccountData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await unlinkSocialAccount({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const startAccountLinkQueryKey = (options: Options<StartAccountLinkData>) =>
-	createQueryKey('startAccountLink', options);
-
-/**
- * Start account linking
- *
- * Redirects the browser to the provider's OAuth page to begin linking the account to the current user. The provider then calls back to the shared callback (`/auth/oauth/{provider}/callback`) to finish. If the redirect cannot be built the browser goes back to the profile page with an `oauthLinkError` query param instead.
- */
-export const startAccountLinkOptions = (options: Options<StartAccountLinkData>) =>
-	queryOptions<
-		StartAccountLinkResponse,
-		StartAccountLinkError,
-		StartAccountLinkResponse,
-		ReturnType<typeof startAccountLinkQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await startAccountLink({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: startAccountLinkQueryKey(options)
-	});
-
-/**
- * Turn on VK notifications
- *
- * Asks VK whether its community may message the current user's linked VK account and, if so, turns VK notifications on. Turning them off goes through the settings endpoint.
- */
-export const enableVkNotificationsMutation = (
-	options?: Partial<Options<EnableVkNotificationsData>>
-): MutationOptions<
-	EnableVkNotificationsResponse,
-	EnableVkNotificationsError,
-	Options<EnableVkNotificationsData>
-> => {
-	const mutationOptions: MutationOptions<
-		EnableVkNotificationsResponse,
-		EnableVkNotificationsError,
-		Options<EnableVkNotificationsData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await enableVkNotifications({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Turn on Telegram notifications
- *
- * Sends a confirmation message through the bot to the current user's linked Telegram account and, if it arrives, turns Telegram notifications on. Turning them off goes through the settings endpoint.
- */
-export const enableTelegramNotificationsMutation = (
-	options?: Partial<Options<EnableTelegramNotificationsData>>
-): MutationOptions<
-	EnableTelegramNotificationsResponse,
-	EnableTelegramNotificationsError,
-	Options<EnableTelegramNotificationsData>
-> => {
-	const mutationOptions: MutationOptions<
-		EnableTelegramNotificationsResponse,
-		EnableTelegramNotificationsError,
-		Options<EnableTelegramNotificationsData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await enableTelegramNotifications({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
 /**
  * Link ticket
  *
@@ -963,705 +421,25 @@ export const linkTicketMutation = (
 	return mutationOptions;
 };
 
-export const getSettingsQueryKey = (options?: Options<GetSettingsData>) =>
-	createQueryKey('getSettings', options);
-
 /**
- * Get festival settings
+ * Generate a batch of tickets
  *
- * Returns the current festival settings that organizers can manage.
+ * Generates a batch of new tickets for the given role. Repeating the same batchId returns the existing barcodes.
  */
-export const getSettingsOptions = (options?: Options<GetSettingsData>) =>
-	queryOptions<
-		GetSettingsResponse,
-		GetSettingsError,
-		GetSettingsResponse,
-		ReturnType<typeof getSettingsQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await getSettings({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: getSettingsQueryKey(options)
-	});
-
-/**
- * Update festival settings
- *
- * Updates festival settings that are available to organizers.
- */
-export const updateSettingsMutation = (
-	options?: Partial<Options<UpdateSettingsData>>
-): MutationOptions<UpdateSettingsResponse, UpdateSettingsError, Options<UpdateSettingsData>> => {
-	const mutationOptions: MutationOptions<
-		UpdateSettingsResponse,
-		UpdateSettingsError,
-		Options<UpdateSettingsData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await updateSettings({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const getScheduleQueryKey = (options?: Options<GetScheduleData>) =>
-	createQueryKey('getSchedule', options);
-
-/**
- * Get current schedule
- *
- * Returns the full public schedule with an ETag for conditional revalidation.
- */
-export const getScheduleOptions = (options?: Options<GetScheduleData>) =>
-	queryOptions<
-		GetScheduleResponse,
-		GetScheduleError,
-		GetScheduleResponse,
-		ReturnType<typeof getScheduleQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await getSchedule({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: getScheduleQueryKey(options)
-	});
-
-/**
- * Import schedule
- *
- * Syncs the programme to the rows of an .xlsx spreadsheet (the downloadable template): matching entries are updated in place, new rows added and missing ones deleted. Requires 'schedule:setup'.
- */
-export const importScheduleMutation = (
-	options?: Partial<Options<ImportScheduleData>>
-): MutationOptions<ImportScheduleResponse, ImportScheduleError, Options<ImportScheduleData>> => {
-	const mutationOptions: MutationOptions<
-		ImportScheduleResponse,
-		ImportScheduleError,
-		Options<ImportScheduleData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await importSchedule({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const getScheduleSettingsQueryKey = (options?: Options<GetScheduleSettingsData>) =>
-	createQueryKey('getScheduleSettings', options);
-
-/**
- * Get schedule settings
- *
- * Returns the cooldown between announced schedule edits and the changeover added per act to wait estimates. Requires 'schedule:setup'.
- */
-export const getScheduleSettingsOptions = (options?: Options<GetScheduleSettingsData>) =>
-	queryOptions<
-		GetScheduleSettingsResponse,
-		GetScheduleSettingsError,
-		GetScheduleSettingsResponse,
-		ReturnType<typeof getScheduleSettingsQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await getScheduleSettings({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: getScheduleSettingsQueryKey(options)
-	});
-
-/**
- * Update schedule settings
- *
- * Updates the schedule settings; an omitted field is left as is. Requires 'schedule:setup'.
- */
-export const updateScheduleSettingsMutation = (
-	options?: Partial<Options<UpdateScheduleSettingsData>>
+export const createTicketBatchMutation = (
+	options?: Partial<Options<CreateTicketBatchData>>
 ): MutationOptions<
-	UpdateScheduleSettingsResponse,
-	UpdateScheduleSettingsError,
-	Options<UpdateScheduleSettingsData>
+	CreateTicketBatchResponse,
+	CreateTicketBatchError,
+	Options<CreateTicketBatchData>
 > => {
 	const mutationOptions: MutationOptions<
-		UpdateScheduleSettingsResponse,
-		UpdateScheduleSettingsError,
-		Options<UpdateScheduleSettingsData>
+		CreateTicketBatchResponse,
+		CreateTicketBatchError,
+		Options<CreateTicketBatchData>
 	> = {
 		mutationFn: async (fnOptions) => {
-			const { data } = await updateScheduleSettings({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Unset current schedule event
- *
- * Clears the currently active event from the schedule. Subject to rate limiting. If no event is current, nothing is announced.
- */
-export const clearCurrentEventMutation = (
-	options?: Partial<Options<ClearCurrentEventData>>
-): MutationOptions<
-	ClearCurrentEventResponse,
-	ClearCurrentEventError,
-	Options<ClearCurrentEventData>
-> => {
-	const mutationOptions: MutationOptions<
-		ClearCurrentEventResponse,
-		ClearCurrentEventError,
-		Options<ClearCurrentEventData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await clearCurrentEvent({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Set specific event as current
- *
- * Updates the schedule state to mark a specific event as active. Validates timing and event status. If that event is already current, nothing is changed or announced.
- */
-export const setCurrentEventMutation = (
-	options?: Partial<Options<SetCurrentEventData>>
-): MutationOptions<SetCurrentEventResponse, SetCurrentEventError, Options<SetCurrentEventData>> => {
-	const mutationOptions: MutationOptions<
-		SetCurrentEventResponse,
-		SetCurrentEventError,
-		Options<SetCurrentEventData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await setCurrentEvent({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Update a schedule event
- *
- * Applies one change per request. `is_skipped` skips the event or restores it; the current event cannot be skipped. `place_after_entry_id` moves the event right after that entry, or to the top when null. Requesting the state that already holds changes and announces nothing.
- */
-export const updateScheduleEventMutation = (
-	options?: Partial<Options<UpdateScheduleEventData>>
-): MutationOptions<
-	UpdateScheduleEventResponse,
-	UpdateScheduleEventError,
-	Options<UpdateScheduleEventData>
-> => {
-	const mutationOptions: MutationOptions<
-		UpdateScheduleEventResponse,
-		UpdateScheduleEventError,
-		Options<UpdateScheduleEventData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await updateScheduleEvent({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const listScheduleChangesQueryKey = (options?: Options<ListScheduleChangesData>) =>
-	createQueryKey('listScheduleChanges', options);
-
-/**
- * List schedule audit log
- *
- * Returns a history of all modifications made to the schedule, including skips, moves, and status changes.
- */
-export const listScheduleChangesOptions = (options?: Options<ListScheduleChangesData>) =>
-	queryOptions<
-		ListScheduleChangesResponse,
-		ListScheduleChangesError,
-		ListScheduleChangesResponse,
-		ReturnType<typeof listScheduleChangesQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await listScheduleChanges({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: listScheduleChangesQueryKey(options)
-	});
-
-const createInfiniteParams = <
-	K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>
->(
-	queryKey: QueryKey<Options>,
-	page: K
-) => {
-	const params = { ...queryKey[0] };
-	if (page.body) {
-		params.body = {
-			...(queryKey[0].body as any),
-			...(page.body as any)
-		};
-	}
-	if (page.headers) {
-		params.headers = {
-			...queryKey[0].headers,
-			...page.headers
-		};
-	}
-	if (page.path) {
-		params.path = {
-			...(queryKey[0].path as any),
-			...(page.path as any)
-		};
-	}
-	if (page.query) {
-		params.query = {
-			...(queryKey[0].query as any),
-			...(page.query as any)
-		};
-	}
-	return params as unknown as typeof page;
-};
-
-export const listScheduleChangesInfiniteQueryKey = (
-	options?: Options<ListScheduleChangesData>
-): QueryKey<Options<ListScheduleChangesData>> =>
-	createQueryKey('listScheduleChanges', options, true);
-
-/**
- * List schedule audit log
- *
- * Returns a history of all modifications made to the schedule, including skips, moves, and status changes.
- */
-export const listScheduleChangesInfiniteOptions = (options?: Options<ListScheduleChangesData>) => {
-	const opts = infiniteQueryOptions<
-		ListScheduleChangesResponse,
-		ListScheduleChangesError,
-		InfiniteData<ListScheduleChangesResponse>,
-		QueryKey<Options<ListScheduleChangesData>>,
-		| string
-		| null
-		| Pick<QueryKey<Options<ListScheduleChangesData>>[0], 'body' | 'headers' | 'path' | 'query'>
-	>(
-		// @ts-ignore
-		{
-			queryFn: async ({ pageParam, queryKey, signal }) => {
-				// @ts-ignore
-				const page: Pick<
-					QueryKey<Options<ListScheduleChangesData>>[0],
-					'body' | 'headers' | 'path' | 'query'
-				> =
-					typeof pageParam === 'object'
-						? pageParam
-						: {
-								query: {
-									cursor: pageParam
-								}
-							};
-				const params = createInfiniteParams(queryKey, page);
-				const { data } = await listScheduleChanges({
-					...options,
-					...params,
-					signal,
-					throwOnError: true
-				});
-				return data;
-			},
-			queryKey: listScheduleChangesInfiniteQueryKey(options)
-		}
-	);
-	return opts as Omit<typeof opts, 'initialData'>;
-};
-
-/**
- * Undo a specific schedule change
- *
- * Reverts a previously made change to the schedule using its unique change ID.
- */
-export const undoScheduleChangeMutation = (
-	options?: Partial<Options<UndoScheduleChangeData>>
-): MutationOptions<
-	UndoScheduleChangeResponse,
-	UndoScheduleChangeError,
-	Options<UndoScheduleChangeData>
-> => {
-	const mutationOptions: MutationOptions<
-		UndoScheduleChangeResponse,
-		UndoScheduleChangeError,
-		Options<UndoScheduleChangeData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await undoScheduleChange({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const listSubscriptionsQueryKey = (options?: Options<ListSubscriptionsData>) =>
-	createQueryKey('listSubscriptions', options);
-
-/**
- * List the current user's subscriptions
- *
- * Returns every schedule event the current user is subscribed to. Served separately from the schedule so the schedule itself stays universal and cacheable offline.
- */
-export const listSubscriptionsOptions = (options?: Options<ListSubscriptionsData>) =>
-	queryOptions<
-		ListSubscriptionsResponse,
-		ListSubscriptionsError,
-		ListSubscriptionsResponse,
-		ReturnType<typeof listSubscriptionsQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await listSubscriptions({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: listSubscriptionsQueryKey(options)
-	});
-
-/**
- * Create a new event subscription
- *
- * Subscribes the current user to a specific schedule event. Prevents duplicate subscriptions.
- */
-export const createSubscriptionMutation = (
-	options?: Partial<Options<CreateSubscriptionData>>
-): MutationOptions<
-	CreateSubscriptionResponse,
-	CreateSubscriptionError,
-	Options<CreateSubscriptionData>
-> => {
-	const mutationOptions: MutationOptions<
-		CreateSubscriptionResponse,
-		CreateSubscriptionError,
-		Options<CreateSubscriptionData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await createSubscription({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Remove a subscription
- *
- * Deletes an existing subscription by its unique ID.
- */
-export const deleteSubscriptionMutation = (
-	options?: Partial<Options<DeleteSubscriptionData>>
-): MutationOptions<
-	DeleteSubscriptionResponse,
-	DeleteSubscriptionError,
-	Options<DeleteSubscriptionData>
-> => {
-	const mutationOptions: MutationOptions<
-		DeleteSubscriptionResponse,
-		DeleteSubscriptionError,
-		Options<DeleteSubscriptionData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await deleteSubscription({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const getVotingStatusQueryKey = (options?: Options<GetVotingStatusData>) =>
-	createQueryKey('getVotingStatus', options);
-
-/**
- * Get current voting state
- *
- * Retrieves the current phase of the voting process (e.g., active, closed) and reasoning.
- */
-export const getVotingStatusOptions = (options?: Options<GetVotingStatusData>) =>
-	queryOptions<
-		GetVotingStatusResponse,
-		GetVotingStatusError,
-		GetVotingStatusResponse,
-		ReturnType<typeof getVotingStatusQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await getVotingStatus({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: getVotingStatusQueryKey(options)
-	});
-
-export const listVotingNominationsQueryKey = (options?: Options<ListVotingNominationsData>) =>
-	createQueryKey('listVotingNominations', options);
-
-/**
- * List all nominations for the current vote
- *
- * Retrieves a list of all candidates or items eligible for voting in the current session.
- */
-export const listVotingNominationsOptions = (options?: Options<ListVotingNominationsData>) =>
-	queryOptions<
-		ListVotingNominationsResponse,
-		ListVotingNominationsError,
-		ListVotingNominationsResponse,
-		ReturnType<typeof listVotingNominationsQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await listVotingNominations({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: listVotingNominationsQueryKey(options)
-	});
-
-export const getVotingNominationQueryKey = (options: Options<GetVotingNominationData>) =>
-	createQueryKey('getVotingNomination', options);
-
-/**
- * Get voting nomination details
- *
- * Retrieves detailed information about a specific nomination.
- */
-export const getVotingNominationOptions = (options: Options<GetVotingNominationData>) =>
-	queryOptions<
-		GetVotingNominationResponse,
-		GetVotingNominationError,
-		GetVotingNominationResponse,
-		ReturnType<typeof getVotingNominationQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await getVotingNomination({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: getVotingNominationQueryKey(options)
-	});
-
-/**
- * Cast a vote
- *
- * Submits a vote for the given participant. The nomination is derived from the participant.
- */
-export const addVoteMutation = (
-	options?: Partial<Options<AddVoteData>>
-): MutationOptions<AddVoteResponse, AddVoteError, Options<AddVoteData>> => {
-	const mutationOptions: MutationOptions<AddVoteResponse, AddVoteError, Options<AddVoteData>> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await addVote({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Cancel a vote
- *
- * Removes a previously cast vote by its ID. Allowed only while voting is open, like casting one.
- */
-export const cancelVoteMutation = (
-	options?: Partial<Options<CancelVoteData>>
-): MutationOptions<CancelVoteResponse, CancelVoteError, Options<CancelVoteData>> => {
-	const mutationOptions: MutationOptions<
-		CancelVoteResponse,
-		CancelVoteError,
-		Options<CancelVoteData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await cancelVote({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const getVotingDashboardQueryKey = (options?: Options<GetVotingDashboardData>) =>
-	createQueryKey('getVotingDashboard', options);
-
-/**
- * Get the organizer voting dashboard
- *
- * Voting time range, every nomination with whether it is in voting and its leading participant, and the size of the prize-draw pool. Requires voting:manage.
- */
-export const getVotingDashboardOptions = (options?: Options<GetVotingDashboardData>) =>
-	queryOptions<
-		GetVotingDashboardResponse,
-		GetVotingDashboardError,
-		GetVotingDashboardResponse,
-		ReturnType<typeof getVotingDashboardQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await getVotingDashboard({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: getVotingDashboardQueryKey(options)
-	});
-
-/**
- * Set voting time range
- *
- * Replaces the time range during which visitors can vote; both bounds null closes voting. Requires voting:manage.
- */
-export const setVotingTimeRangeMutation = (
-	options?: Partial<Options<SetVotingTimeRangeData>>
-): MutationOptions<
-	SetVotingTimeRangeResponse,
-	SetVotingTimeRangeError,
-	Options<SetVotingTimeRangeData>
-> => {
-	const mutationOptions: MutationOptions<
-		SetVotingTimeRangeResponse,
-		SetVotingTimeRangeError,
-		Options<SetVotingTimeRangeData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await setVotingTimeRange({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Update a nomination
- *
- * JSON Merge Patch. `is_votable` sets whether visitors can see and vote in the nomination; votes already cast stay. Requesting the state that already holds changes nothing. Requires voting:manage.
- */
-export const updateNominationMutation = (
-	options?: Partial<Options<UpdateNominationData>>
-): MutationOptions<
-	UpdateNominationResponse,
-	UpdateNominationError,
-	Options<UpdateNominationData>
-> => {
-	const mutationOptions: MutationOptions<
-		UpdateNominationResponse,
-		UpdateNominationError,
-		Options<UpdateNominationData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await updateNomination({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Draw a random voting-contest winner
- *
- * Picks one random user who voted in every votable nomination. Stateless — repeated draws may return the same user. Requires voting:manage.
- */
-export const drawVotingContestWinnerMutation = (
-	options?: Partial<Options<DrawVotingContestWinnerData>>
-): MutationOptions<
-	DrawVotingContestWinnerResponse,
-	DrawVotingContestWinnerError,
-	Options<DrawVotingContestWinnerData>
-> => {
-	const mutationOptions: MutationOptions<
-		DrawVotingContestWinnerResponse,
-		DrawVotingContestWinnerError,
-		Options<DrawVotingContestWinnerData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await drawVotingContestWinner({
+			const { data } = await createTicketBatch({
 				...options,
 				...fnOptions,
 				throwOnError: true
@@ -1730,23 +508,21 @@ export const processFestengineEventMutation = (
 	return mutationOptions;
 };
 
-export const listUserNotificationsQueryKey = (options?: Options<ListUserNotificationsData>) =>
-	createQueryKey('listUserNotifications', options);
+export const healthCheckQueryKey = (options?: Options<HealthCheckData>) =>
+	createQueryKey('healthCheck', options);
 
 /**
- * List user notifications
- *
- * Returns a paginated list of notifications for the authenticated user.
+ * Health Check
  */
-export const listUserNotificationsOptions = (options?: Options<ListUserNotificationsData>) =>
+export const healthCheckOptions = (options?: Options<HealthCheckData>) =>
 	queryOptions<
-		ListUserNotificationsResponse,
-		ListUserNotificationsError,
-		ListUserNotificationsResponse,
-		ReturnType<typeof listUserNotificationsQueryKey>
+		HealthCheckResponse2,
+		HealthCheckError,
+		HealthCheckResponse2,
+		ReturnType<typeof healthCheckQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await listUserNotifications({
+			const { data } = await healthCheck({
 				...options,
 				...queryKey[0],
 				signal,
@@ -1754,37 +530,294 @@ export const listUserNotificationsOptions = (options?: Options<ListUserNotificat
 			});
 			return data;
 		},
-		queryKey: listUserNotificationsQueryKey(options)
+		queryKey: healthCheckQueryKey(options)
 	});
 
-export const listUserNotificationsInfiniteQueryKey = (
-	options?: Options<ListUserNotificationsData>
-): QueryKey<Options<ListUserNotificationsData>> =>
-	createQueryKey('listUserNotifications', options, true);
+export const getSettingsQueryKey = (options?: Options<GetSettingsData>) =>
+	createQueryKey('getSettings', options);
 
 /**
- * List user notifications
+ * Get festival settings
  *
- * Returns a paginated list of notifications for the authenticated user.
+ * Returns the current festival settings that organizers can manage.
  */
-export const listUserNotificationsInfiniteOptions = (
-	options?: Options<ListUserNotificationsData>
+export const getSettingsOptions = (options?: Options<GetSettingsData>) =>
+	queryOptions<
+		GetSettingsResponse,
+		GetSettingsError,
+		GetSettingsResponse,
+		ReturnType<typeof getSettingsQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await getSettings({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: getSettingsQueryKey(options)
+	});
+
+/**
+ * Update festival settings
+ *
+ * Updates festival settings that are available to organizers.
+ */
+export const updateSettingsMutation = (
+	options?: Partial<Options<UpdateSettingsData>>
+): MutationOptions<UpdateSettingsResponse, UpdateSettingsError, Options<UpdateSettingsData>> => {
+	const mutationOptions: MutationOptions<
+		UpdateSettingsResponse,
+		UpdateSettingsError,
+		Options<UpdateSettingsData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await updateSettings({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const getScheduleQueryKey = (options?: Options<GetScheduleData>) =>
+	createQueryKey('getSchedule', options);
+
+export const getScheduleOptions = (options?: Options<GetScheduleData>) =>
+	queryOptions<
+		GetScheduleResponse,
+		GetScheduleError,
+		GetScheduleResponse,
+		ReturnType<typeof getScheduleQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await getSchedule({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: getScheduleQueryKey(options)
+	});
+
+export const importScheduleMutation = (
+	options?: Partial<Options<ImportScheduleData>>
+): MutationOptions<ImportScheduleResponse, ImportScheduleError, Options<ImportScheduleData>> => {
+	const mutationOptions: MutationOptions<
+		ImportScheduleResponse,
+		ImportScheduleError,
+		Options<ImportScheduleData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await importSchedule({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const getScheduleSettingsQueryKey = (options?: Options<GetScheduleSettingsData>) =>
+	createQueryKey('getScheduleSettings', options);
+
+export const getScheduleSettingsOptions = (options?: Options<GetScheduleSettingsData>) =>
+	queryOptions<
+		GetScheduleSettingsResponse,
+		GetScheduleSettingsError,
+		GetScheduleSettingsResponse,
+		ReturnType<typeof getScheduleSettingsQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await getScheduleSettings({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: getScheduleSettingsQueryKey(options)
+	});
+
+export const updateScheduleSettingsMutation = (
+	options?: Partial<Options<UpdateScheduleSettingsData>>
+): MutationOptions<
+	UpdateScheduleSettingsResponse,
+	UpdateScheduleSettingsError,
+	Options<UpdateScheduleSettingsData>
+> => {
+	const mutationOptions: MutationOptions<
+		UpdateScheduleSettingsResponse,
+		UpdateScheduleSettingsError,
+		Options<UpdateScheduleSettingsData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await updateScheduleSettings({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const clearCurrentEventMutation = (
+	options?: Partial<Options<ClearCurrentEventData>>
+): MutationOptions<
+	ClearCurrentEventResponse,
+	ClearCurrentEventError,
+	Options<ClearCurrentEventData>
+> => {
+	const mutationOptions: MutationOptions<
+		ClearCurrentEventResponse,
+		ClearCurrentEventError,
+		Options<ClearCurrentEventData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await clearCurrentEvent({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const setCurrentEventMutation = (
+	options?: Partial<Options<SetCurrentEventData>>
+): MutationOptions<SetCurrentEventResponse, SetCurrentEventError, Options<SetCurrentEventData>> => {
+	const mutationOptions: MutationOptions<
+		SetCurrentEventResponse,
+		SetCurrentEventError,
+		Options<SetCurrentEventData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await setCurrentEvent({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const updateScheduleEventMutation = (
+	options?: Partial<Options<UpdateScheduleEventData>>
+): MutationOptions<
+	UpdateScheduleEventResponse,
+	UpdateScheduleEventError,
+	Options<UpdateScheduleEventData>
+> => {
+	const mutationOptions: MutationOptions<
+		UpdateScheduleEventResponse,
+		UpdateScheduleEventError,
+		Options<UpdateScheduleEventData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await updateScheduleEvent({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const listScheduleChangesQueryKey = (options?: Options<ListScheduleChangesData>) =>
+	createQueryKey('listScheduleChanges', options);
+
+export const listScheduleChangesOptions = (options?: Options<ListScheduleChangesData>) =>
+	queryOptions<
+		ListScheduleChangesResponse2,
+		ListScheduleChangesError,
+		ListScheduleChangesResponse2,
+		ReturnType<typeof listScheduleChangesQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await listScheduleChanges({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: listScheduleChangesQueryKey(options)
+	});
+
+const createInfiniteParams = <
+	K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>
+>(
+	queryKey: QueryKey<Options>,
+	page: K
 ) => {
+	const params = { ...queryKey[0] };
+	if (page.body) {
+		params.body = {
+			...(queryKey[0].body as any),
+			...(page.body as any)
+		};
+	}
+	if (page.headers) {
+		params.headers = {
+			...queryKey[0].headers,
+			...page.headers
+		};
+	}
+	if (page.path) {
+		params.path = {
+			...(queryKey[0].path as any),
+			...(page.path as any)
+		};
+	}
+	if (page.query) {
+		params.query = {
+			...(queryKey[0].query as any),
+			...(page.query as any)
+		};
+	}
+	return params as unknown as typeof page;
+};
+
+export const listScheduleChangesInfiniteQueryKey = (
+	options?: Options<ListScheduleChangesData>
+): QueryKey<Options<ListScheduleChangesData>> =>
+	createQueryKey('listScheduleChanges', options, true);
+
+export const listScheduleChangesInfiniteOptions = (options?: Options<ListScheduleChangesData>) => {
 	const opts = infiniteQueryOptions<
-		ListUserNotificationsResponse,
-		ListUserNotificationsError,
-		InfiniteData<ListUserNotificationsResponse>,
-		QueryKey<Options<ListUserNotificationsData>>,
-		| string
+		ListScheduleChangesResponse2,
+		ListScheduleChangesError,
+		InfiniteData<ListScheduleChangesResponse2>,
+		QueryKey<Options<ListScheduleChangesData>>,
 		| null
-		| Pick<QueryKey<Options<ListUserNotificationsData>>[0], 'body' | 'headers' | 'path' | 'query'>
+		| string
+		| Pick<QueryKey<Options<ListScheduleChangesData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
 		{
 			queryFn: async ({ pageParam, queryKey, signal }) => {
 				// @ts-ignore
 				const page: Pick<
-					QueryKey<Options<ListUserNotificationsData>>[0],
+					QueryKey<Options<ListScheduleChangesData>>[0],
 					'body' | 'headers' | 'path' | 'query'
 				> =
 					typeof pageParam === 'object'
@@ -1795,7 +828,7 @@ export const listUserNotificationsInfiniteOptions = (
 								}
 							};
 				const params = createInfiniteParams(queryKey, page);
-				const { data } = await listUserNotifications({
+				const { data } = await listScheduleChanges({
 					...options,
 					...params,
 					signal,
@@ -1803,29 +836,48 @@ export const listUserNotificationsInfiniteOptions = (
 				});
 				return data;
 			},
-			queryKey: listUserNotificationsInfiniteQueryKey(options)
+			queryKey: listScheduleChangesInfiniteQueryKey(options)
 		}
 	);
 	return opts as Omit<typeof opts, 'initialData'>;
 };
 
-export const countUnreadNotificationsQueryKey = (options?: Options<CountUnreadNotificationsData>) =>
-	createQueryKey('countUnreadNotifications', options);
+export const undoScheduleChangeMutation = (
+	options?: Partial<Options<UndoScheduleChangeData>>
+): MutationOptions<
+	UndoScheduleChangeResponse,
+	UndoScheduleChangeError,
+	Options<UndoScheduleChangeData>
+> => {
+	const mutationOptions: MutationOptions<
+		UndoScheduleChangeResponse,
+		UndoScheduleChangeError,
+		Options<UndoScheduleChangeData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await undoScheduleChange({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
 
-/**
- * Count unread notifications
- *
- * Returns the total number of unread notifications for the authenticated user, independent of any page size — the bell badge is driven by this.
- */
-export const countUnreadNotificationsOptions = (options?: Options<CountUnreadNotificationsData>) =>
+export const listSubscriptionsQueryKey = (options?: Options<ListSubscriptionsData>) =>
+	createQueryKey('listSubscriptions', options);
+
+export const listSubscriptionsOptions = (options?: Options<ListSubscriptionsData>) =>
 	queryOptions<
-		CountUnreadNotificationsResponse,
-		CountUnreadNotificationsError,
-		CountUnreadNotificationsResponse,
-		ReturnType<typeof countUnreadNotificationsQueryKey>
+		ListSubscriptionsResponse2,
+		ListSubscriptionsError,
+		ListSubscriptionsResponse2,
+		ReturnType<typeof listSubscriptionsQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await countUnreadNotifications({
+			const { data } = await listSubscriptions({
 				...options,
 				...queryKey[0],
 				signal,
@@ -1833,28 +885,47 @@ export const countUnreadNotificationsOptions = (options?: Options<CountUnreadNot
 			});
 			return data;
 		},
-		queryKey: countUnreadNotificationsQueryKey(options)
+		queryKey: listSubscriptionsQueryKey(options)
 	});
 
-/**
- * Mark all notifications as read
- *
- * Marks all unread notifications for the authenticated user as read.
- */
-export const markAllNotificationsReadMutation = (
-	options?: Partial<Options<MarkAllNotificationsReadData>>
+export const createSubscriptionMutation = (
+	options?: Partial<Options<CreateSubscriptionData>>
 ): MutationOptions<
-	MarkAllNotificationsReadResponse,
-	MarkAllNotificationsReadError,
-	Options<MarkAllNotificationsReadData>
+	CreateSubscriptionResponse2,
+	CreateSubscriptionError,
+	Options<CreateSubscriptionData>
 > => {
 	const mutationOptions: MutationOptions<
-		MarkAllNotificationsReadResponse,
-		MarkAllNotificationsReadError,
-		Options<MarkAllNotificationsReadData>
+		CreateSubscriptionResponse2,
+		CreateSubscriptionError,
+		Options<CreateSubscriptionData>
 	> = {
 		mutationFn: async (fnOptions) => {
-			const { data } = await markAllNotificationsRead({
+			const { data } = await createSubscription({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const deleteSubscriptionMutation = (
+	options?: Partial<Options<DeleteSubscriptionData>>
+): MutationOptions<
+	DeleteSubscriptionResponse,
+	DeleteSubscriptionError,
+	Options<DeleteSubscriptionData>
+> => {
+	const mutationOptions: MutationOptions<
+		DeleteSubscriptionResponse,
+		DeleteSubscriptionError,
+		Options<DeleteSubscriptionData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await deleteSubscription({
 				...options,
 				...fnOptions,
 				throwOnError: true
@@ -1866,24 +937,16 @@ export const markAllNotificationsReadMutation = (
 };
 
 /**
- * Mark specific notifications as read
+ * Login and create session
  *
- * Marks the given notifications as read for the authenticated user. Used when opening the notifications panel or page marks the visible items seen.
+ * Authenticates user with email and password. Sets an HttpOnly cookie with an opaque session id.
  */
-export const markNotificationsReadMutation = (
-	options?: Partial<Options<MarkNotificationsReadData>>
-): MutationOptions<
-	MarkNotificationsReadResponse,
-	MarkNotificationsReadError,
-	Options<MarkNotificationsReadData>
-> => {
-	const mutationOptions: MutationOptions<
-		MarkNotificationsReadResponse,
-		MarkNotificationsReadError,
-		Options<MarkNotificationsReadData>
-	> = {
+export const loginMutation = (
+	options?: Partial<Options<LoginData>>
+): MutationOptions<LoginResponse, LoginError, Options<LoginData>> => {
+	const mutationOptions: MutationOptions<LoginResponse, LoginError, Options<LoginData>> = {
 		mutationFn: async (fnOptions) => {
-			const { data } = await markNotificationsRead({
+			const { data } = await login({
 				...options,
 				...fnOptions,
 				throwOnError: true
@@ -1894,52 +957,23 @@ export const markNotificationsReadMutation = (
 	return mutationOptions;
 };
 
-/**
- * Send test notification
- *
- * Creates a test notification for the authenticated user and sends it through all connected channels. One test per user per minute.
- */
-export const sendTestNotificationMutation = (
-	options?: Partial<Options<SendTestNotificationData>>
-): MutationOptions<
-	SendTestNotificationResponse,
-	SendTestNotificationError,
-	Options<SendTestNotificationData>
-> => {
-	const mutationOptions: MutationOptions<
-		SendTestNotificationResponse,
-		SendTestNotificationError,
-		Options<SendTestNotificationData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await sendTestNotification({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const listBroadcastsQueryKey = (options?: Options<ListBroadcastsData>) =>
-	createQueryKey('listBroadcasts', options);
+export const getCaptchaChallengeQueryKey = (options?: Options<GetCaptchaChallengeData>) =>
+	createQueryKey('getCaptchaChallenge', options);
 
 /**
- * List broadcasts
+ * Get a captcha challenge
  *
- * Returns organizer broadcasts newest-first, paginated. Schedule-change fan-outs are excluded — only role-targeted broadcasts appear.
+ * Issues a single-use ALTCHA proof-of-work challenge for the login-code request.
  */
-export const listBroadcastsOptions = (options?: Options<ListBroadcastsData>) =>
+export const getCaptchaChallengeOptions = (options?: Options<GetCaptchaChallengeData>) =>
 	queryOptions<
-		ListBroadcastsResponse,
-		ListBroadcastsError,
-		ListBroadcastsResponse,
-		ReturnType<typeof listBroadcastsQueryKey>
+		GetCaptchaChallengeResponse,
+		GetCaptchaChallengeError,
+		GetCaptchaChallengeResponse,
+		ReturnType<typeof getCaptchaChallengeQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await listBroadcasts({
+			const { data } = await getCaptchaChallenge({
 				...options,
 				...queryKey[0],
 				signal,
@@ -1947,127 +981,28 @@ export const listBroadcastsOptions = (options?: Options<ListBroadcastsData>) =>
 			});
 			return data;
 		},
-		queryKey: listBroadcastsQueryKey(options)
+		queryKey: getCaptchaChallengeQueryKey(options)
 	});
 
-export const listBroadcastsInfiniteQueryKey = (
-	options?: Options<ListBroadcastsData>
-): QueryKey<Options<ListBroadcastsData>> => createQueryKey('listBroadcasts', options, true);
-
 /**
- * List broadcasts
+ * Request email login code
  *
- * Returns organizer broadcasts newest-first, paginated. Schedule-change fan-outs are excluded — only role-targeted broadcasts appear.
+ * Sends a one-time six-digit sign-in code to the requested email address.
  */
-export const listBroadcastsInfiniteOptions = (options?: Options<ListBroadcastsData>) => {
-	const opts = infiniteQueryOptions<
-		ListBroadcastsResponse,
-		ListBroadcastsError,
-		InfiniteData<ListBroadcastsResponse>,
-		QueryKey<Options<ListBroadcastsData>>,
-		| string
-		| null
-		| Pick<QueryKey<Options<ListBroadcastsData>>[0], 'body' | 'headers' | 'path' | 'query'>
-	>(
-		// @ts-ignore
-		{
-			queryFn: async ({ pageParam, queryKey, signal }) => {
-				// @ts-ignore
-				const page: Pick<
-					QueryKey<Options<ListBroadcastsData>>[0],
-					'body' | 'headers' | 'path' | 'query'
-				> =
-					typeof pageParam === 'object'
-						? pageParam
-						: {
-								query: {
-									cursor: pageParam
-								}
-							};
-				const params = createInfiniteParams(queryKey, page);
-				const { data } = await listBroadcasts({
-					...options,
-					...params,
-					signal,
-					throwOnError: true
-				});
-				return data;
-			},
-			queryKey: listBroadcastsInfiniteQueryKey(options)
-		}
-	);
-	return opts as Omit<typeof opts, 'initialData'>;
-};
-
-/**
- * Send broadcast notification
- *
- * Creates a new mailing broadcast for specified user roles. The client supplies the mailing ID, so repeating the same request returns the existing mailing instead of sending the broadcast again.
- */
-export const sendBroadcastMutation = (
-	options?: Partial<Options<SendBroadcastData>>
-): MutationOptions<SendBroadcastResponse, SendBroadcastError, Options<SendBroadcastData>> => {
-	const mutationOptions: MutationOptions<
-		SendBroadcastResponse,
-		SendBroadcastError,
-		Options<SendBroadcastData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await sendBroadcast({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Cancel a mailing
- *
- * Cancels a mailing: marks it cancelled and deletes its still-undelivered notifications. Messages already delivered to a device cannot be recalled.
- */
-export const cancelBroadcastMutation = (
-	options?: Partial<Options<CancelBroadcastData>>
-): MutationOptions<CancelBroadcastResponse, CancelBroadcastError, Options<CancelBroadcastData>> => {
-	const mutationOptions: MutationOptions<
-		CancelBroadcastResponse,
-		CancelBroadcastError,
-		Options<CancelBroadcastData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await cancelBroadcast({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-/**
- * Subscribe to push notifications
- *
- * Registers a push subscription endpoint for the authenticated user's device.
- */
-export const createPushSubscriptionMutation = (
-	options?: Partial<Options<CreatePushSubscriptionData>>
+export const requestLoginCodeMutation = (
+	options?: Partial<Options<RequestLoginCodeData>>
 ): MutationOptions<
-	CreatePushSubscriptionResponse,
-	CreatePushSubscriptionError,
-	Options<CreatePushSubscriptionData>
+	RequestLoginCodeResponse,
+	RequestLoginCodeError,
+	Options<RequestLoginCodeData>
 > => {
 	const mutationOptions: MutationOptions<
-		CreatePushSubscriptionResponse,
-		CreatePushSubscriptionError,
-		Options<CreatePushSubscriptionData>
+		RequestLoginCodeResponse,
+		RequestLoginCodeError,
+		Options<RequestLoginCodeData>
 	> = {
 		mutationFn: async (fnOptions) => {
-			const { data } = await createPushSubscription({
+			const { data } = await requestLoginCode({
 				...options,
 				...fnOptions,
 				throwOnError: true
@@ -2079,24 +1014,49 @@ export const createPushSubscriptionMutation = (
 };
 
 /**
- * Check push subscription
+ * Login with email code
  *
- * Reports whether the given endpoint is registered for the authenticated user. The client only needs this yes/no answer for its own device, so the full subscription list (incl. its keys) is not exposed. Read-only; a POST only to keep the endpoint out of the URL.
+ * Consumes a one-time email code and sets session cookie.
  */
-export const checkPushSubscriptionMutation = (
-	options?: Partial<Options<CheckPushSubscriptionData>>
+export const loginWithCodeMutation = (
+	options?: Partial<Options<LoginWithCodeData>>
+): MutationOptions<LoginWithCodeResponse, LoginWithCodeError, Options<LoginWithCodeData>> => {
+	const mutationOptions: MutationOptions<
+		LoginWithCodeResponse,
+		LoginWithCodeError,
+		Options<LoginWithCodeData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await loginWithCode({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Confirm user email with code
+ *
+ * Confirms the new email address using a one-time code received at that address.
+ */
+export const confirmEmailCodeMutation = (
+	options?: Partial<Options<ConfirmEmailCodeData>>
 ): MutationOptions<
-	CheckPushSubscriptionResponse,
-	CheckPushSubscriptionError,
-	Options<CheckPushSubscriptionData>
+	ConfirmEmailCodeResponse,
+	ConfirmEmailCodeError,
+	Options<ConfirmEmailCodeData>
 > => {
 	const mutationOptions: MutationOptions<
-		CheckPushSubscriptionResponse,
-		CheckPushSubscriptionError,
-		Options<CheckPushSubscriptionData>
+		ConfirmEmailCodeResponse,
+		ConfirmEmailCodeError,
+		Options<ConfirmEmailCodeData>
 	> = {
 		mutationFn: async (fnOptions) => {
-			const { data } = await checkPushSubscription({
+			const { data } = await confirmEmailCode({
 				...options,
 				...fnOptions,
 				throwOnError: true
@@ -2108,24 +1068,16 @@ export const checkPushSubscriptionMutation = (
 };
 
 /**
- * Unsubscribe from push notifications
+ * Logout user
  *
- * Removes a push subscription endpoint for the authenticated user.
+ * Clears session cookie and deletes the server-side session; also emits Clear-Site-Data so the browser drops cookies itself.
  */
-export const deletePushSubscriptionMutation = (
-	options?: Partial<Options<DeletePushSubscriptionData>>
-): MutationOptions<
-	DeletePushSubscriptionResponse,
-	DeletePushSubscriptionError,
-	Options<DeletePushSubscriptionData>
-> => {
-	const mutationOptions: MutationOptions<
-		DeletePushSubscriptionResponse,
-		DeletePushSubscriptionError,
-		Options<DeletePushSubscriptionData>
-	> = {
+export const logoutMutation = (
+	options?: Partial<Options<LogoutData>>
+): MutationOptions<LogoutResponse, LogoutError, Options<LogoutData>> => {
+	const mutationOptions: MutationOptions<LogoutResponse, LogoutError, Options<LogoutData>> = {
 		mutationFn: async (fnOptions) => {
-			const { data } = await deletePushSubscription({
+			const { data } = await logout({
 				...options,
 				...fnOptions,
 				throwOnError: true
@@ -2136,23 +1088,23 @@ export const deletePushSubscriptionMutation = (
 	return mutationOptions;
 };
 
-export const listFeedbackQueryKey = (options?: Options<ListFeedbackData>) =>
-	createQueryKey('listFeedback', options);
+export const listOauthProvidersQueryKey = (options?: Options<ListOauthProvidersData>) =>
+	createQueryKey('listOauthProviders', options);
 
 /**
- * List app feedback
+ * List enabled social login providers
  *
- * Returns a paginated list of feedback submitted by users, newest first. Requires the feedback:read permission.
+ * Returns the social login providers this deployment offers, in display order.
  */
-export const listFeedbackOptions = (options?: Options<ListFeedbackData>) =>
+export const listOauthProvidersOptions = (options?: Options<ListOauthProvidersData>) =>
 	queryOptions<
-		ListFeedbackResponse,
-		ListFeedbackError,
-		ListFeedbackResponse,
-		ReturnType<typeof listFeedbackQueryKey>
+		ListOauthProvidersResponse,
+		ListOauthProvidersError,
+		ListOauthProvidersResponse,
+		ReturnType<typeof listOauthProvidersQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await listFeedback({
+			const { data } = await listOauthProviders({
 				...options,
 				...queryKey[0],
 				signal,
@@ -2160,73 +1112,337 @@ export const listFeedbackOptions = (options?: Options<ListFeedbackData>) =>
 			});
 			return data;
 		},
-		queryKey: listFeedbackQueryKey(options)
+		queryKey: listOauthProvidersQueryKey(options)
 	});
 
-export const listFeedbackInfiniteQueryKey = (
-	options?: Options<ListFeedbackData>
-): QueryKey<Options<ListFeedbackData>> => createQueryKey('listFeedback', options, true);
+export const startSocialLoginQueryKey = (options: Options<StartSocialLoginData>) =>
+	createQueryKey('startSocialLogin', options);
 
 /**
- * List app feedback
+ * Start social login
  *
- * Returns a paginated list of feedback submitted by users, newest first. Requires the feedback:read permission.
+ * Redirects the browser to the provider's OAuth page to begin signing in.
  */
-export const listFeedbackInfiniteOptions = (options?: Options<ListFeedbackData>) => {
-	const opts = infiniteQueryOptions<
-		ListFeedbackResponse,
-		ListFeedbackError,
-		InfiniteData<ListFeedbackResponse>,
-		QueryKey<Options<ListFeedbackData>>,
-		| string
-		| null
-		| Pick<QueryKey<Options<ListFeedbackData>>[0], 'body' | 'headers' | 'path' | 'query'>
-	>(
-		// @ts-ignore
-		{
-			queryFn: async ({ pageParam, queryKey, signal }) => {
-				// @ts-ignore
-				const page: Pick<
-					QueryKey<Options<ListFeedbackData>>[0],
-					'body' | 'headers' | 'path' | 'query'
-				> =
-					typeof pageParam === 'object'
-						? pageParam
-						: {
-								query: {
-									cursor: pageParam
-								}
-							};
-				const params = createInfiniteParams(queryKey, page);
-				const { data } = await listFeedback({
-					...options,
-					...params,
-					signal,
-					throwOnError: true
-				});
-				return data;
-			},
-			queryKey: listFeedbackInfiniteQueryKey(options)
+export const startSocialLoginOptions = (options: Options<StartSocialLoginData>) =>
+	queryOptions<
+		StartSocialLoginResponse,
+		StartSocialLoginError,
+		StartSocialLoginResponse,
+		ReturnType<typeof startSocialLoginQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await startSocialLogin({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: startSocialLoginQueryKey(options)
+	});
+
+export const oauthCallbackQueryKey = (options: Options<OauthCallbackData>) =>
+	createQueryKey('oauthCallback', options);
+
+/**
+ * Finish a social login or account link
+ *
+ * OAuth callback shared by both flows; intent comes from the OAuth state cookie.
+ */
+export const oauthCallbackOptions = (options: Options<OauthCallbackData>) =>
+	queryOptions<
+		OauthCallbackResponse,
+		OauthCallbackError,
+		OauthCallbackResponse,
+		ReturnType<typeof oauthCallbackQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await oauthCallback({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: oauthCallbackQueryKey(options)
+	});
+
+export const getCurrentUserQueryKey = (options?: Options<GetCurrentUserData>) =>
+	createQueryKey('getCurrentUser', options);
+
+/**
+ * Get current user
+ *
+ * Retrieves the currently authenticated user's profile information.
+ */
+export const getCurrentUserOptions = (options?: Options<GetCurrentUserData>) =>
+	queryOptions<
+		GetCurrentUserResponse,
+		GetCurrentUserError,
+		GetCurrentUserResponse,
+		ReturnType<typeof getCurrentUserQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await getCurrentUser({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: getCurrentUserQueryKey(options)
+	});
+
+/**
+ * Update current user
+ *
+ * Updates the currently authenticated user's profile information.
+ */
+export const updateCurrentUserMutation = (
+	options?: Partial<Options<UpdateCurrentUserData>>
+): MutationOptions<
+	UpdateCurrentUserResponse,
+	UpdateCurrentUserError,
+	Options<UpdateCurrentUserData>
+> => {
+	const mutationOptions: MutationOptions<
+		UpdateCurrentUserResponse,
+		UpdateCurrentUserError,
+		Options<UpdateCurrentUserData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await updateCurrentUser({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
 		}
-	);
-	return opts as Omit<typeof opts, 'initialData'>;
+	};
+	return mutationOptions;
+};
+
+export const suggestUsernameQueryKey = (options?: Options<SuggestUsernameData>) =>
+	createQueryKey('suggestUsername', options);
+
+/**
+ * Suggest a username
+ *
+ * Generates a random free username for the profile editor to offer.
+ */
+export const suggestUsernameOptions = (options?: Options<SuggestUsernameData>) =>
+	queryOptions<
+		SuggestUsernameResponse,
+		SuggestUsernameError,
+		SuggestUsernameResponse,
+		ReturnType<typeof suggestUsernameQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await suggestUsername({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: suggestUsernameQueryKey(options)
+	});
+
+/**
+ * Update current user settings
+ *
+ * Updates the currently authenticated user's profile settings.
+ */
+export const updateCurrentUserSettingsMutation = (
+	options?: Partial<Options<UpdateCurrentUserSettingsData>>
+): MutationOptions<
+	UpdateCurrentUserSettingsResponse,
+	UpdateCurrentUserSettingsError,
+	Options<UpdateCurrentUserSettingsData>
+> => {
+	const mutationOptions: MutationOptions<
+		UpdateCurrentUserSettingsResponse,
+		UpdateCurrentUserSettingsError,
+		Options<UpdateCurrentUserSettingsData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await updateCurrentUserSettings({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
 };
 
 /**
- * Submit app feedback
+ * Unlink social account
  *
- * Submits free-text feedback about the app from the current user.
+ * Unlinks the provider's account from the currently authenticated user.
  */
-export const submitFeedbackMutation = (
-	options?: Partial<Options<SubmitFeedbackData>>
-): MutationOptions<SubmitFeedbackResponse, SubmitFeedbackError, Options<SubmitFeedbackData>> => {
+export const unlinkSocialAccountMutation = (
+	options?: Partial<Options<UnlinkSocialAccountData>>
+): MutationOptions<
+	UnlinkSocialAccountResponse,
+	UnlinkSocialAccountError,
+	Options<UnlinkSocialAccountData>
+> => {
 	const mutationOptions: MutationOptions<
-		SubmitFeedbackResponse,
-		SubmitFeedbackError,
-		Options<SubmitFeedbackData>
+		UnlinkSocialAccountResponse,
+		UnlinkSocialAccountError,
+		Options<UnlinkSocialAccountData>
 	> = {
 		mutationFn: async (fnOptions) => {
-			const { data } = await submitFeedback({
+			const { data } = await unlinkSocialAccount({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const startAccountLinkQueryKey = (options: Options<StartAccountLinkData>) =>
+	createQueryKey('startAccountLink', options);
+
+/**
+ * Start account linking
+ *
+ * Redirects the browser to the provider's OAuth page to begin linking the account to the current user.
+ */
+export const startAccountLinkOptions = (options: Options<StartAccountLinkData>) =>
+	queryOptions<
+		StartAccountLinkResponse,
+		StartAccountLinkError,
+		StartAccountLinkResponse,
+		ReturnType<typeof startAccountLinkQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await startAccountLink({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: startAccountLinkQueryKey(options)
+	});
+
+/**
+ * Turn on VK notifications
+ *
+ * Asks VK whether its community may message the current user's linked VK account and, if so, turns VK notifications on.
+ */
+export const enableVkNotificationsMutation = (
+	options?: Partial<Options<EnableVkNotificationsData>>
+): MutationOptions<
+	EnableVkNotificationsResponse,
+	EnableVkNotificationsError,
+	Options<EnableVkNotificationsData>
+> => {
+	const mutationOptions: MutationOptions<
+		EnableVkNotificationsResponse,
+		EnableVkNotificationsError,
+		Options<EnableVkNotificationsData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await enableVkNotifications({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Turn on Telegram notifications
+ *
+ * Sends a confirmation message through the bot to the current user's linked Telegram account and, if it arrives, turns Telegram notifications on.
+ */
+export const enableTelegramNotificationsMutation = (
+	options?: Partial<Options<EnableTelegramNotificationsData>>
+): MutationOptions<
+	EnableTelegramNotificationsResponse,
+	EnableTelegramNotificationsError,
+	Options<EnableTelegramNotificationsData>
+> => {
+	const mutationOptions: MutationOptions<
+		EnableTelegramNotificationsResponse,
+		EnableTelegramNotificationsError,
+		Options<EnableTelegramNotificationsData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await enableTelegramNotifications({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Change current user password
+ *
+ * Changes the authenticated user's password. Requires the current password for verification when one is already set.
+ */
+export const changeCurrentUserPasswordMutation = (
+	options?: Partial<Options<ChangeCurrentUserPasswordData>>
+): MutationOptions<
+	ChangeCurrentUserPasswordResponse,
+	ChangeCurrentUserPasswordError,
+	Options<ChangeCurrentUserPasswordData>
+> => {
+	const mutationOptions: MutationOptions<
+		ChangeCurrentUserPasswordResponse,
+		ChangeCurrentUserPasswordError,
+		Options<ChangeCurrentUserPasswordData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await changeCurrentUserPassword({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Change current user email
+ *
+ * Sends a confirmation code to the new address. The stored email changes only once that code is confirmed.
+ */
+export const changeCurrentUserEmailMutation = (
+	options?: Partial<Options<ChangeCurrentUserEmailData>>
+): MutationOptions<
+	ChangeCurrentUserEmailResponse,
+	ChangeCurrentUserEmailError,
+	Options<ChangeCurrentUserEmailData>
+> => {
+	const mutationOptions: MutationOptions<
+		ChangeCurrentUserEmailResponse,
+		ChangeCurrentUserEmailError,
+		Options<ChangeCurrentUserEmailData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await changeCurrentUserEmail({
 				...options,
 				...fnOptions,
 				throwOnError: true
@@ -2243,13 +1459,13 @@ export const listTicketsQueryKey = (options?: Options<ListTicketsData>) =>
 /**
  * List tickets
  *
- * Newest-first list of every ticket, generated or imported from TicketsCloud, with the user who linked it. Search matches a case-insensitive substring of the ticket number. Requires 'tickets:manage'.
+ * Newest-first list of every ticket, generated or imported from TicketsCloud, with the user who linked it.
  */
 export const listTicketsOptions = (options?: Options<ListTicketsData>) =>
 	queryOptions<
-		ListTicketsResponse,
+		ListTicketsResponse2,
 		ListTicketsError,
-		ListTicketsResponse,
+		ListTicketsResponse2,
 		ReturnType<typeof listTicketsQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
@@ -2271,16 +1487,16 @@ export const listTicketsInfiniteQueryKey = (
 /**
  * List tickets
  *
- * Newest-first list of every ticket, generated or imported from TicketsCloud, with the user who linked it. Search matches a case-insensitive substring of the ticket number. Requires 'tickets:manage'.
+ * Newest-first list of every ticket, generated or imported from TicketsCloud, with the user who linked it.
  */
 export const listTicketsInfiniteOptions = (options?: Options<ListTicketsData>) => {
 	const opts = infiniteQueryOptions<
-		ListTicketsResponse,
+		ListTicketsResponse2,
 		ListTicketsError,
-		InfiniteData<ListTicketsResponse>,
+		InfiniteData<ListTicketsResponse2>,
 		QueryKey<Options<ListTicketsData>>,
-		| string
 		| null
+		| string
 		| Pick<QueryKey<Options<ListTicketsData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
@@ -2319,7 +1535,7 @@ export const getTcloudEventRolesQueryKey = (options?: Options<GetTcloudEventRole
 /**
  * Get TicketsCloud event roles
  *
- * Returns which role a ticket bought for each TicketsCloud event grants, and whether TicketsCloud is configured for this deployment. An event left out grants the visitor role. Requires 'tickets:manage'.
+ * Returns which role a ticket bought for each TicketsCloud event grants, and whether TicketsCloud is configured.
  */
 export const getTcloudEventRolesOptions = (options?: Options<GetTcloudEventRolesData>) =>
 	queryOptions<
@@ -2343,7 +1559,7 @@ export const getTcloudEventRolesOptions = (options?: Options<GetTcloudEventRoles
 /**
  * Replace TicketsCloud event roles
  *
- * Replaces the whole event-to-role mapping. Applies to tickets imported from now on; stored tickets keep their role. Requires 'tickets:manage'.
+ * Replaces the whole event-to-role mapping for future ticket imports.
  */
 export const setTcloudEventRolesMutation = (
 	options?: Partial<Options<SetTcloudEventRolesData>>
@@ -2369,100 +1585,19 @@ export const setTcloudEventRolesMutation = (
 	return mutationOptions;
 };
 
-/**
- * Generate a batch of tickets
- *
- * Generates a batch of new tickets for the given role. Requires the 'tickets:manage' permission. Returns the created barcodes. The client supplies the batch ID, so repeating the same request returns the existing batch instead of generating another.
- */
-export const createTicketBatchMutation = (
-	options?: Partial<Options<CreateTicketBatchData>>
-): MutationOptions<
-	CreateTicketBatchResponse,
-	CreateTicketBatchError,
-	Options<CreateTicketBatchData>
-> => {
-	const mutationOptions: MutationOptions<
-		CreateTicketBatchResponse,
-		CreateTicketBatchError,
-		Options<CreateTicketBatchData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await createTicketBatch({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
-export const listSyncSourcesQueryKey = (options?: Options<ListSyncSourcesData>) =>
-	createQueryKey('listSyncSources', options);
-
-/**
- * List sync sources with their last run
- *
- * Returns every vendor sync source, whether it is configured for this deployment, and its most recent run. Requires the 'sync:run' permission.
- */
-export const listSyncSourcesOptions = (options?: Options<ListSyncSourcesData>) =>
-	queryOptions<
-		ListSyncSourcesResponse,
-		ListSyncSourcesError,
-		ListSyncSourcesResponse,
-		ReturnType<typeof listSyncSourcesQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await listSyncSources({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true
-			});
-			return data;
-		},
-		queryKey: listSyncSourcesQueryKey(options)
-	});
-
-/**
- * Request a sync
- *
- * Queues a sync of the given source and returns immediately with the created run. The work runs in the worker, so progress arrives over SSE ('sync_run_updated') and the run's final state is readable from GET /sync/sources. Requires the 'sync:run' permission.
- */
-export const requestSyncMutation = (
-	options?: Partial<Options<RequestSyncData>>
-): MutationOptions<RequestSyncResponse, RequestSyncError, Options<RequestSyncData>> => {
-	const mutationOptions: MutationOptions<
-		RequestSyncResponse,
-		RequestSyncError,
-		Options<RequestSyncData>
-	> = {
-		mutationFn: async (fnOptions) => {
-			const { data } = await requestSync({
-				...options,
-				...fnOptions,
-				throwOnError: true
-			});
-			return data;
-		}
-	};
-	return mutationOptions;
-};
-
 export const listUsersQueryKey = (options?: Options<ListUsersData>) =>
 	createQueryKey('listUsers', options);
 
 /**
  * List users
  *
- * Newest-first, filterable directory of all users. Search matches a case-insensitive substring of the username, email or ticket number; the filters combine with AND. Requires users:read.
+ * Newest-first, filterable directory of all users. Requires users:read.
  */
 export const listUsersOptions = (options?: Options<ListUsersData>) =>
 	queryOptions<
-		ListUsersResponse,
+		ListUsersResponse2,
 		ListUsersError,
-		ListUsersResponse,
+		ListUsersResponse2,
 		ReturnType<typeof listUsersQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
@@ -2484,15 +1619,15 @@ export const listUsersInfiniteQueryKey = (
 /**
  * List users
  *
- * Newest-first, filterable directory of all users. Search matches a case-insensitive substring of the username, email or ticket number; the filters combine with AND. Requires users:read.
+ * Newest-first, filterable directory of all users. Requires users:read.
  */
 export const listUsersInfiniteOptions = (options?: Options<ListUsersData>) => {
 	const opts = infiniteQueryOptions<
-		ListUsersResponse,
+		ListUsersResponse2,
 		ListUsersError,
-		InfiniteData<ListUsersResponse>,
+		InfiniteData<ListUsersResponse2>,
 		QueryKey<Options<ListUsersData>>,
-		string | null | Pick<QueryKey<Options<ListUsersData>>[0], 'body' | 'headers' | 'path' | 'query'>
+		null | string | Pick<QueryKey<Options<ListUsersData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
 		{
@@ -2572,9 +1707,38 @@ export const setUserRoleMutation = (
 };
 
 /**
+ * Unlink a user's ticket
+ *
+ * Frees the user's ticket for linking again. The role is left unchanged. Idempotent. Requires users:manage.
+ */
+export const unlinkUserTicketMutation = (
+	options?: Partial<Options<UnlinkUserTicketData>>
+): MutationOptions<
+	UnlinkUserTicketResponse,
+	UnlinkUserTicketError,
+	Options<UnlinkUserTicketData>
+> => {
+	const mutationOptions: MutationOptions<
+		UnlinkUserTicketResponse,
+		UnlinkUserTicketError,
+		Options<UnlinkUserTicketData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await unlinkUserTicket({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
  * Revoke a permission
  *
- * Revokes one permission from another user; idempotent. Requires the superuser grant. The superuser grant itself is CLI-only.
+ * Revokes one permission from another user; idempotent. Requires the superuser grant.
  */
 export const revokeUserPermissionMutation = (
 	options?: Partial<Options<RevokeUserPermissionData>>
@@ -2603,7 +1767,7 @@ export const revokeUserPermissionMutation = (
 /**
  * Grant a permission
  *
- * Grants one permission to another user; idempotent. Requires the superuser grant. The superuser grant itself is CLI-only.
+ * Grants one permission to another user; idempotent. Requires the superuser grant.
  */
 export const grantUserPermissionMutation = (
 	options?: Partial<Options<GrantUserPermissionData>>
@@ -2629,25 +1793,271 @@ export const grantUserPermissionMutation = (
 	return mutationOptions;
 };
 
+export const listSyncSourcesQueryKey = (options?: Options<ListSyncSourcesData>) =>
+	createQueryKey('listSyncSources', options);
+
 /**
- * Unlink a user's ticket
+ * List sync sources with their last run
  *
- * Frees the user's ticket for linking again and deletes the user's votes, which the ticket entitled. The role is left unchanged. Idempotent. Requires users:manage.
+ * Returns every vendor sync source, whether it is configured, and its most recent run.
  */
-export const unlinkUserTicketMutation = (
-	options?: Partial<Options<UnlinkUserTicketData>>
-): MutationOptions<
-	UnlinkUserTicketResponse,
-	UnlinkUserTicketError,
-	Options<UnlinkUserTicketData>
-> => {
+export const listSyncSourcesOptions = (options?: Options<ListSyncSourcesData>) =>
+	queryOptions<
+		ListSyncSourcesResponse2,
+		ListSyncSourcesError,
+		ListSyncSourcesResponse2,
+		ReturnType<typeof listSyncSourcesQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await listSyncSources({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: listSyncSourcesQueryKey(options)
+	});
+
+/**
+ * Request a sync
+ *
+ * Queues a sync of the given source and returns immediately with the created run.
+ */
+export const requestSyncMutation = (
+	options?: Partial<Options<RequestSyncData>>
+): MutationOptions<RequestSyncResponse, RequestSyncError, Options<RequestSyncData>> => {
 	const mutationOptions: MutationOptions<
-		UnlinkUserTicketResponse,
-		UnlinkUserTicketError,
-		Options<UnlinkUserTicketData>
+		RequestSyncResponse,
+		RequestSyncError,
+		Options<RequestSyncData>
 	> = {
 		mutationFn: async (fnOptions) => {
-			const { data } = await unlinkUserTicket({
+			const { data } = await requestSync({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const getVotingStatusQueryKey = (options?: Options<GetVotingStatusData>) =>
+	createQueryKey('getVotingStatus', options);
+
+/**
+ * Get current voting state
+ */
+export const getVotingStatusOptions = (options?: Options<GetVotingStatusData>) =>
+	queryOptions<
+		GetVotingStatusResponse2,
+		GetVotingStatusError,
+		GetVotingStatusResponse2,
+		ReturnType<typeof getVotingStatusQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await getVotingStatus({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: getVotingStatusQueryKey(options)
+	});
+
+export const listVotingNominationsQueryKey = (options?: Options<ListVotingNominationsData>) =>
+	createQueryKey('listVotingNominations', options);
+
+/**
+ * List all nominations for the current vote
+ */
+export const listVotingNominationsOptions = (options?: Options<ListVotingNominationsData>) =>
+	queryOptions<
+		ListVotingNominationsResponse2,
+		ListVotingNominationsError,
+		ListVotingNominationsResponse2,
+		ReturnType<typeof listVotingNominationsQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await listVotingNominations({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: listVotingNominationsQueryKey(options)
+	});
+
+export const getVotingNominationQueryKey = (options: Options<GetVotingNominationData>) =>
+	createQueryKey('getVotingNomination', options);
+
+/**
+ * Get voting nomination details
+ */
+export const getVotingNominationOptions = (options: Options<GetVotingNominationData>) =>
+	queryOptions<
+		GetVotingNominationResponse2,
+		GetVotingNominationError,
+		GetVotingNominationResponse2,
+		ReturnType<typeof getVotingNominationQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await getVotingNomination({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: getVotingNominationQueryKey(options)
+	});
+
+/**
+ * Cast a vote
+ */
+export const addVoteMutation = (
+	options?: Partial<Options<AddVoteData>>
+): MutationOptions<AddVoteResponse2, AddVoteError, Options<AddVoteData>> => {
+	const mutationOptions: MutationOptions<AddVoteResponse2, AddVoteError, Options<AddVoteData>> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await addVote({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Cancel a vote
+ */
+export const cancelVoteMutation = (
+	options?: Partial<Options<CancelVoteData>>
+): MutationOptions<CancelVoteResponse, CancelVoteError, Options<CancelVoteData>> => {
+	const mutationOptions: MutationOptions<
+		CancelVoteResponse,
+		CancelVoteError,
+		Options<CancelVoteData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await cancelVote({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const getVotingDashboardQueryKey = (options?: Options<GetVotingDashboardData>) =>
+	createQueryKey('getVotingDashboard', options);
+
+/**
+ * Get the organizer voting dashboard
+ */
+export const getVotingDashboardOptions = (options?: Options<GetVotingDashboardData>) =>
+	queryOptions<
+		GetVotingDashboardResponse2,
+		GetVotingDashboardError,
+		GetVotingDashboardResponse2,
+		ReturnType<typeof getVotingDashboardQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await getVotingDashboard({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: getVotingDashboardQueryKey(options)
+	});
+
+/**
+ * Set voting time range
+ */
+export const setVotingTimeRangeMutation = (
+	options?: Partial<Options<SetVotingTimeRangeData>>
+): MutationOptions<
+	SetVotingTimeRangeResponse,
+	SetVotingTimeRangeError,
+	Options<SetVotingTimeRangeData>
+> => {
+	const mutationOptions: MutationOptions<
+		SetVotingTimeRangeResponse,
+		SetVotingTimeRangeError,
+		Options<SetVotingTimeRangeData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await setVotingTimeRange({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Update a nomination
+ */
+export const updateNominationMutation = (
+	options?: Partial<Options<UpdateNominationData>>
+): MutationOptions<
+	UpdateNominationResponse,
+	UpdateNominationError,
+	Options<UpdateNominationData>
+> => {
+	const mutationOptions: MutationOptions<
+		UpdateNominationResponse,
+		UpdateNominationError,
+		Options<UpdateNominationData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await updateNomination({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Draw a random voting-contest winner
+ */
+export const drawVotingContestWinnerMutation = (
+	options?: Partial<Options<DrawVotingContestWinnerData>>
+): MutationOptions<
+	DrawVotingContestWinnerResponse2,
+	DrawVotingContestWinnerError,
+	Options<DrawVotingContestWinnerData>
+> => {
+	const mutationOptions: MutationOptions<
+		DrawVotingContestWinnerResponse2,
+		DrawVotingContestWinnerError,
+		Options<DrawVotingContestWinnerData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await drawVotingContestWinner({
 				...options,
 				...fnOptions,
 				throwOnError: true
@@ -2663,14 +2073,12 @@ export const getQuestQueryKey = (options?: Options<GetQuestData>) =>
 
 /**
  * Get the quest
- *
- * Returns the current user's points and rank with the top of the leaderboard. Ties rank by who reached the score first.
  */
 export const getQuestOptions = (options?: Options<GetQuestData>) =>
 	queryOptions<
-		GetQuestResponse,
+		GetQuestResponse2,
 		GetQuestError,
-		GetQuestResponse,
+		GetQuestResponse2,
 		ReturnType<typeof getQuestQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
@@ -2690,14 +2098,12 @@ export const listQuestHistoryQueryKey = (options?: Options<ListQuestHistoryData>
 
 /**
  * List my quest awards
- *
- * Lists the awards the current user received, newest first, cancelled ones included.
  */
 export const listQuestHistoryOptions = (options?: Options<ListQuestHistoryData>) =>
 	queryOptions<
-		ListQuestHistoryResponse,
+		ListQuestHistoryResponse2,
 		ListQuestHistoryError,
-		ListQuestHistoryResponse,
+		ListQuestHistoryResponse2,
 		ReturnType<typeof listQuestHistoryQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
@@ -2718,17 +2124,15 @@ export const listQuestHistoryInfiniteQueryKey = (
 
 /**
  * List my quest awards
- *
- * Lists the awards the current user received, newest first, cancelled ones included.
  */
 export const listQuestHistoryInfiniteOptions = (options?: Options<ListQuestHistoryData>) => {
 	const opts = infiniteQueryOptions<
-		ListQuestHistoryResponse,
+		ListQuestHistoryResponse2,
 		ListQuestHistoryError,
-		InfiniteData<ListQuestHistoryResponse>,
+		InfiniteData<ListQuestHistoryResponse2>,
 		QueryKey<Options<ListQuestHistoryData>>,
-		| string
 		| null
+		| string
 		| Pick<QueryKey<Options<ListQuestHistoryData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
@@ -2766,14 +2170,12 @@ export const findQuestPlayersQueryKey = (options: Options<FindQuestPlayersData>)
 
 /**
  * Find quest players
- *
- * Finds players whose username starts with the search term, or whose user number it is. Requires the quest:award permission.
  */
 export const findQuestPlayersOptions = (options: Options<FindQuestPlayersData>) =>
 	queryOptions<
-		FindQuestPlayersResponse,
+		FindQuestPlayersResponse2,
 		FindQuestPlayersError,
-		FindQuestPlayersResponse,
+		FindQuestPlayersResponse2,
 		ReturnType<typeof findQuestPlayersQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
@@ -2793,8 +2195,6 @@ export const getQuestPlayerQueryKey = (options: Options<GetQuestPlayerData>) =>
 
 /**
  * Get a quest player
- *
- * Returns one player by user number, with their points, for the award form after a QR scan. Requires the quest:award permission.
  */
 export const getQuestPlayerOptions = (options: Options<GetQuestPlayerData>) =>
 	queryOptions<
@@ -2820,14 +2220,12 @@ export const listQuestAwardsQueryKey = (options?: Options<ListQuestAwardsData>) 
 
 /**
  * List quest awards
- *
- * Lists the awards the current user gave, newest first; holders of quest:manage see every award. Requires quest:award or quest:manage.
  */
 export const listQuestAwardsOptions = (options?: Options<ListQuestAwardsData>) =>
 	queryOptions<
-		ListQuestAwardsResponse,
+		ListQuestAwardsResponse2,
 		ListQuestAwardsError,
-		ListQuestAwardsResponse,
+		ListQuestAwardsResponse2,
 		ReturnType<typeof listQuestAwardsQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
@@ -2848,17 +2246,15 @@ export const listQuestAwardsInfiniteQueryKey = (
 
 /**
  * List quest awards
- *
- * Lists the awards the current user gave, newest first; holders of quest:manage see every award. Requires quest:award or quest:manage.
  */
 export const listQuestAwardsInfiniteOptions = (options?: Options<ListQuestAwardsData>) => {
 	const opts = infiniteQueryOptions<
-		ListQuestAwardsResponse,
+		ListQuestAwardsResponse2,
 		ListQuestAwardsError,
-		InfiniteData<ListQuestAwardsResponse>,
+		InfiniteData<ListQuestAwardsResponse2>,
 		QueryKey<Options<ListQuestAwardsData>>,
-		| string
 		| null
+		| string
 		| Pick<QueryKey<Options<ListQuestAwardsData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
@@ -2893,18 +2289,16 @@ export const listQuestAwardsInfiniteOptions = (options?: Options<ListQuestAwards
 
 /**
  * Award quest points
- *
- * Gives a player points for a quest task. Replaying the same award ID with the same payload returns the original award. Requires the quest:award permission.
  */
 export const awardQuestPointsMutation = (
 	options?: Partial<Options<AwardQuestPointsData>>
 ): MutationOptions<
-	AwardQuestPointsResponse,
+	AwardQuestPointsResponse2,
 	AwardQuestPointsError,
 	Options<AwardQuestPointsData>
 > => {
 	const mutationOptions: MutationOptions<
-		AwardQuestPointsResponse,
+		AwardQuestPointsResponse2,
 		AwardQuestPointsError,
 		Options<AwardQuestPointsData>
 	> = {
@@ -2922,8 +2316,6 @@ export const awardQuestPointsMutation = (
 
 /**
  * Cancel a quest award
- *
- * Takes an award's points back. A volunteer may cancel their own award within the cancel window; quest:manage cancels any award at any time.
  */
 export const cancelQuestAwardMutation = (
 	options?: Partial<Options<CancelQuestAwardData>>
@@ -2939,6 +2331,513 @@ export const cancelQuestAwardMutation = (
 	> = {
 		mutationFn: async (fnOptions) => {
 			const { data } = await cancelQuestAward({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const listUserNotificationsQueryKey = (options?: Options<ListUserNotificationsData>) =>
+	createQueryKey('listUserNotifications', options);
+
+/**
+ * List user notifications
+ *
+ * Returns a paginated list of notifications for the authenticated user.
+ */
+export const listUserNotificationsOptions = (options?: Options<ListUserNotificationsData>) =>
+	queryOptions<
+		ListUserNotificationsResponse2,
+		ListUserNotificationsError,
+		ListUserNotificationsResponse2,
+		ReturnType<typeof listUserNotificationsQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await listUserNotifications({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: listUserNotificationsQueryKey(options)
+	});
+
+export const listUserNotificationsInfiniteQueryKey = (
+	options?: Options<ListUserNotificationsData>
+): QueryKey<Options<ListUserNotificationsData>> =>
+	createQueryKey('listUserNotifications', options, true);
+
+/**
+ * List user notifications
+ *
+ * Returns a paginated list of notifications for the authenticated user.
+ */
+export const listUserNotificationsInfiniteOptions = (
+	options?: Options<ListUserNotificationsData>
+) => {
+	const opts = infiniteQueryOptions<
+		ListUserNotificationsResponse2,
+		ListUserNotificationsError,
+		InfiniteData<ListUserNotificationsResponse2>,
+		QueryKey<Options<ListUserNotificationsData>>,
+		| null
+		| string
+		| Pick<QueryKey<Options<ListUserNotificationsData>>[0], 'body' | 'headers' | 'path' | 'query'>
+	>(
+		// @ts-ignore
+		{
+			queryFn: async ({ pageParam, queryKey, signal }) => {
+				// @ts-ignore
+				const page: Pick<
+					QueryKey<Options<ListUserNotificationsData>>[0],
+					'body' | 'headers' | 'path' | 'query'
+				> =
+					typeof pageParam === 'object'
+						? pageParam
+						: {
+								query: {
+									cursor: pageParam
+								}
+							};
+				const params = createInfiniteParams(queryKey, page);
+				const { data } = await listUserNotifications({
+					...options,
+					...params,
+					signal,
+					throwOnError: true
+				});
+				return data;
+			},
+			queryKey: listUserNotificationsInfiniteQueryKey(options)
+		}
+	);
+	return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const countUnreadNotificationsQueryKey = (options?: Options<CountUnreadNotificationsData>) =>
+	createQueryKey('countUnreadNotifications', options);
+
+/**
+ * Count unread notifications
+ *
+ * Returns the total number of unread notifications for the authenticated user.
+ */
+export const countUnreadNotificationsOptions = (options?: Options<CountUnreadNotificationsData>) =>
+	queryOptions<
+		CountUnreadNotificationsResponse,
+		CountUnreadNotificationsError,
+		CountUnreadNotificationsResponse,
+		ReturnType<typeof countUnreadNotificationsQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await countUnreadNotifications({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: countUnreadNotificationsQueryKey(options)
+	});
+
+/**
+ * Mark all notifications as read
+ *
+ * Marks all unread notifications for the authenticated user as read.
+ */
+export const markAllNotificationsReadMutation = (
+	options?: Partial<Options<MarkAllNotificationsReadData>>
+): MutationOptions<
+	MarkAllNotificationsReadResponse,
+	MarkAllNotificationsReadError,
+	Options<MarkAllNotificationsReadData>
+> => {
+	const mutationOptions: MutationOptions<
+		MarkAllNotificationsReadResponse,
+		MarkAllNotificationsReadError,
+		Options<MarkAllNotificationsReadData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await markAllNotificationsRead({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Mark specific notifications as read
+ *
+ * Marks the given notifications as read for the authenticated user.
+ */
+export const markNotificationsReadMutation = (
+	options?: Partial<Options<MarkNotificationsReadData>>
+): MutationOptions<
+	MarkNotificationsReadResponse,
+	MarkNotificationsReadError,
+	Options<MarkNotificationsReadData>
+> => {
+	const mutationOptions: MutationOptions<
+		MarkNotificationsReadResponse,
+		MarkNotificationsReadError,
+		Options<MarkNotificationsReadData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await markNotificationsRead({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Send test notification
+ *
+ * Creates a test notification for the authenticated user and sends it through all connected channels.
+ */
+export const sendTestNotificationMutation = (
+	options?: Partial<Options<SendTestNotificationData>>
+): MutationOptions<
+	SendTestNotificationResponse,
+	SendTestNotificationError,
+	Options<SendTestNotificationData>
+> => {
+	const mutationOptions: MutationOptions<
+		SendTestNotificationResponse,
+		SendTestNotificationError,
+		Options<SendTestNotificationData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await sendTestNotification({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const listBroadcastsQueryKey = (options?: Options<ListBroadcastsData>) =>
+	createQueryKey('listBroadcasts', options);
+
+/**
+ * List broadcasts
+ *
+ * Returns organizer broadcasts newest-first, paginated.
+ */
+export const listBroadcastsOptions = (options?: Options<ListBroadcastsData>) =>
+	queryOptions<
+		ListBroadcastsResponse2,
+		ListBroadcastsError,
+		ListBroadcastsResponse2,
+		ReturnType<typeof listBroadcastsQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await listBroadcasts({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: listBroadcastsQueryKey(options)
+	});
+
+export const listBroadcastsInfiniteQueryKey = (
+	options?: Options<ListBroadcastsData>
+): QueryKey<Options<ListBroadcastsData>> => createQueryKey('listBroadcasts', options, true);
+
+/**
+ * List broadcasts
+ *
+ * Returns organizer broadcasts newest-first, paginated.
+ */
+export const listBroadcastsInfiniteOptions = (options?: Options<ListBroadcastsData>) => {
+	const opts = infiniteQueryOptions<
+		ListBroadcastsResponse2,
+		ListBroadcastsError,
+		InfiniteData<ListBroadcastsResponse2>,
+		QueryKey<Options<ListBroadcastsData>>,
+		| null
+		| string
+		| Pick<QueryKey<Options<ListBroadcastsData>>[0], 'body' | 'headers' | 'path' | 'query'>
+	>(
+		// @ts-ignore
+		{
+			queryFn: async ({ pageParam, queryKey, signal }) => {
+				// @ts-ignore
+				const page: Pick<
+					QueryKey<Options<ListBroadcastsData>>[0],
+					'body' | 'headers' | 'path' | 'query'
+				> =
+					typeof pageParam === 'object'
+						? pageParam
+						: {
+								query: {
+									cursor: pageParam
+								}
+							};
+				const params = createInfiniteParams(queryKey, page);
+				const { data } = await listBroadcasts({
+					...options,
+					...params,
+					signal,
+					throwOnError: true
+				});
+				return data;
+			},
+			queryKey: listBroadcastsInfiniteQueryKey(options)
+		}
+	);
+	return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Send broadcast notification
+ *
+ * Creates a new mailing broadcast for specified user roles.
+ */
+export const sendBroadcastMutation = (
+	options?: Partial<Options<SendBroadcastData>>
+): MutationOptions<SendBroadcastResponse2, SendBroadcastError, Options<SendBroadcastData>> => {
+	const mutationOptions: MutationOptions<
+		SendBroadcastResponse2,
+		SendBroadcastError,
+		Options<SendBroadcastData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await sendBroadcast({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Cancel a mailing
+ *
+ * Cancels a mailing and deletes its stored notifications.
+ */
+export const cancelBroadcastMutation = (
+	options?: Partial<Options<CancelBroadcastData>>
+): MutationOptions<CancelBroadcastResponse, CancelBroadcastError, Options<CancelBroadcastData>> => {
+	const mutationOptions: MutationOptions<
+		CancelBroadcastResponse,
+		CancelBroadcastError,
+		Options<CancelBroadcastData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await cancelBroadcast({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Subscribe to push notifications
+ *
+ * Registers a push subscription endpoint for the authenticated user's device.
+ */
+export const createPushSubscriptionMutation = (
+	options?: Partial<Options<CreatePushSubscriptionData>>
+): MutationOptions<
+	CreatePushSubscriptionResponse,
+	CreatePushSubscriptionError,
+	Options<CreatePushSubscriptionData>
+> => {
+	const mutationOptions: MutationOptions<
+		CreatePushSubscriptionResponse,
+		CreatePushSubscriptionError,
+		Options<CreatePushSubscriptionData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await createPushSubscription({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Check push subscription
+ *
+ * Reports whether the given endpoint is registered for the authenticated user.
+ */
+export const checkPushSubscriptionMutation = (
+	options?: Partial<Options<CheckPushSubscriptionData>>
+): MutationOptions<
+	CheckPushSubscriptionResponse2,
+	CheckPushSubscriptionError,
+	Options<CheckPushSubscriptionData>
+> => {
+	const mutationOptions: MutationOptions<
+		CheckPushSubscriptionResponse2,
+		CheckPushSubscriptionError,
+		Options<CheckPushSubscriptionData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await checkPushSubscription({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+/**
+ * Unsubscribe from push notifications
+ *
+ * Removes a push subscription endpoint for the authenticated user.
+ */
+export const deletePushSubscriptionMutation = (
+	options?: Partial<Options<DeletePushSubscriptionData>>
+): MutationOptions<
+	DeletePushSubscriptionResponse,
+	DeletePushSubscriptionError,
+	Options<DeletePushSubscriptionData>
+> => {
+	const mutationOptions: MutationOptions<
+		DeletePushSubscriptionResponse,
+		DeletePushSubscriptionError,
+		Options<DeletePushSubscriptionData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await deletePushSubscription({
+				...options,
+				...fnOptions,
+				throwOnError: true
+			});
+			return data;
+		}
+	};
+	return mutationOptions;
+};
+
+export const listFeedbackQueryKey = (options?: Options<ListFeedbackData>) =>
+	createQueryKey('listFeedback', options);
+
+/**
+ * List app feedback
+ *
+ * Returns a paginated list of feedback submitted by users, newest first. Requires the feedback:read permission.
+ */
+export const listFeedbackOptions = (options?: Options<ListFeedbackData>) =>
+	queryOptions<
+		ListFeedbackResponse2,
+		ListFeedbackError,
+		ListFeedbackResponse2,
+		ReturnType<typeof listFeedbackQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await listFeedback({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: listFeedbackQueryKey(options)
+	});
+
+export const listFeedbackInfiniteQueryKey = (
+	options?: Options<ListFeedbackData>
+): QueryKey<Options<ListFeedbackData>> => createQueryKey('listFeedback', options, true);
+
+/**
+ * List app feedback
+ *
+ * Returns a paginated list of feedback submitted by users, newest first. Requires the feedback:read permission.
+ */
+export const listFeedbackInfiniteOptions = (options?: Options<ListFeedbackData>) => {
+	const opts = infiniteQueryOptions<
+		ListFeedbackResponse2,
+		ListFeedbackError,
+		InfiniteData<ListFeedbackResponse2>,
+		QueryKey<Options<ListFeedbackData>>,
+		| null
+		| string
+		| Pick<QueryKey<Options<ListFeedbackData>>[0], 'body' | 'headers' | 'path' | 'query'>
+	>(
+		// @ts-ignore
+		{
+			queryFn: async ({ pageParam, queryKey, signal }) => {
+				// @ts-ignore
+				const page: Pick<
+					QueryKey<Options<ListFeedbackData>>[0],
+					'body' | 'headers' | 'path' | 'query'
+				> =
+					typeof pageParam === 'object'
+						? pageParam
+						: {
+								query: {
+									cursor: pageParam
+								}
+							};
+				const params = createInfiniteParams(queryKey, page);
+				const { data } = await listFeedback({
+					...options,
+					...params,
+					signal,
+					throwOnError: true
+				});
+				return data;
+			},
+			queryKey: listFeedbackInfiniteQueryKey(options)
+		}
+	);
+	return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Submit app feedback
+ *
+ * Submits free-text feedback about the app from the current user.
+ */
+export const submitFeedbackMutation = (
+	options?: Partial<Options<SubmitFeedbackData>>
+): MutationOptions<SubmitFeedbackResponse2, SubmitFeedbackError, Options<SubmitFeedbackData>> => {
+	const mutationOptions: MutationOptions<
+		SubmitFeedbackResponse2,
+		SubmitFeedbackError,
+		Options<SubmitFeedbackData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await submitFeedback({
 				...options,
 				...fnOptions,
 				throwOnError: true

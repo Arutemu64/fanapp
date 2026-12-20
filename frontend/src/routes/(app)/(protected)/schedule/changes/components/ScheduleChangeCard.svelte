@@ -3,8 +3,8 @@
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
 	import type {
-		ScheduleChangeEntryDto,
-		ScheduleChangeFullDto,
+		ScheduleChangeEntryResponse,
+		ScheduleChangeFullResponse,
 		ScheduleChangeType
 	} from '#lib/api/generated/index.js';
 
@@ -22,7 +22,7 @@
 	import { offlineWriteGate } from '#lib/utils/offlineAction.js';
 
 	interface Props {
-		change: ScheduleChangeFullDto;
+		change: ScheduleChangeFullResponse;
 	}
 
 	let { change }: Props = $props();
@@ -42,7 +42,7 @@
 
 	function undoChange() {
 		undoMutation.mutate(
-			{ path: { schedule_change_id: change.id } },
+			{ path: { scheduleChangeId: change.id } },
 			{ onError: (error) => toastService.error(error, m.schedule_change_revert_failed()) }
 		);
 	}
@@ -63,11 +63,11 @@
 
 	let relatedLabel = $derived.by(() => {
 		if (change.type !== 'moved') return m.change_related_event();
-		if (change.related_entry?.type === 'block_start') return m.change_was_block_start();
+		if (change.relatedEntry?.type === 'block_start') return m.change_was_block_start();
 		return m.change_was_after();
 	});
 
-	function formatEvent(event: ScheduleChangeEntryDto | null | undefined): string {
+	function formatEvent(event: ScheduleChangeEntryResponse | null | undefined): string {
 		if (!event) return '';
 		if (event.number === null) return event.title;
 		return `#${event.number} ${event.title}`;
@@ -81,28 +81,28 @@
 				<Badge variant="outline" class={['text-sm', changeTypeBadgeClasses[change.type]]}>
 					{changeTypeLabels[change.type]}
 				</Badge>
-				{#if change.next_event_changed}
+				{#if change.nextEventChanged}
 					<Badge variant="destructive" class="text-sm">{m.change_announcement()}</Badge>
 				{/if}
 			</div>
 
 			<div class="flex flex-col gap-1 text-sm">
-				{#if change.changed_event}
+				{#if change.changedEvent}
 					<p>
 						<span class="font-bold text-muted-foreground">{m.change_event_label()}</span>
 						<span class="text-foreground">
-							{formatEvent(change.changed_event)}
+							{formatEvent(change.changedEvent)}
 						</span>
 					</p>
 				{/if}
 
-				{#if change.related_entry}
+				{#if change.relatedEntry}
 					<p>
 						<span class="font-bold text-muted-foreground">
 							{relatedLabel}
 						</span>
 						<span class="text-foreground">
-							{formatEvent(change.related_entry)}
+							{formatEvent(change.relatedEntry)}
 						</span>
 					</p>
 				{/if}
@@ -116,11 +116,11 @@
 					</p>
 				{/if}
 
-				{#if change.mailing_id}
+				{#if change.mailingId}
 					<p>
 						<span class="font-bold text-muted-foreground">{m.change_mailing_id_label()}</span>
 						<span class="text-foreground">
-							{change.mailing_id}
+							{change.mailingId}
 						</span>
 					</p>
 				{/if}

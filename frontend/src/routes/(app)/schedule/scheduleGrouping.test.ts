@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ScheduleBlockStartDto } from '#lib/api/generated/index.js';
+import type { ScheduleBlockStartResponse } from '#lib/types/schedule.js';
 import type { ScheduleEventWithSubscription } from '#lib/types/schedule.js';
 
 import { buildScheduleGroups, filterScheduleGroups, type ScheduleNode } from './scheduleGrouping';
@@ -12,17 +12,17 @@ function event(
 		type: 'event',
 		number: null,
 		title: 'Выступление',
-		duration_seconds: 300,
+		durationSeconds: 300,
 		is_current: false,
-		is_skipped: false,
-		nomination_title: null,
+		isSkipped: false,
+		nominationTitle: null,
 		position: null,
 		user_subscription: null,
 		...overrides
 	};
 }
 
-function block(id: string, title: string): ScheduleBlockStartDto {
+function block(id: string, title: string): ScheduleBlockStartResponse {
 	return { type: 'block_start', id, title };
 }
 
@@ -47,11 +47,11 @@ describe('buildScheduleGroups', () => {
 	it('groups the events after a block start by nomination', () => {
 		const schedule = [
 			block('a', 'Блок A'),
-			event({ id: '1', nomination_title: 'Ном 1' }),
-			event({ id: '2', nomination_title: 'Ном 1' }),
-			event({ id: '3', nomination_title: 'Ном 2' }),
+			event({ id: '1', nominationTitle: 'Ном 1' }),
+			event({ id: '2', nominationTitle: 'Ном 1' }),
+			event({ id: '3', nominationTitle: 'Ном 2' }),
 			block('b', 'Блок B'),
-			event({ id: '4', nomination_title: 'Ном 3' })
+			event({ id: '4', nominationTitle: 'Ном 3' })
 		];
 
 		expect(summarize(buildScheduleGroups(schedule))).toEqual([
@@ -88,9 +88,9 @@ describe('buildScheduleGroups', () => {
 
 	it('lifts the events above the first block start out as interludes', () => {
 		const nodes = buildScheduleGroups([
-			event({ id: 'opening', nomination_title: 'Осталась зря' }),
+			event({ id: 'opening', nominationTitle: 'Осталась зря' }),
 			block('a', 'Косплей'),
-			event({ id: '1', nomination_title: 'Ном 1' })
+			event({ id: '1', nominationTitle: 'Ном 1' })
 		]);
 
 		expect(summarize(nodes)).toEqual([
@@ -107,8 +107,8 @@ describe('buildScheduleGroups', () => {
 	it('keeps a nomination-less event inside its block as a null-titled group', () => {
 		const nodes = buildScheduleGroups([
 			block('a', 'Косплей'),
-			event({ id: '1', nomination_title: 'Ном 1' }),
-			event({ id: 'break', nomination_title: null, title: 'Перерыв' })
+			event({ id: '1', nominationTitle: 'Ном 1' }),
+			event({ id: 'break', nominationTitle: null, title: 'Перерыв' })
 		]);
 
 		expect(summarize(nodes)).toEqual([
@@ -132,9 +132,9 @@ describe('buildScheduleGroups', () => {
 describe('filterScheduleGroups', () => {
 	const events = [
 		event({ id: 'opening', title: 'Открытие' }),
-		event({ id: '1', nomination_title: 'Ном 1' }),
-		event({ id: '2', nomination_title: 'Ном 2' }),
-		event({ id: '3', nomination_title: 'Ном 3' })
+		event({ id: '1', nominationTitle: 'Ном 1' }),
+		event({ id: '2', nominationTitle: 'Ном 2' }),
+		event({ id: '3', nominationTitle: 'Ном 3' })
 	];
 	const [opening, first, second, third] = events as [
 		ScheduleEventWithSubscription,

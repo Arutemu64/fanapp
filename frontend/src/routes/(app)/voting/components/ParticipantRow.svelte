@@ -3,7 +3,7 @@
 	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
 	import { createMutation, useIsMutating } from '@tanstack/svelte-query';
 
-	import type { ParticipantFullDto } from '#lib/api/generated/index.js';
+	import type { ParticipantFullResponse } from '#lib/api/generated/index.js';
 
 	import { addVoteMutation } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 	import NumberBadge from '#lib/components/NumberBadge.svelte';
@@ -15,7 +15,7 @@
 	import { getToastService } from '#lib/services/toasts.svelte.js';
 
 	interface Props {
-		participant: ParticipantFullDto;
+		participant: ParticipantFullResponse;
 		hasVoted: boolean;
 		canVote: boolean;
 		onVoted?: () => Promise<void> | void;
@@ -38,16 +38,16 @@
 	const votesInFlight = useIsMutating({ mutationKey: VOTE_MUTATION_KEY });
 
 	let areActionsDisabled = $derived(votesInFlight.current > 0 || !canVote);
-	let isVotedFor = $derived(participant.user_vote !== null);
+	let isVotedFor = $derived(participant.userVote !== null);
 
 	let isVoteUnconfirmed = $derived(voteMutation.isPending && !isVotedFor);
-	let votesCount = $derived(participant.votes_count + (isVoteUnconfirmed ? 1 : 0));
+	let votesCount = $derived(participant.votesCount + (isVoteUnconfirmed ? 1 : 0));
 
 	function handleVote() {
 		if (areActionsDisabled || isVotedFor) return;
 
 		voteMutation.mutate(
-			{ body: { participant_id: participant.id } },
+			{ body: { participantId: participant.id } },
 			{
 				onSuccess: () => toastService.add(m.voting_vote_counted(), 'success'),
 				onError: (error) => toastService.error(error)
@@ -57,8 +57,8 @@
 </script>
 
 <li class={['flex items-start gap-3 px-3 py-4 sm:px-4', isVotedFor && 'bg-success/10']}>
-	{#if participant.voting_number}
-		<NumberBadge number={participant.voting_number} highlighted={isVotedFor} />
+	{#if participant.votingNumber}
+		<NumberBadge number={participant.votingNumber} highlighted={isVotedFor} />
 	{:else}
 		<div class="w-12 shrink-0" aria-hidden="true"></div>
 	{/if}

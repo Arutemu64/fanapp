@@ -8,7 +8,7 @@
 		"ms-python.python",
 		"ms-python.debugpy",
 		"charliermarsh.ruff",
-		"astral-sh.ty",
+		"ms-dotnettools.csdevkit",
 
 		"editorconfig.editorconfig",
 		"redhat.vscode-yaml",

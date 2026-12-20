@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/svelte-query';
 
-import type { CurrentUserDto } from '#lib/api/generated/index.js';
+import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 import { checkPushSubscription } from '#lib/api/generated/index.js';
 import { browserPush } from '#lib/services/pushBrowser.js';
@@ -18,7 +18,7 @@ import {
 } from './diagnostics.js';
 
 interface DiagnosticsInput {
-	user: CurrentUserDto | null;
+	user: CurrentUserResponse | null;
 	version: string;
 	build: string;
 	installed: boolean;

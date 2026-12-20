@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 
-	import type { GetQuestOutput } from '#lib/api/generated/index.js';
+	import type { GetQuestResponse } from '#lib/api/generated/index.js';
 	import type { ReadyView } from '#lib/utils/queryView.js';
 
 	import { getQuestOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
@@ -74,28 +74,28 @@
 				<EmptyState title={m.quest_offline_title()} message={m.quest_offline_message()} />
 			{/snippet}
 
-			{#snippet ready({ data: standings, stale, cachedAt }: ReadyView<GetQuestOutput>)}
+			{#snippet ready({ data: standings, stale, cachedAt }: ReadyView<GetQuestResponse>)}
 				{#if stale}
 					<StaleDataNotice message={m.quest_cached_notice()} {cachedAt} />
 				{/if}
-				{#if standings.leaderboard_entries.length === 0}
+				{#if standings.leaderboardEntries.length === 0}
 					<EmptyState message={m.quest_leaderboard_empty()} />
 				{:else}
 					<Card.Root class="w-full max-w-none gap-0 overflow-hidden p-0">
 						<ol class="divide-y divide-border">
-							{#each standings.leaderboard_entries as entry (entry.player.id)}
+							{#each standings.leaderboardEntries as entry (entry.player.id)}
 								<LeaderboardRow {entry} isOwn={entry.player.id === user?.id} />
 							{/each}
 						</ol>
-						{#if standings.own_entry}
+						{#if standings.ownEntry}
 							<p
 								class="border-t border-dashed border-border py-1 text-center text-sm text-muted-foreground"
 							>
 								<span aria-hidden="true">⋯</span>
 								<span class="sr-only">{m.quest_leaderboard_gap()}</span>
 							</p>
-							<ol start={standings.own_entry.rank}>
-								<LeaderboardRow entry={standings.own_entry} isOwn />
+							<ol start={standings.ownEntry.rank}>
+								<LeaderboardRow entry={standings.ownEntry} isOwn />
 							</ol>
 						{/if}
 					</Card.Root>

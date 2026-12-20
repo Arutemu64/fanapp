@@ -4,7 +4,7 @@
 	import Users from '@lucide/svelte/icons/users';
 	import { createMutation } from '@tanstack/svelte-query';
 
-	import type { GetVotingDashboardOutput, UserBaseDto } from '#lib/api/generated/index.js';
+	import type { GetVotingDashboardResponse, UserBaseResponse } from '#lib/api/generated/index.js';
 
 	import { getApiErrorDetail } from '#lib/api/errors.js';
 	import { drawVotingContestWinnerMutation } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
@@ -15,12 +15,12 @@
 
 	import ToolSection from '../../components/ToolSection.svelte';
 
-	let { dashboard }: { dashboard: Pick<GetVotingDashboardOutput, 'contest_pool_size'> } = $props();
+	let { dashboard }: { dashboard: Pick<GetVotingDashboardResponse, 'contestPoolSize'> } = $props();
 
 	// Writable derived: a draw reports a fresher pool size until the next refetch.
-	let poolSize = $derived(dashboard.contest_pool_size);
+	let poolSize = $derived(dashboard.contestPoolSize);
 	const drawMutation = createMutation(() => drawVotingContestWinnerMutation());
-	let winner = $state<UserBaseDto | null>(null);
+	let winner = $state<UserBaseResponse | null>(null);
 	let hasDrawn = $state(false);
 	let drawError = $state('');
 
@@ -32,7 +32,7 @@
 			{},
 			{
 				onSuccess: (result) => {
-					poolSize = result.pool_size;
+					poolSize = result.poolSize;
 					winner = result.winner;
 					hasDrawn = true;
 				},

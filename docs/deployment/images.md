@@ -5,7 +5,7 @@
 ## CI image publishing
 
 [`ci.yml`](../../.github/workflows/ci.yml) builds images for affected applications on PRs.
-Backend integration tests render both Compose overlays with disposable credentials.
+The backend job validates the production overlay and starts the development API and database with disposable credentials.
 Main pushes, `v*` tags and manual runs run the full application suites. A manual
 run on another branch only validates it. Only the publish job has
 `packages: write`. It requires `CI success` and a main or `v*` ref.

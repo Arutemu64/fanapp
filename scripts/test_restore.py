@@ -17,7 +17,6 @@ class RestoreTest(unittest.TestCase):
         docker.write_text("""#!/bin/sh
 echo "$*" >> calls
 case "$*" in
-    *pg_catalog.pg_tables*) echo "$TABLE" ;;
     *POSTGRES_DB*) cat > /dev/null; echo fanfan ;;
     *'psql '*postgres*) cat >> calls ;;
 esac
@@ -27,12 +26,12 @@ fi
 """)
         docker.chmod(0o700)
 
-    def invoke(self, mode="restore", fail="", answer="fanfan", table="schedule"):
+    def invoke(self, mode="restore", fail="", answer="fanfan"):
         script = Path(__file__).with_name("restore.sh").resolve()
         result = subprocess.run(
             ["sh", script, mode, self.dump],
             cwd=self.root,
-            env={"PATH": f"{self.root}:/usr/bin:/bin", "FAIL": fail, "TABLE": table},
+            env={"PATH": f"{self.root}:/usr/bin:/bin", "FAIL": fail},
             capture_output=True,
             text=True,
             input=answer + "\n",
@@ -49,7 +48,14 @@ fi
         self.assertFalse(calls)
 
     def test_failure_before_cutover(self):
-        for step in ("--list", "createdb", "--single-transaction", "public.users"):
+        for step in (
+            "__EFMigrationsHistory",
+            "ScheduleEntries",
+            "--list",
+            "createdb",
+            "--single-transaction",
+            'public."Users"',
+        ):
             with self.subTest(step=step):
                 result, calls = self.invoke(fail=step)
                 self.assertNotEqual(result.returncode, 0)
@@ -62,23 +68,6 @@ fi
         self.assertIn("dropdb", calls)
         self.assertNotIn("compose stop", calls)
         self.assertNotIn("ALTER DATABASE", calls)
-
-    def test_legacy_schedule(self):
-        for mode in ("verify", "restore"):
-            with self.subTest(mode=mode):
-                result, calls = self.invoke(mode, table="schedule_events")
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn("FROM public.schedule_events", calls)
-                self.assertLess(
-                    calls.index("alembic_version"), calls.index("pg_tables")
-                )
-
-    def test_missing_or_ambiguous_schedule(self):
-        for table in ("", "schedule\nschedule_events"):
-            with self.subTest(table=table):
-                result, calls = self.invoke(table=table)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertNotIn("compose stop", calls)
 
     def test_declined(self):
         result, calls = self.invoke(answer="other")
@@ -97,7 +86,7 @@ fi
     def test_cutover_preserves_original(self):
         result, calls = self.invoke()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertLess(calls.index("public.users"), calls.index("compose stop"))
+        self.assertLess(calls.index('public."Users"'), calls.index("compose stop"))
         self.assertEqual(calls.count("ALTER DATABASE"), 2)
         self.assertIn("BEGIN;", calls)
         self.assertIn("COMMIT;", calls)

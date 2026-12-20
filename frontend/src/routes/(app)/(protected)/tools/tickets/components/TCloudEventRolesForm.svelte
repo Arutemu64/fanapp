@@ -4,7 +4,7 @@
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { untrack } from 'svelte';
 
-	import type { TCloudEventRolesOutput, UserRole } from '#lib/api/generated/index.js';
+	import type { TCloudEventRolesResponse, UserRole } from '#lib/api/generated/index.js';
 
 	import { getApiErrorDetail } from '#lib/api/errors.js';
 	import {
@@ -24,7 +24,7 @@
 	import { getRoleLabel } from '#lib/utils/users.js';
 
 	interface Props {
-		initial: TCloudEventRolesOutput;
+		initial: TCloudEventRolesResponse;
 	}
 
 	let { initial }: Props = $props();
@@ -54,7 +54,7 @@
 	}
 
 	let rows = $state<Row[]>(
-		untrack(() => initial.event_roles.map((item) => newRow(item.event_id, item.role)))
+		untrack(() => initial.eventRoles.map((item) => newRow(item.eventId, item.role)))
 	);
 	let savedSnapshot = $state(untrack(() => snapshot(rows)));
 	let hasChanges = $derived(snapshot(rows) !== savedSnapshot);
@@ -101,9 +101,9 @@
 		if (!validate()) {
 			return;
 		}
-		const eventRoles = rows.map((row) => ({ event_id: row.eventId.trim(), role: row.role }));
+		const eventRoles = rows.map((row) => ({ eventId: row.eventId.trim(), role: row.role }));
 		saveMutation.mutate(
-			{ body: { event_roles: eventRoles } },
+			{ body: { eventRoles } },
 			{
 				onSuccess: () => {
 					savedSnapshot = snapshot(rows);

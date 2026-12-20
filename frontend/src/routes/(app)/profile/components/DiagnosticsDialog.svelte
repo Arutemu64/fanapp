@@ -6,7 +6,7 @@
 	import { del } from 'idb-keyval';
 	import { untrack } from 'svelte';
 
-	import type { CurrentUserDto } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 	import { QUERY_CACHE_KEY } from '#lib/api/queryPersister.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
@@ -22,7 +22,7 @@
 
 	interface Props {
 		open: boolean;
-		user: CurrentUserDto | null;
+		user: CurrentUserResponse | null;
 		version: string;
 		build: string;
 	}

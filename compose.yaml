@@ -1,11 +1,3 @@
-x-database: &database
-  DB__HOST: db
-  DB__URL:
-  DB__PORT: "5432"
-  DB__USER: ${DB__USER:?Set DB__USER in .env}
-  DB__NAME: ${DB__NAME:?Set DB__NAME in .env}
-  DB__PASSWORD: ${DB__PASSWORD:?Run just bootstrap or restore DB__PASSWORD}
-
 services:
   frontend:
     image: fanapp-frontend-prod
@@ -41,98 +33,31 @@ services:
   api:
     build: ./backend
     depends_on:
-      migration:
-        condition: service_completed_successfully
-    volumes:
-      - ./secrets:/app/secrets:ro
-    env_file:
-      - .env
+      db:
+        condition: service_healthy
+    env_file: ["${ENV_FILE:-.env}"]
     environment:
-      <<: *database
-      DEBUG__SENTRY_AUTH_TOKEN: ""
-      DB__APPLICATION_NAME: "fanfan-api"
-      DB__POOL_SIZE: "10"
-      DB__MAX_OVERFLOW: "10"
-      UVICORN_HOST: "0.0.0.0"
-      UVICORN_PORT: "8000"
-      UVICORN_FORWARDED_ALLOW_IPS: "*"
-      UVICORN_ROOT_PATH: "/api"
-      UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN: "5"
-      PUSH__PRIVATE_KEY_PATH: "/app/secrets/private_key.pem"
-      PUSH__PUBLIC_KEY_PATH: "/app/secrets/public_key.pem"
+      DOTNET_ENVIRONMENT: Production
+      SENTRY_AUTH_TOKEN: ""
+      Database__Host: db
+      Database__Port: "5432"
+      Database__MigrateOnStartup: "true"
+      Push__PrivateKeyPath: /run/secrets/private_key.pem
+    volumes:
+      - type: bind
+        source: ./secrets/private_key.pem
+        target: /run/secrets/private_key.pem
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
-      - "127.0.0.1:${API_PORT:-8000}:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8080"
     restart: unless-stopped
-    stop_signal: SIGINT
     init: true
-    read_only: true
-    tmpfs:
-      - /tmp
-    deploy:
-      resources:
-        limits:
-          cpus: "1.0"
-          memory: 256M
+    stop_grace_period: 30s
     profiles: ["core"]
     networks:
       - frontend-network
-      - backend-network
-
-  worker:
-    build: ./backend
-    depends_on:
-      migration:
-        condition: service_completed_successfully
-    volumes:
-      - ./secrets:/app/secrets:ro
-    env_file:
-      - .env
-    environment:
-      <<: *database
-      DEBUG__SENTRY_AUTH_TOKEN: ""
-      DB__APPLICATION_NAME: "fanfan-worker"
-      DB__POOL_SIZE: "5"
-      DB__MAX_OVERFLOW: "10"
-      PUSH__PRIVATE_KEY_PATH: "/app/secrets/private_key.pem"
-      PUSH__PUBLIC_KEY_PATH: "/app/secrets/public_key.pem"
-    command: ["worker"]
-    healthcheck:
-      test: ["CMD", "python", "-m", "fanfan.main.worker_health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 15s
-    stop_grace_period: 20s
-    restart: unless-stopped
-    init: true
-    read_only: true
-    tmpfs:
-      - /tmp
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 256M
-    profiles: ["core"]
-    networks:
-      - backend-network
-
-  migration:
-    build: ./backend
-    environment: *database
-    depends_on:
-      db:
-        condition: service_healthy
-    command: ["alembic", "upgrade", "head"]
-    restart: on-failure
-    init: true
-    deploy:
-      resources:
-        limits:
-          cpus: "1.0"
-          memory: 256M
-    profiles: ["core"]
-    networks:
       - backend-network
 
   db:
@@ -140,9 +65,9 @@ services:
     volumes:
       - db-data:/var/lib/postgresql
     environment:
-      POSTGRES_USER: "${DB__USER}"
-      POSTGRES_PASSWORD: "${DB__PASSWORD}"
-      POSTGRES_DB: "${DB__NAME}"
+      POSTGRES_USER: "${Database__User:?Set Database__User}"
+      POSTGRES_PASSWORD: "${Database__Password:?Set Database__Password}"
+      POSTGRES_DB: "${Database__Name:?Set Database__Name}"
     ports:
       - "127.0.0.1:5432:5432"
     shm_size: 128mb
@@ -185,9 +110,9 @@ services:
       - ./backups:/backups
     environment:
       - POSTGRES_HOST=db
-      - POSTGRES_DB=${DB__NAME}
-      - POSTGRES_USER=${DB__USER}
-      - POSTGRES_PASSWORD=${DB__PASSWORD}
+      - POSTGRES_DB=${Database__Name:?Set Database__Name}
+      - POSTGRES_USER=${Database__User:?Set Database__User}
+      - POSTGRES_PASSWORD=${Database__Password:?Set Database__Password}
       - POSTGRES_EXTRA_OPTS=-Fc -Z zstd
       - BACKUP_SUFFIX=.dump
       - SCHEDULE=@every 6h00m00s
@@ -214,7 +139,7 @@ services:
 
 secrets:
   sentry_auth_token:
-    environment: DEBUG__SENTRY_AUTH_TOKEN
+    environment: SENTRY_AUTH_TOKEN
 
 volumes:
   db-data: {}

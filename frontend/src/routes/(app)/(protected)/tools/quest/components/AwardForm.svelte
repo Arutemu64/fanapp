@@ -124,8 +124,8 @@
 		awardMutation.mutate(
 			{
 				body: {
-					award_id: awardId,
-					user_number: player.number,
+					awardId,
+					userNumber: player.number,
 					amount: awardedAmount,
 					message: message.trim()
 				}
@@ -162,7 +162,7 @@
 <form novalidate class="flex flex-col gap-4" onsubmit={handleSubmit}>
 	<div class="flex flex-wrap items-center gap-3">
 		{#if verifiedPlayer}
-			<UserAvatar seed={verifiedPlayer.avatar_seed} class="size-12" />
+			<UserAvatar seed={verifiedPlayer.avatarSeed} class="size-12" />
 			<div class="min-w-32 flex-1">
 				<h2 {@attach focusOnMount} tabindex="-1" class="text-base font-semibold text-foreground">
 					<Username username={verifiedPlayer.username} />

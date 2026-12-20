@@ -1,10 +1,10 @@
-import type { CurrentUserDto, Permission } from '#lib/api/generated/index.js';
+import type { CurrentUserResponse, Permission } from '#lib/api/generated/index.js';
 
 import { m } from '#lib/paraglide/messages.js';
 
 const WILDCARD: Permission = '*';
 
-export function hasPermission(user: CurrentUserDto | null, permission: Permission): boolean {
+export function hasPermission(user: CurrentUserResponse | null, permission: Permission): boolean {
 	if (!user) {
 		return false;
 	}
@@ -13,31 +13,31 @@ export function hasPermission(user: CurrentUserDto | null, permission: Permissio
 	return granted.includes(WILDCARD) || granted.includes(permission);
 }
 
-export function isOrganizer(user: CurrentUserDto | null): boolean {
+export function isOrganizer(user: CurrentUserResponse | null): boolean {
 	return user?.role === 'organizer';
 }
 
-export function isStaff(user: CurrentUserDto | null): boolean {
+export function isStaff(user: CurrentUserResponse | null): boolean {
 	return user?.role === 'organizer' || user?.role === 'volunteer';
 }
 
-export function canManageSchedule(user: CurrentUserDto | null): boolean {
+export function canManageSchedule(user: CurrentUserResponse | null): boolean {
 	return hasPermission(user, 'schedule:manage');
 }
 
-export function canManageUsers(user: CurrentUserDto | null): boolean {
+export function canManageUsers(user: CurrentUserResponse | null): boolean {
 	return hasPermission(user, 'users:manage');
 }
 
-export function canAwardQuest(user: CurrentUserDto | null): boolean {
+export function canAwardQuest(user: CurrentUserResponse | null): boolean {
 	return hasPermission(user, 'quest:award');
 }
 
-export function canManageQuest(user: CurrentUserDto | null): boolean {
+export function canManageQuest(user: CurrentUserResponse | null): boolean {
 	return hasPermission(user, 'quest:manage');
 }
 
-export function canManagePermissions(user: CurrentUserDto | null): boolean {
+export function canManagePermissions(user: CurrentUserResponse | null): boolean {
 	return hasPermission(user, WILDCARD);
 }
 

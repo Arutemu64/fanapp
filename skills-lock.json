@@ -154,13 +154,6 @@
       "computedHash": "2aedc615b14b3027800a556a4bf0c28f28f21b09ffc7a546c3865f08a26b79b0",
       "commit": "39efde2d4369230af3e5f430c8c65d79e5287ea9"
     },
-    "fastapi": {
-      "source": "fastapi/fastapi",
-      "sourceType": "github",
-      "skillPath": "fastapi/.agents/skills/fastapi/SKILL.md",
-      "computedHash": "141f0146e357365d518029ccc74e5b0a256f9a352573c65856780995d1bea52c",
-      "commit": "05e6df7e906c3decba377c37548019973f40bf15"
-    },
     "find-docs": {
       "source": "upstash/context7",
       "sourceType": "github",
@@ -290,13 +283,6 @@
       "computedHash": "1e3ba2202a5b77b8aa50bc4447432331d6e42590e53ec0935689662cfed199ca",
       "installMode": "copy"
     },
-    "python-testing-patterns": {
-      "source": "wshobson/agents",
-      "sourceType": "github",
-      "skillPath": "plugins/python-development/skills/python-testing-patterns/SKILL.md",
-      "computedHash": "8113c05a831d4872c9294b0df26a335c09af423ee2e23d8b9b6817b300d96796",
-      "commit": "c96b5f6552dba32e4492307493ee613581430715"
-    },
     "redaktura": {
       "source": "N1arko/redaktura-skills",
       "sourceType": "github",
@@ -355,13 +341,6 @@
       "skillPath": "skills/shadcn-svelte/SKILL.md",
       "computedHash": "22a09d8fa8f7278d23467b167aed562b24810e1fee34da9cb2955375f8613cbf",
       "commit": "23daf0e26e65e247e49a18b9757b19c4f95437e0"
-    },
-    "sqlalchemy-alembic-expert-best-practices-code-review": {
-      "source": "wispbit-ai/skills",
-      "sourceType": "github",
-      "skillPath": "skills/sqlalchemy-alembic-expert-best-practices-code-review/SKILL.md",
-      "computedHash": "27057d0d20b80b4e0b2368ccd147877f4018800fb8b553f41eee5a836697b0cb",
-      "commit": "8b2c7d0ceca0204634dd308970629c4cd4a5a05f"
     },
     "supabase-postgres-best-practices": {
       "source": "supabase/agent-skills",

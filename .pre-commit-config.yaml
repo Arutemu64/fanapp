@@ -38,33 +38,11 @@ repos:
         always_run: true
         pass_filenames: false
 
-      - id: ruff-check
-        name: ruff check
-        entry: uv run --locked --project backend ruff check --fix --force-exclude
-        language: system
-        files: ^(backend/(src/fanfan|tests|scripts)|scripts)/
-        types: [python]
-
-      - id: ruff-format
-        name: ruff format
-        entry: uv run --locked --project backend ruff format --force-exclude
-        language: system
-        files: ^(backend/(src/fanfan|tests|scripts)|scripts)/
-        types: [python]
-
-      - id: uv-sort
-        name: uv-sort
-        entry: uv run --locked --directory backend uv-sort
-        language: system
-        files: ^backend/pyproject\.toml$
-        pass_filenames: false
-
-      - id: ty
-        name: ty
-        entry: uv run --locked --directory backend ty check
+      - id: backend-check
+        name: ASP.NET build and formatting
+        entry: just backend-check
         language: system
         files: ^backend/
-        types: [python]
         pass_filenames: false
         stages: [pre-push]
 

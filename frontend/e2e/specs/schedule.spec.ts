@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 
-import type { ScheduleDto } from '../../src/lib/api/generated/types.gen';
+import type { ScheduleResponse } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, loggedInAs, organizer, test } from '../fixtures';
 
-function scheduleWithEvents(eventCount: number): ScheduleDto['entries'] {
+function scheduleWithEvents(eventCount: number): ScheduleResponse['entries'] {
 	return [
 		{ type: 'block_start', id: 'block-1', title: 'Блок 1' },
 		...Array.from({ length: eventCount }, (_, index) => {
@@ -14,9 +14,9 @@ function scheduleWithEvents(eventCount: number): ScheduleDto['entries'] {
 				id: `event-${number}`,
 				number,
 				title: `Выступление ${number}`,
-				duration_seconds: 180,
-				is_skipped: false,
-				nomination_title: 'Одиночное дефиле',
+				durationSeconds: 180,
+				isSkipped: false,
+				nominationTitle: 'Одиночное дефиле',
 				position: number
 			};
 		})
@@ -33,7 +33,7 @@ test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 		const identity = Promise.withResolvers<undefined>();
 		api.use({
 			...organizer(),
-			'GET /schedule': json({ current_event_id: null, entries: schedule })
+			'GET /schedule': json({ currentEventId: null, entries: schedule })
 		});
 		await page.route('**/api/me', async (route) => {
 			await identity.promise;
@@ -61,7 +61,7 @@ test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 
 	test('jumps to the current event when a search hides it', async ({ page, api }) => {
 		api.use({
-			'GET /schedule': json({ current_event_id: 'event-1', entries: schedule })
+			'GET /schedule': json({ currentEventId: 'event-1', entries: schedule })
 		});
 		await page.goto('/schedule');
 
@@ -98,7 +98,7 @@ test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 
 	test('scrolls to the current event when its row is off-screen', async ({ page, api }) => {
 		api.use({
-			'GET /schedule': json({ current_event_id: 'event-12', entries: scheduleWithEvents(16) })
+			'GET /schedule': json({ currentEventId: 'event-12', entries: scheduleWithEvents(16) })
 		});
 		await page.goto('/schedule');
 
@@ -125,12 +125,12 @@ test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 	}) => {
 		api.use({
 			...loggedInAs(),
-			'GET /schedule': json({ current_event_id: null, entries: schedule }),
+			'GET /schedule': json({ currentEventId: null, entries: schedule }),
 			'GET /schedule/subscriptions': json({
 				subscriptions: [
 					{
 						id: 'subscription-1',
-						lead_minutes: 10,
+						leadMinutes: 10,
 						event: { id: 'event-1', number: 1, title: 'Выступление 1', position: 1 }
 					}
 				]
@@ -158,7 +158,7 @@ test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 		let patched: unknown;
 		api.use({
 			...loggedInAs(),
-			'GET /schedule': json({ current_event_id: null, entries: schedule }),
+			'GET /schedule': json({ currentEventId: null, entries: schedule }),
 			'PATCH /me/settings': (route) => {
 				patched = route.request().postDataJSON() as unknown;
 				return json({});
@@ -173,7 +173,7 @@ test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 		await page.getByText('Все анонсы', { exact: true }).click();
 
 		await expect(allAnnouncements).not.toBeChecked();
-		await expect.poll(() => patched).toEqual({ receive_all_announcements: false });
+		await expect.poll(() => patched).toEqual({ receiveAllAnnouncements: false });
 		await expect(page.getByText('Настройки сохранены')).toHaveCount(0);
 	});
 
@@ -184,7 +184,7 @@ test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 		let markedBody: unknown;
 		api.use({
 			...organizer(),
-			'GET /schedule': json({ current_event_id: null, entries: schedule }),
+			'GET /schedule': json({ currentEventId: null, entries: schedule }),
 			'PUT /schedule/current': (route) => {
 				markedBody = route.request().postDataJSON() as unknown;
 				return json({}, 204);
@@ -194,7 +194,7 @@ test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 
 		await page.getByRole('button', { name: 'Управление выступлением' }).first().click();
 		api.use({
-			'GET /schedule': json({ current_event_id: 'event-1', entries: schedule })
+			'GET /schedule': json({ currentEventId: 'event-1', entries: schedule })
 		});
 		await page.getByRole('button', { name: 'Отметить текущим' }).click();
 
@@ -203,7 +203,7 @@ test.describe('schedule', { tag: ['@critical', '@webkit'] }, () => {
 		await dialog.getByRole('button', { name: 'Отметить', exact: true }).click();
 
 		await expect(dialog).toBeHidden();
-		await expect.poll(() => markedBody).toEqual({ event_id: 'event-1' });
+		await expect.poll(() => markedBody).toEqual({ eventId: 'event-1' });
 		await expect(page.getByText('Выступление отмечено как текущее')).toBeVisible();
 	});
 });

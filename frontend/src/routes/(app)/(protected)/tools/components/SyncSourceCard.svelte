@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { SyncRunStatus, SyncSource, SyncSourceStatusDto } from '#lib/api/generated/index.js';
+	import type {
+		SyncRunStatus,
+		SyncSource,
+		SyncSourceStatusResponse
+	} from '#lib/api/generated/index.js';
 
 	import {
 		listSyncSourcesQueryKey,
@@ -15,7 +19,7 @@
 	import { getToastService } from '#lib/services/toasts.svelte.js';
 
 	interface Props {
-		source: SyncSourceStatusDto;
+		source: SyncSourceStatusResponse;
 	}
 
 	let { source }: Props = $props();
@@ -45,7 +49,7 @@
 		failed: m.status_error()
 	};
 
-	let lastRun = $derived(source.last_run);
+	let lastRun = $derived(source.lastRun);
 	let active = $derived(lastRun?.status === 'pending' || lastRun?.status === 'running');
 	let busy = $derived(syncMutation.isPending || active);
 
@@ -98,7 +102,7 @@
 
 	<div class="mt-4 flex flex-col gap-1 text-sm text-muted-foreground">
 		<p>
-			{m.sync_last_run({ when: formatTimestamp(lastRun?.finished_at ?? lastRun?.started_at) })}
+			{m.sync_last_run({ when: formatTimestamp(lastRun?.finishedAt ?? lastRun?.startedAt) })}
 		</p>
 		{#if lastRun?.result}
 			<p class="text-foreground">{lastRun.result}</p>

@@ -3,7 +3,7 @@
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { CurrentUserDto } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 	import type { MessageTagProps } from '#lib/types/markup.js';
 
 	import {
@@ -19,7 +19,7 @@
 
 	interface Props {
 		open: boolean;
-		user: CurrentUserDto;
+		user: CurrentUserResponse;
 	}
 
 	let { open = $bindable(), user }: Props = $props();
@@ -32,16 +32,16 @@
 	}));
 	const offlineGate = offlineWriteGate();
 
-	let receiveAll = $derived(user.settings.receive_all_announcements);
+	let receiveAll = $derived(user.settings.receiveAllAnnouncements);
 
 	function toggleReceiveAll(checked: boolean) {
 		receiveAll = checked;
 		settingsMutation.mutate(
-			{ body: { receive_all_announcements: checked } },
+			{ body: { receiveAllAnnouncements: checked } },
 			{
 				onError: () => {
 					toastService.add(m.push_settings_update_failed(), 'error');
-					receiveAll = user.settings.receive_all_announcements;
+					receiveAll = user.settings.receiveAllAnnouncements;
 				}
 			}
 		);

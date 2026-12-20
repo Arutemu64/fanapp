@@ -7,23 +7,11 @@ services:
         aliases: [fanapp-frontend]
 
   api:
-    environment:
-      APP_ENV: prod
     image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
     build: !reset null
     networks:
       proxy:
         aliases: [fanapp-api]
-
-  worker:
-    environment:
-      APP_ENV: prod
-    image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
-    build: !reset null
-
-  migration:
-    image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
-    build: !reset null
 
 networks:
   proxy:

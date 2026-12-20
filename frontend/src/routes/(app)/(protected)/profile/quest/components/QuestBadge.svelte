@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { CurrentUserDto, GetQuestOutput } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse, GetQuestResponse } from '#lib/api/generated/index.js';
 
 	import QrCode from '#lib/components/QrCode.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -10,8 +10,8 @@
 	import { questCodeFor } from '#lib/utils/questCode.js';
 
 	interface Props {
-		user: CurrentUserDto;
-		quest: GetQuestOutput | undefined;
+		user: CurrentUserResponse;
+		quest: GetQuestResponse | undefined;
 		syncedAt?: number;
 	}
 
@@ -32,7 +32,7 @@
 
 	<div class="flex flex-col items-center gap-3 px-4 pt-5 pb-4 text-center sm:px-6">
 		<div class="flex max-w-full items-center gap-3">
-			<UserAvatar seed={user.avatar_seed} class="size-12" />
+			<UserAvatar seed={user.avatarSeed} class="size-12" />
 			<p class="min-w-0 text-start font-sans text-section text-foreground">
 				<Username username={user.username} />
 			</p>

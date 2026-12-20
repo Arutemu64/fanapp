@@ -68,8 +68,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_runtime_changes_trigger_consumers(self) -> None:
         for area, paths in {
-            "backend": [".python-version", "mise.toml"],
-            "frontend": [".python-version", "backend/.python-version", "mise.toml"],
+            "backend": ["global.json", "mise.toml"],
+            "frontend": ["mise.toml"],
             "workflows": [".github/actionlint.yaml"],
         }.items():
             section = JOBS["changes"].split(f"            {area}:\n")[1]

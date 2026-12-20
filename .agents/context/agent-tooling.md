@@ -19,7 +19,7 @@ If the first panel shows an authorization error after pairing, click **Retry**. 
 For a host dev server, the project Codex config starts `svelte-devtools` with the installed frontend package. Open a new Codex session in the trusted checkout and use `list_dev_servers` to find fanapp. For Docker, start with `SVELTE_DEVTOOLS=1 just dev --build` after installing the dependency. Register the relay inside the frontend container so it can discover the server and read its rotating token. Run this from the checkout root and open a new Codex session there.
 
 ```sh
-codex mcp add svelte-devtools-docker -- docker compose \
+codex mcp add svelte-devtools-docker -- env LOCAL_UID="$(id -u)" docker compose \
   -f compose.yaml -f deploy/compose.dev.yaml --profile core \
   exec -T frontend pnpm exec vite-devtools-svelte mcp
 ```

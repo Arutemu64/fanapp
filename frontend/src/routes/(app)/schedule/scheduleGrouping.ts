@@ -49,7 +49,7 @@ export function buildScheduleGroups(schedule: ScheduleEntryWithSubscription[]): 
 
 		blockGroup.eventCount += 1;
 
-		const nominationTitle = entry.nomination_title?.trim() || null;
+		const nominationTitle = entry.nominationTitle?.trim() || null;
 		let nominationGroup = blockGroup.nominations.at(-1);
 		if (nominationGroup?.title !== nominationTitle) {
 			nominationGroup = {

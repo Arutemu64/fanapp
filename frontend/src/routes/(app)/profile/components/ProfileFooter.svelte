@@ -1,15 +1,15 @@
 <script lang="ts">
 	import Heart from '@lucide/svelte/icons/heart';
-	import IconFastapi from '~icons/simple-icons/fastapi';
+	import IconDotnet from '~icons/simple-icons/dotnet';
 	import IconSvelte from '~icons/simple-icons/svelte';
 
-	import type { CurrentUserDto } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 	import { m } from '#lib/paraglide/messages.js';
 
 	import DiagnosticsDialog from './DiagnosticsDialog.svelte';
 
-	let { user }: { user: CurrentUserDto | null } = $props();
+	let { user }: { user: CurrentUserResponse | null } = $props();
 	const appVersion = __APP_VERSION__;
 	const buildId = __APP_BUILD__.slice(0, 7);
 
@@ -33,8 +33,8 @@
 		{m.footer_powered_by()}
 		<IconSvelte class="inline size-3.5 text-[#FF3E00]" />
 		{m.footer_svelte_and()}
-		<IconFastapi class="inline size-3.5 text-[#009688]" />
-		FastAPI
+		<IconDotnet class="inline size-3.5 text-[#512BD4]" />
+		{m.footer_backend()}
 	</p>
 	<p class="flex items-center justify-center gap-1">
 		{m.footer_with_love()}

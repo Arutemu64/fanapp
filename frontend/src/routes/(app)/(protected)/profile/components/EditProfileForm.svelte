@@ -4,7 +4,7 @@
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { untrack } from 'svelte';
 
-	import type { CurrentUserDto, UpdateCurrentUserInput } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse, UpdateCurrentUserRequest } from '#lib/api/generated/index.js';
 
 	import { getApiErrorDetail, getApiFieldError } from '#lib/api/errors.js';
 	import { suggestUsernameOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
@@ -19,16 +19,16 @@
 	import { createAvatarSeed } from '#lib/utils/avatar.js';
 
 	interface Props {
-		user: CurrentUserDto;
+		user: CurrentUserResponse;
 		pending: boolean;
-		onSave: (body: UpdateCurrentUserInput) => Promise<void>;
+		onSave: (body: UpdateCurrentUserRequest) => Promise<void>;
 		onClose: () => void;
 	}
 
 	let { user, pending, onSave, onClose }: Props = $props();
 
 	let username = $state(untrack(() => user.username));
-	let avatarSeed = $state(untrack(() => user.avatar_seed));
+	let avatarSeed = $state(untrack(() => user.avatarSeed));
 
 	let usernameError = $state('');
 	let formError = $state('');
@@ -95,7 +95,7 @@
 	}
 
 	function hasChanges(): boolean {
-		return (!!username && username !== user.username) || avatarSeed !== user.avatar_seed;
+		return (!!username && username !== user.username) || avatarSeed !== user.avatarSeed;
 	}
 
 	function isValid(): boolean {
@@ -116,9 +116,9 @@
 			return;
 		}
 
-		const body: UpdateCurrentUserInput = {};
+		const body: UpdateCurrentUserRequest = {};
 		if (username && username !== user.username) body.username = username;
-		if (avatarSeed !== user.avatar_seed) body.avatar_seed = avatarSeed;
+		if (avatarSeed !== user.avatarSeed) body.avatarSeed = avatarSeed;
 
 		try {
 			await onSave(body);

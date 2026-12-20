@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CurrentUserDto } from '#lib/api/generated/index.js';
+import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 import { requireTool, toolsFor } from './tools';
 
-function userWith(permissions: CurrentUserDto['permissions']): CurrentUserDto {
-	return { permissions } as CurrentUserDto;
+function userWith(permissions: CurrentUserResponse['permissions']): CurrentUserResponse {
+	return { permissions } as CurrentUserResponse;
 }
 
-const questOn = { quest_enabled: true };
-const questOff = { quest_enabled: false };
+const questOn = { questEnabled: true };
+const questOff = { questEnabled: false };
 
-function keys(user: CurrentUserDto | null, config = questOn) {
+function keys(user: CurrentUserResponse | null, config = questOn) {
 	return toolsFor(user, config).map((tool) => tool.key);
 }
 

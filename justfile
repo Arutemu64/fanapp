@@ -1,6 +1,6 @@
 set default-list
 
-dev_compose := 'docker compose --env-file "${ENV_FILE:-.env}" -f compose.yaml -f deploy/compose.dev.yaml --profile core'
+dev_compose := 'LOCAL_UID="$(id -u)" docker compose --env-file "${ENV_FILE:-.env}" -f compose.yaml -f deploy/compose.dev.yaml --profile core'
 
 # Compatibility names; use dev and backend-check in new documentation.
 alias run-dev := dev
@@ -19,16 +19,16 @@ dev build="false":
 # Run after `just dev` starts, in another terminal. Seeds an empty local database.
 [group("development")]
 demo:
-    {{ dev_compose }} exec api cli demo seed
+    {{ dev_compose }} exec api dotnet FanFan.Api.dll demo seed
 
 [group("development")]
 bootstrap:
-    cd backend && uv run --locked python scripts/bootstrap.py
+    DOTNET_ENVIRONMENT=Development dotnet run --project backend/FanFan.Api --no-launch-profile -- bootstrap "$PWD"
 
 # Check configuration without changing files or starting services.
 [group("development")]
 doctor: check-toolchain
-    uv run --project backend --locked python -m fanfan.main.doctor
+    {{ dev_compose }} run --build --rm --no-deps api doctor
     {{ dev_compose }} config --quiet
     docker info --format 'Docker engine available'
 
@@ -42,7 +42,7 @@ stop-infra:
 
 [group("development")]
 backend-install:
-    cd backend && uv sync --all-groups --locked
+    cd backend && dotnet tool restore && dotnet restore
 
 [group("development")]
 frontend-install:
@@ -50,11 +50,7 @@ frontend-install:
 
 [group("development")]
 backend-dev:
-    cd backend && uv run --locked python -m fanfan.main.web
-
-[group("development")]
-backend-worker:
-    cd backend && uv run --locked worker
+    {{ dev_compose }} up --build api
 
 [group("development")]
 frontend-dev:
@@ -62,19 +58,18 @@ frontend-dev:
 
 [group("development")]
 setup-hooks:
-    cd backend && uv run --locked prek install --force
+    prek install --force
 
-# Check backend formatting, lint, types and import boundaries; change no source files.
 [group("checks")]
-backend-check: _backend-lint backend-typecheck backend-import-lint
+backend-check:
+    cd backend && dotnet csharpier check .
+    cd backend && dotnet build -c Release -warnaserror
+    cd backend && dotnet format style --no-restore --verify-no-changes
+    cd backend && dotnet format analyzers --no-restore --verify-no-changes
 
 # Check frontend formatting, lint and types; change no source files.
 [group("checks")]
 frontend-check: frontend-lint frontend-typecheck
-
-[group("checks")]
-backend-typecheck:
-    cd backend && uv run --locked ty check
 
 [group("checks")]
 frontend-typecheck:
@@ -83,10 +78,6 @@ frontend-typecheck:
 [group("checks")]
 frontend-lint:
     cd frontend && pnpm lint
-
-[group("checks")]
-backend-import-lint:
-    cd backend && uv run --locked lint-imports
 
 # Check shared version declarations without installing project dependencies.
 [group("checks")]
@@ -114,11 +105,7 @@ root-prettier:
 
 [group("checks")]
 dockerfile-lint:
-    hadolint backend/Dockerfile backend-dotnet/Dockerfile frontend/Dockerfile
-
-[group("checks")]
-backend-deadcode:
-    cd backend && uv run --locked vulture
+    hadolint backend/Dockerfile frontend/Dockerfile
 
 [group("checks")]
 frontend-deadcode:
@@ -126,18 +113,9 @@ frontend-deadcode:
 
 [group("formatting")]
 backend-format:
-    cd backend && uv run --locked ruff format src/fanfan tests scripts --respect-gitignore
+    cd backend && dotnet csharpier format .
 
-# Sort dependencies, apply Ruff fixes, then format Python.
-[group("formatting")]
-backend-fix: backend-sort-deps && backend-format
-    cd backend && uv run --locked ruff check src/fanfan tests scripts --respect-gitignore --fix
-
-[group("formatting")]
-backend-sort-deps:
-    cd backend && uv run --locked uv-sort
-
-[group("formatting")]
+[group("format")]
 frontend-format:
     cd frontend && pnpm format
 
@@ -145,25 +123,13 @@ frontend-format:
 root-format:
     frontend/node_modules/.bin/prettier --write "**/*.{md,yml,yaml}" "!frontend/**"
 
-# Run backend unit tests without Docker.
 [group("tests")]
 backend-test:
-    cd backend && uv run --locked pytest tests -m unit
+    cd backend && dotnet test --solution FanFan.slnx -c Release
 
-# Run all backend tests with coverage (requires Docker).
-[group("tests")]
-backend-test-cov:
-    cd backend && uv run --locked pytest tests --cov --cov-report=term-missing
-
-# Run backend integration tests (requires Docker).
-[group("tests")]
-backend-test-integration:
-    cd backend && uv run --locked pytest tests/integration
-
-# Check migration drift and downgrade behavior (requires Docker).
 [group("tests")]
 backend-check-migrations:
-    cd backend && uv run --locked pytest tests/integration/test_migrations.py
+    cd backend && dotnet ef migrations has-pending-model-changes --project FanFan.Api
 
 [group("tests")]
 frontend-test:
@@ -191,7 +157,7 @@ frontend-e2e-install-webkit:
     cd frontend && pnpm exec playwright install --with-deps webkit
 
 [group("generation")]
-frontend-generate-api: backend-generate-openapi
+frontend-generate-api:
     cd frontend && pnpm generate-api
 
 # Regenerate the API client and fail on changed or untracked output.
@@ -200,44 +166,16 @@ frontend-check-api:
     cd frontend && pnpm generate-api:check
 
 [group("generation")]
-backend-generate-openapi:
-    cd backend && uv run --locked python -m fanfan.main.generate_openapi
-
-[group("generation")]
-backend-generate-vapid:
-    cd backend && uv run --locked generate-vapid
-
-# Autogenerate a migration against the configured database; review the result.
-[group("generation")]
 backend-generate migration_name:
-    cd backend && uv run --locked alembic revision --autogenerate -m {{ quote(migration_name) }}
-
-# Autogenerate a migration against a disposable Postgres; review the result.
-[group("generation")]
-backend-generate-auto migration_name:
-    cd backend && uv run --locked python scripts/generate_migration.py {{ quote(migration_name) }}
-
-[group("generation")]
-backend-generate-schedule-template:
-    cd backend && uv run --locked python scripts/generate_schedule_template.py
+    cd backend && dotnet ef migrations add {{ quote(migration_name) }} --project FanFan.Api --output-dir Data/Migrations
 
 [group("generation")]
 readme-gallery:
     cd frontend && pnpm exec playwright test -c playwright.gallery.config.ts
 
-# Apply migrations to the configured database.
-[group("operations")]
-backend-migrate:
-    cd backend && uv run --locked alembic upgrade head
-
-# Seed demo data through the host CLI; use demo for the Docker stack.
-[group("operations")]
-backend-seed-demo:
-    cd backend && uv run --locked python -m fanfan.main.cli demo seed
-
 [group("operations")]
 backend-sync target:
-    cd backend && uv run --locked python -m fanfan.main.cli sync {{ quote(target) }}
+    {{ dev_compose }} exec api dotnet FanFan.Api.dll sync {{ quote(target) }}
 
 [group("operations")]
 frontend-build:
@@ -247,7 +185,7 @@ frontend-build:
 [arg("no_build", long="no-build", value="true")]
 [group("operations")]
 run-prod no_build="false": _backups-dir
-    APP_VERSION="$(cd backend && uv version --short)" docker compose -f compose.yaml --profile core --profile ops up {{ if no_build == "true" { "--no-build" } else { "--build" } }}
+    APP_VERSION="$(dotnet msbuild backend/FanFan.Api -getProperty:Version)" docker compose -f compose.yaml --profile core --profile ops up {{ if no_build == "true" { "--no-build" } else { "--build" } }}
 
 # Pull published images and restart the deployed stack.
 [group("operations")]
@@ -255,16 +193,10 @@ deploy: _backups-dir
     docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops config --quiet
     docker network inspect proxy >/dev/null
     docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops pull
-    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops run --rm --no-deps -T api python -m fanfan.main.doctor --production
+    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops run --rm --no-deps -T api doctor --production
     docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops up -d --wait --wait-timeout 300 --remove-orphans
+    curl --fail --retry 30 --retry-all-errors --retry-delay 2 "http://$(docker compose port api 8080)/debug/health"
 
 _backups-dir:
     mkdir -p backups
     chmod 700 backups
-
-_backend-lint:
-    cd backend && uv run --locked uv-sort --check
-    cd backend && uv run --locked ruff check ../scripts
-    cd backend && uv run --locked ruff format --check ../scripts
-    cd backend && uv run --locked ruff format --check src/fanfan tests scripts --respect-gitignore
-    cd backend && uv run --locked ruff check src/fanfan tests scripts --respect-gitignore

@@ -3,7 +3,10 @@
 	import X from '@lucide/svelte/icons/x';
 	import { createMutation } from '@tanstack/svelte-query';
 
-	import type { ParticipantFullDto, ParticipantVoteDto } from '#lib/api/generated/index.js';
+	import type {
+		ParticipantFullResponse,
+		ParticipantVoteResponse
+	} from '#lib/api/generated/index.js';
 
 	import { cancelVoteMutation } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 	import * as Alert from '#lib/components/ui/alert/index.js';
@@ -14,8 +17,8 @@
 	import { getToastService } from '#lib/services/toasts.svelte.js';
 
 	interface Props {
-		participant: ParticipantFullDto;
-		vote: ParticipantVoteDto;
+		participant: ParticipantFullResponse;
+		vote: ParticipantVoteResponse;
 		canVote: boolean;
 		onCancelled?: () => Promise<void> | void;
 	}
@@ -33,16 +36,16 @@
 	}));
 
 	let participantLabel = $derived(
-		participant.voting_number === null
+		participant.votingNumber === null
 			? participant.title
-			: `№${participant.voting_number} · ${participant.title}`
+			: `№${participant.votingNumber} · ${participant.title}`
 	);
 
 	function handleCancelVote() {
 		if (cancelMutation.isPending || !canVote) return;
 
 		cancelMutation.mutate(
-			{ path: { vote_id: vote.id } },
+			{ path: { voteId: vote.id } },
 			{ onError: (error) => toastService.error(error) }
 		);
 	}

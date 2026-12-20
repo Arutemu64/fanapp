@@ -12,7 +12,11 @@ import Ticket from '@lucide/svelte/icons/ticket';
 import Users from '@lucide/svelte/icons/users';
 import { error } from '@sveltejs/kit';
 
-import type { CurrentUserDto, Permission, PublicConfigDto } from '#lib/api/generated/index.js';
+import type {
+	CurrentUserResponse,
+	Permission,
+	PublicConfigResponse
+} from '#lib/api/generated/index.js';
 
 import { m } from '#lib/paraglide/messages.js';
 import { hasPermission } from '#lib/utils/permissions.js';
@@ -40,7 +44,7 @@ interface Tool {
 	forbidden: () => string;
 }
 
-export type ToolConfig = Pick<PublicConfigDto, 'quest_enabled'>;
+export type ToolConfig = Pick<PublicConfigResponse, 'questEnabled'>;
 
 const TOOLS: Tool[] = [
 	{
@@ -128,14 +132,14 @@ const TOOLS: Tool[] = [
 	}
 ];
 
-function holds(tool: Tool, user: CurrentUserDto | null, config: ToolConfig): boolean {
-	if (tool.requiresQuest && !config.quest_enabled) {
+function holds(tool: Tool, user: CurrentUserResponse | null, config: ToolConfig): boolean {
+	if (tool.requiresQuest && !config.questEnabled) {
 		return false;
 	}
 	return tool.anyOf.some((permission) => hasPermission(user, permission));
 }
 
-export function toolsFor(user: CurrentUserDto | null, config: ToolConfig) {
+export function toolsFor(user: CurrentUserResponse | null, config: ToolConfig) {
 	return TOOLS.filter((tool) => holds(tool, user, config)).map((tool) => ({
 		key: tool.key,
 		title: tool.title(),
@@ -150,7 +154,11 @@ export const OFFLINE_TOOL_HREFS: Path[] = TOOLS.filter((tool) => tool.worksOffli
 	(tool) => tool.href
 );
 
-export function requireTool(key: ToolKey, user: CurrentUserDto | null, config: ToolConfig): void {
+export function requireTool(
+	key: ToolKey,
+	user: CurrentUserResponse | null,
+	config: ToolConfig
+): void {
 	const tool = TOOLS.find((candidate) => candidate.key === key);
 	if (!tool || !holds(tool, user, config)) {
 		error(403, tool?.forbidden() ?? m.tools_forbidden());

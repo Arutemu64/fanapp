@@ -70,9 +70,7 @@
 	);
 	let schedule: ScheduleEventWithSubscription[] = $derived(scheduleEvents(entries));
 	const configQuery = createQuery(() => getPublicConfigOptions());
-	let changeoverSeconds = $derived(
-		(configQuery.data ?? FALLBACK_CONFIG).schedule_changeover_seconds
-	);
+	let changeoverSeconds = $derived((configQuery.data ?? FALLBACK_CONFIG).scheduleChangeoverSeconds);
 	let secondsAhead = $derived(secondsUntilActs(schedule, changeoverSeconds));
 	let scheduleView = $derived(
 		queryView(scheduleQuery, {
@@ -122,7 +120,7 @@
 			event.number,
 			event.title,
 			blockTitles.get(event.id),
-			event.nomination_title
+			event.nominationTitle
 		]);
 	});
 

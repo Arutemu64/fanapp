@@ -6,20 +6,20 @@ export interface DayGroup<T> {
 	items: T[];
 }
 
-export function groupByDay<T extends { created_at: string }>(
+export function groupByDay<T extends { createdAt: string }>(
 	items: readonly T[],
 	now: number = Date.now()
 ): DayGroup<T>[] {
 	const groups = new Map<string, DayGroup<T>>();
 
 	for (const item of items) {
-		const key = eventDayKey(item.created_at);
+		const key = eventDayKey(item.createdAt);
 		const group = groups.get(key);
 
 		if (group) {
 			group.items.push(item);
 		} else {
-			groups.set(key, { key, heading: formatDayHeading(item.created_at, now), items: [item] });
+			groups.set(key, { key, heading: formatDayHeading(item.createdAt, now), items: [item] });
 		}
 	}
 

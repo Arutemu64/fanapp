@@ -1,17 +1,17 @@
 <script lang="ts">
 	import User from '@lucide/svelte/icons/user';
 
-	import type { FeedbackDto } from '#lib/api/generated/index.js';
+	import type { FeedbackResponse } from '#lib/api/generated/index.js';
 
 	import { formatRelativeTime } from '#lib/utils/formatters.js';
 
 	interface Props {
-		feedback: FeedbackDto;
+		feedback: FeedbackResponse;
 	}
 
 	let { feedback }: Props = $props();
 
-	let submittedAt = $derived(formatRelativeTime(feedback.created_at));
+	let submittedAt = $derived(formatRelativeTime(feedback.createdAt));
 </script>
 
 <article class="p-4">

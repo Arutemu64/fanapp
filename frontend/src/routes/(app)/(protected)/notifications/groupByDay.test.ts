@@ -5,7 +5,7 @@ import { groupByDay } from './groupByDay';
 const now = Date.parse('2026-10-08T12:00:00Z');
 
 function item(id: string, createdAt: string) {
-	return { id, created_at: createdAt };
+	return { id, createdAt };
 }
 
 describe('groupByDay', () => {

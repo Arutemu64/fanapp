@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CurrentUserDto } from '#lib/api/generated/index.js';
+import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 import { hasPermission } from './permissions';
 
-function userWith(permissions: CurrentUserDto['permissions']): CurrentUserDto {
-	return { permissions } as CurrentUserDto;
+function userWith(permissions: CurrentUserResponse['permissions']): CurrentUserResponse {
+	return { permissions } as CurrentUserResponse;
 }
 
 describe('hasPermission', () => {

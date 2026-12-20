@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 
 import type {
-	CaptchaChallengeDto,
-	OAuthProvidersOutput
+	CaptchaChallengeResponse,
+	OAuthProvidersResponse
 } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, loggedInAs, problem, test } from '../fixtures';
@@ -129,9 +129,11 @@ test.describe('email login', { tag: ['@critical', '@webkit'] }, () => {
 	}) => {
 		let sentToken: unknown;
 		api.use({
-			'GET /auth/captcha-challenge': json<CaptchaChallengeDto>({ challenge: CAPTCHA_CHALLENGE }),
+			'GET /auth/captcha-challenge': json<CaptchaChallengeResponse>({
+				challenge: CAPTCHA_CHALLENGE
+			}),
 			'POST /auth/request-login-code': (route) => {
-				sentToken = (route.request().postDataJSON() as { captcha_token: unknown }).captcha_token;
+				sentToken = (route.request().postDataJSON() as { captchaToken: unknown }).captchaToken;
 				return { status: 204 };
 			}
 		});
@@ -155,7 +157,7 @@ test.describe('email login', { tag: ['@critical', '@webkit'] }, () => {
 	test('a rate-limited captcha says when to retry', async ({ page, api }) => {
 		api.use({
 			'GET /auth/captcha-challenge': problem('TOO_MANY_LOGIN_CODE_REQUESTS', 429, {
-				retry_after: 42
+				retryAfter: 42
 			})
 		});
 		const email = await openEmailStep(page);
@@ -255,7 +257,7 @@ test(
 	{ tag: '@a11y' },
 	async ({ page, api, expectAccessible }) => {
 		api.use({
-			'GET /auth/oauth/providers': json<OAuthProvidersOutput>({ providers: ['vk', 'telegram'] }),
+			'GET /auth/oauth/providers': json<OAuthProvidersResponse>({ providers: ['vk', 'telegram'] }),
 			'POST /auth/request-login-code': { status: 204 }
 		});
 		await page.goto('/login');

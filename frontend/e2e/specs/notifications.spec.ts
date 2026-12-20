@@ -1,28 +1,28 @@
 import type {
-	ListUserNotificationsOutput,
-	NotificationDto,
-	UnreadNotificationsCountOutput
+	ListUserNotificationsResponse,
+	NotificationResponse,
+	UnreadNotificationsCountResponse
 } from '../../src/lib/api/generated/types.gen';
 
 import { emitSse, expect, json, loggedInAs, problem, test } from '../fixtures';
 
-const UNREAD: NotificationDto = {
+const UNREAD: NotificationResponse = {
 	id: '01890000-0000-7000-8000-0000000000e1',
 	title: 'Скоро твоё событие',
 	body: 'Косплей-дефиле начнётся через 15 минут на главной сцене.',
 	type: 'schedule_change',
 	path: '/schedule',
-	mailing_id: null,
-	created_at: new Date().toISOString(),
-	seen_at: null
+	mailingId: null,
+	createdAt: new Date().toISOString(),
+	seenAt: null
 };
 
 test.describe('notifications', { tag: '@critical' }, () => {
 	test('renders the feed and marks loaded items read on open', async ({ page, api }) => {
 		api.use(loggedInAs());
 		api.use({
-			'GET /notifications': json<ListUserNotificationsOutput>({
-				next_cursor: null,
+			'GET /notifications': json<ListUserNotificationsResponse>({
+				nextCursor: null,
 				notifications: [
 					UNREAD,
 					{
@@ -30,7 +30,7 @@ test.describe('notifications', { tag: '@critical' }, () => {
 						id: '01890000-0000-7000-8000-0000000000e2',
 						title: 'Уже прочитано',
 						body: 'Вчерашний анонс',
-						seen_at: UNREAD.created_at
+						seenAt: UNREAD.createdAt
 					}
 				]
 			}),
@@ -44,7 +44,7 @@ test.describe('notifications', { tag: '@critical' }, () => {
 		await expect(item).toBeVisible();
 		await expect(page.getByText(UNREAD.body)).toBeVisible();
 
-		expect((await marked).postDataJSON()).toEqual({ notification_ids: [UNREAD.id] });
+		expect((await marked).postDataJSON()).toEqual({ notificationIds: [UNREAD.id] });
 		expect(api.countCalls('POST /notifications/mark-read')).toBe(1);
 
 		await expect(item.getByRole('link', { name: 'Новое: Скоро твоё событие' })).toBeVisible();
@@ -55,13 +55,13 @@ test.describe('notifications', { tag: '@critical' }, () => {
 		let unreadCount = 30;
 		api.use(loggedInAs());
 		api.use({
-			'GET /notifications': json<ListUserNotificationsOutput>({
-				next_cursor: null,
+			'GET /notifications': json<ListUserNotificationsResponse>({
+				nextCursor: null,
 				notifications: [UNREAD]
 			}),
 			'POST /notifications/mark-read': json({}),
 			'GET /notifications/unread-count': () =>
-				json<UnreadNotificationsCountOutput>({ count: unreadCount }),
+				json<UnreadNotificationsCountResponse>({ count: unreadCount }),
 			'POST /notifications/mark-all-read': () => {
 				unreadCount = 0;
 				return json({});
@@ -85,11 +85,11 @@ test.describe('notifications', { tag: '@critical' }, () => {
 			const expired = problem('USER_NOT_AUTHENTICATED', 401);
 			api.use({
 				...loggedInAs(),
-				'GET /notifications': json<ListUserNotificationsOutput>({
-					next_cursor: null,
-					notifications: [{ ...UNREAD, seen_at: UNREAD.created_at }]
+				'GET /notifications': json<ListUserNotificationsResponse>({
+					nextCursor: null,
+					notifications: [{ ...UNREAD, seenAt: UNREAD.createdAt }]
 				}),
-				'GET /notifications/unread-count': json<UnreadNotificationsCountOutput>({ count: 30 }),
+				'GET /notifications/unread-count': json<UnreadNotificationsCountResponse>({ count: 30 }),
 				'POST /notifications/mark-all-read': () => {
 					api.use({ 'GET /me': expired });
 					return expired;
@@ -114,8 +114,8 @@ test.describe('notifications', { tag: '@critical' }, () => {
 	test('does not link an organizer mailing back to the feed it sits in', async ({ page, api }) => {
 		api.use(loggedInAs());
 		api.use({
-			'GET /notifications': json<ListUserNotificationsOutput>({
-				next_cursor: null,
+			'GET /notifications': json<ListUserNotificationsResponse>({
+				nextCursor: null,
 				notifications: [
 					{
 						...UNREAD,
@@ -124,7 +124,7 @@ test.describe('notifications', { tag: '@critical' }, () => {
 						body: 'Гардероб работает до 21:00. <a href="https://example.com/map">Схема</a>',
 						type: 'broadcast',
 						path: '/notifications',
-						seen_at: new Date().toISOString()
+						seenAt: new Date().toISOString()
 					}
 				]
 			})
@@ -144,7 +144,7 @@ test.describe('notifications', { tag: '@critical' }, () => {
 		async ({ page, api }) => {
 			api.use(loggedInAs());
 			api.use({
-				'GET /notifications/unread-count': json<UnreadNotificationsCountOutput>({ count: 3 })
+				'GET /notifications/unread-count': json<UnreadNotificationsCountResponse>({ count: 3 })
 			});
 
 			await page.goto('/');
@@ -159,18 +159,18 @@ test.describe('notifications', { tag: '@critical' }, () => {
 		api
 	}) => {
 		const seenAt = new Date().toISOString();
-		const first: NotificationDto = { ...UNREAD, seen_at: seenAt };
-		const older: NotificationDto = {
+		const first: NotificationResponse = { ...UNREAD, seenAt };
+		const older: NotificationResponse = {
 			...UNREAD,
 			id: '01890000-0000-7000-8000-0000000000e3',
 			title: 'Со второй страницы',
-			seen_at: seenAt
+			seenAt
 		};
-		const newest: NotificationDto = {
+		const newest: NotificationResponse = {
 			...UNREAD,
 			id: '01890000-0000-7000-8000-0000000000e4',
 			title: 'Только что пришло',
-			seen_at: seenAt
+			seenAt
 		};
 		let firstPage = [first];
 		let firstPageCursor = 'cursor-after-first';
@@ -181,12 +181,12 @@ test.describe('notifications', { tag: '@critical' }, () => {
 				const params = new URL(route.request().url()).searchParams;
 				requests.push(params);
 				if (params.get('cursor') === null) {
-					return json<ListUserNotificationsOutput>({
-						next_cursor: firstPageCursor,
+					return json<ListUserNotificationsResponse>({
+						nextCursor: firstPageCursor,
 						notifications: firstPage
 					});
 				}
-				return json<ListUserNotificationsOutput>({ next_cursor: null, notifications: [older] });
+				return json<ListUserNotificationsResponse>({ nextCursor: null, notifications: [older] });
 			}
 		});
 		const item = (title: string) => page.getByRole('listitem').filter({ hasText: title });

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Pencil from '@lucide/svelte/icons/pencil';
 
-	import type { CurrentUserDto } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -14,7 +14,7 @@
 	import EditProfileModal from './EditProfileModal.svelte';
 
 	interface Props {
-		user: CurrentUserDto;
+		user: CurrentUserResponse;
 	}
 
 	let { user }: Props = $props();
@@ -25,7 +25,7 @@
 </script>
 
 <div class="flex flex-col items-center gap-3 text-center sm:flex-row sm:gap-5 sm:text-left">
-	<UserAvatar seed={user.avatar_seed} class="size-16" />
+	<UserAvatar seed={user.avatarSeed} class="size-16" />
 
 	<div class="flex min-w-0 flex-col items-center gap-2 sm:flex-1 sm:items-start">
 		<h2 class="min-w-0 text-headline text-foreground">

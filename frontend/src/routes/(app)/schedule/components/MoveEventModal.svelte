@@ -4,8 +4,8 @@
 	import BellRing from '@lucide/svelte/icons/bell-ring';
 	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { ScheduleEventFullDto } from '#lib/api/generated/index.js';
 	import type { MessageTagProps } from '#lib/types/markup.js';
+	import type { ScheduleEventFullResponse } from '#lib/types/schedule.js';
 
 	import { getApiErrorDetail } from '#lib/api/errors.js';
 	import {
@@ -26,7 +26,7 @@
 
 	interface Props {
 		open: boolean;
-		event: ScheduleEventFullDto;
+		event: ScheduleEventFullResponse;
 	}
 
 	let { open = $bindable(), event }: Props = $props();
@@ -51,7 +51,7 @@
 		const blockTitles = blockTitleByEventId(schedule);
 		return createSearchIndex(schedule, (entry) => {
 			if (entry.type === 'block_start') return [entry.title];
-			return [entry.number, entry.title, blockTitles.get(entry.id), entry.nomination_title];
+			return [entry.number, entry.title, blockTitles.get(entry.id), entry.nominationTitle];
 		});
 	});
 
@@ -69,7 +69,7 @@
 
 		formError = '';
 		moveMutation.mutate(
-			{ path: { event_id: event.id }, body: { place_after_entry_id: target.afterId } },
+			{ path: { eventId: event.id }, body: { placeAfterEntryId: target.afterId } },
 			{
 				onSuccess: () => {
 					toastService.add(m.event_moved_toast(), 'success');

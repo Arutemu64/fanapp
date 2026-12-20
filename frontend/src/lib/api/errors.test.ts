@@ -15,10 +15,8 @@ import { fetchRecordingConnectionFailures, HttpFailure } from './transport';
 
 const CONNECTION_FAILED = 'Не удалось связаться с сервером. Попробуй ещё раз.';
 
-function validationError(
-	errors: { loc: (string | number)[]; type: string; ctx?: Record<string, unknown> }[]
-) {
-	return { code: 'VALIDATION_ERROR', errors };
+function validationError(field: string, type: string, limits = {}) {
+	return { code: 'VALIDATION_ERROR', errors: { [field]: [type] }, limits: { [field]: limits } };
 }
 
 describe('getApiErrorDetail', () => {
@@ -76,29 +74,27 @@ describe('getApiErrorDetail', () => {
 
 describe('getApiFieldError', () => {
 	it('returns the reason for the named body field', () => {
-		const error = validationError([{ loc: ['body', 'username'], type: 'string_too_short' }]);
+		const error = validationError('username', 'tooShort');
 		expect(getApiFieldError(error, 'username')).toBe('Слишком короткое значение');
 	});
 
 	it('matches a field inside a list by its name, not the index', () => {
-		const error = validationError([{ loc: ['body', 'roles', 0], type: 'enum' }]);
+		const error = validationError('roles[0]', 'enum');
 		expect(getApiFieldError(error, 'roles')).toBe('Неверный формат');
 	});
 
 	it('keeps a field that is itself named like the location', () => {
-		const error = validationError([{ loc: ['body', 'body'], type: 'string_too_short' }]);
+		const error = validationError('body', 'tooShort');
 		expect(getApiFieldError(error, 'body')).toBe('Слишком короткое значение');
 	});
 
 	it('names the limit the input broke when the server sends it', () => {
-		const error = validationError([
-			{ loc: ['body', 'body'], type: 'string_too_long', ctx: { max_length: 500 } }
-		]);
+		const error = validationError('body', 'tooLong', { maxLength: 500 });
 		expect(getApiFieldError(error, 'body')).toBe('Максимум 500 символов');
 	});
 
 	it('ignores errors about other fields', () => {
-		const error = validationError([{ loc: ['body', 'email'], type: 'missing' }]);
+		const error = validationError('email', 'required');
 		expect(getApiFieldError(error, 'password')).toBeNull();
 	});
 
@@ -251,7 +247,7 @@ describe('throwApiError', () => {
 	});
 
 	it('carries the server log reference to the error screen', () => {
-		expect(thrown({ code: 'INTERNAL_ERROR', status: 500, request_id: 'server-42' })).toMatchObject({
+		expect(thrown({ code: 'INTERNAL_ERROR', status: 500, requestId: 'server-42' })).toMatchObject({
 			status: 500,
 			body: { message: 'Не удалось загрузить', errorId: 'server-42' }
 		});
@@ -259,9 +255,9 @@ describe('throwApiError', () => {
 
 	it.each([
 		{ code: 'INTERNAL_ERROR' },
-		{ code: 'INTERNAL_ERROR', request_id: 'bad id' },
-		{ code: 'INTERNAL_ERROR', request_id: 'x'.repeat(129) },
-		{ code: 'TICKET_NOT_FOUND', request_id: 'server-42' }
+		{ code: 'INTERNAL_ERROR', requestId: 'bad id' },
+		{ code: 'INTERNAL_ERROR', requestId: 'x'.repeat(129) },
+		{ code: 'TICKET_NOT_FOUND', requestId: 'server-42' }
 	])('omits missing, invalid and unrelated log references', (problem) => {
 		expect(thrown(problem)).toHaveProperty('body.errorId', undefined);
 	});

@@ -1,7 +1,7 @@
 import type {
-	AddVoteOutput,
-	GetVotingNominationOutput,
-	GetVotingStatusOutput
+	AddVoteResponse,
+	GetVotingNominationResponse,
+	GetVotingStatusResponse
 } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, loggedInAs, test } from '../fixtures';
@@ -10,28 +10,28 @@ const NOMINATION_CODE = 'best-cosplay';
 const PARTICIPANT_ID = '01890000-0000-7000-8000-0000000000c1';
 const VOTE_ID = '01890000-0000-7000-8000-0000000000d1';
 
-const OPEN: GetVotingStatusOutput = {
-	can_vote: true,
+const OPEN: GetVotingStatusResponse = {
+	canVote: true,
 	status: 'open',
-	voting_starts_at: null,
-	voting_ends_at: null
+	votingStartsAt: null,
+	votingEndsAt: null
 };
 
-function nomination(voted: boolean): GetVotingNominationOutput {
+function nomination(voted: boolean): GetVotingNominationResponse {
 	return {
 		id: '01890000-0000-7000-8000-0000000000b1',
 		code: NOMINATION_CODE,
 		title: 'Лучший косплей',
-		works_url: null,
-		participants_count: 1,
-		user_vote: voted ? { id: VOTE_ID, participant_id: PARTICIPANT_ID } : null,
+		worksUrl: null,
+		participantsCount: 1,
+		userVote: voted ? { id: VOTE_ID, participantId: PARTICIPANT_ID } : null,
 		participants: [
 			{
 				id: PARTICIPANT_ID,
 				title: 'Косплей на Аи-тян',
-				voting_number: 1,
-				votes_count: voted ? 1 : 0,
-				user_vote: voted ? { id: VOTE_ID } : null
+				votingNumber: 1,
+				votesCount: voted ? 1 : 0,
+				userVote: voted ? { id: VOTE_ID } : null
 			}
 		]
 	};
@@ -50,9 +50,9 @@ test.describe('voting — casting a ballot', { tag: ['@critical', '@webkit'] }, 
 			},
 			'POST /voting/votes': (route) => {
 				const submitted: unknown = route.request().postDataJSON();
-				expect(submitted).toEqual({ participant_id: PARTICIPANT_ID });
+				expect(submitted).toEqual({ participantId: PARTICIPANT_ID });
 				voted = true;
-				return json<AddVoteOutput>({ vote_id: VOTE_ID }, 201);
+				return json<AddVoteResponse>({ voteId: VOTE_ID }, 201);
 			}
 		});
 
@@ -80,19 +80,19 @@ test.describe('voting — casting a ballot', { tag: ['@critical', '@webkit'] }, 
 test.describe('voting — taking a vote back', { tag: ['@critical', '@webkit'] }, () => {
 	const OTHER_ID = '01890000-0000-7000-8000-0000000000c2';
 
-	function votedNomination(voted: boolean): GetVotingNominationOutput {
+	function votedNomination(voted: boolean): GetVotingNominationResponse {
 		const base = nomination(voted);
 		return {
 			...base,
-			participants_count: 2,
+			participantsCount: 2,
 			participants: [
 				...base.participants,
 				{
 					id: OTHER_ID,
 					title: 'Косплей на Мику',
-					voting_number: 2,
-					votes_count: 0,
-					user_vote: null
+					votingNumber: 2,
+					votesCount: 0,
+					userVote: null
 				}
 			]
 		};

@@ -62,10 +62,10 @@
 
 	const pwa = getPwaService();
 
-	let festivalStartMs = $derived(new Date(config.festival_starts_at).getTime());
-	let festivalEndMs = $derived(new Date(config.festival_ends_at).getTime());
-	let votingStartMs = $derived(timeOrNaN(votingStatus?.voting_starts_at));
-	let votingEndMs = $derived(timeOrNaN(votingStatus?.voting_ends_at));
+	let festivalStartMs = $derived(new Date(config.festivalStartsAt).getTime());
+	let festivalEndMs = $derived(new Date(config.festivalEndsAt).getTime());
+	let votingStartMs = $derived(timeOrNaN(votingStatus?.votingStartsAt));
+	let votingEndMs = $derived(timeOrNaN(votingStatus?.votingEndsAt));
 
 	function timeOrNaN(iso: string | null | undefined): number {
 		return iso ? new Date(iso).getTime() : Number.NaN;
@@ -75,9 +75,9 @@
 
 	let phase = $derived(getFestivalPhase(now, festivalStartMs, festivalEndMs));
 	let votingOpen = $derived(isVotingOpenNow(votingStatus, now));
-	let votingEnded = $derived(hasVotingEnded(votingStatus?.voting_ends_at, now));
+	let votingEnded = $derived(hasVotingEnded(votingStatus?.votingEndsAt, now));
 
-	let snapshot = $derived(getStageSnapshot(schedule, config.schedule_changeover_seconds));
+	let snapshot = $derived(getStageSnapshot(schedule, config.scheduleChangeoverSeconds));
 	let hasProgramme = $derived(schedule.length > 0);
 	let hasSubscriptions = $derived(schedule.some((event) => event.user_subscription !== null));
 	let readyHeading = $derived(
@@ -175,7 +175,7 @@
 {/snippet}
 
 {#snippet main()}
-	<HeroCard {phase} festivalStart={config.festival_starts_at} featured={featuredAct} />
+	<HeroCard {phase} festivalStart={config.festivalStartsAt} featured={featuredAct} />
 
 	{#if showStaleNotice}
 		<StaleDataNotice message={m.schedule_cached_notice()} cachedAt={scheduleQuery.dataUpdatedAt} />

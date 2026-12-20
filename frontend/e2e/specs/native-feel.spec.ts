@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import type { ScheduleDto } from '../../src/lib/api/generated/types.gen';
+import type { ScheduleResponse } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, loggedInAs, organizer, test } from '../fixtures';
 
@@ -49,16 +49,16 @@ async function focusAndExpectUnobscured(page: Page, eventId: string, offset: num
 		.toBe(true);
 }
 
-const longSchedule: ScheduleDto['entries'] = [
+const longSchedule: ScheduleResponse['entries'] = [
 	{ type: 'block_start', id: 'block-1', title: 'Блок 1' },
 	...Array.from({ length: 60 }, (_, index) => ({
 		type: 'event' as const,
 		id: `event-${index + 1}`,
 		number: index + 1,
 		title: `Выступление ${index + 1}`,
-		duration_seconds: 180,
-		is_skipped: false,
-		nomination_title: 'Одиночное дефиле',
+		durationSeconds: 180,
+		isSkipped: false,
+		nominationTitle: 'Одиночное дефиле',
 		position: index + 1
 	}))
 ];
@@ -193,7 +193,7 @@ test.describe('native feel', { tag: '@webkit' }, () => {
 		async ({ page, api }, testInfo) => {
 			api.use({
 				...loggedInAs(),
-				'GET /schedule': json({ current_event_id: null, entries: longSchedule })
+				'GET /schedule': json({ currentEventId: null, entries: longSchedule })
 			});
 			await page.goto('/schedule');
 			await expect(page.getByText('Выступление 60')).toBeAttached();
@@ -229,7 +229,7 @@ test.describe('native feel', { tag: '@webkit' }, () => {
 	test('reopens a tab with the filters it was left with', async ({ page, api }) => {
 		api.use({
 			...loggedInAs(),
-			'GET /schedule': json({ current_event_id: null, entries: longSchedule })
+			'GET /schedule': json({ currentEventId: null, entries: longSchedule })
 		});
 		await page.goto('/schedule');
 		const search = page.getByRole('searchbox', { name: 'Поиск по программе' });
@@ -249,8 +249,8 @@ test.describe('native feel', { tag: '@webkit' }, () => {
 	test('the back arrow returns to the tab with its filters', async ({ page, api }) => {
 		api.use({
 			...organizer(),
-			'GET /schedule': json({ current_event_id: null, entries: longSchedule }),
-			'GET /schedule/changes': json({ schedule_changes: [], next_cursor: null })
+			'GET /schedule': json({ currentEventId: null, entries: longSchedule }),
+			'GET /schedule/changes': json({ scheduleChanges: [], nextCursor: null })
 		});
 		const identity = Promise.withResolvers<undefined>();
 		await page.route('**/api/me', async (route) => {
@@ -279,7 +279,7 @@ test.describe('native feel', { tag: '@webkit' }, () => {
 	test('forgets the tabs’ filters on logout', async ({ page, api }) => {
 		api.use({
 			...loggedInAs(),
-			'GET /schedule': json({ current_event_id: null, entries: longSchedule }),
+			'GET /schedule': json({ currentEventId: null, entries: longSchedule }),
 			'POST /auth/logout': json({})
 		});
 		await page.goto('/schedule?q=Выступление+5');
@@ -302,7 +302,7 @@ test.describe('native feel', { tag: '@webkit' }, () => {
 	test('keeps a focused control clear of the bars', { tag: '@desktop' }, async ({ page, api }) => {
 		api.use({
 			...loggedInAs(),
-			'GET /schedule': json({ current_event_id: null, entries: longSchedule })
+			'GET /schedule': json({ currentEventId: null, entries: longSchedule })
 		});
 		await page.goto('/schedule');
 		await expect(page.getByText('Выступление 60')).toBeAttached();

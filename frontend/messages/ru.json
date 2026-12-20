@@ -368,6 +368,7 @@
 	"field_username": "имя пользователя",
 	"footer_powered_by": "Работает на",
 	"footer_svelte_and": "Svelte и",
+	"footer_backend": "ASP.NET Core",
 	"footer_version": "Версия {version}",
 	"footer_with_love": "С любовью,",
 	"guide_activities_heading": "Чем заняться",

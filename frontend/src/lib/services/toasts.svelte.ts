@@ -3,7 +3,7 @@ import { createContext } from 'svelte';
 import { toast } from 'svelte-sonner';
 import { SvelteSet } from 'svelte/reactivity';
 
-import type { NotificationDto } from '#lib/api/generated/index.js';
+import type { NotificationResponse } from '#lib/api/generated/index.js';
 
 import { getApiErrorDetail } from '#lib/api/errors.js';
 import { m } from '#lib/paraglide/messages.js';
@@ -50,7 +50,7 @@ class ToastService {
 		this.add(getApiErrorDetail(err) ?? fallback, 'error');
 	}
 
-	push(notification: NotificationDto) {
+	push(notification: NotificationResponse) {
 		if (this.#seenPushIds.has(notification.id)) return;
 		this.#seenPushIds.add(notification.id);
 

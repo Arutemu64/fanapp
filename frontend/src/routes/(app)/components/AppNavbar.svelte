@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 
-	import type { CurrentUserDto } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 	import type { headerBack } from '#lib/data/back.js';
 
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -16,7 +16,7 @@
 	let isHome = $derived(page.route.id === '/(app)');
 
 	interface Props {
-		user: CurrentUserDto | null;
+		user: CurrentUserResponse | null;
 		back: ReturnType<typeof headerBack>;
 	}
 

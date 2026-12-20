@@ -14,7 +14,7 @@ export const load: PageLoad = async ({ parent, params }) => {
 	requireTool('users', user, toolConfig);
 
 	const data = await queryForLoad(queryClient, {
-		...getUserOptions({ path: { user_id: params.id } }),
+		...getUserOptions({ path: { userId: params.id } }),
 		staleTime: 0
 	}).catch((apiError: unknown) => {
 		if (getApiErrorCode(apiError) === 'USER_NOT_FOUND') {

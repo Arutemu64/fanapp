@@ -1,34 +1,34 @@
 import type {
-	ListUsersOutput,
-	UserDetailsDto,
-	UserListItemDto
+	ListUsersResponse,
+	UserDetailsResponse,
+	UserListItemResponse
 } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, organizer, test } from '../fixtures';
 
-const ANNA: UserListItemDto = {
+const ANNA: UserListItemResponse = {
 	id: '01890000-0000-7000-8000-0000000000a1',
 	username: 'ХитрыйЕнот42',
 	role: 'participant',
 	email: 'anna@example.com',
-	avatar_seed: 'annaSeed0001',
-	ticket_barcode: 'FAN-ABC123',
-	created_at: '2026-10-10T12:00:00Z'
+	avatarSeed: 'annaSeed0001',
+	ticketBarcode: 'FAN-ABC123',
+	createdAt: '2026-10-10T12:00:00Z'
 };
 
-const BORIS: UserListItemDto = {
+const BORIS: UserListItemResponse = {
 	id: '01890000-0000-7000-8000-0000000000b2',
 	username: 'ТихийРонин64',
 	role: 'visitor',
 	email: null,
-	avatar_seed: 'borisSeed001',
-	ticket_barcode: null,
-	created_at: '2026-10-09T12:00:00Z'
+	avatarSeed: 'borisSeed001',
+	ticketBarcode: null,
+	createdAt: '2026-10-09T12:00:00Z'
 };
 
-const ANNA_DETAILS: UserDetailsDto = {
+const ANNA_DETAILS: UserDetailsResponse = {
 	...ANNA,
-	social_links: [],
+	socialLinks: [],
 	permissions: ['feedback:read']
 };
 
@@ -41,17 +41,17 @@ test.describe('organizer user directory', () => {
 				const params = new URL(route.request().url()).searchParams;
 				listRequests.push(params);
 				if (params.get('role') === 'participant') {
-					return json<ListUsersOutput>({ users: [ANNA], total: 1, next_cursor: null });
+					return json<ListUsersResponse>({ users: [ANNA], total: 1, nextCursor: null });
 				}
 				if (params.get('cursor') === 'next') {
-					return json<ListUsersOutput>({ users: [BORIS], total: 2, next_cursor: null });
+					return json<ListUsersResponse>({ users: [BORIS], total: 2, nextCursor: null });
 				}
-				return json<ListUsersOutput>({ users: [ANNA], total: 2, next_cursor: 'next' });
+				return json<ListUsersResponse>({ users: [ANNA], total: 2, nextCursor: 'next' });
 			},
-			[`GET /users/${ANNA.id}`]: json<UserDetailsDto>(ANNA_DETAILS),
-			[`GET /users/${BORIS.id}`]: json<UserDetailsDto>({
+			[`GET /users/${ANNA.id}`]: json<UserDetailsResponse>(ANNA_DETAILS),
+			[`GET /users/${BORIS.id}`]: json<UserDetailsResponse>({
 				...BORIS,
-				social_links: [],
+				socialLinks: [],
 				permissions: []
 			})
 		});
@@ -81,11 +81,11 @@ test.describe('organizer user directory', () => {
 			'GET /users': (route) => {
 				const search = new URL(route.request().url()).searchParams.get('q');
 				if (search) searches.push(search);
-				return json<ListUsersOutput>({ users: [ANNA], total: 1, next_cursor: null });
+				return json<ListUsersResponse>({ users: [ANNA], total: 1, nextCursor: null });
 			},
 			[`GET /users/${ANNA.id}`]: async () => {
 				await releaseCard.promise;
-				return json<UserDetailsDto>(ANNA_DETAILS);
+				return json<UserDetailsResponse>(ANNA_DETAILS);
 			}
 		});
 		const now = Date.now();
@@ -114,8 +114,8 @@ test.describe('organizer user directory', () => {
 	test('keeps a queued search when changing the role filter', async ({ page, api }) => {
 		api.use({
 			...organizer(),
-			'GET /users': json<ListUsersOutput>({ users: [ANNA], total: 1, next_cursor: null }),
-			[`GET /users/${ANNA.id}`]: json<UserDetailsDto>(ANNA_DETAILS)
+			'GET /users': json<ListUsersResponse>({ users: [ANNA], total: 1, nextCursor: null }),
+			[`GET /users/${ANNA.id}`]: json<UserDetailsResponse>(ANNA_DETAILS)
 		});
 		const now = Date.now();
 		await page.clock.install({ time: now });
@@ -138,7 +138,7 @@ test.describe('organizer user directory', () => {
 		let grants = 0;
 		api.use({
 			...organizer(),
-			[`GET /users/${ANNA.id}`]: () => json<UserDetailsDto>(details),
+			[`GET /users/${ANNA.id}`]: () => json<UserDetailsResponse>(details),
 			[`PUT /users/${ANNA.id}/permissions/users%3Aread`]: () => {
 				grants += 1;
 				details = { ...details, permissions: [...details.permissions, 'users:read'] };
@@ -159,9 +159,9 @@ test.describe('organizer user directory', () => {
 		let details = ANNA_DETAILS;
 		api.use({
 			...organizer(),
-			[`GET /users/${ANNA.id}`]: () => json<UserDetailsDto>(details),
+			[`GET /users/${ANNA.id}`]: () => json<UserDetailsResponse>(details),
 			[`DELETE /users/${ANNA.id}/ticket`]: () => {
-				details = { ...details, ticket_barcode: null };
+				details = { ...details, ticketBarcode: null };
 				return { status: 204, body: '' };
 			}
 		});

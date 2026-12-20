@@ -1,27 +1,27 @@
-import type { CurrentUserDto, PublicNotificationsDto } from '#lib/api/generated/index.js';
+import type { CurrentUserResponse, PublicNotificationsResponse } from '#lib/api/generated/index.js';
 
 import { m } from '#lib/paraglide/messages.js';
 
 export type NotificationChannels = Pick<
-	PublicNotificationsDto,
-	'vk_enabled' | 'telegram_enabled' | 'vapid_public_key'
+	PublicNotificationsResponse,
+	'vkEnabled' | 'telegramEnabled' | 'vapidPublicKey'
 >;
-type ChannelOwner = Pick<CurrentUserDto, 'settings' | 'social_identities'>;
+type ChannelOwner = Pick<CurrentUserResponse, 'settings' | 'socialIdentities'>;
 
 /** Whether a linked Telegram or VK account has its notifications on. */
 export function hasMessengerNotifications(
 	user: ChannelOwner,
 	channels: NotificationChannels | undefined
 ): boolean {
-	const providers = user.social_identities.map((identity) => identity.provider);
+	const providers = user.socialIdentities.map((identity) => identity.provider);
 	const telegramOn =
-		channels?.telegram_enabled === true &&
+		channels?.telegramEnabled === true &&
 		providers.includes('telegram') &&
-		user.settings.receive_telegram_notifications;
+		user.settings.receiveTelegramNotifications;
 	const vkOn =
-		channels?.vk_enabled === true &&
+		channels?.vkEnabled === true &&
 		providers.includes('vk') &&
-		user.settings.receive_vk_notifications;
+		user.settings.receiveVkNotifications;
 	return telegramOn || vkOn;
 }
 const roleLabels: Record<string, () => string> = {

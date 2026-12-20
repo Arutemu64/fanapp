@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 
-	import type { SyncSourceStatusDto } from '#lib/api/generated/index.js';
+	import type { SyncSourceStatusResponse } from '#lib/api/generated/index.js';
 	import type { ReadyView } from '#lib/utils/queryView.js';
 
 	import { listSyncSourcesOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
@@ -38,7 +38,7 @@
 		<SectionSpinner />
 	{/snippet}
 
-	{#snippet ready({ data: sources }: ReadyView<SyncSourceStatusDto[]>)}
+	{#snippet ready({ data: sources }: ReadyView<SyncSourceStatusResponse[]>)}
 		<div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
 			{#each sources.filter((source) => source.source !== 'tcloud') as source (source.source)}
 				<SyncSourceCard {source} />

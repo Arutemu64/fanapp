@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createInfiniteQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { MailingDto, MailingStatus, UserRole } from '#lib/api/generated/index.js';
+	import type { MailingResponse, MailingStatus, UserRole } from '#lib/api/generated/index.js';
 
 	import {
 		cancelBroadcastMutation,
@@ -32,13 +32,13 @@
 		onSettled: () => queryClient.invalidateQueries({ queryKey: listBroadcastsQueryKey() })
 	}));
 	let cancellingId = $derived(
-		cancelMutation.isPending ? cancelMutation.variables.path.mailing_id : null
+		cancelMutation.isPending ? cancelMutation.variables.path.mailingId : null
 	);
 
 	const mailingsQuery = createInfiniteQuery(() => ({
 		...listBroadcastsInfiniteOptions({ query: { limit: BROADCAST_PAGE_SIZE } }),
 		initialPageParam: {},
-		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined
+		getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined
 	}));
 
 	let mailings = $derived(mailingsQuery.data?.pages.flatMap((page) => page.mailings) ?? []);
@@ -74,9 +74,9 @@
 	}
 
 	let recallOpen = $state(false);
-	let mailingToRecall = $state.raw<MailingDto | null>(null);
+	let mailingToRecall = $state.raw<MailingResponse | null>(null);
 
-	function askToRecall(mailing: MailingDto) {
+	function askToRecall(mailing: MailingResponse) {
 		mailingToRecall = mailing;
 		recallOpen = true;
 	}
@@ -85,7 +85,7 @@
 		if (!mailingToRecall) {
 			return;
 		}
-		cancelMutation.mutate({ path: { mailing_id: mailingToRecall.id } });
+		cancelMutation.mutate({ path: { mailingId: mailingToRecall.id } });
 		recallOpen = false;
 	}
 
@@ -115,7 +115,7 @@
 								{STATUS_LABELS[mailing.status]}
 							</Badge>
 							<span class="text-xs text-muted-foreground">
-								{formatFestivalDateTime(mailing.created_at)}
+								{formatFestivalDateTime(mailing.createdAt)}
 							</span>
 						</div>
 
@@ -130,8 +130,8 @@
 						>
 							<span>
 								{rolesLabel(mailing.roles)}
-								{#if mailing.total_count > 0}
-									{m.broadcast_recipients({ count: mailing.total_count })}
+								{#if mailing.totalCount > 0}
+									{m.broadcast_recipients({ count: mailing.totalCount })}
 								{/if}
 							</span>
 							{#if isCancellable(mailing.status)}

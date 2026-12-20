@@ -2,7 +2,7 @@
 	import Mail from '@lucide/svelte/icons/mail';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { ChangeEmailInput } from '#lib/api/generated/index.js';
+	import type { ChangeEmailRequest } from '#lib/api/generated/index.js';
 
 	import {
 		changeCurrentUserEmailMutation,
@@ -34,7 +34,7 @@
 		currentEmail ? m.email_modal_description_change() : m.email_modal_description_add()
 	);
 
-	async function sendCode(body: ChangeEmailInput) {
+	async function sendCode(body: ChangeEmailRequest) {
 		await changeEmailMutation.mutateAsync({ body });
 	}
 

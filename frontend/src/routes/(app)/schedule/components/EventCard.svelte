@@ -6,7 +6,7 @@
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
 
-	import type { CurrentUserDto } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 	import type { ScheduleEventWithSubscription } from '#lib/types/schedule.js';
 
 	import NumberBadge from '#lib/components/NumberBadge.svelte';
@@ -23,7 +23,7 @@
 	interface Props {
 		event: ScheduleEventWithSubscription;
 		currentEvent: ScheduleEventWithSubscription | null;
-		user: CurrentUserDto | null;
+		user: CurrentUserResponse | null;
 		secondsAhead?: number | null;
 		variant?: 'default' | 'interlude';
 	}
@@ -37,10 +37,10 @@
 	let eventNumber = $derived(formatEventNumber(event.number));
 
 	let optimisticSkipped = $state<boolean | null>(null);
-	let isSkipped = $derived(optimisticSkipped ?? event.is_skipped);
+	let isSkipped = $derived(optimisticSkipped ?? event.isSkipped);
 
 	$effect(() => {
-		if (optimisticSkipped !== null && event.is_skipped === optimisticSkipped) {
+		if (optimisticSkipped !== null && event.isSkipped === optimisticSkipped) {
 			optimisticSkipped = null;
 		}
 	});
@@ -136,7 +136,7 @@
 						class="inline-flex items-start gap-1 text-sm leading-snug font-medium text-muted-foreground"
 					>
 						<Clock class="mt-px size-3.5 shrink-0" />
-						{formatDuration(event.duration_seconds)}
+						{formatDuration(event.durationSeconds)}
 					</span>
 
 					{#if event.user_subscription}
@@ -144,7 +144,7 @@
 							class="inline-flex items-start gap-1 text-sm leading-snug font-medium text-muted-foreground"
 						>
 							<BellRing class="mt-px size-3.5 shrink-0" />
-							{m.subscribe_reminder({ count: event.user_subscription.lead_minutes })}
+							{m.subscribe_reminder({ count: event.user_subscription.leadMinutes })}
 						</span>
 						{#if event.user_subscription.queued}
 							<span

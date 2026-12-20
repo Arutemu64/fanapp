@@ -19,7 +19,7 @@
 	import UserAccessCard from './components/UserAccessCard.svelte';
 
 	let { data }: PageProps = $props();
-	const profileQuery = createQuery(() => getUserOptions({ path: { user_id: data.profile.id } }));
+	const profileQuery = createQuery(() => getUserOptions({ path: { userId: data.profile.id } }));
 	let profile = $derived(profileQuery.data ?? data.profile);
 </script>
 
@@ -30,7 +30,7 @@
 <div class="mx-auto flex w-full max-w-2xl flex-col gap-5">
 	<ToolSection>
 		<div class="flex items-center gap-4">
-			<UserAvatar seed={profile.avatar_seed} class="size-14" />
+			<UserAvatar seed={profile.avatarSeed} class="size-14" />
 			<div class="min-w-0">
 				<h2 class="text-headline wrap-break-word text-foreground">
 					{profile.username}
@@ -56,17 +56,17 @@
 			</div>
 			<div class="flex flex-col gap-0.5">
 				<dt class="text-xs text-muted-foreground">{m.user_registered()}</dt>
-				<dd class="text-foreground">{formatFestivalDateTime(profile.created_at)}</dd>
+				<dd class="text-foreground">{formatFestivalDateTime(profile.createdAt)}</dd>
 			</div>
 			<div class="flex flex-col gap-0.5">
 				<dt class="text-xs text-muted-foreground">{m.ticket_number_label()}</dt>
 				<dd class="font-mono text-xs break-all text-foreground select-all">
-					{profile.ticket_barcode ?? '—'}
+					{profile.ticketBarcode ?? '—'}
 				</dd>
 			</div>
 		</dl>
 
-		{#if profile.ticket_barcode && canManageUsers(data.user)}
+		{#if profile.ticketBarcode && canManageUsers(data.user)}
 			<UnlinkTicketButton userId={profile.id} username={profile.username} />
 		{/if}
 	</ToolSection>
@@ -74,9 +74,9 @@
 	<UserAccessCard {profile} currentUser={data.user} />
 
 	<ToolSection title={m.user_linked_accounts()} icon={Link2}>
-		{#if profile.social_links.length > 0}
+		{#if profile.socialLinks.length > 0}
 			<ul class="divide-y divide-border">
-				{#each profile.social_links as link (link.provider)}
+				{#each profile.socialLinks as link (link.provider)}
 					{const url = $derived(buildSocialProfileUrl(link.provider, link.id))}
 					<li class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
 						<div class="min-w-0">

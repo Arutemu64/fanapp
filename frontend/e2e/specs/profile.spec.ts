@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import type { OAuthProvidersOutput } from '../../src/lib/api/generated/types.gen';
+import type { OAuthProvidersResponse } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, loggedInAs, organizer, problem, test } from '../fixtures';
 
@@ -47,7 +47,7 @@ test.describe('profile hub', () => {
 		{ tag: '@webkit' },
 		async ({ page, api }) => {
 			api.use({
-				'GET /auth/oauth/providers': json<OAuthProvidersOutput>({ providers: ['vk'] })
+				'GET /auth/oauth/providers': json<OAuthProvidersResponse>({ providers: ['vk'] })
 			});
 			await page.goto('/login?next=%2Fprofile');
 
@@ -70,7 +70,7 @@ test.describe('profile hub', () => {
 	});
 
 	test('counts linked VK as a notification channel on the hub', async ({ page, api }) => {
-		api.use(loggedInAs({ social_identities: [{ provider: 'vk' }] }));
+		api.use(loggedInAs({ socialIdentities: [{ provider: 'vk' }] }));
 		await page.goto('/profile');
 
 		await expect(page.getByRole('main').getByRole('link', { name: /Уведомления/ })).toContainText(
@@ -82,11 +82,11 @@ test.describe('profile hub', () => {
 		let allowed = false;
 		api.use({
 			...loggedInAs({
-				social_identities: [{ provider: 'vk' }],
+				socialIdentities: [{ provider: 'vk' }],
 				settings: {
-					receive_all_announcements: true,
-					receive_telegram_notifications: true,
-					receive_vk_notifications: false
+					receiveAllAnnouncements: true,
+					receiveTelegramNotifications: true,
+					receiveVkNotifications: false
 				}
 			}),
 			'POST /me/connections/vk/notifications': () =>
@@ -109,11 +109,11 @@ test.describe('profile hub', () => {
 		let blocked = true;
 		api.use({
 			...loggedInAs({
-				social_identities: [{ provider: 'telegram' }],
+				socialIdentities: [{ provider: 'telegram' }],
 				settings: {
-					receive_all_announcements: true,
-					receive_telegram_notifications: false,
-					receive_vk_notifications: false
+					receiveAllAnnouncements: true,
+					receiveTelegramNotifications: false,
+					receiveVkNotifications: false
 				}
 			}),
 			'POST /me/connections/telegram/notifications': () =>
@@ -332,7 +332,7 @@ test.describe('avatar', () => {
 		await expect(avatar).not.toHaveAttribute('src', before ?? '');
 
 		await dialog.getByRole('button', { name: 'Сохранить' }).click();
-		await expect.poll(() => patched).toEqual({ avatar_seed: expect.stringMatching(/^[\w-]{12}$/) });
+		await expect.poll(() => patched).toEqual({ avatarSeed: expect.stringMatching(/^[\w-]{12}$/) });
 	});
 });
 

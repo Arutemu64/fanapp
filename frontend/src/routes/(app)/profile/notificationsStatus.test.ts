@@ -6,24 +6,24 @@ import { notificationsStatus } from './notificationsStatus';
 
 function user(
 	providers: SocialProvider[],
-	settings: { receive_vk_notifications?: boolean; receive_telegram_notifications?: boolean } = {}
+	settings: { receiveVkNotifications?: boolean; receiveTelegramNotifications?: boolean } = {}
 ) {
 	return {
-		social_identities: providers.map((provider) => ({ provider })),
+		socialIdentities: providers.map((provider) => ({ provider })),
 		settings: {
-			receive_all_announcements: true,
-			receive_vk_notifications: true,
-			receive_telegram_notifications: true,
+			receiveAllAnnouncements: true,
+			receiveVkNotifications: true,
+			receiveTelegramNotifications: true,
 			...settings
 		}
 	} as Parameters<typeof notificationsStatus>[1];
 }
 
-const channels = { telegram_enabled: true, vk_enabled: true, vapid_public_key: 'key' };
+const channels = { telegramEnabled: true, vkEnabled: true, vapidPublicKey: 'key' };
 
 describe('notificationsStatus', () => {
 	it('ignores a linked messenger disabled on the server', () => {
-		expect(notificationsStatus('off', user(['vk']), { ...channels, vk_enabled: false })).toBe(
+		expect(notificationsStatus('off', user(['vk']), { ...channels, vkEnabled: false })).toBe(
 			'Выключены'
 		);
 	});
@@ -42,7 +42,7 @@ describe('notificationsStatus', () => {
 
 	it('is off when a linked channel has its setting off', () => {
 		expect(
-			notificationsStatus('off', user(['vk'], { receive_vk_notifications: false }), channels)
+			notificationsStatus('off', user(['vk'], { receiveVkNotifications: false }), channels)
 		).toBe('Выключены');
 	});
 

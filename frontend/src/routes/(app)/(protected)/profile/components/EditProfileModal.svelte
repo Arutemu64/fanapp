@@ -2,7 +2,7 @@
 	import User from '@lucide/svelte/icons/user';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { CurrentUserDto, UpdateCurrentUserInput } from '#lib/api/generated/index.js';
+	import type { CurrentUserResponse, UpdateCurrentUserRequest } from '#lib/api/generated/index.js';
 
 	import {
 		getCurrentUserQueryKey,
@@ -15,7 +15,7 @@
 	import EditProfileForm from './EditProfileForm.svelte';
 
 	interface Props {
-		user: CurrentUserDto;
+		user: CurrentUserResponse;
 		open: boolean;
 	}
 
@@ -28,7 +28,7 @@
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: getCurrentUserQueryKey() })
 	}));
 
-	async function save(body: UpdateCurrentUserInput) {
+	async function save(body: UpdateCurrentUserRequest) {
 		await updateProfileMutation.mutateAsync({ body });
 		toastService.add(m.profile_updated(), 'success');
 		open = false;

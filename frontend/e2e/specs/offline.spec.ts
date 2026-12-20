@@ -1,8 +1,8 @@
 import type {
-	GetVotingStatusOutput,
-	PublicConfigDto,
-	ScheduleDto,
-	UnreadNotificationsCountOutput
+	GetVotingStatusResponse,
+	PublicConfigResponse,
+	ScheduleResponse,
+	UnreadNotificationsCountResponse
 } from '../../src/lib/api/generated/types.gen';
 
 import { expect, test } from '../fixtures';
@@ -33,12 +33,12 @@ test.describe('installed app shell', { tag: '@webkit' }, () => {
 test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 	test('restores venue time on an offline reload', async ({ page, api }) => {
 		api.use({
-			'GET /config': json<PublicConfigDto>({
-				festival_starts_at: '2090-01-01T18:30:00Z',
-				festival_ends_at: '2090-01-02T18:30:00Z',
-				quest_enabled: false,
-				quest_max_award: 100,
-				schedule_changeover_seconds: 30,
+			'GET /config': json<PublicConfigResponse>({
+				festivalStartsAt: '2090-01-01T18:30:00Z',
+				festivalEndsAt: '2090-01-02T18:30:00Z',
+				questEnabled: false,
+				questMaxAward: 100,
+				scheduleChangeoverSeconds: 30,
 				deployment: { ...deployment, timezone: 'Asia/Tokyo' }
 			})
 		});
@@ -86,34 +86,34 @@ test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 	}) => {
 		const hour = 3_600_000;
 		api.use({
-			'GET /config': json<PublicConfigDto>({
+			'GET /config': json<PublicConfigResponse>({
 				deployment,
-				festival_starts_at: new Date(Date.now() - hour).toISOString(),
-				festival_ends_at: new Date(Date.now() + 24 * hour).toISOString(),
-				quest_enabled: false,
-				quest_max_award: 100,
-				schedule_changeover_seconds: 30
+				festivalStartsAt: new Date(Date.now() - hour).toISOString(),
+				festivalEndsAt: new Date(Date.now() + 24 * hour).toISOString(),
+				questEnabled: false,
+				questMaxAward: 100,
+				scheduleChangeoverSeconds: 30
 			}),
-			'GET /schedule': json<ScheduleDto>({
-				current_event_id: 'event-1',
+			'GET /schedule': json<ScheduleResponse>({
+				currentEventId: 'event-1',
 				entries: [
 					{
 						type: 'event',
 						id: 'event-1',
 						number: 1,
 						title: 'Одиночное дефиле',
-						duration_seconds: 300,
-						is_skipped: false,
-						nomination_title: null,
+						durationSeconds: 300,
+						isSkipped: false,
+						nominationTitle: null,
 						position: 1
 					}
 				]
 			}),
-			'GET /voting/status': json<GetVotingStatusOutput>({
-				can_vote: false,
+			'GET /voting/status': json<GetVotingStatusResponse>({
+				canVote: false,
 				status: 'not_authenticated',
-				voting_starts_at: new Date(Date.now() - hour).toISOString(),
-				voting_ends_at: new Date(Date.now() + 24 * hour).toISOString()
+				votingStartsAt: new Date(Date.now() - hour).toISOString(),
+				votingEndsAt: new Date(Date.now() + 24 * hour).toISOString()
 			})
 		});
 		await page.clock.install();
@@ -140,10 +140,10 @@ test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 			'GET /voting/status': async () => {
 				await released;
 				return json({
-					can_vote: false,
+					canVote: false,
 					status: 'not_authenticated',
-					voting_starts_at: null,
-					voting_ends_at: null
+					votingStartsAt: null,
+					votingEndsAt: null
 				});
 			}
 		});
@@ -160,11 +160,11 @@ test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 		api.use({
 			...loggedInAs(),
 			'POST /feedback': (route) => {
-				const body = route.request().postDataJSON() as { feedback_id: string };
-				ids.push(body.feedback_id);
+				const body = route.request().postDataJSON() as { feedbackId: string };
+				ids.push(body.feedbackId);
 				if (ids.length === 1) return problem('INTERNAL_ERROR', 500);
 				if (ids.length === 2) return problem('FEEDBACK_ALREADY_EXISTS', 409);
-				return json({ feedback_id: body.feedback_id }, 201);
+				return json({ feedbackId: body.feedbackId }, 201);
 			}
 		});
 		await page.goto('/feedback');
@@ -193,7 +193,7 @@ test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 			...loggedInAs(),
 			'POST /feedback': (route) => {
 				sent.push(route.request().postDataJSON());
-				return json({ feedback_id: 'feedback-1' }, 201);
+				return json({ feedbackId: 'feedback-1' }, 201);
 			}
 		});
 		await page.goto('/feedback');
@@ -223,7 +223,7 @@ test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 		expect(api.countCalls('POST /feedback')).toBe(1);
 		expect(sent).toEqual([
 			{
-				feedback_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
+				feedbackId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
 				text: 'Карта зала очень помогла'
 			}
 		]);
@@ -245,7 +245,7 @@ test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 					owner: request.headers()['x-expected-user-id']
 				});
 				if (!reconnect) return route.abort();
-				return json({ feedback_id: 'feedback-1' }, 201);
+				return json({ feedbackId: 'feedback-1' }, 201);
 			}
 		});
 		await page.goto('/feedback');
@@ -253,7 +253,7 @@ test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 		await page.getByRole('button', { name: 'Отправить сообщение' }).click();
 		await expect.poll(() => attempts.length).toBeGreaterThan(0);
 		const first = attempts[0];
-		expect(first).toEqual({ owner, body: { text: 'Спасибо', feedback_id: expect.any(String) } });
+		expect(first).toEqual({ owner, body: { text: 'Спасибо', feedbackId: expect.any(String) } });
 		const beforeReload = attempts.length;
 		await page.evaluate(() => window.dispatchEvent(new Event('offline')));
 		reconnect = true;
@@ -265,8 +265,8 @@ test.describe('offline', { tag: ['@critical', '@webkit'] }, () => {
 		let patched = false;
 		api.use({
 			...loggedInAs(),
-			'GET /notifications/unread-count': json<UnreadNotificationsCountOutput>({ count: 1 }),
-			'GET /schedule': json({ current_event_id: null, entries: [] }),
+			'GET /notifications/unread-count': json<UnreadNotificationsCountResponse>({ count: 1 }),
+			'GET /schedule': json({ currentEventId: null, entries: [] }),
 			'PATCH /me/settings': () => {
 				patched = true;
 				return json({});

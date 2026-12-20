@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import type {
-	AwardQuestPointsInput,
-	FindQuestPlayersOutput,
-	QuestPlayerDto
+	AwardQuestPointsRequest,
+	FindQuestPlayersResponse,
+	QuestPlayerResponse
 } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, loggedInAs, problem, test } from '../fixtures';
@@ -14,7 +14,7 @@ import { QUEST, QUEST_AWARDS, QUEST_HISTORY, questConfig, questPlayer } from '..
 import { savedCache } from '../support/cache';
 
 const QUEST_QR = readFileSync(new URL('../media/quest-qr.png', import.meta.url));
-const SCANNED_PLAYER: QuestPlayerDto = { ...questPlayer(0, 240), number: 482913 };
+const SCANNED_PLAYER: QuestPlayerResponse = { ...questPlayer(0, 240), number: 482913 };
 
 async function scanQuestCode(page: Page) {
 	await page.getByRole('button', { name: 'Сканировать код игрока' }).click();
@@ -61,7 +61,7 @@ test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 		api.use({
 			...questConfig(),
 			...loggedInAs(),
-			'GET /quest': problem('INTERNAL_ERROR', 500, { request_id: requestId }),
+			'GET /quest': problem('INTERNAL_ERROR', 500, { requestId }),
 			'GET /quest/history': json(QUEST_HISTORY)
 		});
 
@@ -134,16 +134,16 @@ test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 	});
 
 	test('a volunteer finds a player and awards points', async ({ page, api }) => {
-		let awarded: AwardQuestPointsInput | undefined;
+		let awarded: AwardQuestPointsRequest | undefined;
 		const player = questPlayer(0, 240);
 		api.use({
 			...questConfig(),
 			...volunteer(),
 			'GET /quest/awards': json(QUEST_AWARDS),
-			'GET /quest/players': json<FindQuestPlayersOutput>({ players: [player] }),
+			'GET /quest/players': json<FindQuestPlayersResponse>({ players: [player] }),
 			'POST /quest/awards': (route) => {
-				awarded = route.request().postDataJSON() as AwardQuestPointsInput;
-				return json({ award_id: awarded.award_id }, 201);
+				awarded = route.request().postDataJSON() as AwardQuestPointsRequest;
+				return json({ awardId: awarded.awardId }, 201);
 			}
 		});
 
@@ -159,7 +159,7 @@ test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 		await page.getByRole('button', { name: 'Начислить' }).click();
 
 		await expect(page.getByText('@РыжийКот09: +15 баллов')).toBeVisible();
-		expect(awarded).toMatchObject({ user_number: player.number, amount: 15, message: 'Викторина' });
+		expect(awarded).toMatchObject({ userNumber: player.number, amount: 15, message: 'Викторина' });
 
 		await expect(page.getByRole('button', { name: 'Сканировать код игрока' })).toBeFocused();
 		await page.getByLabel('Или найди по имени пользователя').fill('Рыж');
@@ -184,16 +184,16 @@ test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 	});
 
 	test('offline, a scanned code queues the award by number', async ({ page, api }) => {
-		const sent: AwardQuestPointsInput[] = [];
+		const sent: AwardQuestPointsRequest[] = [];
 		api.use({
 			...questConfig(),
 			...volunteer(),
 			'GET /quest/awards': json(QUEST_AWARDS),
 			'GET /quest/players/482913': json(SCANNED_PLAYER),
 			'POST /quest/awards': (route) => {
-				const body = route.request().postDataJSON() as AwardQuestPointsInput;
+				const body = route.request().postDataJSON() as AwardQuestPointsRequest;
 				sent.push(body);
-				return json({ award_id: body.award_id }, 201);
+				return json({ awardId: body.awardId }, 201);
 			}
 		});
 		await page.goto('/tools/quest');
@@ -218,7 +218,7 @@ test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 
 		await expect(page.getByText('Отложенные баллы начислены')).toBeVisible();
 		expect(api.countCalls('POST /quest/awards')).toBe(1);
-		expect(sent).toMatchObject([{ user_number: 482913, amount: 15, message: 'Викторина' }]);
+		expect(sent).toMatchObject([{ userNumber: 482913, amount: 15, message: 'Викторина' }]);
 	});
 
 	test('an amount above the cap is refused before sending', async ({ page, api }) => {
@@ -226,7 +226,7 @@ test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 			...questConfig(),
 			...volunteer(),
 			'GET /quest/awards': json(QUEST_AWARDS),
-			'GET /quest/players': json<FindQuestPlayersOutput>({ players: [questPlayer(0, 240)] })
+			'GET /quest/players': json<FindQuestPlayersResponse>({ players: [questPlayer(0, 240)] })
 		});
 
 		await page.goto('/tools/quest');
@@ -246,9 +246,9 @@ test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 			...questConfig(),
 			...volunteer(),
 			'GET /quest/awards': json(QUEST_AWARDS),
-			'GET /quest/players': json<FindQuestPlayersOutput>({ players: [questPlayer(0, 240)] }),
-			'POST /quest/awards': problem('VALIDATION_ERROR', 422, {
-				errors: [{ loc: ['body', 'message'], type: 'string_too_long' }]
+			'GET /quest/players': json<FindQuestPlayersResponse>({ players: [questPlayer(0, 240)] }),
+			'POST /quest/awards': problem('VALIDATION_ERROR', 400, {
+				errors: { message: ['tooLong'] }
 			})
 		});
 

@@ -16,10 +16,7 @@
 	const MAX_TIMEOUT = 2_147_483_647;
 
 	$effect(() => {
-		const bounds = [
-			votingStatusQuery.data?.voting_starts_at,
-			votingStatusQuery.data?.voting_ends_at
-		];
+		const bounds = [votingStatusQuery.data?.votingStartsAt, votingStatusQuery.data?.votingEndsAt];
 		const now = Date.now();
 		const nextBoundary = bounds
 			.filter((iso): iso is string => Boolean(iso))

@@ -10,7 +10,7 @@
 	import Megaphone from '@lucide/svelte/icons/megaphone';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
 
-	import type { NotificationDto, NotificationType } from '#lib/api/generated/index.js';
+	import type { NotificationResponse, NotificationType } from '#lib/api/generated/index.js';
 
 	import { m } from '#lib/paraglide/messages.js';
 	import { minuteClock } from '#lib/services/minuteClock.js';
@@ -19,7 +19,7 @@
 	import { resolvePath } from '#lib/utils/paths.js';
 
 	interface Props {
-		notification: NotificationDto;
+		notification: NotificationResponse;
 		isNew: boolean;
 	}
 
@@ -36,7 +36,7 @@
 	} satisfies Record<NotificationType, Component<{ class?: string }>>;
 
 	let Icon = $derived(TYPE_ICONS[notification.type] ?? Bell);
-	let createdAt = $derived(formatRelativeTime(notification.created_at, minuteClock.now));
+	let createdAt = $derived(formatRelativeTime(notification.createdAt, minuteClock.now));
 
 	let href = $derived.by(() => {
 		if (!notification.path) return undefined;
@@ -85,7 +85,7 @@
 			</div>
 			<!-- eslint-enable svelte/no-at-html-tags -->
 		{/if}
-		<time datetime={notification.created_at} class="mt-1 block text-xs text-primary">
+		<time datetime={notification.createdAt} class="mt-1 block text-xs text-primary">
 			{createdAt}
 		</time>
 	</div>

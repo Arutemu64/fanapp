@@ -82,7 +82,7 @@
 
 	function handleMarkCurrent() {
 		markCurrentMutation.mutate(
-			{ body: { event_id: event.id } },
+			{ body: { eventId: event.id } },
 			{
 				onSuccess: () => toastService.add(m.event_marked_current_toast(), 'success'),
 				onError: (error) => toastService.error(error)
@@ -104,7 +104,7 @@
 		optimisticSkipped = skip;
 
 		skipMutation.mutate(
-			{ path: { event_id: event.id }, body: { is_skipped: skip } },
+			{ path: { eventId: event.id }, body: { isSkipped: skip } },
 			{
 				onSuccess: () => {
 					const toastMessage = skip ? m.event_skipped_toast() : m.event_restored_toast();

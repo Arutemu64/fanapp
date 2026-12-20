@@ -48,12 +48,14 @@ jobs:
           filters: |
             backend:
               - '.pre-commit-config.yaml'
-              - '.python-version'
               - 'mise.toml'
               - '.env.example'
               - 'compose.yaml'
               - 'deploy/compose.*.yaml'
               - 'backend/**'
+              - 'global.json'
+              - 'justfile'
+              - '.editorconfig'
               - 'frontend/static/schedule-template.xlsx'
               - 'shared/**'
               - 'scripts/**'
@@ -61,13 +63,10 @@ jobs:
             frontend:
               - '.github/actions/setup-frontend/**'
               - 'mise.toml'
-              - '.python-version'
-              - 'backend/.python-version'
               - '.env.example'
-              - 'backend/src/fanfan/main/bootstrap.py'
-              - 'backend/scripts/bootstrap.py'
               - '.editorconfig'
               - 'frontend/**'
+              - 'backend/FanFan.Api/FanFan.Api.csproj'
               - 'shared/**'
               - '.github/workflows/ci.yml'
             root:
@@ -136,75 +135,6 @@ jobs:
           renovate_version="$(python3 -c 'import tomllib; print(tomllib.load(open(".github/renovate/mise.toml", "rb"))["tools"]["npm:renovate"])')"
           npm exec --yes --package="renovate@$renovate_version" -- bash .github/renovate/check.sh
 
-  backend:
-    name: Backend (lint, types, tests)
-    needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: backend
-    env:
-      TESTCONTAINERS_RYUK_DISABLED: "true"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install uv
-        # zizmor: ignore[cache-poisoning] Test-only cache; publishing rebuilds in Docker without this cache.
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version-file: backend/pyproject.toml
-          enable-cache: true
-          cache-dependency-glob: backend/uv.lock
-
-      - name: Install dependencies
-        run: uv sync --all-groups --locked
-
-      - name: Validate Git hooks
-        run: uv run --locked prek validate-config ../.pre-commit-config.yaml
-
-      - name: Ruff lint
-        if: ${{ !cancelled() }}
-        run: uv run --locked ruff check src/fanfan tests scripts ../scripts --respect-gitignore
-
-      - name: Ruff format check
-        if: ${{ !cancelled() }}
-        run: uv run --locked ruff format --check src/fanfan tests scripts ../scripts --respect-gitignore
-
-      - name: Dependency sort check (uv-sort)
-        if: ${{ !cancelled() }}
-        run: uv run --locked uv-sort --check
-
-      - name: Type check (ty)
-        if: ${{ !cancelled() }}
-        run: uv run --locked ty check
-
-      - name: Import boundaries (import-linter)
-        if: ${{ !cancelled() }}
-        run: uv run --locked lint-imports
-
-      - name: Tests
-        if: ${{ !cancelled() }}
-        run: uv run --locked pytest tests --cov --cov-report=term-missing
-
-      - name: Coverage summary
-        if: ${{ !cancelled() }}
-        run: |
-          if [ -f .coverage ]; then
-            {
-              echo "## Backend coverage: $(uv run --locked coverage report --format=total)%"
-              echo ""
-              echo "<details><summary>Per-file coverage</summary>"
-              echo ""
-              uv run --locked coverage report --format=markdown
-              echo ""
-              echo "</details>"
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
   frontend:
     name: Frontend (lint, types, tests)
     needs: changes
@@ -234,17 +164,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm test:coverage
 
-      - name: Install uv for clean bootstrap
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version-file: backend/pyproject.toml
-          enable-cache: false
-
       - name: Build with fresh local defaults
         run: |
           unset PUBLIC_SITE_URL PUBLIC_SENTRY_DSN PUBLIC_SENTRY_ENVIRONMENT PUBLIC_SENTRY_TRACES_SAMPLE_RATE PUBLIC_UMAMI_SCRIPT_URL PUBLIC_UMAMI_WEBSITE_ID
-          (cd ../backend && uv run --locked --no-dev python scripts/bootstrap.py)
-          pnpm build
+          PUBLIC_SITE_URL=http://localhost:3000 pnpm build
 
       - name: Frontend unit coverage summary
         if: ${{ !cancelled() && steps.unit-tests.outcome == 'success' }}
@@ -347,7 +270,7 @@ jobs:
           cache: false
 
       - name: Lint Dockerfiles
-        run: hadolint backend/Dockerfile backend-dotnet/Dockerfile frontend/Dockerfile
+        run: hadolint backend/Dockerfile frontend/Dockerfile
 
   images:
     name: Images (${{ matrix.name }} build)
@@ -449,22 +372,24 @@ jobs:
           annotations: true
           online-audits: false
 
-  backend-dotnet:
-    name: .NET foundation
+  backend:
+    name: Backend (ASP.NET Core)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
     permissions:
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: backend-dotnet
+        working-directory: backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
-          global-json-file: backend-dotnet/global.json
+          global-json-file: backend/global.json
       - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           install_args: editorconfig-checker
@@ -480,16 +405,24 @@ jobs:
       - name: Check Wolverine generated handlers are up to date
         env:
           DOTNET_ENVIRONMENT: Development
-          Web__SecretKey: "0000000000000000000000000000000000000000000000000000000000000000"
           Database__Password: "ci-codegen-only"
         run: |
           dotnet run --project FanFan.Api --no-launch-profile -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -- codegen write
           git diff --exit-code -- FanFan.Api/Internal/Generated
           test -z "$(git ls-files --others --exclude-standard -- FanFan.Api/Internal/Generated)"
-      - run: docker compose up --build --wait --wait-timeout 90
-      - run: curl --fail --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:18080/config
-      - if: always()
-        run: docker compose down --volumes
+      - name: Smoke test the development stack
+        working-directory: .
+        run: |
+          DOTNET_ENVIRONMENT=Development dotnet backend/FanFan.Api/bin/Release/net11.0/FanFan.Api.dll bootstrap "$PWD"
+          LOCAL_UID="$(id -u)"
+          export LOCAL_UID
+          IMAGE_TAG="test" docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops config --quiet
+          docker compose -f compose.yaml -f deploy/compose.dev.yaml up --build --wait --wait-timeout 120 api
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/debug/health
+          curl --fail http://127.0.0.1:8000/config
+      - if: always() && hashFiles('.env') != ''
+        working-directory: .
+        run: LOCAL_UID="$(id -u)" docker compose -f compose.yaml -f deploy/compose.dev.yaml --profile core down --volumes
 
   ci-ok:
     name: CI success
@@ -499,7 +432,6 @@ jobs:
         changes,
         dependencies,
         backend,
-        backend-dotnet,
         frontend,
         frontend-e2e,
         root,
@@ -576,7 +508,7 @@ jobs:
       - name: Read release version
         id: version
         run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("backend/pyproject.toml", "rb"))["project"]["version"])')
+          version=$(python3 -c 'import json; print(json.load(open("shared/openapi/openapi.json"))["info"]["version"])')
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Build and push

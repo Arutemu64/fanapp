@@ -3,9 +3,9 @@
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
 	import type {
-		CurrentUserDto,
+		CurrentUserResponse,
 		Permission,
-		UserDetailsDto,
+		UserDetailsResponse,
 		UserRole
 	} from '#lib/api/generated/index.js';
 
@@ -33,8 +33,8 @@
 	import ToolSection from '../../../components/ToolSection.svelte';
 
 	interface Props {
-		profile: UserDetailsDto;
-		currentUser: CurrentUserDto | null;
+		profile: UserDetailsResponse;
+		currentUser: CurrentUserResponse | null;
 	}
 
 	let { profile, currentUser }: Props = $props();
@@ -57,7 +57,7 @@
 	function invalidateUser() {
 		return Promise.all([
 			queryClient.invalidateQueries({
-				queryKey: getUserQueryKey({ path: { user_id: profile.id } })
+				queryKey: getUserQueryKey({ path: { userId: profile.id } })
 			}),
 			queryClient.invalidateQueries({ queryKey: listUsersQueryKey() })
 		]);
@@ -78,7 +78,7 @@
 	function saveRole() {
 		const role = pickedRole;
 		roleMutation.mutate(
-			{ path: { user_id: profile.id }, body: { role } },
+			{ path: { userId: profile.id }, body: { role } },
 			{
 				onSuccess: () => {
 					selectedRole = null;
@@ -101,7 +101,7 @@
 	let pendingPermissions = $state<Permission[]>([]);
 
 	async function setPermission(permission: Permission, granted: boolean) {
-		const variables = { path: { user_id: profile.id, permission } };
+		const variables = { path: { userId: profile.id, permission } };
 		pendingPermissions = [...pendingPermissions, permission];
 		try {
 			if (granted) {

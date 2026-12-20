@@ -1,4 +1,4 @@
-import type { AppSettingsDto } from '#lib/api/generated/index.js';
+import type { AppSettingsResponse } from '#lib/api/generated/index.js';
 
 import { getApiErrorDetail, getApiFieldError } from '#lib/api/errors.js';
 import { m } from '#lib/paraglide/messages.js';
@@ -26,12 +26,12 @@ export class SettingsForm {
 	private touched = $state<Partial<Record<FieldName, boolean>>>({});
 	private serverErrors = $state<Partial<Record<FieldName, string>>>({});
 
-	constructor(settings: AppSettingsDto) {
-		this.festivalStart = toEventDateTimeLocal(settings.festival_starts_at);
-		this.festivalEnd = toEventDateTimeLocal(settings.festival_ends_at);
-		this.questEnabled = settings.quest_enabled;
-		this.questMaxAward = settings.quest_max_award;
-		this.questCancelWindow = settings.quest_cancel_window_minutes;
+	constructor(settings: AppSettingsResponse) {
+		this.festivalStart = toEventDateTimeLocal(settings.festivalStartsAt);
+		this.festivalEnd = toEventDateTimeLocal(settings.festivalEndsAt);
+		this.questEnabled = settings.questEnabled;
+		this.questMaxAward = settings.questMaxAward;
+		this.questCancelWindow = settings.questCancelWindowMinutes;
 		this.baseline = $state.raw({
 			festivalStart: this.festivalStart,
 			festivalEnd: this.festivalEnd,
@@ -113,10 +113,10 @@ export class SettingsForm {
 
 	failed(error: unknown) {
 		this.serverErrors = {
-			festivalStart: getApiFieldError(error, 'festival_starts_at') ?? '',
-			festivalEnd: getApiFieldError(error, 'festival_ends_at') ?? '',
-			questMaxAward: getApiFieldError(error, 'quest_max_award') ?? '',
-			questCancelWindow: getApiFieldError(error, 'quest_cancel_window_minutes') ?? ''
+			festivalStart: getApiFieldError(error, 'festivalStartsAt') ?? '',
+			festivalEnd: getApiFieldError(error, 'festivalEndsAt') ?? '',
+			questMaxAward: getApiFieldError(error, 'questMaxAward') ?? '',
+			questCancelWindow: getApiFieldError(error, 'questCancelWindowMinutes') ?? ''
 		};
 		if (!Object.values(this.serverErrors).some(Boolean)) {
 			this.submitError = getApiErrorDetail(error) ?? m.settings_save_failed();

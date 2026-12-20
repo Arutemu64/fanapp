@@ -33,7 +33,7 @@
 			<Field.FieldLabel for="quest-max-award">{m.settings_quest_max_label()}</Field.FieldLabel>
 			<Input
 				id="quest-max-award"
-				name="quest_max_award"
+				name="questMaxAward"
 				type="number"
 				min="1"
 				max={QUEST_MAX_AWARD_LIMIT}
@@ -59,7 +59,7 @@
 			</Field.FieldLabel>
 			<Input
 				id="quest-cancel-window"
-				name="quest_cancel_window_minutes"
+				name="questCancelWindowMinutes"
 				type="number"
 				min="0"
 				max={QUEST_CANCEL_WINDOW_LIMIT}

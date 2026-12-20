@@ -4,7 +4,7 @@
 	import Users from '@lucide/svelte/icons/users';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-	import type { GetVotingNominationOutput } from '#lib/api/generated/index.js';
+	import type { GetVotingNominationResponse } from '#lib/api/generated/index.js';
 
 	import {
 		getVotingNominationOptions,
@@ -27,12 +27,12 @@
 	import UserVoteNotice from '../components/UserVoteNotice.svelte';
 	import VotingStatusAlert from '../components/VotingStatusAlert.svelte';
 
-	type VotingParticipant = GetVotingNominationOutput['participants'][number];
+	type VotingParticipant = GetVotingNominationResponse['participants'][number];
 
 	const queryClient = useQueryClient();
 	let nominationCode = $derived(page.params.nominationCode ?? '');
 	const nominationQuery = createQuery(() =>
-		getVotingNominationOptions({ path: { nomination_code: nominationCode } })
+		getVotingNominationOptions({ path: { nominationCode } })
 	);
 	const votingStatusQuery = createQuery(() => getVotingStatusOptions());
 
@@ -43,16 +43,16 @@
 			errorMessage: m.voting_nomination_load_failed()
 		})
 	);
-	let nomination: GetVotingNominationOutput | undefined = $derived(
+	let nomination: GetVotingNominationResponse | undefined = $derived(
 		nominationView.kind === 'ready' ? nominationView.data : undefined
 	);
 	let participants = $derived(nomination?.participants ?? []);
-	let canVote = $derived(votingStatusQuery.data?.can_vote ?? false);
+	let canVote = $derived(votingStatusQuery.data?.canVote ?? false);
 
 	let searchQuery = $state('');
 
 	let searchIndex = $derived(
-		createSearchIndex(participants, (p: VotingParticipant) => [p.title, p.voting_number])
+		createSearchIndex(participants, (p: VotingParticipant) => [p.title, p.votingNumber])
 	);
 
 	let filtered = $derived(searchIndex.filter(searchQuery));
@@ -65,16 +65,14 @@
 			: m.results_shown_of({ count: filtered.length, total: participants.length })
 	);
 
-	let votedParticipant = $derived(
-		participants.find((p: VotingParticipant) => p.user_vote !== null)
-	);
+	let votedParticipant = $derived(participants.find((p: VotingParticipant) => p.userVote !== null));
 	let hasVoted = $derived(votedParticipant !== undefined);
 	let showVoteHint = $derived(canVote && !hasVoted);
 
 	async function handleVoted() {
 		void queryClient.invalidateQueries({ queryKey: listVotingNominationsQueryKey() });
 		await queryClient.invalidateQueries({
-			queryKey: getVotingNominationQueryKey({ path: { nomination_code: nominationCode } })
+			queryKey: getVotingNominationQueryKey({ path: { nominationCode } })
 		});
 	}
 </script>
@@ -97,7 +95,7 @@
 	{/snippet}
 
 	{#snippet ready()}
-		{#if showVoteHint || nomination?.works_url}
+		{#if showVoteHint || nomination?.worksUrl}
 			<SectionIntro>
 				<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 					{#if showVoteHint}
@@ -105,9 +103,9 @@
 							{m.voting_pick_participant()}
 						</p>
 					{/if}
-					{#if nomination?.works_url}
+					{#if nomination?.worksUrl}
 						<Button
-							href={nomination.works_url}
+							href={nomination.worksUrl}
 							rel="external noopener"
 							target="_blank"
 							size="sm"
@@ -123,11 +121,11 @@
 
 		<VotingStatusAlert votingState={votingStatusQuery.data} class="mb-4" />
 
-		{#if votedParticipant?.user_vote}
+		{#if votedParticipant?.userVote}
 			<div class="mb-4">
 				<UserVoteNotice
 					participant={votedParticipant}
-					vote={votedParticipant.user_vote}
+					vote={votedParticipant.userVote}
 					{canVote}
 					onCancelled={handleVoted}
 				/>

@@ -1,12 +1,12 @@
 import type {
-	GetQuestOutput,
-	GetVotingNominationOutput,
-	LeaderboardEntryDto,
-	NotificationDto,
-	ScheduleEntryDto,
-	ScheduleEventFullDto,
-	SubscriptionFullDto
+	GetQuestResponse,
+	GetVotingNominationResponse,
+	LeaderboardEntryResponse,
+	NotificationResponse,
+	ScheduleEntryResponse,
+	SubscriptionFullResponse
 } from '../../src/lib/api/generated/types.gen';
+import type { ScheduleEventFullResponse } from '../../src/lib/types/schedule';
 
 export const GALLERY_NOW = new Date('2027-03-13T15:00:00+03:00');
 
@@ -30,24 +30,26 @@ const ACTS: Act[] = [
 
 const CURRENT_NUMBER = 3;
 
-const schedule: ScheduleEventFullDto[] = ACTS.map(([title, , nomination, duration], index) => ({
-	type: 'event',
-	id: `event-${index + 1}`,
-	number: index + 1,
-	title,
-	duration_seconds: duration,
-	is_skipped: false,
-	nomination_title: nomination,
-	position: index + 1
-}));
+const schedule: ScheduleEventFullResponse[] = ACTS.map(
+	([title, , nomination, duration], index) => ({
+		type: 'event',
+		id: `event-${index + 1}`,
+		number: index + 1,
+		title,
+		durationSeconds: duration,
+		isSkipped: false,
+		nominationTitle: nomination,
+		position: index + 1
+	})
+);
 
 export const currentEventId = `event-${CURRENT_NUMBER}`;
 
-export const scheduleEntries: ScheduleEntryDto[] = schedule.flatMap((event, index) => {
+export const scheduleEntries: ScheduleEntryResponse[] = schedule.flatMap((event, index) => {
 	const block = ACTS[index]?.[1] ?? null;
 	const previousBlock = ACTS[index - 1]?.[1] ?? null;
 	if (block === null || block === previousBlock) return [event];
-	const blockStart: ScheduleEntryDto = {
+	const blockStart: ScheduleEntryResponse = {
 		type: 'block_start',
 		id: `block-${index + 1}`,
 		title: block
@@ -55,12 +57,12 @@ export const scheduleEntries: ScheduleEntryDto[] = schedule.flatMap((event, inde
 	return [blockStart, event];
 });
 
-function subscription(number: number, leadMinutes: number): SubscriptionFullDto {
+function subscription(number: number, leadMinutes: number): SubscriptionFullResponse {
 	const event = schedule.find((row) => row.number === number);
 	if (!event) throw new Error(`No act №${number} in the gallery schedule`);
 	return {
 		id: `subscription-${number}`,
-		lead_minutes: leadMinutes,
+		leadMinutes,
 		event: {
 			id: event.id,
 			number: event.number,
@@ -70,33 +72,33 @@ function subscription(number: number, leadMinutes: number): SubscriptionFullDto 
 	};
 }
 
-export const subscriptions: SubscriptionFullDto[] = [subscription(5, 15), subscription(8, 30)];
+export const subscriptions: SubscriptionFullResponse[] = [subscription(5, 15), subscription(8, 30)];
 
 const SINGLE_DEFILE_VOTES: readonly number[] = [8, 18, 23, 12];
 
-export const singleDefile: GetVotingNominationOutput = {
+export const singleDefile: GetVotingNominationResponse = {
 	id: 'nomination-single',
 	code: 'single',
 	title: 'Одиночное дефиле',
-	works_url: null,
-	participants_count: 4,
-	user_vote: { id: 'vote-1', participant_id: 'participant-2' },
+	worksUrl: null,
+	participantsCount: 4,
+	userVote: { id: 'vote-1', participantId: 'participant-2' },
 	participants: schedule.slice(1, 5).map((event, index) => ({
 		id: `participant-${index + 1}`,
 		title: event.title,
-		voting_number: index + 1,
-		votes_count: SINGLE_DEFILE_VOTES[index] ?? 0,
-		user_vote: index === 1 ? { id: 'vote-1' } : null
+		votingNumber: index + 1,
+		votesCount: SINGLE_DEFILE_VOTES[index] ?? 0,
+		userVote: index === 1 ? { id: 'vote-1' } : null
 	}))
 };
 
 function notification(
 	minutesAgo: number,
-	type: NotificationDto['type'],
+	type: NotificationResponse['type'],
 	title: string,
 	body: string,
-	overrides: Partial<NotificationDto> = {}
-): NotificationDto {
+	overrides: Partial<NotificationResponse> = {}
+): NotificationResponse {
 	const createdAt = new Date(GALLERY_NOW.getTime() - minutesAgo * MINUTE_MS).toISOString();
 	return {
 		id: `notification-${minutesAgo}`,
@@ -104,27 +106,27 @@ function notification(
 		body,
 		type,
 		path: null,
-		mailing_id: null,
-		created_at: createdAt,
-		seen_at: createdAt,
+		mailingId: null,
+		createdAt,
+		seenAt: createdAt,
 		...overrides
 	};
 }
 
-export const notifications: NotificationDto[] = [
+export const notifications: NotificationResponse[] = [
 	notification(
 		34,
 		'schedule_subscription',
 		'Уведомление о подписке',
 		'До начала выступления <b>№005 «Тандзиро Камадо — Клинок, рассекающий демонов»</b> осталось <b>2 выступления</b>',
-		{ path: '/schedule', seen_at: null }
+		{ path: '/schedule', seenAt: null }
 	),
 	notification(
 		35,
 		'schedule_change',
 		'На сцене',
 		'<b>Сейчас:</b> №003 <b>Эдвард Элрик — Стальной алхимик</b>\n<b>Затем:</b> №004 Сейлор Мун — Сейлор Мун',
-		{ path: '/schedule', seen_at: null }
+		{ path: '/schedule', seenAt: null }
 	),
 	notification(
 		60,
@@ -151,37 +153,37 @@ const QUEST_CHASERS = [
 	{ username: 'ПушистыйХомяк77', points: 65 }
 ];
 
-function questEntry(rank: number, username: string, points: number): LeaderboardEntryDto {
+function questEntry(rank: number, username: string, points: number): LeaderboardEntryResponse {
 	return {
 		rank,
 		player: {
 			id: `01890000-0000-7000-8000-0000000004${String(rank).padStart(2, '0')}`,
 			number: 615200 + rank,
 			username,
-			avatar_seed: `galleryQuest${String(rank).padStart(2, '0')}`,
+			avatarSeed: `galleryQuest${String(rank).padStart(2, '0')}`,
 			points
 		}
 	};
 }
 
-const ownQuestEntry: LeaderboardEntryDto = {
+const ownQuestEntry: LeaderboardEntryResponse = {
 	rank: 4,
 	player: {
 		id: '01890000-0000-7000-8000-000000000001',
 		number: 482913,
 		username: 'ПушистыйПингвин42',
-		avatar_seed: 'e2eSeedVisitor',
+		avatarSeed: 'e2eSeedVisitor',
 		points: 120
 	}
 };
 
-export const questStanding: GetQuestOutput = {
+export const questStanding: GetQuestResponse = {
 	points: 120,
 	rank: 4,
-	leaderboard_entries: [
+	leaderboardEntries: [
 		...QUEST_RIVALS.map((rival, index) => questEntry(index + 1, rival.username, rival.points)),
 		ownQuestEntry,
 		...QUEST_CHASERS.map((chaser, index) => questEntry(index + 5, chaser.username, chaser.points))
 	],
-	own_entry: null
+	ownEntry: null
 };

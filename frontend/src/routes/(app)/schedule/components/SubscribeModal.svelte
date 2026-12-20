@@ -4,8 +4,8 @@
 	import BellRing from '@lucide/svelte/icons/bell-ring';
 	import { createMutation } from '@tanstack/svelte-query';
 
-	import type { ScheduleEventFullDto } from '#lib/api/generated/index.js';
 	import type { MessageTagProps } from '#lib/types/markup.js';
+	import type { ScheduleEventFullResponse } from '#lib/types/schedule.js';
 
 	import { getApiErrorDetail } from '#lib/api/errors.js';
 	import { handOffWhenQueued } from '#lib/api/queuedWrite.svelte.js';
@@ -19,7 +19,7 @@
 
 	interface Props {
 		open: boolean;
-		event: ScheduleEventFullDto;
+		event: ScheduleEventFullResponse;
 	}
 	let { open = $bindable(), event }: Props = $props();
 	const toastService = getToastService();
@@ -48,7 +48,7 @@
 	function handleSubmit() {
 		formError = '';
 		subscribeMutation.mutate(
-			{ body: { event_id: event.id, lead_minutes: leadMinutes } },
+			{ body: { eventId: event.id, leadMinutes } },
 			{
 				onSuccess: () => {
 					toastService.add(m.subscribe_done(), 'success');

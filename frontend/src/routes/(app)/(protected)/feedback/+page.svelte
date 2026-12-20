@@ -62,7 +62,7 @@
 		}
 
 		feedbackMutation.mutate(
-			{ body: { feedback_id: feedbackId, text: feedbackText.trim() } },
+			{ body: { feedbackId, text: feedbackText.trim() } },
 			{
 				onSuccess: () => {
 					toastService.add(m.feedback_sent(), 'success');

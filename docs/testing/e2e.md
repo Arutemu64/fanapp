@@ -26,16 +26,8 @@ can't decide, which fails until a human checks it.
 
 **Mocked, not full-stack — on purpose.** Each test mocks the backend over
 `**/api/**` (typed off the generated hey-api types, so a drifted mock fails to compile).
-Backend behaviour already has the
-`@pytest.mark.integration` suite, and the frontend↔backend contract already has
-the OpenAPI drift guards (`test_openapi_spec.py` + `frontend-check-api`). So the
-E2E tier stays about the UI and mocks the rest: re-proving backend behaviour
-through the browser would be slower and no more trustworthy than those guards.
-Auth is faked by mocking
-`/me` (the session cookie is HttpOnly and can't be forged in JS); a flow that
-must prove the real login handshake or a persisted write belongs in a full-stack
-run (boot the stack with `just run-infra` + the backend processes + `just
-backend-seed-demo`), which is opt-in, not the default a session reaches for.
+Run `just backend-test` for API integration and OpenAPI compatibility tests.
+For live browser checks, follow the [login and schedule walkthrough](../../backend/README.md#check-the-frontend).
 
 **Same Chromium everywhere.** Each Playwright version needs its own browser
 builds ([docs](https://playwright.dev/docs/browsers)), so every environment runs
@@ -64,8 +56,6 @@ main, release tags and manual runs run the full device matrix. See the
 [device selection guide](../../frontend/e2e/README.md#devices) for tags and
 local commands.
 
-Backend CI uses `uv sync --locked` and `uv run --locked` so stale lockfiles fail
-without being rewritten ([uv lockfile semantics](https://docs.astral.sh/uv/concepts/projects/sync/)).
 Gitleaks scans both the PR commit range (including secrets removed by later
 commits) and the combined PR diff (to catch cross-commit matches before
 squash-merge). Main pushes, release tags, and manual runs scan all history

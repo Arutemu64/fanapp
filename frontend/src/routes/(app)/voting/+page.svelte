@@ -2,7 +2,7 @@
 	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
 	import { createQuery } from '@tanstack/svelte-query';
 
-	import type { ListVotingNominationsOutput } from '#lib/api/generated/index.js';
+	import type { ListVotingNominationsResponse } from '#lib/api/generated/index.js';
 	import type { ReadyView } from '#lib/utils/queryView.js';
 
 	import {
@@ -40,7 +40,7 @@
 		<VotingSkeleton />
 	{/snippet}
 
-	{#snippet ready({ data }: ReadyView<ListVotingNominationsOutput>)}
+	{#snippet ready({ data }: ReadyView<ListVotingNominationsResponse>)}
 		<VotingStatusAlert votingState={votingStatusQuery.data} class="mb-4" />
 
 		{#if data.nominations.length === 0}

@@ -1,7 +1,7 @@
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { SvelteSet } from 'svelte/reactivity';
 
-import type { NotificationDto } from '#lib/api/generated/index.js';
+import type { NotificationResponse } from '#lib/api/generated/index.js';
 
 import {
 	countUnreadNotificationsOptions,
@@ -15,7 +15,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { documentVisibility } from '#lib/services/documentVisibility.js';
 import { getToastService } from '#lib/services/toasts.svelte.js';
 
-type NotificationId = NotificationDto['id'];
+type NotificationId = NotificationResponse['id'];
 
 async function markRead(
 	ids: NotificationId[],
@@ -26,7 +26,7 @@ async function markRead(
 	for (let start = 0; start < ids.length; start += MARK_READ_BATCH_MAX) {
 		const batch = ids.slice(start, start + MARK_READ_BATCH_MAX);
 		const { error, response } = await markNotificationsRead({
-			body: { notification_ids: batch }
+			body: { notificationIds: batch }
 		});
 		if (error || !response?.ok) {
 			for (const id of batch) {
@@ -45,15 +45,15 @@ async function markRead(
 	});
 }
 
-export function useNotificationReadTracking(read: () => NotificationDto[] | undefined) {
+export function useNotificationReadTracking(read: () => NotificationResponse[] | undefined) {
 	const queryClient = useQueryClient();
 	const toastService = getToastService();
 	const unreadQuery = createQuery(() => countUnreadNotificationsOptions());
 	let unreadCount = $derived(unreadQuery.data?.count ?? 0);
-	const unseenOnArrival = new SvelteSet<NotificationDto['id']>();
+	const unseenOnArrival = new SvelteSet<NotificationResponse['id']>();
 
-	function isNew(notification: NotificationDto): boolean {
-		return !notification.seen_at || unseenOnArrival.has(notification.id);
+	function isNew(notification: NotificationResponse): boolean {
+		return !notification.seenAt || unseenOnArrival.has(notification.id);
 	}
 
 	// Failed batches release their IDs for the next feed or visibility change.
@@ -66,7 +66,7 @@ export function useNotificationReadTracking(read: () => NotificationDto[] | unde
 		if (!notifications) return;
 
 		const unseenIds = notifications
-			.filter((notification) => !notification.seen_at && !requestedReadIds.has(notification.id))
+			.filter((notification) => !notification.seenAt && !requestedReadIds.has(notification.id))
 			.map((notification) => notification.id);
 
 		if (unseenIds.length === 0) {

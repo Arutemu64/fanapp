@@ -38,8 +38,8 @@
 		{/if}
 		<div class="min-w-0 flex-1">
 			<p class="text-base leading-snug font-semibold text-foreground">{event.title}</p>
-			{#if event.nomination_title}
-				<p class="mt-0.5 truncate text-xs text-muted-foreground">{event.nomination_title}</p>
+			{#if event.nominationTitle}
+				<p class="mt-0.5 truncate text-xs text-muted-foreground">{event.nominationTitle}</p>
 			{/if}
 			{#if until}
 				<p class="mt-1 inline-flex items-start gap-1 text-xs font-medium text-muted-foreground">

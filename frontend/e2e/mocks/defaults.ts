@@ -1,12 +1,12 @@
 import type {
-	CaptchaChallengeDto,
-	GetVotingStatusOutput,
-	HealthCheckOutput,
-	ListUserNotificationsOutput,
-	OAuthProvidersOutput,
-	PublicConfigDto,
-	ScheduleDto,
-	UnreadNotificationsCountOutput
+	CaptchaChallengeResponse,
+	GetVotingStatusResponse,
+	HealthCheckResponse,
+	ListUserNotificationsResponse,
+	OAuthProvidersResponse,
+	PublicConfigResponse,
+	ScheduleResponse,
+	UnreadNotificationsCountResponse
 } from '../../src/lib/api/generated/types.gen';
 import type { Handlers } from './api';
 
@@ -18,37 +18,40 @@ const now = Date.now();
 export const deployment = {
 	timezone: 'Europe/Moscow',
 	notifications: {
-		vapid_public_key: null,
-		vk_enabled: true,
-		vk_group_id: 42,
-		telegram_enabled: true,
-		telegram_bot_username: 'festival_bot'
+		vapidPublicKey: null,
+		vkEnabled: true,
+		vkGroupId: 42,
+		telegramEnabled: true,
+		telegramBotUsername: 'festival_bot'
 	}
 };
 
 export const baselineHandlers: Handlers = {
-	'GET /debug/health': json<HealthCheckOutput>({ status: 'healthy' }),
-	'GET /config': json<PublicConfigDto>({
-		festival_starts_at: new Date(now + DAY_MS).toISOString(),
-		festival_ends_at: new Date(now + 3 * DAY_MS).toISOString(),
-		quest_enabled: false,
-		quest_max_award: 100,
-		schedule_changeover_seconds: 30,
+	'GET /debug/health': json<HealthCheckResponse>({ status: 'healthy' }),
+	'GET /config': json<PublicConfigResponse>({
+		festivalStartsAt: new Date(now + DAY_MS).toISOString(),
+		festivalEndsAt: new Date(now + 3 * DAY_MS).toISOString(),
+		questEnabled: false,
+		questMaxAward: 100,
+		scheduleChangeoverSeconds: 30,
 		deployment
 	}),
 	'GET /me': problem('USER_NOT_AUTHENTICATED', 401),
-	'GET /schedule': json<ScheduleDto>({ current_event_id: null, entries: [] }),
+	'GET /schedule': json<ScheduleResponse>({ currentEventId: null, entries: [] }),
 	'GET /schedule/subscriptions': json({ subscriptions: [] }),
-	'GET /voting/status': json<GetVotingStatusOutput>({
-		can_vote: false,
+	'GET /voting/status': json<GetVotingStatusResponse>({
+		canVote: false,
 		status: 'not_authenticated',
-		voting_starts_at: null,
-		voting_ends_at: null
+		votingStartsAt: null,
+		votingEndsAt: null
 	}),
-	'GET /notifications': json<ListUserNotificationsOutput>({ next_cursor: null, notifications: [] }),
-	'GET /notifications/unread-count': json<UnreadNotificationsCountOutput>({
+	'GET /notifications': json<ListUserNotificationsResponse>({
+		nextCursor: null,
+		notifications: []
+	}),
+	'GET /notifications/unread-count': json<UnreadNotificationsCountResponse>({
 		count: 0
 	}),
-	'GET /auth/oauth/providers': json<OAuthProvidersOutput>({ providers: [] }),
-	'GET /auth/captcha-challenge': json<CaptchaChallengeDto>({ challenge: null })
+	'GET /auth/oauth/providers': json<OAuthProvidersResponse>({ providers: [] }),
+	'GET /auth/captcha-challenge': json<CaptchaChallengeResponse>({ challenge: null })
 };

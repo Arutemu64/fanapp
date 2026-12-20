@@ -1,37 +1,37 @@
 import type { Route } from '@playwright/test';
 
 import type {
-	GetVotingDashboardOutput,
+	GetVotingDashboardResponse,
 	UpdateNominationData,
-	VotingDashboardNominationDto
+	VotingDashboardNominationResponse
 } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, organizer, problem, test } from '../fixtures';
 
-const SOLO: VotingDashboardNominationDto = {
+const SOLO: VotingDashboardNominationResponse = {
 	id: '01890000-0000-7000-8000-0000000000c1',
 	code: 'A1',
 	title: 'Косплей-соло',
-	is_votable: true,
-	total_votes: 12,
+	isVotable: true,
+	totalVotes: 12,
 	leader: {
-		participant_id: '01890000-0000-7000-8000-0000000000d1',
+		participantId: '01890000-0000-7000-8000-0000000000d1',
 		title: 'Рем — Re:Zero',
-		votes_count: 7
+		votesCount: 7
 	}
 };
 
-const KARAOKE: VotingDashboardNominationDto = {
+const KARAOKE: VotingDashboardNominationResponse = {
 	id: '01890000-0000-7000-8000-0000000000c2',
 	code: 'B2',
 	title: 'Караоке',
-	is_votable: false,
-	total_votes: 0,
+	isVotable: false,
+	totalVotes: 0,
 	leader: null
 };
 
-function dashboard(nominations: VotingDashboardNominationDto[]): GetVotingDashboardOutput {
-	return { voting_starts_at: null, voting_ends_at: null, contest_pool_size: 4, nominations };
+function dashboard(nominations: VotingDashboardNominationResponse[]): GetVotingDashboardResponse {
+	return { votingStartsAt: null, votingEndsAt: null, contestPoolSize: 4, nominations };
 }
 
 test.describe('organizer voting tool', () => {
@@ -40,11 +40,11 @@ test.describe('organizer voting tool', () => {
 			...organizer(),
 			'GET /voting/dashboard': json(dashboard([SOLO])),
 			'GET /config': json({
-				festival_starts_at: '2027-04-01T09:00:00Z',
-				festival_ends_at: '2027-04-01T19:00:00Z',
-				quest_enabled: false,
-				quest_max_award: 100,
-				schedule_changeover_seconds: 30
+				festivalStartsAt: '2027-04-01T09:00:00Z',
+				festivalEndsAt: '2027-04-01T19:00:00Z',
+				questEnabled: false,
+				questMaxAward: 100,
+				scheduleChangeoverSeconds: 30
 			})
 		});
 		await page.goto('/tools/voting');
@@ -63,7 +63,7 @@ test.describe('organizer voting tool', () => {
 			[`PATCH /voting/nominations/${KARAOKE.id}`]: (route: Route) => {
 				const body = route.request().postDataJSON() as UpdateNominationData['body'];
 				patches.push(body);
-				karaoke = { ...karaoke, is_votable: body.is_votable ?? karaoke.is_votable };
+				karaoke = { ...karaoke, isVotable: body.isVotable ?? karaoke.isVotable };
 				return { status: 204 };
 			}
 		});
@@ -77,7 +77,7 @@ test.describe('organizer voting tool', () => {
 
 		await expect(karaokeSwitch).toBeChecked();
 		await expect(karaokeSwitch).toBeEnabled();
-		expect(patches).toEqual([{ is_votable: true }]);
+		expect(patches).toEqual([{ isVotable: true }]);
 	});
 
 	test('a failed switch goes back and says why', async ({ page, api }) => {

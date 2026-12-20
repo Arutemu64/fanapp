@@ -28,7 +28,7 @@
 		onSuccess: () => {
 			toastService.add(m.ticket_unlinked_toast(), 'success');
 			return Promise.all([
-				queryClient.invalidateQueries({ queryKey: getUserQueryKey({ path: { user_id: userId } }) }),
+				queryClient.invalidateQueries({ queryKey: getUserQueryKey({ path: { userId } }) }),
 				queryClient.invalidateQueries({ queryKey: listUsersQueryKey() })
 			]);
 		},
@@ -38,7 +38,7 @@
 	function handleConfirmUnlink() {
 		// bits-ui AlertDialog.Action does not auto-close on click.
 		confirmOpen = false;
-		unlinkMutation.mutate({ path: { user_id: userId } });
+		unlinkMutation.mutate({ path: { userId } });
 	}
 </script>
 

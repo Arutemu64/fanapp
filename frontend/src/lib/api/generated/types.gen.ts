@@ -4,573 +4,198 @@ export type ClientOptions = {
 	baseUrl: `${string}://${string}` | (string & {});
 };
 
-/**
- * AddVoteInput
- */
-export type AddVoteInput = {
-	/**
-	 * Participant Id
-	 */
-	participant_id: string;
+export type AddVoteRequest = {
+	participantId: string;
 };
 
-/**
- * AddVoteOutput
- */
-export type AddVoteOutput = {
-	/**
-	 * Vote Id
-	 */
-	vote_id: string;
+export type AddVoteResponse = {
+	voteId: string;
 };
 
-/**
- * AppSettingsDTO
- *
- * Organizer view of AppSettings at GET /settings.
- *
- * Flat, with the same field names `UpdateAppSettingsInput` takes, so what the
- * page reads it can send back as is.
- */
-export type AppSettingsDto = {
-	/**
-	 * Festival Starts At
-	 */
-	festival_starts_at: string;
-	/**
-	 * Festival Ends At
-	 */
-	festival_ends_at: string;
-	/**
-	 * Quest Enabled
-	 */
-	quest_enabled: boolean;
-	/**
-	 * Quest Max Award
-	 */
-	quest_max_award: number;
-	/**
-	 * Quest Cancel Window Minutes
-	 */
-	quest_cancel_window_minutes: number;
+export type AppSettingsResponse = {
+	festivalStartsAt: string;
+	festivalEndsAt: string;
+	questEnabled: boolean;
+	questMaxAward: number;
+	questCancelWindowMinutes: number;
 };
 
-/**
- * AwardQuestPointsInput
- */
-export type AwardQuestPointsInput = {
-	/**
-	 * Award Id
-	 *
-	 * UUIDv7 the client generates once per award form.
-	 */
-	award_id: string;
-	/**
-	 * User Number
-	 */
-	user_number: number;
-	/**
-	 * Amount
-	 */
+export type AwardQuestPointsRequest = {
+	awardId: string;
+	userNumber: number;
 	amount: number;
-	/**
-	 * Message
-	 */
 	message: string;
 };
 
-/**
- * AwardQuestPointsOutput
- */
-export type AwardQuestPointsOutput = {
-	/**
-	 * Award Id
-	 */
-	award_id: string;
+export type AwardQuestPointsResponse = {
+	awardId: string;
 };
 
-/**
- * CaptchaChallengeDTO
- */
-export type CaptchaChallengeDto = {
-	/**
-	 * Challenge
-	 *
-	 * ALTCHA challenge, passed verbatim to the widget; its fields are the provider's, not part of this API. Null when captcha is disabled.
-	 */
-	challenge: {
+export type CaptchaChallengeResponse = {
+	challenge: null | {
 		[key: string]: unknown;
-	} | null;
+	};
 };
 
-/**
- * ChangeEmailInput
- */
-export type ChangeEmailInput = {
-	/**
-	 * New Email
-	 */
-	new_email: string;
+export type ChangeEmailRequest = {
+	newEmail: string;
 };
 
-/**
- * ChangePasswordInput
- */
-export type ChangePasswordInput = {
-	/**
-	 * Old Password
-	 */
-	old_password: string | null;
-	/**
-	 * New Password
-	 */
-	new_password: string;
+export type ChangePasswordRequest = {
+	oldPassword: null | string;
+	newPassword: string;
 };
 
-/**
- * CheckPushSubscriptionInput
- */
-export type CheckPushSubscriptionInput = {
-	/**
-	 * Endpoint
-	 */
+export type CheckPushSubscriptionRequest = {
 	endpoint: string;
 };
 
-/**
- * CheckPushSubscriptionOutput
- */
-export type CheckPushSubscriptionOutput = {
-	/**
-	 * Subscribed
-	 */
+export type CheckPushSubscriptionResponse = {
 	subscribed: boolean;
 };
 
-/**
- * ConfirmEmailCodeInput
- */
-export type ConfirmEmailCodeInput = {
-	/**
-	 * Code
-	 */
+export type ConfirmEmailCodeRequest = {
 	code: string;
 };
 
-/**
- * ContenderDTO
- */
-export type ContenderDto = {
-	/**
-	 * Participant Id
-	 */
-	participant_id: string;
-	/**
-	 * Title
-	 */
+export type ContenderResponse = {
+	participantId: string;
 	title: string;
-	/**
-	 * Votes Count
-	 */
-	votes_count: number;
+	votesCount: number;
 };
 
-/**
- * CreatePushSubscriptionInput
- */
-export type CreatePushSubscriptionInput = {
-	/**
-	 * Endpoint
-	 */
+export type CreatePushSubscriptionRequest = {
 	endpoint: string;
-	/**
-	 * P256Dh
-	 */
 	p256dh: string;
-	/**
-	 * Auth
-	 */
 	auth: string;
 };
 
-/**
- * CreateSubscriptionInput
- */
-export type CreateSubscriptionInput = {
-	/**
-	 * Event Id
-	 */
-	event_id: string;
-	/**
-	 * Lead Minutes
-	 */
-	lead_minutes: number;
+export type CreateSubscriptionRequest = {
+	eventId: string;
+	leadMinutes: number;
 };
 
-/**
- * CreateSubscriptionOutput
- */
-export type CreateSubscriptionOutput = {
-	/**
-	 * Subscription Id
-	 */
-	subscription_id: string;
+export type CreateSubscriptionResponse = {
+	subscriptionId: string;
 };
 
-/**
- * CurrentUserDTO
- */
-export type CurrentUserDto = {
-	/**
-	 * Id
-	 */
+export type CurrentUserResponse = {
 	id: string;
-	/**
-	 * Username
-	 */
 	username: string;
 	role: UserRole;
-	/**
-	 * Number
-	 */
 	number: number;
-	/**
-	 * Email
-	 */
-	email: string | null;
-	/**
-	 * Avatar Seed
-	 */
-	avatar_seed: string;
-	/**
-	 * Has Password
-	 */
-	has_password: boolean;
-	ticket: UserTicketDto | null;
-	/**
-	 * Permissions
-	 */
+	email: null | string;
+	avatarSeed: string;
+	hasPassword: boolean;
+	ticket: null | UserTicketResponse;
 	permissions: Array<Permission>;
-	settings: UserSettingsDto;
-	/**
-	 * Social Identities
-	 */
-	social_identities: Array<UserSocialIdentityDto>;
+	settings: UserSettingsResponse;
+	socialIdentities: Array<UserSocialIdentityResponse>;
 };
 
-/**
- * DeletePushSubscriptionInput
- */
-export type DeletePushSubscriptionInput = {
-	/**
-	 * Endpoint
-	 */
+export type DeletePushSubscriptionRequest = {
 	endpoint: string;
 };
 
-/**
- * DrawVotingContestWinnerOutput
- */
-export type DrawVotingContestWinnerOutput = {
-	winner: UserBaseDto | null;
-	/**
-	 * Pool Size
-	 */
-	pool_size: number;
+export type DrawVotingContestWinnerResponse = {
+	winner: null | UserBaseResponse;
+	poolSize: number;
 };
 
-/**
- * EmailPasswordLoginForm
- */
-export type EmailPasswordLoginForm = {
-	/**
-	 * Email
-	 */
-	email: string;
-	/**
-	 * Password
-	 */
-	password: string;
-};
-
-/**
- * FeedbackDTO
- */
-export type FeedbackDto = {
-	/**
-	 * Id
-	 */
+export type FeedbackResponse = {
 	id: string;
-	/**
-	 * Text
-	 */
 	text: string;
-	/**
-	 * Created At
-	 */
-	created_at: string;
-	user: UserRefDto;
+	createdAt: string;
+	user: UserRefResponse;
 };
 
-/**
- * FestEngineEvent
- */
 export type FestEngineEvent = {
-	/**
-	 * Type
-	 */
 	type: string;
-	/**
-	 * Timestamp
-	 */
 	timestamp: string;
 	data?: FestEngineEventData;
 };
 
-/**
- * FestEngineEventData
- */
 export type FestEngineEventData = {
-	row?: FestEngineRow | null;
-	/**
-	 * After Num
-	 */
-	after_num?: string | null;
+	row?: null | FestEngineRow;
+	after_num?: null | string;
 };
 
-/**
- * FestEngineRow
- */
 export type FestEngineRow = {
-	/**
-	 * Num
-	 */
-	num?: string | null;
-	/**
-	 * Row Type
-	 */
-	row_type?: string | null;
+	num?: null | string;
+	row_type?: null | string;
 };
 
-/**
- * FestEngineWebhookResponse
- */
 export type FestEngineWebhookResponse = {
 	status: FestEngineWebhookStatus;
 };
 
-/**
- * FestEngineWebhookStatus
- */
 export type FestEngineWebhookStatus = 'updated' | 'unchanged' | 'ignored' | 'stale';
 
-/**
- * FindQuestPlayersOutput
- */
-export type FindQuestPlayersOutput = {
-	/**
-	 * Players
-	 */
-	players: Array<QuestPlayerDto>;
+export type FindQuestPlayersResponse = {
+	players: Array<QuestPlayerResponse>;
 };
 
-/**
- * GenerateTicketsInput
- */
-export type GenerateTicketsInput = {
-	/**
-	 * Batch Id
-	 *
-	 * UUIDv7 the client generates once per generate form.
-	 */
-	batch_id: string;
+export type GenerateTicketsRequest = {
+	batchId: string;
 	role: UserRole;
-	/**
-	 * Amount
-	 */
 	amount: number;
 };
 
-/**
- * GenerateTicketsOutput
- */
-export type GenerateTicketsOutput = {
-	/**
-	 * Barcodes
-	 */
+export type GenerateTicketsResponse = {
 	barcodes: Array<string>;
 };
 
-/**
- * GetQuestOutput
- */
-export type GetQuestOutput = {
-	/**
-	 * Points
-	 */
+export type GetQuestResponse = {
 	points: number;
-	/**
-	 * Rank
-	 */
-	rank: number | null;
-	/**
-	 * Leaderboard Entries
-	 */
-	leaderboard_entries: Array<LeaderboardEntryDto>;
-	own_entry: LeaderboardEntryDto | null;
+	rank: null | number;
+	leaderboardEntries: Array<LeaderboardEntryResponse>;
+	ownEntry: null | LeaderboardEntryResponse;
 };
 
-/**
- * GetVotingDashboardOutput
- */
-export type GetVotingDashboardOutput = {
-	/**
-	 * Voting Starts At
-	 */
-	voting_starts_at: string | null;
-	/**
-	 * Voting Ends At
-	 */
-	voting_ends_at: string | null;
-	/**
-	 * Contest Pool Size
-	 */
-	contest_pool_size: number;
-	/**
-	 * Nominations
-	 */
-	nominations: Array<VotingDashboardNominationDto>;
+export type GetVotingDashboardResponse = {
+	votingStartsAt: null | string;
+	votingEndsAt: null | string;
+	contestPoolSize: number;
+	nominations: Array<VotingDashboardNominationResponse>;
 };
 
-/**
- * GetVotingNominationOutput
- */
-export type GetVotingNominationOutput = {
-	/**
-	 * Id
-	 */
+export type GetVotingNominationResponse = {
 	id: string;
-	/**
-	 * Code
-	 */
 	code: string;
-	/**
-	 * Title
-	 */
 	title: string;
-	/**
-	 * Works Url
-	 */
-	works_url: string | null;
-	/**
-	 * Participants Count
-	 */
-	participants_count: number;
-	user_vote: NominationVoteDto | null;
-	/**
-	 * Participants
-	 */
-	participants: Array<ParticipantFullDto>;
+	worksUrl: null | string;
+	participantsCount: number;
+	userVote: null | NominationVoteResponse;
+	participants: Array<ParticipantFullResponse>;
 };
 
-/**
- * GetVotingStatusOutput
- */
-export type GetVotingStatusOutput = {
-	/**
-	 * Can Vote
-	 */
-	can_vote: boolean;
+export type GetVotingStatusResponse = {
+	canVote: boolean;
 	status: VotingStatus;
-	/**
-	 * Voting Starts At
-	 */
-	voting_starts_at: string | null;
-	/**
-	 * Voting Ends At
-	 */
-	voting_ends_at: string | null;
+	votingStartsAt: null | string;
+	votingEndsAt: null | string;
 };
 
-/**
- * HealthCheckOutput
- */
-export type HealthCheckOutput = {
-	/**
-	 * Status
-	 */
+export type HealthCheckResponse = {
 	status: 'healthy';
 };
 
-/**
- * ImportScheduleForm
- *
- * Multipart body of POST /schedule/import, named so the spec and the
- * generated client don't carry FastAPI's ``Body_import_schedule``.
- */
-export type ImportScheduleForm = {
-	/**
-	 * File
-	 *
-	 * Excel file with schedule data.
-	 */
+export type ImportScheduleRequest = {
 	file: Blob | File;
 };
 
-/**
- * InvalidScheduleFileProblem
- *
- * ProblemDetails narrowed to INVALID_SCHEDULE_FILE, for the import route's docs.
- *
- * Gives the frontend a typed `reason` union to check its copy against, as the
- * code enum does for codes. The response itself is still built from the
- * exception's details dict; a unit test keeps the two in step.
- */
 export type InvalidScheduleFileProblem = {
-	/**
-	 * Type
-	 */
 	type: string;
-	/**
-	 * Title
-	 */
 	title: string;
-	/**
-	 * Status
-	 */
 	status: number;
-	/**
-	 * Code
-	 */
 	code: 'INVALID_SCHEDULE_FILE';
 	reason: InvalidScheduleFileReason;
-	/**
-	 * Columns
-	 */
-	columns?: Array<string> | null;
-	/**
-	 * Column
-	 */
-	column?: string | null;
-	/**
-	 * Row
-	 */
-	row?: number | null;
-	/**
-	 * Number
-	 */
-	number?: number | null;
-	[key: string]: unknown;
+	columns?: null | Array<string>;
+	column?: null | string;
+	row?: null | number;
+	number?: null | number;
 };
 
-/**
- * InvalidScheduleFileReason
- *
- * Why a schedule spreadsheet was rejected.
- *
- * Travels to the client inside the error `details`, so each member is part of
- * the API contract — the frontend switches on it to pick Russian copy.
- */
 export type InvalidScheduleFileReason =
 	| 'unreadable_file'
 	| 'missing_columns'
@@ -584,313 +209,125 @@ export type InvalidScheduleFileReason =
 	| 'file_too_large'
 	| 'unsupported_file_type';
 
-/**
- * LeaderboardEntryDTO
- */
-export type LeaderboardEntryDto = {
-	/**
-	 * Rank
-	 */
+export type LeaderboardEntryResponse = {
 	rank: number;
-	player: QuestPlayerDto;
+	player: QuestPlayerResponse;
 };
 
-/**
- * LinkTicketInput
- */
-export type LinkTicketInput = {
-	/**
-	 * Barcode
-	 */
+export type LinkTicketRequest = {
 	barcode: string;
 };
 
-/**
- * ListBroadcastsOutput
- */
-export type ListBroadcastsOutput = {
-	/**
-	 * Mailings
-	 */
-	mailings: Array<MailingDto>;
-	/**
-	 * Next Cursor
-	 */
-	next_cursor: string | null;
+export type ListBroadcastsResponse = {
+	mailings: Array<MailingResponse>;
+	nextCursor: null | string;
 };
 
-/**
- * ListFeedbackOutput
- */
-export type ListFeedbackOutput = {
-	/**
-	 * Feedback
-	 */
-	feedback: Array<FeedbackDto>;
-	/**
-	 * Next Cursor
-	 */
-	next_cursor: string | null;
+export type ListFeedbackResponse = {
+	feedback: Array<FeedbackResponse>;
+	nextCursor: null | string;
 };
 
-/**
- * ListQuestAwardsOutput
- */
-export type ListQuestAwardsOutput = {
-	/**
-	 * Awards
-	 */
-	awards: Array<QuestAwardItemDto>;
-	/**
-	 * Next Cursor
-	 */
-	next_cursor: string | null;
+export type ListQuestAwardsResponse = {
+	awards: Array<QuestAwardItemResponse>;
+	nextCursor: null | string;
 };
 
-/**
- * ListQuestHistoryOutput
- */
-export type ListQuestHistoryOutput = {
-	/**
-	 * Awards
-	 */
-	awards: Array<QuestHistoryItemDto>;
-	/**
-	 * Next Cursor
-	 */
-	next_cursor: string | null;
+export type ListQuestHistoryResponse = {
+	awards: Array<QuestHistoryItemResponse>;
+	nextCursor: null | string;
 };
 
-/**
- * ListScheduleChangesOutput
- */
-export type ListScheduleChangesOutput = {
-	/**
-	 * Schedule Changes
-	 */
-	schedule_changes: Array<ScheduleChangeFullDto>;
-	/**
-	 * Next Cursor
-	 */
-	next_cursor: string | null;
+export type ListScheduleChangesResponse = {
+	scheduleChanges: Array<ScheduleChangeFullResponse>;
+	nextCursor: null | string;
 };
 
-/**
- * ListSubscriptionsOutput
- */
-export type ListSubscriptionsOutput = {
-	/**
-	 * Subscriptions
-	 */
-	subscriptions: Array<SubscriptionFullDto>;
+export type ListSubscriptionsResponse = {
+	subscriptions: Array<SubscriptionFullResponse>;
 };
 
-/**
- * ListSyncSourcesOutput
- */
-export type ListSyncSourcesOutput = {
-	/**
-	 * Sources
-	 */
-	sources: Array<SyncSourceStatusDto>;
+export type ListSyncSourcesResponse = {
+	sources: Array<SyncSourceStatusResponse>;
 };
 
-/**
- * ListTicketsOutput
- */
-export type ListTicketsOutput = {
-	/**
-	 * Tickets
-	 */
-	tickets: Array<TicketListItemDto>;
-	/**
-	 * Total
-	 */
+export type ListTicketsResponse = {
+	tickets: Array<TicketListItemResponse>;
 	total: number;
-	/**
-	 * Next Cursor
-	 */
-	next_cursor: string | null;
+	nextCursor: null | string;
 };
 
-/**
- * ListUserNotificationsOutput
- */
-export type ListUserNotificationsOutput = {
-	/**
-	 * Notifications
-	 */
-	notifications: Array<NotificationDto>;
-	/**
-	 * Next Cursor
-	 */
-	next_cursor: string | null;
+export type ListUserNotificationsResponse = {
+	notifications: Array<NotificationResponse>;
+	nextCursor: null | string;
 };
 
-/**
- * ListUsersOutput
- */
-export type ListUsersOutput = {
-	/**
-	 * Users
-	 */
-	users: Array<UserListItemDto>;
-	/**
-	 * Total
-	 */
+export type ListUsersResponse = {
+	users: Array<UserListItemResponse>;
 	total: number;
-	/**
-	 * Next Cursor
-	 */
-	next_cursor: string | null;
+	nextCursor: null | string;
 };
 
-/**
- * ListVotingNominationsOutput
- */
-export type ListVotingNominationsOutput = {
-	/**
-	 * Nominations
-	 */
-	nominations: Array<NominationVotingDto>;
+export type ListVotingNominationsResponse = {
+	nominations: Array<NominationVotingResponse>;
 };
 
-/**
- * LoginWithCodeInput
- */
-export type LoginWithCodeInput = {
-	/**
-	 * Email
-	 */
+export type LoginCodeRequest = {
 	email: string;
-	/**
-	 * Code
-	 */
+	captchaToken?: null | string;
+};
+
+export type LoginRequest = {
+	email: string;
+	password: string;
+};
+
+export type LoginWithCodeRequest = {
+	email: string;
 	code: string;
 };
 
-/**
- * MailingDTO
- */
-export type MailingDto = {
-	/**
-	 * Id
-	 */
+export type MailingResponse = {
 	id: string;
 	status: MailingStatus;
-	created_by: UserRefDto | null;
-	/**
-	 * Body
-	 */
-	body: string | null;
-	/**
-	 * Roles
-	 */
+	createdBy: null | UserRefResponse;
+	body: null | string;
 	roles: Array<UserRole>;
-	/**
-	 * Total Count
-	 */
-	total_count: number;
-	/**
-	 * Created At
-	 */
-	created_at: string;
+	totalCount: number;
+	createdAt: string;
 };
 
-/**
- * MailingStatus
- */
 export type MailingStatus = 'pending' | 'finished' | 'cancelled' | 'failed';
 
-/**
- * MarkNotificationsReadInput
- */
-export type MarkNotificationsReadInput = {
-	/**
-	 * Notification Ids
-	 */
-	notification_ids: Array<string>;
+export type MarkNotificationsReadRequest = {
+	notificationIds: Array<string>;
 };
 
-/**
- * NominationVoteDTO
- */
-export type NominationVoteDto = {
-	/**
-	 * Id
-	 */
+export type NominationVoteResponse = {
 	id: string;
-	/**
-	 * Participant Id
-	 */
-	participant_id: string;
+	participantId: string;
 };
 
-/**
- * NominationVotingDTO
- */
-export type NominationVotingDto = {
-	/**
-	 * Id
-	 */
+export type NominationVotingResponse = {
 	id: string;
-	/**
-	 * Code
-	 */
 	code: string;
-	/**
-	 * Title
-	 */
 	title: string;
-	/**
-	 * Works Url
-	 */
-	works_url: string | null;
-	/**
-	 * Participants Count
-	 */
-	participants_count: number;
-	user_vote: NominationVoteDto | null;
+	worksUrl: null | string;
+	participantsCount: number;
+	userVote: null | NominationVoteResponse;
 };
 
-/**
- * NotificationDTO
- */
-export type NotificationDto = {
-	/**
-	 * Id
-	 */
+export type NotificationResponse = {
 	id: string;
-	/**
-	 * Title
-	 */
 	title: string;
-	/**
-	 * Body
-	 */
 	body: string;
 	type: NotificationType;
-	/**
-	 * Path
-	 */
-	path: string | null;
-	/**
-	 * Mailing Id
-	 */
-	mailing_id: string | null;
-	/**
-	 * Created At
-	 */
-	created_at: string;
-	/**
-	 * Seen At
-	 */
-	seen_at: string | null;
+	path: null | string;
+	mailingId: null | string;
+	createdAt: string;
+	seenAt: null | string;
 };
 
-/**
- * NotificationType
- */
 export type NotificationType =
 	| 'default'
 	| 'schedule_change'
@@ -900,58 +337,22 @@ export type NotificationType =
 	| 'broadcast'
 	| 'test';
 
-/**
- * OAuthProvidersOutput
- *
- * The social login providers the login screen should offer, in order.
- *
- * Only the provider ids: labels, icons and brand colours are the frontend's to
- * own. This is deployment config, not a fixed set — a provider may be built in
- * yet withheld here because it is unreachable from this host.
- */
-export type OAuthProvidersOutput = {
-	/**
-	 * Providers
-	 */
+export type OAuthProvidersResponse = {
 	providers: Array<SocialProvider>;
 };
 
-/**
- * ParticipantFullDTO
- */
-export type ParticipantFullDto = {
-	/**
-	 * Id
-	 */
+export type ParticipantFullResponse = {
 	id: string;
-	/**
-	 * Title
-	 */
 	title: string;
-	/**
-	 * Voting Number
-	 */
-	voting_number: number | null;
-	/**
-	 * Votes Count
-	 */
-	votes_count: number;
-	user_vote: ParticipantVoteDto | null;
+	votingNumber: null | number;
+	votesCount: number;
+	userVote: null | ParticipantVoteResponse;
 };
 
-/**
- * ParticipantVoteDTO
- */
-export type ParticipantVoteDto = {
-	/**
-	 * Id
-	 */
+export type ParticipantVoteResponse = {
 	id: string;
 };
 
-/**
- * Permission
- */
 export type Permission =
 	| '*'
 	| 'schedule:manage'
@@ -970,30 +371,11 @@ export type Permission =
 
 /**
  * ProblemDetails
- *
- * An RFC 9457 problem details object; every error response is one.
- *
- * `code` is our extension member and what the client branches on: a closed
- * set, stamped into the spec as an enum. `type` is derived from it, so the two
- * never disagree. Problem-specific members (`retry_after`, `reason`, `errors`,
- * …) sit beside these at the top level, as RFC 9457 §3.2 extensions do.
  */
 export type ProblemDetails = {
-	/**
-	 * Type
-	 */
 	type: string;
-	/**
-	 * Title
-	 */
 	title: string;
-	/**
-	 * Status
-	 */
 	status: number;
-	/**
-	 * Code
-	 */
 	code:
 		| 'ACCESS_DENIED'
 		| 'ALREADY_VOTED_IN_THIS_NOMINATION'
@@ -1072,1021 +454,153 @@ export type ProblemDetails = {
 		| 'VOTE_NOT_FOUND'
 		| 'VOTING_DISABLED'
 		| 'VOTING_TICKET_REQUIRED';
+	errors?: {
+		[key: string]: Array<string>;
+	};
+	limits?: {
+		[key: string]: unknown;
+	};
 	/**
-	 * Request Id
-	 *
 	 * Log reference for an unexpected server error.
 	 */
-	request_id?: string | null;
-	[key: string]: unknown;
+	requestId?: null | string;
 };
 
-/**
- * PublicConfigDTO
- *
- * Public, unauthenticated projection of AppSettings served at GET /config.
- *
- * Deliberately omits `limits` (ADR-0008 projection tuning is organizer-only).
- * Carries the raw `festival_starts_at` and `festival_ends_at` so the client can
- * run the live countdown and pick its before/during/after phase itself — flipping at
- * each boundary without provoking a 403 on a guarded endpoint. Voting
- * availability is intentionally not here: the UI reads it per-user from
- * GET /voting/status (which already reflects the time range as a DISABLED
- * state), so a second public copy would only be a redundant source of truth to
- * drift.
- */
-export type PublicConfigDto = {
-	/**
-	 * Festival Starts At
-	 */
-	festival_starts_at: string;
-	/**
-	 * Festival Ends At
-	 */
-	festival_ends_at: string;
-	/**
-	 * Quest Enabled
-	 */
-	quest_enabled: boolean;
-	/**
-	 * Quest Max Award
-	 */
-	quest_max_award: number;
-	/**
-	 * Schedule Changeover Seconds
-	 */
-	schedule_changeover_seconds: number;
-	deployment: PublicDeploymentDto;
+export type PublicConfigResponse = {
+	festivalStartsAt: string;
+	festivalEndsAt: string;
+	questEnabled: boolean;
+	questMaxAward: number;
+	scheduleChangeoverSeconds: number;
+	deployment: PublicDeploymentResponse;
 };
 
-/**
- * PublicDeploymentDTO
- */
-export type PublicDeploymentDto = {
-	/**
-	 * Timezone
-	 */
+export type PublicDeploymentResponse = {
 	timezone: string;
-	notifications: PublicNotificationsDto;
+	notifications: PublicNotificationsResponse;
 };
 
-/**
- * PublicNotificationsDTO
- */
-export type PublicNotificationsDto = {
-	/**
-	 * Vapid Public Key
-	 */
-	vapid_public_key: string | null;
-	/**
-	 * Telegram Enabled
-	 */
-	telegram_enabled: boolean;
-	/**
-	 * Telegram Bot Username
-	 */
-	telegram_bot_username: string | null;
-	/**
-	 * Vk Enabled
-	 */
-	vk_enabled: boolean;
-	/**
-	 * Vk Group Id
-	 */
-	vk_group_id: number | null;
+export type PublicNotificationsResponse = {
+	vapidPublicKey: null | string;
+	telegramEnabled: boolean;
+	telegramBotUsername: null | string;
+	vkEnabled: boolean;
+	vkGroupId: null | number;
 };
 
-/**
- * QuestAwardItemDTO
- */
-export type QuestAwardItemDto = {
-	/**
-	 * Id
-	 */
+export type QuestAwardItemResponse = {
 	id: string;
-	/**
-	 * Amount
-	 */
 	amount: number;
-	/**
-	 * Message
-	 */
 	message: string;
-	/**
-	 * Created At
-	 */
-	created_at: string;
-	/**
-	 * Cancelled At
-	 */
-	cancelled_at: string | null;
-	user: UserRefDto;
-	awarded_by: UserRefDto | null;
-	/**
-	 * Can Cancel
-	 */
-	can_cancel: boolean;
+	createdAt: string;
+	cancelledAt: null | string;
+	user: UserRefResponse;
+	awardedBy: null | UserRefResponse;
+	canCancel: boolean;
 };
 
-/**
- * QuestHistoryItemDTO
- */
-export type QuestHistoryItemDto = {
-	/**
-	 * Id
-	 */
+export type QuestHistoryItemResponse = {
 	id: string;
-	/**
-	 * Amount
-	 */
 	amount: number;
-	/**
-	 * Message
-	 */
 	message: string;
-	/**
-	 * Created At
-	 */
-	created_at: string;
-	/**
-	 * Cancelled At
-	 */
-	cancelled_at: string | null;
+	createdAt: string;
+	cancelledAt: null | string;
 };
 
-/**
- * QuestPlayerDTO
- */
-export type QuestPlayerDto = {
-	/**
-	 * Id
-	 */
+export type QuestPlayerResponse = {
 	id: string;
-	/**
-	 * Number
-	 */
 	number: number;
-	/**
-	 * Username
-	 */
 	username: string;
-	/**
-	 * Avatar Seed
-	 */
-	avatar_seed: string;
-	/**
-	 * Points
-	 */
+	avatarSeed: string;
 	points: number;
 };
 
-/**
- * RequestLoginCodeBody
- */
-export type RequestLoginCodeBody = {
-	/**
-	 * Email
-	 */
-	email: string;
-	/**
-	 * Captcha Token
-	 */
-	captcha_token?: string | null;
-};
-
-/**
- * ScheduleBlockStartDTO
- */
-export type ScheduleBlockStartDto = {
-	/**
-	 * Type
-	 */
-	type: 'block_start';
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Title
-	 */
-	title: string;
-};
-
-/**
- * ScheduleChangeEntryDTO
- */
-export type ScheduleChangeEntryDto = {
-	/**
-	 * Id
-	 */
+export type ScheduleChangeEntryResponse = {
 	id: string;
 	type: ScheduleEntryType;
-	/**
-	 * Number
-	 */
-	number: number | null;
-	/**
-	 * Title
-	 */
+	number: null | number;
 	title: string;
 };
 
-/**
- * ScheduleChangeFullDTO
- */
-export type ScheduleChangeFullDto = {
-	/**
-	 * Id
-	 */
+export type ScheduleChangeFullResponse = {
 	id: string;
 	type: ScheduleChangeType;
-	/**
-	 * Mailing Id
-	 */
-	mailing_id: string | null;
-	/**
-	 * Next Event Changed
-	 */
-	next_event_changed: boolean;
-	changed_event: ScheduleChangeEntryDto | null;
-	related_entry: ScheduleChangeEntryDto | null;
-	user: UserRefDto | null;
-	/**
-	 * Created At
-	 */
-	created_at: string;
+	mailingId: null | string;
+	nextEventChanged: boolean;
+	changedEvent: null | ScheduleChangeEntryResponse;
+	relatedEntry: null | ScheduleChangeEntryResponse;
+	user: null | UserRefResponse;
+	createdAt: string;
 };
 
-/**
- * ScheduleChangeType
- *
- * How to read a `ScheduleChange`'s `changed_event_id`/`related_entry_id`.
- *
- * SET_AS_CURRENT: `changed_event_id` is the new current event (None if the
- * current event was unchecked); `related_entry_id` is the event that was
- * current before this change.
- * MOVED: `related_entry_id` is the entry `changed_event_id` sat right after
- * before the move — a block start when the event opened its block. To
- * undo, place `changed_event_id` back after `related_entry_id` — or at
- * the top of the order if `related_entry_id` is None.
- * SKIPPED / UNSKIPPED: `related_entry_id` is unused.
- */
 export type ScheduleChangeType = 'set_as_current' | 'moved' | 'skipped' | 'unskipped';
 
-/**
- * ScheduleDTO
- */
-export type ScheduleDto = {
-	/**
-	 * Current Event Id
-	 */
-	current_event_id: string | null;
-	/**
-	 * Entries
-	 *
-	 * Every entry in running order.
-	 */
-	entries: Array<ScheduleEntryDto>;
-};
-
-export type ScheduleEntryDto =
-	| ({
-			type: 'event';
-	  } & ScheduleEventFullDto)
+export type ScheduleEntryResponse =
 	| ({
 			type: 'block_start';
-	  } & ScheduleBlockStartDto);
+	  } & ScheduleEntryResponseScheduleBlockStartResponse)
+	| ({
+			type: 'event';
+	  } & ScheduleEntryResponseScheduleEventFullResponse);
 
-/**
- * ScheduleEntryType
- *
- * What a row of the programme is.
- *
- * EVENT: something that happens on stage — an act, a break, the opening.
- * BLOCK_START: the heading of a programme block. Every entry after it, up to
- * the next block start, belongs to that block, so moving an event across
- * a block start moves it into the other block.
- */
+export type ScheduleEntryResponseScheduleBlockStartResponse = {
+	type?: 'block_start';
+	id: string;
+	title: string;
+};
+
+export type ScheduleEntryResponseScheduleEventFullResponse = {
+	type?: 'event';
+	number: null | number;
+	durationSeconds: number;
+	isSkipped: boolean;
+	nominationTitle: null | string;
+	position: null | number;
+	id: string;
+	title: string;
+};
+
 export type ScheduleEntryType = 'event' | 'block_start';
 
-/**
- * ScheduleEventFullDTO
- */
-export type ScheduleEventFullDto = {
-	/**
-	 * Type
-	 */
-	type: 'event';
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Number
-	 */
-	number: number | null;
-	/**
-	 * Title
-	 */
-	title: string;
-	/**
-	 * Duration Seconds
-	 */
-	duration_seconds: number;
-	/**
-	 * Is Skipped
-	 */
-	is_skipped: boolean;
-	/**
-	 * Nomination Title
-	 */
-	nomination_title: string | null;
-	/**
-	 * Position
-	 */
-	position: number | null;
+export type ScheduleResponse = {
+	currentEventId: null | string;
+	entries: Array<ScheduleEntryResponse>;
 };
 
-/**
- * ScheduleSettingsDTO
- */
-export type ScheduleSettingsDto = {
-	/**
-	 * Announcement Cooldown Seconds
-	 */
-	announcement_cooldown_seconds: number;
-	/**
-	 * Changeover Seconds
-	 */
-	changeover_seconds: number;
+export type ScheduleSettingsResponse = {
+	announcementCooldownSeconds: number;
+	changeoverSeconds: number;
 };
 
-/**
- * SendBroadcastInput
- */
-export type SendBroadcastInput = {
-	/**
-	 * Mailing Id
-	 *
-	 * UUIDv7 the client generates once per broadcast form.
-	 */
-	mailing_id: string;
-	/**
-	 * Body
-	 */
+export type SendBroadcastRequest = {
+	mailingId: string;
 	body: string;
-	/**
-	 * Roles
-	 */
 	roles: Array<UserRole>;
 };
 
-/**
- * SendBroadcastOutput
- */
-export type SendBroadcastOutput = {
-	/**
-	 * Mailing Id
-	 */
-	mailing_id: string;
+export type SendBroadcastResponse = {
+	mailingId: string;
 };
 
-/**
- * SetCurrentScheduleEventBody
- */
-export type SetCurrentScheduleEventBody = {
-	/**
-	 * Event Id
-	 */
-	event_id: string;
+export type SetCurrentScheduleEventRequest = {
+	eventId: string;
 };
 
-/**
- * SetTCloudEventRolesInput
- */
-export type SetTCloudEventRolesInput = {
-	/**
-	 * Event Roles
-	 */
-	event_roles: Array<TCloudEventRoleDto>;
+export type SetTCloudEventRolesRequest = {
+	eventRoles: Array<TCloudEventRoleResponse>;
 };
 
-/**
- * SetUserRoleBody
- */
-export type SetUserRoleBody = {
+export type SetUserRoleRequest = {
 	role: UserRole;
 };
 
-/**
- * SetVotingTimeRangeInput
- */
-export type SetVotingTimeRangeInput = {
-	/**
-	 * Voting Starts At
-	 */
-	voting_starts_at: string | null;
-	/**
-	 * Voting Ends At
-	 */
-	voting_ends_at: string | null;
+export type SetVotingTimeRangeRequest = {
+	votingStartsAt: null | string;
+	votingEndsAt: null | string;
 };
 
-/**
- * SocialProvider
- *
- * External identity providers the app accepts.
- *
- * Doubles as the `iss` stand-in when matching an identity: there is exactly one
- * issuer per member, so `(provider, subject)` is the `(iss, sub)` pair OpenID
- * Connect asks relying parties to key on. Adding a member means adding an
- * Authlib client in `main/ioc/auth.py`, its **own** callback URI (RFC 9700
- * §4.4.2.2 — see the module docstring in `presentation/web/oauth.py`), a
- * hand-written migration for the CHECK constraint backing the column, an entry
- * in the frontend's `PROVIDER_META` (its login button), and — to actually offer
- * it — its name in `WEB__ENABLED_OAUTH_PROVIDERS` (`WebConfig`), the deployment
- * gate the login screen reads via `/auth/oauth/providers`.
- */
 export type SocialProvider = 'telegram' | 'vk';
 
-/**
- * SubmitFeedbackInput
- */
-export type SubmitFeedbackInput = {
-	/**
-	 * Feedback Id
-	 *
-	 * Reuse this UUIDv7 for all attempts to send one message.
-	 */
-	feedback_id?: string;
-	/**
-	 * Text
-	 */
-	text: string;
-};
-
-/**
- * SubmitFeedbackOutput
- */
-export type SubmitFeedbackOutput = {
-	/**
-	 * Feedback Id
-	 */
-	feedback_id: string;
-};
-
-/**
- * SubscriptionEventDTO
- */
-export type SubscriptionEventDto = {
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Number
-	 */
-	number: number | null;
-	/**
-	 * Title
-	 */
-	title: string;
-	/**
-	 * Position
-	 */
-	position: number | null;
-};
-
-/**
- * SubscriptionFullDTO
- */
-export type SubscriptionFullDto = {
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Lead Minutes
-	 */
-	lead_minutes: number;
-	event: SubscriptionEventDto;
-};
-
-/**
- * SyncRunDTO
- *
- * A sync run as shown to an organizer.
- *
- * Deliberately omits ``by_user_id``: the row records who triggered the run for
- * the audit trail, but the page only answers "is the data fresh, and did the
- * last run succeed?", which status and timestamps already cover. Keeping the
- * actor off the wire avoids a users join and any handling of the system user
- * id on the frontend.
- */
-export type SyncRunDto = {
-	/**
-	 * Id
-	 */
-	id: string;
-	source: SyncSource;
-	status: SyncRunStatus;
-	/**
-	 * Started At
-	 */
-	started_at: string | null;
-	/**
-	 * Finished At
-	 */
-	finished_at: string | null;
-	/**
-	 * Result
-	 */
-	result: string | null;
-	/**
-	 * Error
-	 */
-	error: string | null;
-};
-
-/**
- * SyncRunStatus
- */
-export type SyncRunStatus = 'pending' | 'running' | 'finished' | 'failed';
-
-/**
- * SyncSource
- *
- * External system a sync run pulls from.
- *
- * The value doubles as the URL path segment (``POST /sync/{source}``) and the
- * stored column value, so it is part of both the API and the DB contract.
- */
-export type SyncSource = 'cosplay2' | 'tcloud';
-
-/**
- * SyncSourceStatusDTO
- */
-export type SyncSourceStatusDto = {
-	source: SyncSource;
-	/**
-	 * Available
-	 */
-	available: boolean;
-	last_run: SyncRunDto | null;
-};
-
-/**
- * TCloudEventRoleDTO
- */
-export type TCloudEventRoleDto = {
-	/**
-	 * Event Id
-	 */
-	event_id: string;
-	role: UserRole;
-};
-
-/**
- * TCloudEventRolesOutput
- */
-export type TCloudEventRolesOutput = {
-	/**
-	 * Available
-	 */
-	available: boolean;
-	/**
-	 * Event Roles
-	 */
-	event_roles: Array<TCloudEventRoleDto>;
-};
-
-/**
- * TCloudWebhookOrderRef
- */
-export type TCloudWebhookOrderRef = {
-	/**
-	 * Id
-	 */
-	id: string;
-};
-
-/**
- * TCloudWebhookPayload
- */
-export type TCloudWebhookPayload = {
-	data: TCloudWebhookOrderRef;
-};
-
-/**
- * TCloudWebhookResponse
- */
-export type TCloudWebhookResponse = {
-	/**
-	 * New Tickets Count
-	 */
-	new_tickets_count: number;
-};
-
-/**
- * TicketListItemDTO
- */
-export type TicketListItemDto = {
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Barcode
-	 */
-	barcode: string;
-	role: UserRole;
-	used_by: UserRefDto | null;
-	/**
-	 * From Ticketscloud
-	 */
-	from_ticketscloud: boolean;
-	/**
-	 * Revoked At
-	 */
-	revoked_at: string | null;
-	/**
-	 * Created At
-	 */
-	created_at: string;
-};
-
-/**
- * UnreadNotificationsCountOutput
- */
-export type UnreadNotificationsCountOutput = {
-	/**
-	 * Count
-	 */
-	count: number;
-};
-
-/**
- * UpdateAppSettingsInput
- */
-export type UpdateAppSettingsInput = {
-	/**
-	 * Festival Starts At
-	 */
-	festival_starts_at?: string;
-	/**
-	 * Festival Ends At
-	 */
-	festival_ends_at?: string;
-	/**
-	 * Quest Enabled
-	 */
-	quest_enabled?: boolean;
-	/**
-	 * Quest Max Award
-	 */
-	quest_max_award?: number;
-	/**
-	 * Quest Cancel Window Minutes
-	 */
-	quest_cancel_window_minutes?: number;
-};
-
-/**
- * UpdateCurrentUserInput
- */
-export type UpdateCurrentUserInput = {
-	/**
-	 * Username
-	 */
-	username?: string;
-	/**
-	 * Avatar Seed
-	 */
-	avatar_seed?: string;
-};
-
-/**
- * UpdateNominationBody
- */
-export type UpdateNominationBody = {
-	/**
-	 * Is Votable
-	 */
-	is_votable?: boolean;
-};
-
-/**
- * UpdateScheduleEventBody
- *
- * One change per request: each is its own announcement and undo step.
- */
-export type UpdateScheduleEventBody = {
-	/**
-	 * Is Skipped
-	 */
-	is_skipped?: boolean;
-	/**
-	 * Place After Entry Id
-	 *
-	 * Entry to place the event after. Null moves it to the top.
-	 */
-	place_after_entry_id?: string | null;
-};
-
-/**
- * UpdateScheduleSettingsInput
- */
-export type UpdateScheduleSettingsInput = {
-	/**
-	 * Announcement Cooldown Seconds
-	 */
-	announcement_cooldown_seconds?: number;
-	/**
-	 * Changeover Seconds
-	 */
-	changeover_seconds?: number;
-};
-
-/**
- * UpdateUserSettingsInput
- */
-export type UpdateUserSettingsInput = {
-	/**
-	 * Receive All Announcements
-	 */
-	receive_all_announcements?: boolean;
-	/**
-	 * Receive Telegram Notifications
-	 *
-	 * Only `false`. Turn it on with `POST /me/connections/{provider}/notifications`.
-	 */
-	receive_telegram_notifications?: false;
-	/**
-	 * Receive Vk Notifications
-	 *
-	 * Only `false`. Turn it on with `POST /me/connections/{provider}/notifications`.
-	 */
-	receive_vk_notifications?: false;
-};
-
-/**
- * UserBaseDTO
- */
-export type UserBaseDto = {
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Username
-	 */
-	username: string;
-	role: UserRole;
-};
-
-/**
- * UserDetailsDTO
- */
-export type UserDetailsDto = {
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Username
-	 */
-	username: string;
-	role: UserRole;
-	/**
-	 * Email
-	 */
-	email: string | null;
-	/**
-	 * Avatar Seed
-	 */
-	avatar_seed: string;
-	/**
-	 * Ticket Barcode
-	 */
-	ticket_barcode: string | null;
-	/**
-	 * Created At
-	 */
-	created_at: string;
-	/**
-	 * Social Links
-	 */
-	social_links: Array<UserSocialLinkDto>;
-	/**
-	 * Permissions
-	 */
-	permissions: Array<Permission>;
-};
-
-/**
- * UserListItemDTO
- */
-export type UserListItemDto = {
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Username
-	 */
-	username: string;
-	role: UserRole;
-	/**
-	 * Email
-	 */
-	email: string | null;
-	/**
-	 * Avatar Seed
-	 */
-	avatar_seed: string;
-	/**
-	 * Ticket Barcode
-	 */
-	ticket_barcode: string | null;
-	/**
-	 * Created At
-	 */
-	created_at: string;
-};
-
-/**
- * UserRefDTO
- *
- * A person attached to a record, in the field named for their role there
- * (`user`, `awarded_by`, `created_by`, …); null when nobody is (a system
- * action, a deleted account).
- */
-export type UserRefDto = {
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Username
-	 */
-	username: string;
-};
-
-/**
- * UserRole
- */
-export type UserRole = 'visitor' | 'participant' | 'volunteer' | 'organizer';
-
-/**
- * UserSettingsDTO
- */
-export type UserSettingsDto = {
-	/**
-	 * Receive All Announcements
-	 */
-	receive_all_announcements: boolean;
-	/**
-	 * Receive Telegram Notifications
-	 */
-	receive_telegram_notifications: boolean;
-	/**
-	 * Receive Vk Notifications
-	 */
-	receive_vk_notifications: boolean;
-};
-
-/**
- * UserSocialIdentityDTO
- */
-export type UserSocialIdentityDto = {
-	provider: SocialProvider;
-};
-
-/**
- * UserSocialLinkDTO
- */
-export type UserSocialLinkDto = {
-	provider: SocialProvider;
-	/**
-	 * Id
-	 */
-	id: string;
-};
-
-/**
- * UserTicketDTO
- */
-export type UserTicketDto = {
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Barcode
-	 */
-	barcode: string;
-	role: UserRole;
-};
-
-/**
- * UsernameSuggestionDTO
- */
-export type UsernameSuggestionDto = {
-	/**
-	 * Username
-	 */
-	username: string;
-};
-
-/**
- * ValidationErrorDetail
- */
-export type ValidationErrorDetail = {
-	/**
-	 * Loc
-	 */
-	loc: Array<string | number>;
-	/**
-	 * Type
-	 */
-	type: string;
-	/**
-	 * Ctx
-	 */
-	ctx?: {
-		[key: string]: string | number | number | boolean;
-	};
-};
-
-/**
- * ValidationProblem
- */
-export type ValidationProblem = {
-	/**
-	 * Type
-	 */
-	type: string;
-	/**
-	 * Title
-	 */
-	title: string;
-	/**
-	 * Status
-	 */
-	status: number;
-	/**
-	 * Code
-	 */
-	code: 'VALIDATION_ERROR';
-	/**
-	 * Errors
-	 */
-	errors: Array<ValidationErrorDetail>;
-	[key: string]: unknown;
-};
-
-/**
- * VotingDashboardNominationDTO
- */
-export type VotingDashboardNominationDto = {
-	/**
-	 * Id
-	 */
-	id: string;
-	/**
-	 * Code
-	 */
-	code: string;
-	/**
-	 * Title
-	 */
-	title: string;
-	/**
-	 * Is Votable
-	 */
-	is_votable: boolean;
-	/**
-	 * Total Votes
-	 */
-	total_votes: number;
-	leader: ContenderDto | null;
-};
-
-/**
- * VotingStatus
- */
-export type VotingStatus = 'open' | 'not_authenticated' | 'no_ticket' | 'disabled';
-
-/**
- * SSEEventName
- *
- * Canonical names for every Server-Sent Event the backend emits.
- *
- * Published in the OpenAPI spec as the `GET /events` item's `event` type, so
- * the generated `SseEventName` union checks the frontend's `SSEEventMap`.
- *
- * Use snake_case names such as <entity>_<event>.
- */
 export type SseEventName =
 	| 'connection_established'
 	| 'ping'
@@ -2095,920 +609,187 @@ export type SseEventName =
 	| 'sync_run_updated'
 	| 'config_updated';
 
-export type HealthCheckData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/debug/health';
+export type SubmitFeedbackRequest = {
+	feedbackId?: string;
+	text: string;
 };
 
-export type HealthCheckErrors = {
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type SubmitFeedbackResponse = {
+	feedbackId: string;
 };
 
-export type HealthCheckError = HealthCheckErrors[keyof HealthCheckErrors];
-
-export type HealthCheckResponses = {
-	/**
-	 * Successful Response
-	 */
-	200: HealthCheckOutput;
-};
-
-export type HealthCheckResponse = HealthCheckResponses[keyof HealthCheckResponses];
-
-export type LoginData = {
-	body: EmailPasswordLoginForm;
-	path?: never;
-	query?: never;
-	url: '/auth/login';
-};
-
-export type LoginErrors = {
-	/**
-	 * Invalid email or password.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Rate limited — too many requests.
-	 */
-	429: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type LoginError = LoginErrors[keyof LoginErrors];
-
-export type LoginResponses = {
-	/**
-	 * Successfully authenticated. Session cookie is set.
-	 */
-	204: void;
-};
-
-export type LoginResponse = LoginResponses[keyof LoginResponses];
-
-export type ConfirmEmailCodeData = {
-	body: ConfirmEmailCodeInput;
-	path?: never;
-	query?: never;
-	url: '/auth/confirm-email-code';
-};
-
-export type ConfirmEmailCodeErrors = {
-	/**
-	 * Code is invalid or expired.
-	 */
-	400: ProblemDetails;
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Rate limited — too many requests.
-	 */
-	429: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type ConfirmEmailCodeError = ConfirmEmailCodeErrors[keyof ConfirmEmailCodeErrors];
-
-export type ConfirmEmailCodeResponses = {
-	/**
-	 * Email successfully confirmed.
-	 */
-	204: void;
-};
-
-export type ConfirmEmailCodeResponse = ConfirmEmailCodeResponses[keyof ConfirmEmailCodeResponses];
-
-export type GetCaptchaChallengeData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/auth/captcha-challenge';
-};
-
-export type GetCaptchaChallengeErrors = {
-	/**
-	 * Rate limited — too many requests.
-	 */
-	429: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type GetCaptchaChallengeError = GetCaptchaChallengeErrors[keyof GetCaptchaChallengeErrors];
-
-export type GetCaptchaChallengeResponses = {
-	/**
-	 * A challenge, or null when captcha is disabled.
-	 */
-	200: CaptchaChallengeDto;
-};
-
-export type GetCaptchaChallengeResponse =
-	GetCaptchaChallengeResponses[keyof GetCaptchaChallengeResponses];
-
-export type RequestLoginCodeData = {
-	body: RequestLoginCodeBody;
-	path?: never;
-	query?: never;
-	url: '/auth/request-login-code';
-};
-
-export type RequestLoginCodeErrors = {
-	/**
-	 * Captcha verification failed.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Rate limited — too many requests.
-	 */
-	429: ProblemDetails;
-	/**
-	 * The email could not be delivered — the mail service was unreachable or refused the message.
-	 */
-	502: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type RequestLoginCodeError = RequestLoginCodeErrors[keyof RequestLoginCodeErrors];
-
-export type RequestLoginCodeResponses = {
-	/**
-	 * The login code was sent to the email address.
-	 */
-	204: void;
-};
-
-export type RequestLoginCodeResponse = RequestLoginCodeResponses[keyof RequestLoginCodeResponses];
-
-export type LoginWithCodeData = {
-	body: LoginWithCodeInput;
-	path?: never;
-	query?: never;
-	url: '/auth/login-with-code';
-};
-
-export type LoginWithCodeErrors = {
-	/**
-	 * Email code is invalid or has already been used.
-	 */
-	400: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Rate limited — too many requests.
-	 */
-	429: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type LoginWithCodeError = LoginWithCodeErrors[keyof LoginWithCodeErrors];
-
-export type LoginWithCodeResponses = {
-	/**
-	 * Successfully authenticated. Session cookie is set.
-	 */
-	204: void;
-};
-
-export type LoginWithCodeResponse = LoginWithCodeResponses[keyof LoginWithCodeResponses];
-
-export type LogoutData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/auth/logout';
-};
-
-export type LogoutErrors = {
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type LogoutError = LogoutErrors[keyof LogoutErrors];
-
-export type LogoutResponses = {
-	/**
-	 * Successfully logged out.
-	 */
-	204: void;
-};
-
-export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
-
-export type ListOauthProvidersData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/auth/oauth/providers';
-};
-
-export type ListOauthProvidersErrors = {
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type ListOauthProvidersError = ListOauthProvidersErrors[keyof ListOauthProvidersErrors];
-
-export type ListOauthProvidersResponses = {
-	/**
-	 * Successful Response
-	 */
-	200: OAuthProvidersOutput;
-};
-
-export type ListOauthProvidersResponse =
-	ListOauthProvidersResponses[keyof ListOauthProvidersResponses];
-
-export type StartSocialLoginData = {
-	body?: never;
-	path: {
-		provider: SocialProvider;
-	};
-	query?: {
-		/**
-		 * Next
-		 */
-		next?: string | null;
-	};
-	url: '/auth/oauth/{provider}/start';
+export type SubscriptionEventResponse = {
+	id: string;
+	number: null | number;
+	title: string;
+	position: null | number;
 };
 
-export type StartSocialLoginErrors = {
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type SubscriptionFullResponse = {
+	id: string;
+	leadMinutes: number;
+	event: SubscriptionEventResponse;
 };
 
-export type StartSocialLoginError = StartSocialLoginErrors[keyof StartSocialLoginErrors];
-
-export type StartSocialLoginResponses = {
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type StartSocialLoginResponse = StartSocialLoginResponses[keyof StartSocialLoginResponses];
-
-export type OauthCallbackData = {
-	body?: never;
-	path: {
-		provider: SocialProvider;
-	};
-	query?: never;
-	url: '/auth/oauth/{provider}/callback';
-};
-
-export type OauthCallbackErrors = {
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type OauthCallbackError = OauthCallbackErrors[keyof OauthCallbackErrors];
-
-export type OauthCallbackResponses = {
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type OauthCallbackResponse = OauthCallbackResponses[keyof OauthCallbackResponses];
-
-export type GetPublicConfigData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/config';
-};
-
-export type GetPublicConfigErrors = {
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type GetPublicConfigError = GetPublicConfigErrors[keyof GetPublicConfigErrors];
-
-export type GetPublicConfigResponses = {
-	/**
-	 * Public config retrieved successfully.
-	 */
-	200: PublicConfigDto;
-};
-
-export type GetPublicConfigResponse = GetPublicConfigResponses[keyof GetPublicConfigResponses];
-
-export type GetCurrentUserData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/me';
-};
-
-export type GetCurrentUserErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type GetCurrentUserError = GetCurrentUserErrors[keyof GetCurrentUserErrors];
-
-export type GetCurrentUserResponses = {
-	/**
-	 * User profile retrieved successfully.
-	 */
-	200: CurrentUserDto;
-};
-
-export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
-
-export type UpdateCurrentUserData = {
-	body: UpdateCurrentUserInput;
-	path?: never;
-	query?: never;
-	url: '/me';
-};
-
-export type UpdateCurrentUserErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Username already taken.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type UpdateCurrentUserError = UpdateCurrentUserErrors[keyof UpdateCurrentUserErrors];
-
-export type UpdateCurrentUserResponses = {
-	/**
-	 * User updated successfully.
-	 */
-	204: void;
-};
-
-export type UpdateCurrentUserResponse =
-	UpdateCurrentUserResponses[keyof UpdateCurrentUserResponses];
-
-export type SuggestUsernameData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/me/username-suggestion';
-};
-
-export type SuggestUsernameErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type SuggestUsernameError = SuggestUsernameErrors[keyof SuggestUsernameErrors];
-
-export type SuggestUsernameResponses = {
-	/**
-	 * Username suggested successfully.
-	 */
-	200: UsernameSuggestionDto;
-};
-
-export type SuggestUsernameResponse = SuggestUsernameResponses[keyof SuggestUsernameResponses];
-
-export type UpdateCurrentUserSettingsData = {
-	body: UpdateUserSettingsInput;
-	path?: never;
-	query?: never;
-	url: '/me/settings';
+export type SyncRunResponse = {
+	id: string;
+	source: SyncSource;
+	status: SyncRunStatus;
+	startedAt: null | string;
+	finishedAt: null | string;
+	result: null | string;
+	error: null | string;
 };
 
-export type UpdateCurrentUserSettingsErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type UpdateCurrentUserSettingsError =
-	UpdateCurrentUserSettingsErrors[keyof UpdateCurrentUserSettingsErrors];
-
-export type UpdateCurrentUserSettingsResponses = {
-	/**
-	 * User settings updated successfully.
-	 */
-	204: void;
-};
+export type SyncRunStatus = 'pending' | 'running' | 'finished' | 'failed';
 
-export type UpdateCurrentUserSettingsResponse =
-	UpdateCurrentUserSettingsResponses[keyof UpdateCurrentUserSettingsResponses];
-
-export type ChangeCurrentUserPasswordData = {
-	body: ChangePasswordInput;
-	path?: never;
-	query?: never;
-	url: '/me/password';
-};
-
-export type ChangeCurrentUserPasswordErrors = {
-	/**
-	 * Current password is incorrect.
-	 */
-	400: ProblemDetails;
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
+export type SyncSource = 'cosplay2' | 'tcloud';
 
-export type ChangeCurrentUserPasswordError =
-	ChangeCurrentUserPasswordErrors[keyof ChangeCurrentUserPasswordErrors];
-
-export type ChangeCurrentUserPasswordResponses = {
-	/**
-	 * Password changed successfully.
-	 */
-	204: void;
+export type SyncSourceStatusResponse = {
+	source: SyncSource;
+	available: boolean;
+	lastRun: null | SyncRunResponse;
 };
 
-export type ChangeCurrentUserPasswordResponse =
-	ChangeCurrentUserPasswordResponses[keyof ChangeCurrentUserPasswordResponses];
-
-export type ChangeCurrentUserEmailData = {
-	body: ChangeEmailInput;
-	path?: never;
-	query?: never;
-	url: '/me/email';
+export type TCloudEventRoleResponse = {
+	eventId: string;
+	role: UserRole;
 };
 
-export type ChangeCurrentUserEmailErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Email already in use by another account.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Rate limited — too many requests.
-	 */
-	429: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type TCloudEventRolesResponse = {
+	available: boolean;
+	eventRoles: Array<TCloudEventRoleResponse>;
 };
 
-export type ChangeCurrentUserEmailError =
-	ChangeCurrentUserEmailErrors[keyof ChangeCurrentUserEmailErrors];
-
-export type ChangeCurrentUserEmailResponses = {
-	/**
-	 * Confirmation code sent to the new email address.
-	 */
-	204: void;
+export type TCloudWebhookOrderRef = {
+	id: string;
 };
 
-export type ChangeCurrentUserEmailResponse =
-	ChangeCurrentUserEmailResponses[keyof ChangeCurrentUserEmailResponses];
-
-export type UnlinkSocialAccountData = {
-	body?: never;
-	path: {
-		provider: SocialProvider;
-	};
-	query?: never;
-	url: '/me/connections/{provider}';
+export type TCloudWebhookPayload = {
+	data: TCloudWebhookOrderRef;
 };
 
-export type UnlinkSocialAccountErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Cannot remove the user's last remaining sign-in method.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type TCloudWebhookResponse = {
+	newTicketsCount: number;
 };
-
-export type UnlinkSocialAccountError = UnlinkSocialAccountErrors[keyof UnlinkSocialAccountErrors];
 
-export type UnlinkSocialAccountResponses = {
-	/**
-	 * Account unlinked successfully.
-	 */
-	204: void;
+export type TicketListItemResponse = {
+	id: string;
+	barcode: string;
+	role: UserRole;
+	usedBy: null | UserRefResponse;
+	fromTicketscloud: boolean;
+	revokedAt: null | string;
+	createdAt: string;
 };
 
-export type UnlinkSocialAccountResponse =
-	UnlinkSocialAccountResponses[keyof UnlinkSocialAccountResponses];
-
-export type StartAccountLinkData = {
-	body?: never;
-	path: {
-		provider: SocialProvider;
-	};
-	query?: never;
-	url: '/me/connections/{provider}';
+export type UnreadNotificationsCountResponse = {
+	count: number;
 };
 
-export type StartAccountLinkErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type UpdateAppSettingsRequest = {
+	festivalStartsAt?: string;
+	festivalEndsAt?: string;
+	questEnabled?: boolean;
+	questMaxAward?: number;
+	questCancelWindowMinutes?: number;
 };
 
-export type StartAccountLinkError = StartAccountLinkErrors[keyof StartAccountLinkErrors];
-
-export type StartAccountLinkResponses = {
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type UpdateCurrentUserRequest = {
+	username?: string;
+	avatarSeed?: string;
 };
-
-export type StartAccountLinkResponse = StartAccountLinkResponses[keyof StartAccountLinkResponses];
 
-export type EnableVkNotificationsData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/me/connections/vk/notifications';
+export type UpdateNominationRequest = {
+	isVotable?: boolean;
 };
 
-export type EnableVkNotificationsErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * No VK account is linked.
-	 */
-	404: ProblemDetails;
-	/**
-	 * The user has not allowed the community to write yet.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Checked too recently.
-	 */
-	429: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type UpdateScheduleEventRequest = {
+	isSkipped?: boolean;
+	placeAfterEntryId?: null | string;
 };
 
-export type EnableVkNotificationsError =
-	EnableVkNotificationsErrors[keyof EnableVkNotificationsErrors];
-
-export type EnableVkNotificationsResponses = {
-	/**
-	 * VK notifications turned on.
-	 */
-	204: void;
+export type UpdateScheduleSettingsRequest = {
+	announcementCooldownSeconds?: number;
+	changeoverSeconds?: number;
 };
 
-export type EnableVkNotificationsResponse =
-	EnableVkNotificationsResponses[keyof EnableVkNotificationsResponses];
-
-export type EnableTelegramNotificationsData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/me/connections/telegram/notifications';
+export type UpdateUserSettingsRequest = {
+	receiveAllAnnouncements?: boolean;
+	receiveTelegramNotifications?: false;
+	receiveVkNotifications?: false;
 };
 
-export type EnableTelegramNotificationsErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * No Telegram account is linked.
-	 */
-	404: ProblemDetails;
-	/**
-	 * The bot cannot reach the user, usually because it is blocked.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Checked too recently.
-	 */
-	429: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type UserBaseResponse = {
+	id: string;
+	username: string;
+	role: UserRole;
 };
 
-export type EnableTelegramNotificationsError =
-	EnableTelegramNotificationsErrors[keyof EnableTelegramNotificationsErrors];
-
-export type EnableTelegramNotificationsResponses = {
-	/**
-	 * Telegram notifications turned on.
-	 */
-	204: void;
+export type UserDetailsResponse = {
+	id: string;
+	username: string;
+	role: UserRole;
+	email: null | string;
+	avatarSeed: string;
+	ticketBarcode: null | string;
+	createdAt: string;
+	socialLinks: Array<UserSocialLinkResponse>;
+	permissions: Array<Permission>;
 };
 
-export type EnableTelegramNotificationsResponse =
-	EnableTelegramNotificationsResponses[keyof EnableTelegramNotificationsResponses];
-
-export type LinkTicketData = {
-	body: LinkTicketInput;
-	path?: never;
-	query?: never;
-	url: '/me/ticket';
+export type UserListItemResponse = {
+	id: string;
+	username: string;
+	role: UserRole;
+	email: null | string;
+	avatarSeed: string;
+	ticketBarcode: null | string;
+	createdAt: string;
 };
 
-export type LinkTicketErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Ticket not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * User already has a ticket linked or ticket is already used.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type UsernameSuggestionResponse = {
+	username: string;
 };
 
-export type LinkTicketError = LinkTicketErrors[keyof LinkTicketErrors];
-
-export type LinkTicketResponses = {
-	/**
-	 * Ticket linked successfully.
-	 */
-	204: void;
+export type UserRefResponse = {
+	id: string;
+	username: string;
 };
-
-export type LinkTicketResponse = LinkTicketResponses[keyof LinkTicketResponses];
 
-export type GetSettingsData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/settings';
-};
+export type UserRole = 'visitor' | 'participant' | 'volunteer' | 'organizer';
 
-export type GetSettingsErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Festival settings were not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type UserSettingsResponse = {
+	receiveAllAnnouncements: boolean;
+	receiveTelegramNotifications: boolean;
+	receiveVkNotifications: boolean;
 };
-
-export type GetSettingsError = GetSettingsErrors[keyof GetSettingsErrors];
 
-export type GetSettingsResponses = {
-	/**
-	 * Festival settings retrieved successfully.
-	 */
-	200: AppSettingsDto;
+export type UserSocialIdentityResponse = {
+	provider: SocialProvider;
 };
 
-export type GetSettingsResponse = GetSettingsResponses[keyof GetSettingsResponses];
-
-export type UpdateSettingsData = {
-	body: UpdateAppSettingsInput;
-	path?: never;
-	query?: never;
-	url: '/settings';
+export type UserSocialLinkResponse = {
+	provider: SocialProvider;
+	id: string;
 };
 
-export type UpdateSettingsErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Festival settings were not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
+export type UserTicketResponse = {
+	id: string;
+	barcode: string;
+	role: UserRole;
 };
-
-export type UpdateSettingsError = UpdateSettingsErrors[keyof UpdateSettingsErrors];
 
-export type UpdateSettingsResponses = {
-	/**
-	 * Festival settings updated successfully.
-	 */
-	204: void;
+export type VotingDashboardNominationResponse = {
+	id: string;
+	code: string;
+	title: string;
+	isVotable: boolean;
+	totalVotes: number;
+	leader: null | ContenderResponse;
 };
 
-export type UpdateSettingsResponse = UpdateSettingsResponses[keyof UpdateSettingsResponses];
+export type VotingStatus = 'open' | 'not_authenticated' | 'no_ticket' | 'disabled';
 
 export type StreamEventsData = {
 	body?: never;
@@ -3028,10 +809,313 @@ export type StreamEventsError = StreamEventsErrors[keyof StreamEventsErrors];
 
 export type StreamEventsResponses = {
 	/**
-	 * SSE stream established. Returns text/event-stream.
+	 * SSE stream established.
 	 */
 	200: unknown;
 };
+
+export type GetPublicConfigData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/config';
+};
+
+export type GetPublicConfigErrors = {
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type GetPublicConfigError = GetPublicConfigErrors[keyof GetPublicConfigErrors];
+
+export type GetPublicConfigResponses = {
+	/**
+	 * OK
+	 */
+	200: PublicConfigResponse;
+};
+
+export type GetPublicConfigResponse = GetPublicConfigResponses[keyof GetPublicConfigResponses];
+
+export type LinkTicketData = {
+	body: LinkTicketRequest;
+	path?: never;
+	query?: never;
+	url: '/me/ticket';
+};
+
+export type LinkTicketErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Ticket not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Ticket cannot be linked.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type LinkTicketError = LinkTicketErrors[keyof LinkTicketErrors];
+
+export type LinkTicketResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type LinkTicketResponse = LinkTicketResponses[keyof LinkTicketResponses];
+
+export type CreateTicketBatchData = {
+	body: GenerateTicketsRequest;
+	path?: never;
+	query?: never;
+	url: '/ticket-batches';
+};
+
+export type CreateTicketBatchErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * The batch ID belongs to a different batch.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type CreateTicketBatchError = CreateTicketBatchErrors[keyof CreateTicketBatchErrors];
+
+export type CreateTicketBatchResponses = {
+	/**
+	 * Created
+	 */
+	201: GenerateTicketsResponse;
+};
+
+export type CreateTicketBatchResponse =
+	CreateTicketBatchResponses[keyof CreateTicketBatchResponses];
+
+export type ProcessTcloudOrderData = {
+	body: TCloudWebhookPayload;
+	path: {
+		token: string;
+	};
+	query?: never;
+	url: '/webhooks/tcloud/{token}';
+};
+
+export type ProcessTcloudOrderErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Unknown endpoint.
+	 */
+	404: unknown;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ProcessTcloudOrderError = ProcessTcloudOrderErrors[keyof ProcessTcloudOrderErrors];
+
+export type ProcessTcloudOrderResponses = {
+	/**
+	 * OK
+	 */
+	200: TCloudWebhookResponse;
+};
+
+export type ProcessTcloudOrderResponse =
+	ProcessTcloudOrderResponses[keyof ProcessTcloudOrderResponses];
+
+export type ProcessFestengineEventData = {
+	body: FestEngineEvent;
+	headers?: {
+		'webhook-id'?: null | string;
+		'webhook-timestamp'?: null | string;
+		'webhook-signature'?: null | string;
+	};
+	path?: never;
+	query?: never;
+	url: '/webhooks/festengine';
+};
+
+export type ProcessFestengineEventErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * The service user lacks schedule:manage.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unknown endpoint, bad signature, or unknown number.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Rate limited — too many requests.
+	 */
+	429: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ProcessFestengineEventError =
+	ProcessFestengineEventErrors[keyof ProcessFestengineEventErrors];
+
+export type ProcessFestengineEventResponses = {
+	/**
+	 * OK
+	 */
+	200: FestEngineWebhookResponse;
+};
+
+export type ProcessFestengineEventResponse =
+	ProcessFestengineEventResponses[keyof ProcessFestengineEventResponses];
+
+export type HealthCheckData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/debug/health';
+};
+
+export type HealthCheckErrors = {
+	/**
+	 * Service Unavailable
+	 */
+	503: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type HealthCheckError = HealthCheckErrors[keyof HealthCheckErrors];
+
+export type HealthCheckResponses = {
+	/**
+	 * OK
+	 */
+	200: HealthCheckResponse;
+};
+
+export type HealthCheckResponse2 = HealthCheckResponses[keyof HealthCheckResponses];
+
+export type GetSettingsData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/settings';
+};
+
+export type GetSettingsErrors = {
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Settings unavailable.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type GetSettingsError = GetSettingsErrors[keyof GetSettingsErrors];
+
+export type GetSettingsResponses = {
+	/**
+	 * OK
+	 */
+	200: AppSettingsResponse;
+};
+
+export type GetSettingsResponse = GetSettingsResponses[keyof GetSettingsResponses];
+
+export type UpdateSettingsData = {
+	body: UpdateAppSettingsRequest;
+	path?: never;
+	query?: never;
+	url: '/settings';
+};
+
+export type UpdateSettingsErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Settings unavailable.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type UpdateSettingsError = UpdateSettingsErrors[keyof UpdateSettingsErrors];
+
+export type UpdateSettingsResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type UpdateSettingsResponse = UpdateSettingsResponses[keyof UpdateSettingsResponses];
 
 export type GetScheduleData = {
 	body?: never;
@@ -3051,15 +1135,15 @@ export type GetScheduleError = GetScheduleErrors[keyof GetScheduleErrors];
 
 export type GetScheduleResponses = {
 	/**
-	 * Schedule retrieved successfully.
+	 * OK
 	 */
-	200: ScheduleDto;
+	200: ScheduleResponse;
 };
 
 export type GetScheduleResponse = GetScheduleResponses[keyof GetScheduleResponses];
 
 export type ImportScheduleData = {
-	body: ImportScheduleForm;
+	body: ImportScheduleRequest;
 	path?: never;
 	query?: never;
 	url: '/schedule/import';
@@ -3067,7 +1151,7 @@ export type ImportScheduleData = {
 
 export type ImportScheduleErrors = {
 	/**
-	 * The upload is not an acceptable schedule spreadsheet: too large, the wrong type, or unreadable as a schedule.
+	 * Bad Request
 	 */
 	400: InvalidScheduleFileProblem;
 	/**
@@ -3079,10 +1163,6 @@ export type ImportScheduleErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
 	 * Unexpected error.
 	 */
 	default: ProblemDetails;
@@ -3092,7 +1172,7 @@ export type ImportScheduleError = ImportScheduleErrors[keyof ImportScheduleError
 
 export type ImportScheduleResponses = {
 	/**
-	 * Schedule imported.
+	 * No Content
 	 */
 	204: void;
 };
@@ -3125,22 +1205,26 @@ export type GetScheduleSettingsError = GetScheduleSettingsErrors[keyof GetSchedu
 
 export type GetScheduleSettingsResponses = {
 	/**
-	 * Schedule settings retrieved successfully.
+	 * OK
 	 */
-	200: ScheduleSettingsDto;
+	200: ScheduleSettingsResponse;
 };
 
 export type GetScheduleSettingsResponse =
 	GetScheduleSettingsResponses[keyof GetScheduleSettingsResponses];
 
 export type UpdateScheduleSettingsData = {
-	body: UpdateScheduleSettingsInput;
+	body: UpdateScheduleSettingsRequest;
 	path?: never;
 	query?: never;
 	url: '/schedule/settings';
 };
 
 export type UpdateScheduleSettingsErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -3149,10 +1233,6 @@ export type UpdateScheduleSettingsErrors = {
 	 * Access denied.
 	 */
 	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -3164,7 +1244,7 @@ export type UpdateScheduleSettingsError =
 
 export type UpdateScheduleSettingsResponses = {
 	/**
-	 * Schedule settings saved.
+	 * No Content
 	 */
 	204: void;
 };
@@ -3202,7 +1282,7 @@ export type ClearCurrentEventError = ClearCurrentEventErrors[keyof ClearCurrentE
 
 export type ClearCurrentEventResponses = {
 	/**
-	 * Current event cleared successfully.
+	 * No Content
 	 */
 	204: void;
 };
@@ -3211,7 +1291,7 @@ export type ClearCurrentEventResponse =
 	ClearCurrentEventResponses[keyof ClearCurrentEventResponses];
 
 export type SetCurrentEventData = {
-	body: SetCurrentScheduleEventBody;
+	body: SetCurrentScheduleEventRequest;
 	path?: never;
 	query?: never;
 	url: '/schedule/current';
@@ -3219,7 +1299,7 @@ export type SetCurrentEventData = {
 
 export type SetCurrentEventErrors = {
 	/**
-	 * Event is skipped or invalid for this operation.
+	 * Invalid request.
 	 */
 	400: ProblemDetails;
 	/**
@@ -3231,13 +1311,9 @@ export type SetCurrentEventErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Event ID not found.
+	 * Event not found.
 	 */
 	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Rate limited — too many requests.
 	 */
@@ -3252,7 +1328,7 @@ export type SetCurrentEventError = SetCurrentEventErrors[keyof SetCurrentEventEr
 
 export type SetCurrentEventResponses = {
 	/**
-	 * Event set as current successfully.
+	 * No Content
 	 */
 	204: void;
 };
@@ -3260,22 +1336,17 @@ export type SetCurrentEventResponses = {
 export type SetCurrentEventResponse = SetCurrentEventResponses[keyof SetCurrentEventResponses];
 
 export type UpdateScheduleEventData = {
-	body: UpdateScheduleEventBody;
+	body: UpdateScheduleEventRequest;
 	path: {
-		/**
-		 * Event Id
-		 *
-		 * Schedule event ID.
-		 */
-		event_id: string;
+		eventId: string;
 	};
 	query?: never;
-	url: '/schedule/{event_id}';
+	url: '/schedule/{eventId}';
 };
 
 export type UpdateScheduleEventErrors = {
 	/**
-	 * The current event cannot be skipped, or the event cannot be placed after itself.
+	 * Invalid request.
 	 */
 	400: ProblemDetails;
 	/**
@@ -3287,13 +1358,9 @@ export type UpdateScheduleEventErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Event or target entry not found.
+	 * Event not found.
 	 */
 	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Rate limited — too many requests.
 	 */
@@ -3308,7 +1375,7 @@ export type UpdateScheduleEventError = UpdateScheduleEventErrors[keyof UpdateSch
 
 export type UpdateScheduleEventResponses = {
 	/**
-	 * Event updated successfully.
+	 * No Content
 	 */
 	204: void;
 };
@@ -3320,21 +1387,17 @@ export type ListScheduleChangesData = {
 	body?: never;
 	path?: never;
 	query?: {
-		/**
-		 * Limit
-		 */
 		limit?: number;
-		/**
-		 * Cursor
-		 *
-		 * Opaque `next_cursor` from the previous page; omit it for the first page.
-		 */
-		cursor?: string | null;
+		cursor?: null | string;
 	};
 	url: '/schedule/changes';
 };
 
 export type ListScheduleChangesErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -3343,10 +1406,6 @@ export type ListScheduleChangesErrors = {
 	 * Access denied.
 	 */
 	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -3357,29 +1416,28 @@ export type ListScheduleChangesError = ListScheduleChangesErrors[keyof ListSched
 
 export type ListScheduleChangesResponses = {
 	/**
-	 * Schedule changes retrieved successfully.
+	 * OK
 	 */
-	200: ListScheduleChangesOutput;
+	200: ListScheduleChangesResponse;
 };
 
-export type ListScheduleChangesResponse =
+export type ListScheduleChangesResponse2 =
 	ListScheduleChangesResponses[keyof ListScheduleChangesResponses];
 
 export type UndoScheduleChangeData = {
 	body?: never;
 	path: {
-		/**
-		 * Schedule Change Id
-		 *
-		 * Schedule change ID to undo.
-		 */
-		schedule_change_id: string;
+		scheduleChangeId: string;
 	};
 	query?: never;
-	url: '/schedule/changes/{schedule_change_id}';
+	url: '/schedule/changes/{scheduleChangeId}';
 };
 
 export type UndoScheduleChangeErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -3389,13 +1447,9 @@ export type UndoScheduleChangeErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Schedule change ID not found.
+	 * Record not found.
 	 */
 	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -3406,7 +1460,7 @@ export type UndoScheduleChangeError = UndoScheduleChangeErrors[keyof UndoSchedul
 
 export type UndoScheduleChangeResponses = {
 	/**
-	 * Change successfully undone.
+	 * No Content
 	 */
 	204: void;
 };
@@ -3440,22 +1494,26 @@ export type ListSubscriptionsError = ListSubscriptionsErrors[keyof ListSubscript
 
 export type ListSubscriptionsResponses = {
 	/**
-	 * Successful Response
+	 * OK
 	 */
-	200: ListSubscriptionsOutput;
+	200: ListSubscriptionsResponse;
 };
 
-export type ListSubscriptionsResponse =
+export type ListSubscriptionsResponse2 =
 	ListSubscriptionsResponses[keyof ListSubscriptionsResponses];
 
 export type CreateSubscriptionData = {
-	body: CreateSubscriptionInput;
+	body: CreateSubscriptionRequest;
 	path?: never;
 	query?: never;
 	url: '/schedule/subscriptions';
 };
 
 export type CreateSubscriptionErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -3465,17 +1523,13 @@ export type CreateSubscriptionErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Event ID does not exist.
+	 * Event not found.
 	 */
 	404: ProblemDetails;
 	/**
-	 * Subscription for this event already exists.
+	 * Already subscribed.
 	 */
 	409: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -3486,29 +1540,28 @@ export type CreateSubscriptionError = CreateSubscriptionErrors[keyof CreateSubsc
 
 export type CreateSubscriptionResponses = {
 	/**
-	 * Subscription created successfully.
+	 * Created
 	 */
-	201: CreateSubscriptionOutput;
+	201: CreateSubscriptionResponse;
 };
 
-export type CreateSubscriptionResponse =
+export type CreateSubscriptionResponse2 =
 	CreateSubscriptionResponses[keyof CreateSubscriptionResponses];
 
 export type DeleteSubscriptionData = {
 	body?: never;
 	path: {
-		/**
-		 * Subscription Id
-		 *
-		 * Subscription ID to remove.
-		 */
-		subscription_id: string;
+		subscriptionId: string;
 	};
 	query?: never;
-	url: '/schedule/subscriptions/{subscription_id}';
+	url: '/schedule/subscriptions/{subscriptionId}';
 };
 
 export type DeleteSubscriptionErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -3518,13 +1571,9 @@ export type DeleteSubscriptionErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Subscription ID not found.
+	 * Record not found.
 	 */
 	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -3535,13 +1584,1188 @@ export type DeleteSubscriptionError = DeleteSubscriptionErrors[keyof DeleteSubsc
 
 export type DeleteSubscriptionResponses = {
 	/**
-	 * Subscription deleted successfully.
+	 * No Content
 	 */
 	204: void;
 };
 
 export type DeleteSubscriptionResponse =
 	DeleteSubscriptionResponses[keyof DeleteSubscriptionResponses];
+
+export type LoginData = {
+	body: LoginRequest;
+	path?: never;
+	query?: never;
+	url: '/auth/login';
+};
+
+export type LoginErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Invalid email or password.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Rate limited — too many requests.
+	 */
+	429: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type LoginError = LoginErrors[keyof LoginErrors];
+
+export type LoginResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type LoginResponse = LoginResponses[keyof LoginResponses];
+
+export type GetCaptchaChallengeData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/auth/captcha-challenge';
+};
+
+export type GetCaptchaChallengeErrors = {
+	/**
+	 * Rate limited — too many requests.
+	 */
+	429: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type GetCaptchaChallengeError = GetCaptchaChallengeErrors[keyof GetCaptchaChallengeErrors];
+
+export type GetCaptchaChallengeResponses = {
+	/**
+	 * OK
+	 */
+	200: CaptchaChallengeResponse;
+};
+
+export type GetCaptchaChallengeResponse =
+	GetCaptchaChallengeResponses[keyof GetCaptchaChallengeResponses];
+
+export type RequestLoginCodeData = {
+	body: LoginCodeRequest;
+	path?: never;
+	query?: never;
+	url: '/auth/request-login-code';
+};
+
+export type RequestLoginCodeErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Captcha verification failed.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Rate limited — too many requests.
+	 */
+	429: ProblemDetails;
+	/**
+	 * The email could not be delivered.
+	 */
+	502: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type RequestLoginCodeError = RequestLoginCodeErrors[keyof RequestLoginCodeErrors];
+
+export type RequestLoginCodeResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type RequestLoginCodeResponse = RequestLoginCodeResponses[keyof RequestLoginCodeResponses];
+
+export type LoginWithCodeData = {
+	body: LoginWithCodeRequest;
+	path?: never;
+	query?: never;
+	url: '/auth/login-with-code';
+};
+
+export type LoginWithCodeErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Rate limited — too many requests.
+	 */
+	429: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type LoginWithCodeError = LoginWithCodeErrors[keyof LoginWithCodeErrors];
+
+export type LoginWithCodeResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type LoginWithCodeResponse = LoginWithCodeResponses[keyof LoginWithCodeResponses];
+
+export type ConfirmEmailCodeData = {
+	body: ConfirmEmailCodeRequest;
+	path?: never;
+	query?: never;
+	url: '/auth/confirm-email-code';
+};
+
+export type ConfirmEmailCodeErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Rate limited — too many requests.
+	 */
+	429: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ConfirmEmailCodeError = ConfirmEmailCodeErrors[keyof ConfirmEmailCodeErrors];
+
+export type ConfirmEmailCodeResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type ConfirmEmailCodeResponse = ConfirmEmailCodeResponses[keyof ConfirmEmailCodeResponses];
+
+export type LogoutData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/auth/logout';
+};
+
+export type LogoutErrors = {
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type LogoutError = LogoutErrors[keyof LogoutErrors];
+
+export type LogoutResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
+
+export type ListOauthProvidersData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/auth/oauth/providers';
+};
+
+export type ListOauthProvidersErrors = {
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ListOauthProvidersError = ListOauthProvidersErrors[keyof ListOauthProvidersErrors];
+
+export type ListOauthProvidersResponses = {
+	/**
+	 * OK
+	 */
+	200: OAuthProvidersResponse;
+};
+
+export type ListOauthProvidersResponse =
+	ListOauthProvidersResponses[keyof ListOauthProvidersResponses];
+
+export type StartSocialLoginData = {
+	body?: never;
+	path: {
+		provider: SocialProvider;
+	};
+	query?: {
+		next?: null | string;
+	};
+	url: '/auth/oauth/{provider}/start';
+};
+
+export type StartSocialLoginErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type StartSocialLoginError = StartSocialLoginErrors[keyof StartSocialLoginErrors];
+
+export type StartSocialLoginResponses = {
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type StartSocialLoginResponse = StartSocialLoginResponses[keyof StartSocialLoginResponses];
+
+export type OauthCallbackData = {
+	body?: never;
+	path: {
+		provider: SocialProvider;
+	};
+	query?: never;
+	url: '/auth/oauth/{provider}/callback';
+};
+
+export type OauthCallbackErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type OauthCallbackError = OauthCallbackErrors[keyof OauthCallbackErrors];
+
+export type OauthCallbackResponses = {
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type OauthCallbackResponse = OauthCallbackResponses[keyof OauthCallbackResponses];
+
+export type GetCurrentUserData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/me';
+};
+
+export type GetCurrentUserErrors = {
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type GetCurrentUserError = GetCurrentUserErrors[keyof GetCurrentUserErrors];
+
+export type GetCurrentUserResponses = {
+	/**
+	 * OK
+	 */
+	200: CurrentUserResponse;
+};
+
+export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
+
+export type UpdateCurrentUserData = {
+	body: UpdateCurrentUserRequest;
+	path?: never;
+	query?: never;
+	url: '/me';
+};
+
+export type UpdateCurrentUserErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Username already taken.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type UpdateCurrentUserError = UpdateCurrentUserErrors[keyof UpdateCurrentUserErrors];
+
+export type UpdateCurrentUserResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type UpdateCurrentUserResponse =
+	UpdateCurrentUserResponses[keyof UpdateCurrentUserResponses];
+
+export type SuggestUsernameData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/me/username-suggestion';
+};
+
+export type SuggestUsernameErrors = {
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type SuggestUsernameError = SuggestUsernameErrors[keyof SuggestUsernameErrors];
+
+export type SuggestUsernameResponses = {
+	/**
+	 * OK
+	 */
+	200: UsernameSuggestionResponse;
+};
+
+export type SuggestUsernameResponse = SuggestUsernameResponses[keyof SuggestUsernameResponses];
+
+export type UpdateCurrentUserSettingsData = {
+	body: UpdateUserSettingsRequest;
+	path?: never;
+	query?: never;
+	url: '/me/settings';
+};
+
+export type UpdateCurrentUserSettingsErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type UpdateCurrentUserSettingsError =
+	UpdateCurrentUserSettingsErrors[keyof UpdateCurrentUserSettingsErrors];
+
+export type UpdateCurrentUserSettingsResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type UpdateCurrentUserSettingsResponse =
+	UpdateCurrentUserSettingsResponses[keyof UpdateCurrentUserSettingsResponses];
+
+export type UnlinkSocialAccountData = {
+	body?: never;
+	path: {
+		provider: SocialProvider;
+	};
+	query?: never;
+	url: '/me/connections/{provider}';
+};
+
+export type UnlinkSocialAccountErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Cannot remove the user's last remaining sign-in method.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type UnlinkSocialAccountError = UnlinkSocialAccountErrors[keyof UnlinkSocialAccountErrors];
+
+export type UnlinkSocialAccountResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type UnlinkSocialAccountResponse =
+	UnlinkSocialAccountResponses[keyof UnlinkSocialAccountResponses];
+
+export type StartAccountLinkData = {
+	body?: never;
+	path: {
+		provider: SocialProvider;
+	};
+	query?: never;
+	url: '/me/connections/{provider}';
+};
+
+export type StartAccountLinkErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type StartAccountLinkError = StartAccountLinkErrors[keyof StartAccountLinkErrors];
+
+export type StartAccountLinkResponses = {
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type StartAccountLinkResponse = StartAccountLinkResponses[keyof StartAccountLinkResponses];
+
+export type EnableVkNotificationsData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/me/connections/vk/notifications';
+};
+
+export type EnableVkNotificationsErrors = {
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * No social account is linked.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Messenger delivery is not permitted yet.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Checked too recently.
+	 */
+	429: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type EnableVkNotificationsError =
+	EnableVkNotificationsErrors[keyof EnableVkNotificationsErrors];
+
+export type EnableVkNotificationsResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type EnableVkNotificationsResponse =
+	EnableVkNotificationsResponses[keyof EnableVkNotificationsResponses];
+
+export type EnableTelegramNotificationsData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/me/connections/telegram/notifications';
+};
+
+export type EnableTelegramNotificationsErrors = {
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * No social account is linked.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Messenger delivery is not permitted yet.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Checked too recently.
+	 */
+	429: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type EnableTelegramNotificationsError =
+	EnableTelegramNotificationsErrors[keyof EnableTelegramNotificationsErrors];
+
+export type EnableTelegramNotificationsResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type EnableTelegramNotificationsResponse =
+	EnableTelegramNotificationsResponses[keyof EnableTelegramNotificationsResponses];
+
+export type ChangeCurrentUserPasswordData = {
+	body: ChangePasswordRequest;
+	path?: never;
+	query?: never;
+	url: '/me/password';
+};
+
+export type ChangeCurrentUserPasswordErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ChangeCurrentUserPasswordError =
+	ChangeCurrentUserPasswordErrors[keyof ChangeCurrentUserPasswordErrors];
+
+export type ChangeCurrentUserPasswordResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type ChangeCurrentUserPasswordResponse =
+	ChangeCurrentUserPasswordResponses[keyof ChangeCurrentUserPasswordResponses];
+
+export type ChangeCurrentUserEmailData = {
+	body: ChangeEmailRequest;
+	path?: never;
+	query?: never;
+	url: '/me/email';
+};
+
+export type ChangeCurrentUserEmailErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Email already in use by another account.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Rate limited — too many requests.
+	 */
+	429: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ChangeCurrentUserEmailError =
+	ChangeCurrentUserEmailErrors[keyof ChangeCurrentUserEmailErrors];
+
+export type ChangeCurrentUserEmailResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type ChangeCurrentUserEmailResponse =
+	ChangeCurrentUserEmailResponses[keyof ChangeCurrentUserEmailResponses];
+
+export type ListTicketsData = {
+	body?: never;
+	path?: never;
+	query?: {
+		limit?: number;
+		cursor?: null | string;
+		q?: null | string;
+	};
+	url: '/tickets';
+};
+
+export type ListTicketsErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ListTicketsError = ListTicketsErrors[keyof ListTicketsErrors];
+
+export type ListTicketsResponses = {
+	/**
+	 * OK
+	 */
+	200: ListTicketsResponse;
+};
+
+export type ListTicketsResponse2 = ListTicketsResponses[keyof ListTicketsResponses];
+
+export type GetTcloudEventRolesData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/tickets/tcloud-event-roles';
+};
+
+export type GetTcloudEventRolesErrors = {
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type GetTcloudEventRolesError = GetTcloudEventRolesErrors[keyof GetTcloudEventRolesErrors];
+
+export type GetTcloudEventRolesResponses = {
+	/**
+	 * OK
+	 */
+	200: TCloudEventRolesResponse;
+};
+
+export type GetTcloudEventRolesResponse =
+	GetTcloudEventRolesResponses[keyof GetTcloudEventRolesResponses];
+
+export type SetTcloudEventRolesData = {
+	body: SetTCloudEventRolesRequest;
+	path?: never;
+	query?: never;
+	url: '/tickets/tcloud-event-roles';
+};
+
+export type SetTcloudEventRolesErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type SetTcloudEventRolesError = SetTcloudEventRolesErrors[keyof SetTcloudEventRolesErrors];
+
+export type SetTcloudEventRolesResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type SetTcloudEventRolesResponse =
+	SetTcloudEventRolesResponses[keyof SetTcloudEventRolesResponses];
+
+export type ListUsersData = {
+	body?: never;
+	path?: never;
+	query?: {
+		limit?: number;
+		cursor?: null | string;
+		q?: null | string;
+		role?: UserRole | null;
+		hasTicket?: null | boolean;
+	};
+	url: '/users';
+};
+
+export type ListUsersErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ListUsersError = ListUsersErrors[keyof ListUsersErrors];
+
+export type ListUsersResponses = {
+	/**
+	 * OK
+	 */
+	200: ListUsersResponse;
+};
+
+export type ListUsersResponse2 = ListUsersResponses[keyof ListUsersResponses];
+
+export type GetUserData = {
+	body?: never;
+	path: {
+		userId: string;
+	};
+	query?: never;
+	url: '/users/{userId}';
+};
+
+export type GetUserErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type GetUserError = GetUserErrors[keyof GetUserErrors];
+
+export type GetUserResponses = {
+	/**
+	 * OK
+	 */
+	200: UserDetailsResponse;
+};
+
+export type GetUserResponse = GetUserResponses[keyof GetUserResponses];
+
+export type SetUserRoleData = {
+	body: SetUserRoleRequest;
+	path: {
+		userId: string;
+	};
+	query?: never;
+	url: '/users/{userId}/role';
+};
+
+export type SetUserRoleErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type SetUserRoleError = SetUserRoleErrors[keyof SetUserRoleErrors];
+
+export type SetUserRoleResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type SetUserRoleResponse = SetUserRoleResponses[keyof SetUserRoleResponses];
+
+export type UnlinkUserTicketData = {
+	body?: never;
+	path: {
+		userId: string;
+	};
+	query?: never;
+	url: '/users/{userId}/ticket';
+};
+
+export type UnlinkUserTicketErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type UnlinkUserTicketError = UnlinkUserTicketErrors[keyof UnlinkUserTicketErrors];
+
+export type UnlinkUserTicketResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type UnlinkUserTicketResponse = UnlinkUserTicketResponses[keyof UnlinkUserTicketResponses];
+
+export type RevokeUserPermissionData = {
+	body?: never;
+	path: {
+		userId: string;
+		permission: Permission;
+	};
+	query?: never;
+	url: '/users/{userId}/permissions/{permission}';
+};
+
+export type RevokeUserPermissionErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type RevokeUserPermissionError =
+	RevokeUserPermissionErrors[keyof RevokeUserPermissionErrors];
+
+export type RevokeUserPermissionResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type RevokeUserPermissionResponse =
+	RevokeUserPermissionResponses[keyof RevokeUserPermissionResponses];
+
+export type GrantUserPermissionData = {
+	body?: never;
+	path: {
+		userId: string;
+		permission: Permission;
+	};
+	query?: never;
+	url: '/users/{userId}/permissions/{permission}';
+};
+
+export type GrantUserPermissionErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * User not found.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type GrantUserPermissionError = GrantUserPermissionErrors[keyof GrantUserPermissionErrors];
+
+export type GrantUserPermissionResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type GrantUserPermissionResponse =
+	GrantUserPermissionResponses[keyof GrantUserPermissionResponses];
+
+export type ListSyncSourcesData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/sync/sources';
+};
+
+export type ListSyncSourcesErrors = {
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ListSyncSourcesError = ListSyncSourcesErrors[keyof ListSyncSourcesErrors];
+
+export type ListSyncSourcesResponses = {
+	/**
+	 * OK
+	 */
+	200: ListSyncSourcesResponse;
+};
+
+export type ListSyncSourcesResponse2 = ListSyncSourcesResponses[keyof ListSyncSourcesResponses];
+
+export type RequestSyncData = {
+	body?: never;
+	path: {
+		source: SyncSource;
+	};
+	query?: never;
+	url: '/sync/{source}';
+};
+
+export type RequestSyncErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * A sync for this source is already running.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type RequestSyncError = RequestSyncErrors[keyof RequestSyncErrors];
+
+export type RequestSyncResponses = {
+	/**
+	 * Accepted
+	 */
+	202: SyncRunResponse;
+};
+
+export type RequestSyncResponse = RequestSyncResponses[keyof RequestSyncResponses];
 
 export type GetVotingStatusData = {
 	body?: never;
@@ -3561,12 +2785,12 @@ export type GetVotingStatusError = GetVotingStatusErrors[keyof GetVotingStatusEr
 
 export type GetVotingStatusResponses = {
 	/**
-	 * Voting status retrieved successfully.
+	 * OK
 	 */
-	200: GetVotingStatusOutput;
+	200: GetVotingStatusResponse;
 };
 
-export type GetVotingStatusResponse = GetVotingStatusResponses[keyof GetVotingStatusResponses];
+export type GetVotingStatusResponse2 = GetVotingStatusResponses[keyof GetVotingStatusResponses];
 
 export type ListVotingNominationsData = {
 	body?: never;
@@ -3587,37 +2811,32 @@ export type ListVotingNominationsError =
 
 export type ListVotingNominationsResponses = {
 	/**
-	 * Nominations retrieved successfully.
+	 * OK
 	 */
-	200: ListVotingNominationsOutput;
+	200: ListVotingNominationsResponse;
 };
 
-export type ListVotingNominationsResponse =
+export type ListVotingNominationsResponse2 =
 	ListVotingNominationsResponses[keyof ListVotingNominationsResponses];
 
 export type GetVotingNominationData = {
 	body?: never;
 	path: {
-		/**
-		 * Nomination Code
-		 *
-		 * Voting nomination code.
-		 */
-		nomination_code: string;
+		nominationCode: string;
 	};
 	query?: never;
-	url: '/voting/nominations/{nomination_code}';
+	url: '/voting/nominations/{nominationCode}';
 };
 
 export type GetVotingNominationErrors = {
 	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
 	 * Nomination not found.
 	 */
 	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -3628,22 +2847,26 @@ export type GetVotingNominationError = GetVotingNominationErrors[keyof GetVoting
 
 export type GetVotingNominationResponses = {
 	/**
-	 * Nomination details retrieved successfully.
+	 * OK
 	 */
-	200: GetVotingNominationOutput;
+	200: GetVotingNominationResponse;
 };
 
-export type GetVotingNominationResponse =
+export type GetVotingNominationResponse2 =
 	GetVotingNominationResponses[keyof GetVotingNominationResponses];
 
 export type AddVoteData = {
-	body: AddVoteInput;
+	body: AddVoteRequest;
 	path?: never;
 	query?: never;
 	url: '/voting/votes';
 };
 
 export type AddVoteErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -3661,10 +2884,6 @@ export type AddVoteErrors = {
 	 */
 	409: ProblemDetails;
 	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
 	 * Unexpected error.
 	 */
 	default: ProblemDetails;
@@ -3674,28 +2893,27 @@ export type AddVoteError = AddVoteErrors[keyof AddVoteErrors];
 
 export type AddVoteResponses = {
 	/**
-	 * Vote successfully cast.
+	 * Created
 	 */
-	201: AddVoteOutput;
+	201: AddVoteResponse;
 };
 
-export type AddVoteResponse = AddVoteResponses[keyof AddVoteResponses];
+export type AddVoteResponse2 = AddVoteResponses[keyof AddVoteResponses];
 
 export type CancelVoteData = {
 	body?: never;
 	path: {
-		/**
-		 * Vote Id
-		 *
-		 * ID of the vote to cancel.
-		 */
-		vote_id: string;
+		voteId: string;
 	};
 	query?: never;
-	url: '/voting/votes/{vote_id}';
+	url: '/voting/votes/{voteId}';
 };
 
 export type CancelVoteErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -3709,10 +2927,6 @@ export type CancelVoteErrors = {
 	 */
 	404: ProblemDetails;
 	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
 	 * Unexpected error.
 	 */
 	default: ProblemDetails;
@@ -3722,7 +2936,7 @@ export type CancelVoteError = CancelVoteErrors[keyof CancelVoteErrors];
 
 export type CancelVoteResponses = {
 	/**
-	 * Vote successfully cancelled.
+	 * No Content
 	 */
 	204: void;
 };
@@ -3742,7 +2956,7 @@ export type GetVotingDashboardErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Missing voting:manage.
+	 * Access denied.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3755,16 +2969,16 @@ export type GetVotingDashboardError = GetVotingDashboardErrors[keyof GetVotingDa
 
 export type GetVotingDashboardResponses = {
 	/**
-	 * Dashboard retrieved successfully.
+	 * OK
 	 */
-	200: GetVotingDashboardOutput;
+	200: GetVotingDashboardResponse;
 };
 
-export type GetVotingDashboardResponse =
+export type GetVotingDashboardResponse2 =
 	GetVotingDashboardResponses[keyof GetVotingDashboardResponses];
 
 export type SetVotingTimeRangeData = {
-	body: SetVotingTimeRangeInput;
+	body: SetVotingTimeRangeRequest;
 	path?: never;
 	query?: never;
 	url: '/voting/time-range';
@@ -3772,21 +2986,21 @@ export type SetVotingTimeRangeData = {
 
 export type SetVotingTimeRangeErrors = {
 	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
 	 * Not authenticated.
 	 */
 	401: ProblemDetails;
 	/**
-	 * Missing voting:manage.
+	 * Access denied.
 	 */
 	403: ProblemDetails;
 	/**
 	 * Festival settings not found.
 	 */
 	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -3797,7 +3011,7 @@ export type SetVotingTimeRangeError = SetVotingTimeRangeErrors[keyof SetVotingTi
 
 export type SetVotingTimeRangeResponses = {
 	/**
-	 * Voting time range updated successfully.
+	 * No Content
 	 */
 	204: void;
 };
@@ -3806,36 +3020,31 @@ export type SetVotingTimeRangeResponse =
 	SetVotingTimeRangeResponses[keyof SetVotingTimeRangeResponses];
 
 export type UpdateNominationData = {
-	body: UpdateNominationBody;
+	body: UpdateNominationRequest;
 	path: {
-		/**
-		 * Nomination Id
-		 *
-		 * ID of the nomination to change.
-		 */
-		nomination_id: string;
+		nominationId: string;
 	};
 	query?: never;
-	url: '/voting/nominations/{nomination_id}';
+	url: '/voting/nominations/{nominationId}';
 };
 
 export type UpdateNominationErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
 	401: ProblemDetails;
 	/**
-	 * Missing voting:manage.
+	 * Access denied.
 	 */
 	403: ProblemDetails;
 	/**
 	 * Nomination not found.
 	 */
 	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -3846,7 +3055,7 @@ export type UpdateNominationError = UpdateNominationErrors[keyof UpdateNominatio
 
 export type UpdateNominationResponses = {
 	/**
-	 * Nomination updated.
+	 * No Content
 	 */
 	204: void;
 };
@@ -3866,7 +3075,7 @@ export type DrawVotingContestWinnerErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Missing voting:manage.
+	 * Access denied.
 	 */
 	403: ProblemDetails;
 	/**
@@ -3880,137 +3089,22 @@ export type DrawVotingContestWinnerError =
 
 export type DrawVotingContestWinnerResponses = {
 	/**
-	 * Winner drawn (or an empty pool reported).
+	 * OK
 	 */
-	200: DrawVotingContestWinnerOutput;
+	200: DrawVotingContestWinnerResponse;
 };
 
-export type DrawVotingContestWinnerResponse =
+export type DrawVotingContestWinnerResponse2 =
 	DrawVotingContestWinnerResponses[keyof DrawVotingContestWinnerResponses];
 
-export type ProcessTcloudOrderData = {
-	body: TCloudWebhookPayload;
-	path: {
-		/**
-		 * Token
-		 */
-		token: string;
-	};
-	query?: never;
-	url: '/webhooks/tcloud/{token}';
-};
-
-export type ProcessTcloudOrderErrors = {
-	/**
-	 * Invalid webhook payload.
-	 */
-	400: ProblemDetails;
-	/**
-	 * Unknown endpoint.
-	 */
-	404: unknown;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type ProcessTcloudOrderError = ProcessTcloudOrderErrors[keyof ProcessTcloudOrderErrors];
-
-export type ProcessTcloudOrderResponses = {
-	/**
-	 * Webhook processed successfully.
-	 */
-	200: TCloudWebhookResponse;
-};
-
-export type ProcessTcloudOrderResponse =
-	ProcessTcloudOrderResponses[keyof ProcessTcloudOrderResponses];
-
-export type ProcessFestengineEventData = {
-	body: FestEngineEvent;
-	headers?: {
-		/**
-		 * Webhook-Id
-		 */
-		'webhook-id'?: string | null;
-		/**
-		 * Webhook-Timestamp
-		 */
-		'webhook-timestamp'?: string | null;
-		/**
-		 * Webhook-Signature
-		 */
-		'webhook-signature'?: string | null;
-	};
-	path?: never;
-	query?: never;
-	url: '/webhooks/festengine';
-};
-
-export type ProcessFestengineEventErrors = {
-	/**
-	 * The edit breaks a rule.
-	 */
-	400: ProblemDetails;
-	/**
-	 * The service user lacks schedule:manage.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Unknown endpoint, bad signature, or unknown number.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Malformed payload.
-	 */
-	422: ProblemDetails;
-	/**
-	 * Announcement cooldown.
-	 */
-	429: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type ProcessFestengineEventError =
-	ProcessFestengineEventErrors[keyof ProcessFestengineEventErrors];
-
-export type ProcessFestengineEventResponses = {
-	/**
-	 * Event applied, already applied, or ignored.
-	 */
-	200: FestEngineWebhookResponse;
-};
-
-export type ProcessFestengineEventResponse =
-	ProcessFestengineEventResponses[keyof ProcessFestengineEventResponses];
-
-export type ListUserNotificationsData = {
+export type GetQuestData = {
 	body?: never;
 	path?: never;
-	query?: {
-		/**
-		 * Limit
-		 */
-		limit?: number;
-		/**
-		 * Cursor
-		 *
-		 * Opaque `next_cursor` from the previous page; omit it for the first page.
-		 */
-		cursor?: string | null;
-	};
-	url: '/notifications';
+	query?: never;
+	url: '/quest';
 };
 
-export type ListUserNotificationsErrors = {
+export type GetQuestErrors = {
 	/**
 	 * Not authenticated.
 	 */
@@ -4020,9 +3114,299 @@ export type ListUserNotificationsErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Request validation error.
+	 * Unexpected error.
 	 */
-	422: ValidationProblem;
+	default: ProblemDetails;
+};
+
+export type GetQuestError = GetQuestErrors[keyof GetQuestErrors];
+
+export type GetQuestResponses = {
+	/**
+	 * OK
+	 */
+	200: GetQuestResponse;
+};
+
+export type GetQuestResponse2 = GetQuestResponses[keyof GetQuestResponses];
+
+export type ListQuestHistoryData = {
+	body?: never;
+	path?: never;
+	query?: {
+		limit?: number;
+		cursor?: null | string;
+	};
+	url: '/quest/history';
+};
+
+export type ListQuestHistoryErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ListQuestHistoryError = ListQuestHistoryErrors[keyof ListQuestHistoryErrors];
+
+export type ListQuestHistoryResponses = {
+	/**
+	 * OK
+	 */
+	200: ListQuestHistoryResponse;
+};
+
+export type ListQuestHistoryResponse2 = ListQuestHistoryResponses[keyof ListQuestHistoryResponses];
+
+export type FindQuestPlayersData = {
+	body?: never;
+	path?: never;
+	query: {
+		q: string;
+	};
+	url: '/quest/players';
+};
+
+export type FindQuestPlayersErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type FindQuestPlayersError = FindQuestPlayersErrors[keyof FindQuestPlayersErrors];
+
+export type FindQuestPlayersResponses = {
+	/**
+	 * OK
+	 */
+	200: FindQuestPlayersResponse;
+};
+
+export type FindQuestPlayersResponse2 = FindQuestPlayersResponses[keyof FindQuestPlayersResponses];
+
+export type GetQuestPlayerData = {
+	body?: never;
+	path: {
+		number: number;
+	};
+	query?: never;
+	url: '/quest/players/{number}';
+};
+
+export type GetQuestPlayerErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * The user does not exist.
+	 */
+	404: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type GetQuestPlayerError = GetQuestPlayerErrors[keyof GetQuestPlayerErrors];
+
+export type GetQuestPlayerResponses = {
+	/**
+	 * OK
+	 */
+	200: QuestPlayerResponse;
+};
+
+export type GetQuestPlayerResponse = GetQuestPlayerResponses[keyof GetQuestPlayerResponses];
+
+export type ListQuestAwardsData = {
+	body?: never;
+	path?: never;
+	query?: {
+		limit?: number;
+		cursor?: null | string;
+	};
+	url: '/quest/awards';
+};
+
+export type ListQuestAwardsErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ListQuestAwardsError = ListQuestAwardsErrors[keyof ListQuestAwardsErrors];
+
+export type ListQuestAwardsResponses = {
+	/**
+	 * OK
+	 */
+	200: ListQuestAwardsResponse;
+};
+
+export type ListQuestAwardsResponse2 = ListQuestAwardsResponses[keyof ListQuestAwardsResponses];
+
+export type AwardQuestPointsData = {
+	body: AwardQuestPointsRequest;
+	path?: never;
+	query?: never;
+	url: '/quest/awards';
+};
+
+export type AwardQuestPointsErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * The user does not exist.
+	 */
+	404: ProblemDetails;
+	/**
+	 * The award ID is taken by a different award.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type AwardQuestPointsError = AwardQuestPointsErrors[keyof AwardQuestPointsErrors];
+
+export type AwardQuestPointsResponses = {
+	/**
+	 * Created
+	 */
+	201: AwardQuestPointsResponse;
+};
+
+export type AwardQuestPointsResponse2 = AwardQuestPointsResponses[keyof AwardQuestPointsResponses];
+
+export type CancelQuestAwardData = {
+	body?: never;
+	path: {
+		awardId: string;
+	};
+	query?: never;
+	url: '/quest/awards/{awardId}/cancel';
+};
+
+export type CancelQuestAwardErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * The award does not exist.
+	 */
+	404: ProblemDetails;
+	/**
+	 * The award is already cancelled or its window expired.
+	 */
+	409: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type CancelQuestAwardError = CancelQuestAwardErrors[keyof CancelQuestAwardErrors];
+
+export type CancelQuestAwardResponses = {
+	/**
+	 * No Content
+	 */
+	204: void;
+};
+
+export type CancelQuestAwardResponse = CancelQuestAwardResponses[keyof CancelQuestAwardResponses];
+
+export type ListUserNotificationsData = {
+	body?: never;
+	path?: never;
+	query?: {
+		limit?: number;
+		cursor?: null | string;
+	};
+	url: '/notifications';
+};
+
+export type ListUserNotificationsErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
 	/**
 	 * Unexpected error.
 	 */
@@ -4034,12 +3418,12 @@ export type ListUserNotificationsError =
 
 export type ListUserNotificationsResponses = {
 	/**
-	 * Notifications retrieved successfully.
+	 * OK
 	 */
-	200: ListUserNotificationsOutput;
+	200: ListUserNotificationsResponse;
 };
 
-export type ListUserNotificationsResponse =
+export type ListUserNotificationsResponse2 =
 	ListUserNotificationsResponses[keyof ListUserNotificationsResponses];
 
 export type CountUnreadNotificationsData = {
@@ -4069,9 +3453,9 @@ export type CountUnreadNotificationsError =
 
 export type CountUnreadNotificationsResponses = {
 	/**
-	 * Unread count retrieved successfully.
+	 * OK
 	 */
-	200: UnreadNotificationsCountOutput;
+	200: UnreadNotificationsCountResponse;
 };
 
 export type CountUnreadNotificationsResponse =
@@ -4104,7 +3488,7 @@ export type MarkAllNotificationsReadError =
 
 export type MarkAllNotificationsReadResponses = {
 	/**
-	 * All notifications marked as read.
+	 * No Content
 	 */
 	204: void;
 };
@@ -4113,13 +3497,17 @@ export type MarkAllNotificationsReadResponse =
 	MarkAllNotificationsReadResponses[keyof MarkAllNotificationsReadResponses];
 
 export type MarkNotificationsReadData = {
-	body: MarkNotificationsReadInput;
+	body: MarkNotificationsReadRequest;
 	path?: never;
 	query?: never;
 	url: '/notifications/mark-read';
 };
 
 export type MarkNotificationsReadErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -4128,10 +3516,6 @@ export type MarkNotificationsReadErrors = {
 	 * Access denied.
 	 */
 	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -4143,7 +3527,7 @@ export type MarkNotificationsReadError =
 
 export type MarkNotificationsReadResponses = {
 	/**
-	 * Notifications marked as read.
+	 * No Content
 	 */
 	204: void;
 };
@@ -4182,7 +3566,7 @@ export type SendTestNotificationError =
 
 export type SendTestNotificationResponses = {
 	/**
-	 * Test notification created successfully.
+	 * No Content
 	 */
 	204: void;
 };
@@ -4194,21 +3578,17 @@ export type ListBroadcastsData = {
 	body?: never;
 	path?: never;
 	query?: {
-		/**
-		 * Limit
-		 */
 		limit?: number;
-		/**
-		 * Cursor
-		 *
-		 * Opaque `next_cursor` from the previous page; omit it for the first page.
-		 */
-		cursor?: string | null;
+		cursor?: null | string;
 	};
 	url: '/notifications/broadcasts';
 };
 
 export type ListBroadcastsErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -4217,10 +3597,6 @@ export type ListBroadcastsErrors = {
 	 * Access denied.
 	 */
 	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -4231,21 +3607,25 @@ export type ListBroadcastsError = ListBroadcastsErrors[keyof ListBroadcastsError
 
 export type ListBroadcastsResponses = {
 	/**
-	 * Broadcasts retrieved successfully.
+	 * OK
 	 */
-	200: ListBroadcastsOutput;
+	200: ListBroadcastsResponse;
 };
 
-export type ListBroadcastsResponse = ListBroadcastsResponses[keyof ListBroadcastsResponses];
+export type ListBroadcastsResponse2 = ListBroadcastsResponses[keyof ListBroadcastsResponses];
 
 export type SendBroadcastData = {
-	body: SendBroadcastInput;
+	body: SendBroadcastRequest;
 	path?: never;
 	query?: never;
 	url: '/notifications/broadcasts';
 };
 
 export type SendBroadcastErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -4259,10 +3639,6 @@ export type SendBroadcastErrors = {
 	 */
 	409: ProblemDetails;
 	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
 	 * Unexpected error.
 	 */
 	default: ProblemDetails;
@@ -4272,28 +3648,27 @@ export type SendBroadcastError = SendBroadcastErrors[keyof SendBroadcastErrors];
 
 export type SendBroadcastResponses = {
 	/**
-	 * Broadcast initiated, or an identical one replayed.
+	 * OK
 	 */
-	200: SendBroadcastOutput;
+	200: SendBroadcastResponse;
 };
 
-export type SendBroadcastResponse = SendBroadcastResponses[keyof SendBroadcastResponses];
+export type SendBroadcastResponse2 = SendBroadcastResponses[keyof SendBroadcastResponses];
 
 export type CancelBroadcastData = {
 	body?: never;
 	path: {
-		/**
-		 * Mailing Id
-		 *
-		 * ID of the mailing to cancel.
-		 */
-		mailing_id: string;
+		mailingId: string;
 	};
 	query?: never;
-	url: '/notifications/broadcasts/{mailing_id}/cancel';
+	url: '/notifications/broadcasts/{mailingId}/cancel';
 };
 
 export type CancelBroadcastErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -4311,10 +3686,6 @@ export type CancelBroadcastErrors = {
 	 */
 	409: ProblemDetails;
 	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
 	 * Unexpected error.
 	 */
 	default: ProblemDetails;
@@ -4324,7 +3695,7 @@ export type CancelBroadcastError = CancelBroadcastErrors[keyof CancelBroadcastEr
 
 export type CancelBroadcastResponses = {
 	/**
-	 * Mailing cancellation requested.
+	 * No Content
 	 */
 	204: void;
 };
@@ -4332,13 +3703,17 @@ export type CancelBroadcastResponses = {
 export type CancelBroadcastResponse = CancelBroadcastResponses[keyof CancelBroadcastResponses];
 
 export type CreatePushSubscriptionData = {
-	body: CreatePushSubscriptionInput;
+	body: CreatePushSubscriptionRequest;
 	path?: never;
 	query?: never;
 	url: '/push-subscriptions';
 };
 
 export type CreatePushSubscriptionErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -4352,10 +3727,6 @@ export type CreatePushSubscriptionErrors = {
 	 */
 	409: ProblemDetails;
 	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
 	 * Unexpected error.
 	 */
 	default: ProblemDetails;
@@ -4366,7 +3737,7 @@ export type CreatePushSubscriptionError =
 
 export type CreatePushSubscriptionResponses = {
 	/**
-	 * Push subscription registered successfully.
+	 * No Content
 	 */
 	204: void;
 };
@@ -4375,13 +3746,17 @@ export type CreatePushSubscriptionResponse =
 	CreatePushSubscriptionResponses[keyof CreatePushSubscriptionResponses];
 
 export type CheckPushSubscriptionData = {
-	body: CheckPushSubscriptionInput;
+	body: CheckPushSubscriptionRequest;
 	path?: never;
 	query?: never;
 	url: '/push-subscriptions/lookup';
 };
 
 export type CheckPushSubscriptionErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -4390,10 +3765,6 @@ export type CheckPushSubscriptionErrors = {
 	 * Access denied.
 	 */
 	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -4405,22 +3776,26 @@ export type CheckPushSubscriptionError =
 
 export type CheckPushSubscriptionResponses = {
 	/**
-	 * Subscription status for the endpoint.
+	 * OK
 	 */
-	200: CheckPushSubscriptionOutput;
+	200: CheckPushSubscriptionResponse;
 };
 
-export type CheckPushSubscriptionResponse =
+export type CheckPushSubscriptionResponse2 =
 	CheckPushSubscriptionResponses[keyof CheckPushSubscriptionResponses];
 
 export type DeletePushSubscriptionData = {
-	body: DeletePushSubscriptionInput;
+	body: DeletePushSubscriptionRequest;
 	path?: never;
 	query?: never;
 	url: '/push-subscriptions/remove';
 };
 
 export type DeletePushSubscriptionErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -4434,10 +3809,6 @@ export type DeletePushSubscriptionErrors = {
 	 */
 	404: ProblemDetails;
 	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
 	 * Unexpected error.
 	 */
 	default: ProblemDetails;
@@ -4448,7 +3819,7 @@ export type DeletePushSubscriptionError =
 
 export type DeletePushSubscriptionResponses = {
 	/**
-	 * Push subscription removed successfully.
+	 * No Content
 	 */
 	204: void;
 };
@@ -4460,21 +3831,17 @@ export type ListFeedbackData = {
 	body?: never;
 	path?: never;
 	query?: {
-		/**
-		 * Limit
-		 */
 		limit?: number;
-		/**
-		 * Cursor
-		 *
-		 * Opaque `next_cursor` from the previous page; omit it for the first page.
-		 */
-		cursor?: string | null;
+		cursor?: null | string;
 	};
 	url: '/feedback';
 };
 
 export type ListFeedbackErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -4483,10 +3850,6 @@ export type ListFeedbackErrors = {
 	 * Access denied.
 	 */
 	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
 	/**
 	 * Unexpected error.
 	 */
@@ -4497,21 +3860,25 @@ export type ListFeedbackError = ListFeedbackErrors[keyof ListFeedbackErrors];
 
 export type ListFeedbackResponses = {
 	/**
-	 * Feedback retrieved successfully.
+	 * OK
 	 */
-	200: ListFeedbackOutput;
+	200: ListFeedbackResponse;
 };
 
-export type ListFeedbackResponse = ListFeedbackResponses[keyof ListFeedbackResponses];
+export type ListFeedbackResponse2 = ListFeedbackResponses[keyof ListFeedbackResponses];
 
 export type SubmitFeedbackData = {
-	body: SubmitFeedbackInput;
+	body: SubmitFeedbackRequest;
 	path?: never;
 	query?: never;
 	url: '/feedback';
 };
 
 export type SubmitFeedbackErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
 	/**
 	 * Not authenticated.
 	 */
@@ -4525,10 +3892,6 @@ export type SubmitFeedbackErrors = {
 	 */
 	409: ProblemDetails;
 	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
 	 * Unexpected error.
 	 */
 	default: ProblemDetails;
@@ -4538,888 +3901,9 @@ export type SubmitFeedbackError = SubmitFeedbackErrors[keyof SubmitFeedbackError
 
 export type SubmitFeedbackResponses = {
 	/**
-	 * Feedback submitted successfully.
+	 * Created
 	 */
-	201: SubmitFeedbackOutput;
+	201: SubmitFeedbackResponse;
 };
 
-export type SubmitFeedbackResponse = SubmitFeedbackResponses[keyof SubmitFeedbackResponses];
-
-export type ListTicketsData = {
-	body?: never;
-	path?: never;
-	query?: {
-		/**
-		 * Limit
-		 */
-		limit?: number;
-		/**
-		 * Cursor
-		 *
-		 * Opaque `next_cursor` from the previous page; omit it for the first page.
-		 */
-		cursor?: string | null;
-		/**
-		 * Q
-		 *
-		 * Search term.
-		 */
-		q?: string | null;
-	};
-	url: '/tickets';
-};
-
-export type ListTicketsErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type ListTicketsError = ListTicketsErrors[keyof ListTicketsErrors];
-
-export type ListTicketsResponses = {
-	/**
-	 * Tickets retrieved successfully.
-	 */
-	200: ListTicketsOutput;
-};
-
-export type ListTicketsResponse = ListTicketsResponses[keyof ListTicketsResponses];
-
-export type GetTcloudEventRolesData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/tickets/tcloud-event-roles';
-};
-
-export type GetTcloudEventRolesErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type GetTcloudEventRolesError = GetTcloudEventRolesErrors[keyof GetTcloudEventRolesErrors];
-
-export type GetTcloudEventRolesResponses = {
-	/**
-	 * Event roles retrieved successfully.
-	 */
-	200: TCloudEventRolesOutput;
-};
-
-export type GetTcloudEventRolesResponse =
-	GetTcloudEventRolesResponses[keyof GetTcloudEventRolesResponses];
-
-export type SetTcloudEventRolesData = {
-	body: SetTCloudEventRolesInput;
-	path?: never;
-	query?: never;
-	url: '/tickets/tcloud-event-roles';
-};
-
-export type SetTcloudEventRolesErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type SetTcloudEventRolesError = SetTcloudEventRolesErrors[keyof SetTcloudEventRolesErrors];
-
-export type SetTcloudEventRolesResponses = {
-	/**
-	 * Event roles saved.
-	 */
-	204: void;
-};
-
-export type SetTcloudEventRolesResponse =
-	SetTcloudEventRolesResponses[keyof SetTcloudEventRolesResponses];
-
-export type CreateTicketBatchData = {
-	body: GenerateTicketsInput;
-	path?: never;
-	query?: never;
-	url: '/ticket-batches';
-};
-
-export type CreateTicketBatchErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * The batch ID belongs to a different batch.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type CreateTicketBatchError = CreateTicketBatchErrors[keyof CreateTicketBatchErrors];
-
-export type CreateTicketBatchResponses = {
-	/**
-	 * Tickets generated, or an identical batch replayed.
-	 */
-	201: GenerateTicketsOutput;
-};
-
-export type CreateTicketBatchResponse =
-	CreateTicketBatchResponses[keyof CreateTicketBatchResponses];
-
-export type ListSyncSourcesData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/sync/sources';
-};
-
-export type ListSyncSourcesErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type ListSyncSourcesError = ListSyncSourcesErrors[keyof ListSyncSourcesErrors];
-
-export type ListSyncSourcesResponses = {
-	/**
-	 * Successful Response
-	 */
-	200: ListSyncSourcesOutput;
-};
-
-export type ListSyncSourcesResponse = ListSyncSourcesResponses[keyof ListSyncSourcesResponses];
-
-export type RequestSyncData = {
-	body?: never;
-	path: {
-		source: SyncSource;
-	};
-	query?: never;
-	url: '/sync/{source}';
-};
-
-export type RequestSyncErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * A sync for this source is already running.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type RequestSyncError = RequestSyncErrors[keyof RequestSyncErrors];
-
-export type RequestSyncResponses = {
-	/**
-	 * Sync queued; poll GET /sync/sources for its state.
-	 */
-	202: SyncRunDto;
-};
-
-export type RequestSyncResponse = RequestSyncResponses[keyof RequestSyncResponses];
-
-export type ListUsersData = {
-	body?: never;
-	path?: never;
-	query?: {
-		/**
-		 * Limit
-		 */
-		limit?: number;
-		/**
-		 * Cursor
-		 *
-		 * Opaque `next_cursor` from the previous page; omit it for the first page.
-		 */
-		cursor?: string | null;
-		/**
-		 * Q
-		 *
-		 * Search term.
-		 */
-		q?: string | null;
-		/**
-		 * Role
-		 */
-		role?: UserRole | null;
-		/**
-		 * Has Ticket
-		 */
-		has_ticket?: boolean | null;
-	};
-	url: '/users';
-};
-
-export type ListUsersErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Missing users:read.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type ListUsersError = ListUsersErrors[keyof ListUsersErrors];
-
-export type ListUsersResponses = {
-	/**
-	 * Users retrieved successfully.
-	 */
-	200: ListUsersOutput;
-};
-
-export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
-
-export type GetUserData = {
-	body?: never;
-	path: {
-		/**
-		 * User Id
-		 *
-		 * ID of the user to look up.
-		 */
-		user_id: string;
-	};
-	query?: never;
-	url: '/users/{user_id}';
-};
-
-export type GetUserErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Missing users:read.
-	 */
-	403: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type GetUserError = GetUserErrors[keyof GetUserErrors];
-
-export type GetUserResponses = {
-	/**
-	 * User details retrieved successfully.
-	 */
-	200: UserDetailsDto;
-};
-
-export type GetUserResponse = GetUserResponses[keyof GetUserResponses];
-
-export type SetUserRoleData = {
-	body: SetUserRoleBody;
-	path: {
-		/**
-		 * User Id
-		 *
-		 * ID of the user to change.
-		 */
-		user_id: string;
-	};
-	query?: never;
-	url: '/users/{user_id}/role';
-};
-
-export type SetUserRoleErrors = {
-	/**
-	 * Tried to change own role.
-	 */
-	400: ProblemDetails;
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Missing users:manage.
-	 */
-	403: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type SetUserRoleError = SetUserRoleErrors[keyof SetUserRoleErrors];
-
-export type SetUserRoleResponses = {
-	/**
-	 * Role changed.
-	 */
-	204: void;
-};
-
-export type SetUserRoleResponse = SetUserRoleResponses[keyof SetUserRoleResponses];
-
-export type RevokeUserPermissionData = {
-	body?: never;
-	path: {
-		/**
-		 * User Id
-		 *
-		 * ID of the user to change.
-		 */
-		user_id: string;
-		/**
-		 * Permission to revoke.
-		 */
-		permission: Permission;
-	};
-	query?: never;
-	url: '/users/{user_id}/permissions/{permission}';
-};
-
-export type RevokeUserPermissionErrors = {
-	/**
-	 * Own permissions, or the superuser grant.
-	 */
-	400: ProblemDetails;
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Missing the superuser grant.
-	 */
-	403: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type RevokeUserPermissionError =
-	RevokeUserPermissionErrors[keyof RevokeUserPermissionErrors];
-
-export type RevokeUserPermissionResponses = {
-	/**
-	 * Permission revoked.
-	 */
-	204: void;
-};
-
-export type RevokeUserPermissionResponse =
-	RevokeUserPermissionResponses[keyof RevokeUserPermissionResponses];
-
-export type GrantUserPermissionData = {
-	body?: never;
-	path: {
-		/**
-		 * User Id
-		 *
-		 * ID of the user to change.
-		 */
-		user_id: string;
-		/**
-		 * Permission to grant.
-		 */
-		permission: Permission;
-	};
-	query?: never;
-	url: '/users/{user_id}/permissions/{permission}';
-};
-
-export type GrantUserPermissionErrors = {
-	/**
-	 * Own permissions, or the superuser grant.
-	 */
-	400: ProblemDetails;
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Missing the superuser grant.
-	 */
-	403: ProblemDetails;
-	/**
-	 * User not found.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type GrantUserPermissionError = GrantUserPermissionErrors[keyof GrantUserPermissionErrors];
-
-export type GrantUserPermissionResponses = {
-	/**
-	 * Permission granted.
-	 */
-	204: void;
-};
-
-export type GrantUserPermissionResponse =
-	GrantUserPermissionResponses[keyof GrantUserPermissionResponses];
-
-export type UnlinkUserTicketData = {
-	body?: never;
-	path: {
-		/**
-		 * User Id
-		 *
-		 * ID of the user to change.
-		 */
-		user_id: string;
-	};
-	query?: never;
-	url: '/users/{user_id}/ticket';
-};
-
-export type UnlinkUserTicketErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Missing users:manage.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type UnlinkUserTicketError = UnlinkUserTicketErrors[keyof UnlinkUserTicketErrors];
-
-export type UnlinkUserTicketResponses = {
-	/**
-	 * Ticket unlinked and votes deleted.
-	 */
-	204: void;
-};
-
-export type UnlinkUserTicketResponse = UnlinkUserTicketResponses[keyof UnlinkUserTicketResponses];
-
-export type GetQuestData = {
-	body?: never;
-	path?: never;
-	query?: never;
-	url: '/quest';
-};
-
-export type GetQuestErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * The quest is disabled.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type GetQuestError = GetQuestErrors[keyof GetQuestErrors];
-
-export type GetQuestResponses = {
-	/**
-	 * Quest retrieved successfully.
-	 */
-	200: GetQuestOutput;
-};
-
-export type GetQuestResponse = GetQuestResponses[keyof GetQuestResponses];
-
-export type ListQuestHistoryData = {
-	body?: never;
-	path?: never;
-	query?: {
-		/**
-		 * Limit
-		 */
-		limit?: number;
-		/**
-		 * Cursor
-		 *
-		 * Opaque `next_cursor` from the previous page; omit it for the first page.
-		 */
-		cursor?: string | null;
-	};
-	url: '/quest/history';
-};
-
-export type ListQuestHistoryErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * The quest is disabled.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type ListQuestHistoryError = ListQuestHistoryErrors[keyof ListQuestHistoryErrors];
-
-export type ListQuestHistoryResponses = {
-	/**
-	 * Awards retrieved successfully.
-	 */
-	200: ListQuestHistoryOutput;
-};
-
-export type ListQuestHistoryResponse = ListQuestHistoryResponses[keyof ListQuestHistoryResponses];
-
-export type FindQuestPlayersData = {
-	body?: never;
-	path?: never;
-	query: {
-		/**
-		 * Q
-		 *
-		 * Search term.
-		 */
-		q: string;
-	};
-	url: '/quest/players';
-};
-
-export type FindQuestPlayersErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type FindQuestPlayersError = FindQuestPlayersErrors[keyof FindQuestPlayersErrors];
-
-export type FindQuestPlayersResponses = {
-	/**
-	 * Players found.
-	 */
-	200: FindQuestPlayersOutput;
-};
-
-export type FindQuestPlayersResponse = FindQuestPlayersResponses[keyof FindQuestPlayersResponses];
-
-export type GetQuestPlayerData = {
-	body?: never;
-	path: {
-		/**
-		 * Number
-		 */
-		number: number;
-	};
-	query?: never;
-	url: '/quest/players/{number}';
-};
-
-export type GetQuestPlayerErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * The user does not exist.
-	 */
-	404: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type GetQuestPlayerError = GetQuestPlayerErrors[keyof GetQuestPlayerErrors];
-
-export type GetQuestPlayerResponses = {
-	/**
-	 * Player retrieved successfully.
-	 */
-	200: QuestPlayerDto;
-};
-
-export type GetQuestPlayerResponse = GetQuestPlayerResponses[keyof GetQuestPlayerResponses];
-
-export type ListQuestAwardsData = {
-	body?: never;
-	path?: never;
-	query?: {
-		/**
-		 * Limit
-		 */
-		limit?: number;
-		/**
-		 * Cursor
-		 *
-		 * Opaque `next_cursor` from the previous page; omit it for the first page.
-		 */
-		cursor?: string | null;
-	};
-	url: '/quest/awards';
-};
-
-export type ListQuestAwardsErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type ListQuestAwardsError = ListQuestAwardsErrors[keyof ListQuestAwardsErrors];
-
-export type ListQuestAwardsResponses = {
-	/**
-	 * Awards retrieved successfully.
-	 */
-	200: ListQuestAwardsOutput;
-};
-
-export type ListQuestAwardsResponse = ListQuestAwardsResponses[keyof ListQuestAwardsResponses];
-
-export type AwardQuestPointsData = {
-	body: AwardQuestPointsInput;
-	path?: never;
-	query?: never;
-	url: '/quest/awards';
-};
-
-export type AwardQuestPointsErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * The user does not exist.
-	 */
-	404: ProblemDetails;
-	/**
-	 * The award ID is taken by a different award.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type AwardQuestPointsError = AwardQuestPointsErrors[keyof AwardQuestPointsErrors];
-
-export type AwardQuestPointsResponses = {
-	/**
-	 * Points awarded.
-	 */
-	201: AwardQuestPointsOutput;
-};
-
-export type AwardQuestPointsResponse = AwardQuestPointsResponses[keyof AwardQuestPointsResponses];
-
-export type CancelQuestAwardData = {
-	body?: never;
-	path: {
-		/**
-		 * Award Id
-		 */
-		award_id: string;
-	};
-	query?: never;
-	url: '/quest/awards/{award_id}/cancel';
-};
-
-export type CancelQuestAwardErrors = {
-	/**
-	 * Not authenticated.
-	 */
-	401: ProblemDetails;
-	/**
-	 * Access denied.
-	 */
-	403: ProblemDetails;
-	/**
-	 * The award does not exist.
-	 */
-	404: ProblemDetails;
-	/**
-	 * The award is already cancelled or its window expired.
-	 */
-	409: ProblemDetails;
-	/**
-	 * Request validation error.
-	 */
-	422: ValidationProblem;
-	/**
-	 * Unexpected error.
-	 */
-	default: ProblemDetails;
-};
-
-export type CancelQuestAwardError = CancelQuestAwardErrors[keyof CancelQuestAwardErrors];
-
-export type CancelQuestAwardResponses = {
-	/**
-	 * Award cancelled.
-	 */
-	204: void;
-};
-
-export type CancelQuestAwardResponse = CancelQuestAwardResponses[keyof CancelQuestAwardResponses];
+export type SubmitFeedbackResponse2 = SubmitFeedbackResponses[keyof SubmitFeedbackResponses];

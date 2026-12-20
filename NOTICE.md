@@ -11,7 +11,6 @@ does not cover redistribution under the MIT License.
 
 Replace the following assets when [adapting the app for another event](docs/deployment.md#reusing-this-for-another-event).
 
-- `backend/src/fanfan/common/static/logo.png`
 - `frontend/static/icons/`
 - `frontend/static/favicon.ico` and `frontend/static/og-image.png`
 - `frontend/src/lib/data/maps.ts` (floor plans traced from the festival's maps)

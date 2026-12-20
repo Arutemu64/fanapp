@@ -186,7 +186,7 @@ export function cancelQueuedSubscribe(queryClient: QueryClient, eventId: string)
 		.find((mutation) => {
 			const variables = mutation.state.variables as Options<CreateSubscriptionData> | undefined;
 			const neverSent = mutation.state.isPaused && mutation.state.failureCount === 0;
-			return neverSent && variables?.body.event_id === eventId;
+			return neverSent && variables?.body.eventId === eventId;
 		});
 	if (!queued) return false;
 	mutationCache.remove(queued);

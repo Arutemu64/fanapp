@@ -1,9 +1,13 @@
-import type { NotificationDto, NotificationType, SseEventName } from '#lib/api/generated/index.js';
+import type {
+	NotificationResponse,
+	NotificationType,
+	SseEventName
+} from '#lib/api/generated/index.js';
 
 interface EventsHandshakePayload {
-	server_time: string;
+	serverTime: string;
 	authenticated: boolean;
-	connection_id: string;
+	connectionId: string;
 }
 
 // Match the OpenAPI event names in both directions.
@@ -14,7 +18,7 @@ type EventPayloads<
 type SSEEventMap = EventPayloads<{
 	connection_established: EventsHandshakePayload;
 	schedule_updated: undefined;
-	notification_created: NotificationDto;
+	notification_created: NotificationResponse;
 	sync_run_updated: undefined;
 	config_updated: undefined;
 	ping: undefined;
@@ -47,35 +51,35 @@ function isNotificationType(value: unknown): value is NotificationType {
 	return typeof value === 'string' && Object.hasOwn(NOTIFICATION_TYPES, value);
 }
 
-function readNotification(value: unknown): NotificationDto | typeof INVALID_PAYLOAD {
+function readNotification(value: unknown): NotificationResponse | typeof INVALID_PAYLOAD {
 	if (!isRecord(value)) return INVALID_PAYLOAD;
-	const { id, title, body, type, path, mailing_id, created_at, seen_at } = value;
+	const { id, title, body, type, path, mailingId, createdAt, seenAt } = value;
 	if (
 		typeof id !== 'string' ||
 		typeof title !== 'string' ||
 		typeof body !== 'string' ||
 		!isNotificationType(type) ||
 		!isNullableString(path) ||
-		!isNullableString(mailing_id) ||
-		typeof created_at !== 'string' ||
-		!isNullableString(seen_at)
+		!isNullableString(mailingId) ||
+		typeof createdAt !== 'string' ||
+		!isNullableString(seenAt)
 	) {
 		return INVALID_PAYLOAD;
 	}
-	return { id, title, body, type, path, mailing_id, created_at, seen_at };
+	return { id, title, body, type, path, mailingId, createdAt, seenAt };
 }
 
 function readHandshake(value: unknown): EventsHandshakePayload | typeof INVALID_PAYLOAD {
 	if (!isRecord(value)) return INVALID_PAYLOAD;
-	const { server_time, authenticated, connection_id } = value;
+	const { serverTime, authenticated, connectionId } = value;
 	if (
-		typeof server_time !== 'string' ||
+		typeof serverTime !== 'string' ||
 		typeof authenticated !== 'boolean' ||
-		typeof connection_id !== 'string'
+		typeof connectionId !== 'string'
 	) {
 		return INVALID_PAYLOAD;
 	}
-	return { server_time, authenticated, connection_id };
+	return { serverTime, authenticated, connectionId };
 }
 
 function readSignal(value: unknown): undefined | typeof INVALID_PAYLOAD {

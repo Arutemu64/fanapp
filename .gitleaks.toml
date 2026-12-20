@@ -4,17 +4,3 @@ useDefault = true
 [[allowlists]]
 description = "Vendored upstream skills: their prose examples (`const mockToken = '...'`) trip the entropy rules, and a fix there cannot survive the next `npx skills` sync."
 paths = ['''^\.agents/skills/''']
-
-[[allowlists]]
-description = "The bootstrap keyword argument controls whether new VAPID keys may be generated."
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = ['''^backend/src/fanfan/main/bootstrap\.py$''']
-regexes = ['''^allow_new=fresh$''']
-
-[[allowlists]]
-description = "The VAPID key check names the public P-256 curve class."
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = ['''^backend/src/fanfan/main/generate_vapid\.py$''']
-regexes = ['''^ec\.SECP256R1$''']
