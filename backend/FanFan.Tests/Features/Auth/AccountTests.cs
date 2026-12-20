@@ -1231,10 +1231,11 @@ public sealed class AccountTests(PostgresFixture database)
         // 4. Operator CLI: users create (default organizer role, no auto-wildcard) + permissions grant/list/revoke.
         var stdout = new StringWriter();
         var stderr = new StringWriter();
+        var password = RandomNumberGenerator.GetHexString(32);
         var createExit = await OperatorCli.RunAsync(
             host.App.Services,
             ["users", "create", "ОргКли", "Organizer@Example.org"],
-            input: new StringReader("CliOrganizerPass123\n"),
+            input: new StringReader(password + "\n"),
             output: stdout,
             error: stderr
         );
@@ -1245,7 +1246,7 @@ public sealed class AccountTests(PostgresFixture database)
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["email"] = "organizer@example.org",
-                ["password"] = "CliOrganizerPass123",
+                ["password"] = password,
             }
         );
         using var foreignLogin = new HttpRequestMessage(HttpMethod.Post, "/auth/login")
@@ -1259,7 +1260,7 @@ public sealed class AccountTests(PostgresFixture database)
 
         using var login = await organizer.PostAsJsonAsync(
             "/auth/login",
-            new { email = "organizer@example.org", password = "CliOrganizerPass123" }
+            new { email = "organizer@example.org", password }
         );
         Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
         var profile = await organizer.GetFromJsonAsync<JsonElement>("/me");

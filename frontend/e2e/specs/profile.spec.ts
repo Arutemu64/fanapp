@@ -373,6 +373,44 @@ test.describe('account dialogs start fresh on reopen', () => {
 		expect(api.countCalls('POST /me/password')).toBe(1);
 	});
 
+	test('expired recovery restores the current password field without losing the new password', async ({
+		page,
+		api
+	}) => {
+		const user = { email: 'visitor@example.org', hasPassword: true };
+		const newPassword = 'Visitor recovery passphrase';
+		api.use({
+			...loggedInAs({ ...user, canRecoverPassword: true }),
+			'POST /me/password': (route) => {
+				expect(route.request().postDataJSON()).toEqual({ newPassword });
+				api.use({
+					...loggedInAs({ ...user, recentlyAuthenticated: false }),
+					'POST /me/password': (retry) => {
+						expect(retry.request().postDataJSON()).toEqual({
+							newPassword,
+							oldPassword: 'Previous visitor passphrase'
+						});
+						return { status: 204 };
+					}
+				});
+				return problem('INCORRECT_PASSWORD', 400);
+			}
+		});
+		await page.goto('/profile/account');
+		await page.getByRole('button', { name: 'Сменить пароль' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Изменение пароля' });
+		const input = dialog.getByLabel('Новый пароль', { exact: true });
+		const old = dialog.getByLabel('Старый пароль', { exact: true });
+		await input.fill(newPassword);
+		await expect(old).toHaveCount(0);
+		await input.press('Enter');
+		await expect(old).toBeVisible();
+		await expect(input).toHaveValue(newPassword);
+		await old.fill('Previous visitor passphrase');
+		await input.press('Enter');
+		await expect(dialog).toBeHidden();
+	});
+
 	test('change password drops the typed password and its error', async ({ page, api }) => {
 		api.use(loggedInAs({ email: 'visitor@example.org', hasPassword: true }));
 		await page.goto('/profile/account');

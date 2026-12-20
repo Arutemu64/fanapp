@@ -4,6 +4,7 @@
 
 	import type { ChangePasswordRequest } from '#lib/api/generated/index.js';
 
+	import { getApiErrorCode } from '#lib/api/errors.js';
 	import {
 		changeCurrentUserPasswordMutation,
 		getCurrentUserQueryKey
@@ -32,8 +33,17 @@
 
 	const changePasswordMutation = createMutation(() => ({
 		...changeCurrentUserPasswordMutation(),
-		onSuccess: () => void queryClient.invalidateQueries({ queryKey: getCurrentUserQueryKey() })
+		onSuccess: refreshAccount,
+		onError: (error) => {
+			if (canRecoverPassword && getApiErrorCode(error) === 'INCORRECT_PASSWORD') {
+				refreshAccount();
+			}
+		}
 	}));
+
+	function refreshAccount() {
+		void queryClient.invalidateQueries({ queryKey: getCurrentUserQueryKey() });
+	}
 
 	let dialogDescription = $derived(
 		hasPassword ? m.password_modal_description_change() : m.password_modal_description_set()

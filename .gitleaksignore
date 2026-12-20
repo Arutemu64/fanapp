@@ -2,3 +2,5 @@
 a82a7accbb3a859aaee9e49f7ff9aa612b2a70b9:.agent/skills/code-review/SKILL.md:generic-api-key:343
 # Empty Web__SecretKey= in .env.example matched Altcha__HmacKey= on the next line.
 5c530183773b979c76d09a94c4c1ce33f9777f9f:backend-dotnet/.env.example:generic-api-key:4
+# Synthetic organizer password in the original CLI integration test.
+2be6bdd092ff77a5e2afd0d257af61ce735ed2cc:backend/FanFan.Tests/Features/Auth/AccountTests.cs:generic-api-key:1262
