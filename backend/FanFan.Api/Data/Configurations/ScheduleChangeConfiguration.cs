@@ -7,6 +7,7 @@ internal sealed class ScheduleChangeConfiguration : IEntityTypeConfiguration<Sch
 {
     public void Configure(EntityTypeBuilder<ScheduleChangeEntity> entity)
     {
+        entity.Property(x => x.Origin).HasConversion<string>();
         entity.Property(x => x.Type).HasConversion<string>();
         entity
             .HasOne(x => x.ChangedEvent)

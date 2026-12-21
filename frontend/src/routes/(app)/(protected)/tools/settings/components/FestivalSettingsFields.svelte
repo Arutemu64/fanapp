@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { eventTimeZone } from '#lib/utils/eventZone.svelte.js';
 
@@ -55,6 +56,21 @@
 					{m.settings_end_hint()}
 				</Field.FieldDescription>
 			{/if}
+		</Field.Field>
+
+		<Field.Field orientation="horizontal">
+			<Field.FieldContent>
+				<Field.FieldLabel for="fest-engine-enabled">
+					{m.settings_fest_engine_label()}
+				</Field.FieldLabel>
+				<Field.FieldDescription>{m.settings_fest_engine_hint()}</Field.FieldDescription>
+			</Field.FieldContent>
+			<Switch
+				id="fest-engine-enabled"
+				bind:checked={form.festEngineEnabled}
+				{disabled}
+				onCheckedChange={() => (form.submitError = '')}
+			/>
 		</Field.Field>
 	</Field.FieldGroup>
 </ToolSection>

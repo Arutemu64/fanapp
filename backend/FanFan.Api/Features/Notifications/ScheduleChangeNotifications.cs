@@ -246,17 +246,14 @@ public sealed partial class ScheduleChangeNotifications(
         CancellationToken ct
     )
     {
-        if (change.User is null || change.User.Id == UserEntity.StageConsoleUserId)
+        if (change.User is null || change.Origin == ScheduleChangeOrigin.FestEngine)
         {
             return;
         }
 
         var editorIds = await db
             .UserPermissions.AsNoTracking()
-            .Where(p =>
-                p.Permission == Permissions.ScheduleManage
-                && p.UserId != UserEntity.StageConsoleUserId
-            )
+            .Where(p => p.Permission == Permissions.ScheduleManage)
             .Select(p => p.UserId)
             .Distinct()
             .ToListAsync(ct);

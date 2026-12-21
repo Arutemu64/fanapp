@@ -18,6 +18,7 @@ test.describe('organizer tools', { tag: '@critical' }, () => {
 			'GET /settings': json({
 				festivalStartsAt: '2027-04-01T09:00:00Z',
 				festivalEndsAt: '2027-04-01T19:00:00Z',
+				festEngineEnabled: true,
 				questEnabled: true,
 				questMaxAward: 100,
 				questCancelWindowMinutes: 10
@@ -28,6 +29,7 @@ test.describe('organizer tools', { tag: '@critical' }, () => {
 			}
 		});
 		await page.goto('/tools/settings');
+		await page.getByRole('switch', { name: 'Обновлять программу из FestEngine' }).click();
 		const start = page.getByLabel('Начало фестиваля');
 		const end = page.getByLabel('Конец фестиваля');
 		await end.fill(await start.inputValue());
@@ -43,6 +45,7 @@ test.describe('organizer tools', { tag: '@critical' }, () => {
 		await expect(save).toBeDisabled();
 		expect(api.countCalls('PATCH /settings')).toBe(1);
 		expect(payload).toMatchObject({
+			festEngineEnabled: false,
 			questMaxAward: 50,
 			festivalStartsAt: expect.stringMatching(/^2027-03-31T/)
 		});

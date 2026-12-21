@@ -107,7 +107,12 @@
 					</p>
 				{/if}
 
-				{#if change.user}
+				{#if change.origin === 'fest_engine'}
+					<p>
+						<span class="font-bold text-muted-foreground">{m.change_source_label()}</span>
+						<span class="text-foreground">{m.change_fest_engine()}</span>
+					</p>
+				{:else if change.user}
 					<p>
 						<span class="font-bold text-muted-foreground">{m.change_user_label()}</span>
 						<span class="text-foreground">

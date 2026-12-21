@@ -277,6 +277,11 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            var finishedRuns = await db
+                .SyncRuns.Where(r => r.Status == SyncRunStatus.Finished)
+                .ToListAsync();
+            Assert.NotNull(finishedRuns.Single(r => r.Id == runId).ByUserId);
+            Assert.Null(finishedRuns.Single(r => r.Id != runId).ByUserId);
             Assert.Equal(1, await db.Tickets.CountAsync(t => t.Barcode == barcode));
         }
 

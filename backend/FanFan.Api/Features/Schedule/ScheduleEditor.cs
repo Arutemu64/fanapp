@@ -120,13 +120,23 @@ public sealed partial class ScheduleEditor(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var entries = await LockProgrammeAsync(ct);
-        await ApplyLockedEditAsync(transaction, entries, user.RequireId(), type, id, afterId, ct);
+        await ApplyLockedEditAsync(
+            transaction,
+            entries,
+            ScheduleChangeOrigin.User,
+            user.RequireId(),
+            type,
+            id,
+            afterId,
+            ct
+        );
     }
 
     private async Task<bool> ApplyLockedEditAsync(
         IDbContextTransaction transaction,
         List<ScheduleEntryEntity> entries,
-        Guid actorId,
+        ScheduleChangeOrigin origin,
+        Guid? actorId,
         ScheduleChangeType type,
         Guid? id,
         Guid? afterId,
@@ -179,6 +189,7 @@ public sealed partial class ScheduleEditor(
             Type = type,
             ChangedEventId = id,
             RelatedEntryId = relatedId,
+            Origin = origin,
             UserId = actorId,
             NextEventChanged =
                 type == ScheduleChangeType.SetAsCurrent || next != NextEvent(entries),

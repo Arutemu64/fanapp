@@ -22,38 +22,5 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<UserEntity>
         entity.Property(x => x.Role).HasMaxLength(32).HasDefaultValue("visitor");
         entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
-
-        entity.HasData(
-            new UserEntity
-            {
-                Id = UserEntity.SystemUserId,
-                Username = "system",
-                HashedPassword = null,
-                Email = null,
-                AvatarSeed = "system",
-                Number = 0,
-                ReceiveAllAnnouncements = false,
-                ReceiveTelegramNotifications = true,
-                ReceiveVkNotifications = false,
-                Role = "organizer",
-                CreatedAt = SeedData.Timestamp,
-                UpdatedAt = SeedData.Timestamp,
-            },
-            new UserEntity
-            {
-                Id = UserEntity.StageConsoleUserId,
-                Username = "festengine-bot",
-                HashedPassword = null,
-                Email = null,
-                AvatarSeed = "festengine",
-                Number = 1,
-                ReceiveAllAnnouncements = false,
-                ReceiveTelegramNotifications = false,
-                ReceiveVkNotifications = false,
-                Role = "organizer",
-                CreatedAt = SeedData.Timestamp,
-                UpdatedAt = SeedData.Timestamp,
-            }
-        );
     }
 }

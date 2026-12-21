@@ -41,7 +41,7 @@
 		const submitted = form.submit();
 		if (!submitted) return;
 		saveMutation.mutate(
-			{ body: buildSettingsPayload(submitted) },
+			{ body: buildSettingsPayload(submitted, form.festEngineChanged) },
 			{
 				onSuccess: () => {
 					form.saved(submitted);

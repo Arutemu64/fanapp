@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220113724_RecordSessionEmailProof";
+    public override string LastMigrationId => "20261221082223_RemoveAutomationAccounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -146,6 +146,10 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("announcement_cooldown_seconds");
 
+                b.Property<bool>("FestEngineEnabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("fest_engine_enabled");
+
                 b.Property<DateTimeOffset>("FestivalEndsAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("festival_ends_at");
@@ -213,6 +217,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     {
                         Id = 1,
                         AnnouncementCooldownSeconds = 10,
+                        FestEngineEnabled = true,
                         FestivalEndsAt = new DateTimeOffset(new DateTime(2027, 3, 13, 16, 30, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                         FestivalStartsAt = new DateTimeOffset(new DateTime(2027, 3, 13, 8, 30, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                         QuestCancelWindowMinutes = 15,
@@ -591,6 +596,10 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("NextEventChanged")
                     .HasColumnType("boolean");
 
+                b.Property<string>("Origin")
+                    .IsRequired()
+                    .HasColumnType("text");
+
                 b.Property<Guid?>("RelatedEntryId")
                     .HasColumnType("uuid");
 
@@ -957,34 +966,6 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_Users_Role", "\"Role\" IN ('visitor', 'participant', 'volunteer', 'organizer')");
                     });
-
-                b.HasData(
-                    new
-                    {
-                        Id = new Guid("00000000-0000-0000-0000-000000000000"),
-                        AvatarSeed = "system",
-                        CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                        Number = 0,
-                        ReceiveAllAnnouncements = false,
-                        ReceiveTelegramNotifications = true,
-                        ReceiveVkNotifications = false,
-                        Role = "organizer",
-                        UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                        Username = "system"
-                    },
-                    new
-                    {
-                        Id = new Guid("00000000-0000-0000-0000-000000000001"),
-                        AvatarSeed = "festengine",
-                        CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                        Number = 1,
-                        ReceiveAllAnnouncements = false,
-                        ReceiveTelegramNotifications = false,
-                        ReceiveVkNotifications = false,
-                        Role = "organizer",
-                        UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                        Username = "festengine-bot"
-                    });
             });
 
         modelBuilder.Entity("FanFan.Api.Data.UserPermissionEntity", b =>
@@ -1015,15 +996,6 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserPermissions", t =>
                     {
                         t.HasCheckConstraint("CK_UserPermissions_Permission", "\"Permission\" IN ('*', 'schedule:manage', 'schedule:setup', 'notifications:send', 'settings:manage', 'tickets:manage', 'sync:run', 'demo:seed', 'feedback:read', 'voting:manage', 'users:read', 'users:manage', 'quest:award', 'quest:manage')");
-                    });
-
-                b.HasData(
-                    new
-                    {
-                        Id = new Guid("00000000-0000-0000-0000-000000000002"),
-                        CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                        Permission = "schedule:manage",
-                        UserId = new Guid("00000000-0000-0000-0000-000000000001")
                     });
             });
 

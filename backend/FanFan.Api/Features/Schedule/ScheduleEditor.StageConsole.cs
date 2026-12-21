@@ -25,14 +25,9 @@ public sealed partial class ScheduleEditor
         CancellationToken ct
     )
     {
-        var actor = await db
-            .Users.AsNoTracking()
-            .Include(u => u.Permissions)
-            .SingleOrDefaultAsync(u => u.Id == UserEntity.StageConsoleUserId, ct)
-            ?? throw new NotFoundException(ErrorCodes.UserNotFound);
-
-        var canManage = actor.Permissions.Any(p =>
-            p.Permission is Permissions.ScheduleManage or Permissions.Wildcard
+        var canManage = await db.FestivalSettings.AnyAsync(
+            s => s.Id == FestivalSettingsEntity.SingletonId && s.FestEngineEnabled,
+            ct
         );
         if (!canManage)
         {
@@ -49,7 +44,8 @@ public sealed partial class ScheduleEditor
                 return await ApplyLockedEditAsync(
                     transaction,
                     entries,
-                    actor.Id,
+                    ScheduleChangeOrigin.FestEngine,
+                    actorId: null,
                     ScheduleChangeType.SetAsCurrent,
                     target.Id,
                     null,
@@ -59,7 +55,8 @@ public sealed partial class ScheduleEditor
                 return await ApplyLockedEditAsync(
                     transaction,
                     entries,
-                    actor.Id,
+                    ScheduleChangeOrigin.FestEngine,
+                    actorId: null,
                     ScheduleChangeType.Skipped,
                     target.Id,
                     null,
@@ -69,7 +66,8 @@ public sealed partial class ScheduleEditor
                 return await ApplyLockedEditAsync(
                     transaction,
                     entries,
-                    actor.Id,
+                    ScheduleChangeOrigin.FestEngine,
+                    actorId: null,
                     ScheduleChangeType.Unskipped,
                     target.Id,
                     null,
@@ -80,7 +78,8 @@ public sealed partial class ScheduleEditor
                 return await ApplyLockedEditAsync(
                     transaction,
                     entries,
-                    actor.Id,
+                    ScheduleChangeOrigin.FestEngine,
+                    actorId: null,
                     ScheduleChangeType.Moved,
                     target.Id,
                     afterEvent.Id,
@@ -90,7 +89,6 @@ public sealed partial class ScheduleEditor
                 return await ApplyStageConsoleUnmoveAsync(
                     transaction,
                     entries,
-                    actor.Id,
                     target,
                     input.AfterNumber,
                     logger,
@@ -104,7 +102,6 @@ public sealed partial class ScheduleEditor
     private async Task<bool> ApplyStageConsoleUnmoveAsync(
         IDbContextTransaction transaction,
         List<ScheduleEntryEntity> entries,
-        Guid actorId,
         ScheduleEntryEntity target,
         int? afterNumber,
         ILogger logger,
@@ -121,7 +118,7 @@ public sealed partial class ScheduleEditor
         var movedByConsole =
             latestChange is not null
             && latestChange.Type == ScheduleChangeType.Moved
-            && latestChange.UserId == UserEntity.StageConsoleUserId;
+            && latestChange.Origin == ScheduleChangeOrigin.FestEngine;
 
         var previous = PreviousEntry(entries, target);
         var stillInPlace =
@@ -138,7 +135,8 @@ public sealed partial class ScheduleEditor
         return await ApplyLockedEditAsync(
             transaction,
             entries,
-            actorId,
+            ScheduleChangeOrigin.FestEngine,
+            actorId: null,
             ScheduleChangeType.Moved,
             target.Id,
             latestChange.RelatedEntryId,

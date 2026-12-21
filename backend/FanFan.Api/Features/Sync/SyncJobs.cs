@@ -44,7 +44,7 @@ public static class RunSyncCommandHandler
     {
         await using var scope = scopes.CreateAsyncScope();
         var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-        await executor.ExecuteTicketsSyncAsync(runId: null, UserEntity.SystemUserId, ct);
+        await executor.ExecuteTicketsSyncAsync(runId: null, actorId: null, ct);
     }
 
     public static async Task Handle(
@@ -55,6 +55,6 @@ public static class RunSyncCommandHandler
     {
         await using var scope = scopes.CreateAsyncScope();
         var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-        await executor.ExecuteCosplaySyncAsync(runId: null, UserEntity.SystemUserId, ct);
+        await executor.ExecuteCosplaySyncAsync(runId: null, actorId: null, ct);
     }
 }

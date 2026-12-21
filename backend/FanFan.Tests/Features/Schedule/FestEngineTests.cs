@@ -231,7 +231,7 @@ public sealed class FestEngineTests(PostgresFixture database)
                 .GetString()
         );
 
-        // Signed show sets act 101 current as @festengine-bot.
+        // Signed show sets act 101 current via FestEngine.
         var updated = await SendSignedAsync(
             client,
             BuildBody("row.show", clock.GetUtcNow(), "101", "track")
@@ -299,12 +299,51 @@ public sealed class FestEngineTests(PostgresFixture database)
             Assert.True(ordered[0].IsCurrent);
 
             var changes = await db.ScheduleChanges.AsNoTracking().ToListAsync();
-            Assert.All(changes, c => Assert.Equal(UserEntity.StageConsoleUserId, c.UserId));
+            Assert.NotEmpty(changes);
+            Assert.All(changes, c =>
+            {
+                Assert.Equal(ScheduleChangeOrigin.FestEngine, c.Origin);
+                Assert.Null(c.UserId);
+            });
 
-            // Remove schedule:manage from @festengine-bot -> 403.
-            await db
-                .UserPermissions.Where(p => p.UserId == UserEntity.StageConsoleUserId)
-                .ExecuteDeleteAsync();
+            // A later manual move remains protected even after its editor was deleted.
+            clock.Advance(TimeSpan.FromSeconds(1));
+            db.ScheduleChanges.Add(
+                new ScheduleChangeEntity
+                {
+                    ChangedEventId = act2Id,
+                    Type = ScheduleChangeType.Moved,
+                    Origin = ScheduleChangeOrigin.User,
+                    CreatedAt = clock.GetUtcNow(),
+                }
+            );
+            await db.SaveChangesAsync();
+            clock.Advance(TimeSpan.FromSeconds(1));
+            using var manual = await SendSignedAsync(
+                client,
+                BuildBody("row.unmove", clock.GetUtcNow(), "102", "track", afterNum: "101")
+            );
+            Assert.Equal(
+                "unchanged",
+                (await manual.Content.ReadFromJsonAsync<JsonElement>(Json))
+                    .GetProperty("status")
+                    .GetString()
+            );
+
+            using var admin = app.CreateClient();
+            var manager = new UserEntity { Username = "Manager" };
+            manager.Permissions.Add(
+                new UserPermissionEntity { Permission = Permissions.SettingsManage }
+            );
+            db.Users.Add(manager);
+            await TestUser.SignInAsync(db, admin, manager, Guid.NewGuid().ToString("N"));
+            using var disable = await admin.PatchAsJsonAsync(
+                "/settings",
+                new { festEngineEnabled = false }
+            );
+            Assert.Equal(HttpStatusCode.NoContent, disable.StatusCode);
+            var settings = await admin.GetFromJsonAsync<JsonElement>("/settings");
+            Assert.False(settings.GetProperty("festEngineEnabled").GetBoolean());
         }
 
         var denied = await SendSignedAsync(

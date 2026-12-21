@@ -56,6 +56,7 @@ internal sealed class FestivalSettingsConfiguration
             .Property(x => x.VotingEndsAt)
             .HasColumnName("voting_ends_at")
             .HasColumnType("timestamp with time zone");
+        entity.Property(x => x.FestEngineEnabled).HasColumnName("fest_engine_enabled");
         entity.Property(x => x.QuestEnabled).HasColumnName("quest_enabled");
         entity.Property(x => x.QuestMaxAward).HasColumnName("quest_max_award");
         entity

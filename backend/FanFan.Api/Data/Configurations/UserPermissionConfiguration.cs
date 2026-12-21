@@ -27,15 +27,5 @@ internal sealed class UserPermissionConfiguration : IEntityTypeConfiguration<Use
             .WithMany(u => u.Permissions)
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
-
-        entity.HasData(
-            new UserPermissionEntity
-            {
-                Id = UserEntity.StageConsolePermissionId,
-                UserId = UserEntity.StageConsoleUserId,
-                Permission = Permissions.ScheduleManage,
-                CreatedAt = SeedData.Timestamp,
-            }
-        );
     }
 }

@@ -91,7 +91,11 @@ notifications when undone.
 `POST /webhooks/festengine` uses `StandardWebhooks.StandardWebhooks` to verify
 the original UTF-8 body and the integer-second timestamp against UTC (±300 s).
 A missing or invalid `FestEngine:WebhookSecret` or failed verification returns 404. FanFan separately drops `row.show` and `row.play` cues older than 60 s
-and executes stage actions as `@festengine-bot` through `ScheduleEditor`.
+and records stage actions through `ScheduleEditor` with origin `fest_engine`.
+Managers with `settings:manage` can pause these edits in festival settings
+(`PATCH /settings` with `{"festEngineEnabled":false}`). While paused,
+actionable signed events return 403. Re-enable with `true`. The webhook
+secret is required in either case.
 
 ## Tickets, user administration and TicketsCloud sync
 
@@ -347,8 +351,8 @@ docker compose exec -T api dotnet FanFan.Api.dll permissions list Organizer
 
 Use `permissions revoke <username> <permission>` to remove a grant. Access
 checks read the account's permissions on each request. New accounts receive
-random 6-digit user numbers (`100000..999999`), while seeded system accounts
-use `0` (`system`) and `1` (`festengine-bot`). When transferring production
+random 6-digit user numbers (`100000..999999`). Skip legacy automation accounts
+and their permissions when transferring production
 accounts in DBeaver, map `users` -> `Users`, `social_identities` ->
 `SocialIdentities` and `user_permissions` -> `UserPermissions`.
 

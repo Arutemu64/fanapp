@@ -1,4 +1,3 @@
-using FanFan.Api.Common;
 using FanFan.Api.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -32,58 +31,6 @@ public sealed class DatabaseInitializer(
         )
         {
             db.FestivalSettings.Add(SeedData.CreateFestivalSettings());
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        await EnsureSystemAccountsAsync(db, cancellationToken);
-    }
-
-    private static async Task EnsureSystemAccountsAsync(
-        FanFanDbContext db,
-        CancellationToken cancellationToken
-    )
-    {
-        if (!await db.Users.AnyAsync(x => x.Id == UserEntity.SystemUserId, cancellationToken))
-        {
-            db.Users.Add(
-                new UserEntity
-                {
-                    Id = UserEntity.SystemUserId,
-                    Username = "system",
-                    AvatarSeed = "system",
-                    Number = 0,
-                    ReceiveAllAnnouncements = false,
-                    ReceiveTelegramNotifications = true,
-                    ReceiveVkNotifications = false,
-                    Role = "organizer",
-                }
-            );
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        if (!await db.Users.AnyAsync(x => x.Id == UserEntity.StageConsoleUserId, cancellationToken))
-        {
-            db.Users.Add(
-                new UserEntity
-                {
-                    Id = UserEntity.StageConsoleUserId,
-                    Username = "festengine-bot",
-                    AvatarSeed = "festengine",
-                    Number = 1,
-                    ReceiveAllAnnouncements = false,
-                    ReceiveTelegramNotifications = false,
-                    ReceiveVkNotifications = false,
-                    Role = "organizer",
-                }
-            );
-            db.UserPermissions.Add(
-                new UserPermissionEntity
-                {
-                    Id = UserEntity.StageConsolePermissionId,
-                    UserId = UserEntity.StageConsoleUserId,
-                    Permission = Permissions.ScheduleManage,
-                }
-            );
             await db.SaveChangesAsync(cancellationToken);
         }
     }

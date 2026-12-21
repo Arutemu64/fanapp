@@ -6067,6 +6067,7 @@
           "festivalStartsAt",
           "festivalEndsAt",
           "questEnabled",
+          "festEngineEnabled",
           "questMaxAward",
           "questCancelWindowMinutes"
         ],
@@ -6081,6 +6082,9 @@
             "format": "date-time"
           },
           "questEnabled": {
+            "type": "boolean"
+          },
+          "festEngineEnabled": {
             "type": "boolean"
           },
           "questMaxAward": {
@@ -7780,6 +7784,7 @@
         "required": [
           "id",
           "type",
+          "origin",
           "mailingId",
           "nextEventChanged",
           "changedEvent",
@@ -7795,6 +7800,9 @@
           },
           "type": {
             "$ref": "#/components/schemas/ScheduleChangeType"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/ScheduleChangeOrigin"
           },
           "mailingId": {
             "type": [
@@ -7841,6 +7849,13 @@
             "format": "date-time"
           }
         }
+      },
+      "ScheduleChangeOrigin": {
+        "enum": [
+          "user",
+          "fest_engine"
+        ],
+        "type": "string"
       },
       "ScheduleChangeType": {
         "enum": [
@@ -8430,6 +8445,9 @@
           "festivalEndsAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "festEngineEnabled": {
+            "type": "boolean"
           },
           "questEnabled": {
             "type": "boolean"
