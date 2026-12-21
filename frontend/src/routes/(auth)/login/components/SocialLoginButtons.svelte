@@ -1,15 +1,13 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { createQuery } from '@tanstack/svelte-query';
 	import { onDestroy } from 'svelte';
 
 	import type { SocialProvider } from '#lib/api/generated/index.js';
 
-	import { listOauthProvidersOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { API_BASE_URL } from '#lib/constants/api.js';
-	import { ALL_SOCIAL_PROVIDERS, SOCIAL_PROVIDER_PRESENTATION } from '#lib/data/socialProviders.js';
+	import { SOCIAL_PROVIDER_PRESENTATION } from '#lib/data/socialProviders.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { trackEvent } from '#lib/services/analytics.js';
 	import { getSession } from '#lib/services/session.js';
@@ -19,8 +17,7 @@
 	const toastService = getToastService();
 	const session = getSession();
 
-	const providersQuery = createQuery(() => listOauthProvidersOptions());
-	const providers = $derived(providersQuery.data?.providers ?? ALL_SOCIAL_PROVIDERS);
+	let { providers }: { providers: SocialProvider[] } = $props();
 
 	let openingProvider = $state<SocialProvider | null>(null);
 	let abandoned = false;

@@ -13,6 +13,7 @@ public sealed record PublicNotificationsResponse(
 
 public sealed record PublicDeploymentResponse(
     string Timezone,
+    IReadOnlyList<SocialProvider> SocialProviders,
     PublicNotificationsResponse Notifications
 );
 

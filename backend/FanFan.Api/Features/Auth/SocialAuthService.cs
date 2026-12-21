@@ -5,6 +5,7 @@ using FanFan.Api.Common;
 using FanFan.Api.Common.Identity;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
+using FanFan.Api.Features.Settings;
 using FanFan.Api.Features.Users;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;
@@ -20,6 +21,7 @@ namespace FanFan.Api.Features.Auth;
 public sealed class SocialAuthService(
     IOptions<FanFanOptions> settings,
     ISocialProviders providers,
+    PublicDeploymentResponse deployment,
     SessionService sessions,
     FanFanDbContext db,
     CurrentUserProvider currentUser,
@@ -33,20 +35,6 @@ public sealed class SocialAuthService(
     private readonly ITimeLimitedDataProtector _protector = protection
         .CreateProtector("oauth-flow")
         .ToTimeLimitedDataProtector();
-
-    public OAuthProvidersResponse ListEnabledProviders()
-    {
-        var list = new List<SocialProvider>();
-        foreach (var wire in _options.Web.DeduplicatedOAuthProviders())
-        {
-            if (SocialProvidersCatalog.TryParse(wire, out var parsed))
-            {
-                list.Add(parsed);
-            }
-        }
-
-        return new OAuthProvidersResponse(list);
-    }
 
     internal static string BuildCallbackUrl(WebOptions web, SocialProvider provider) =>
         $"{web.NormalizedPublicUrl()}api/auth/oauth/{SocialProvidersCatalog.ToWireValue(provider)}/callback";
@@ -278,9 +266,7 @@ public sealed class SocialAuthService(
             ["client_id"] = isTelegram ? _options.Bot.ClientId : _options.Vk.ClientId,
             ["redirect_uri"] = BuildCallbackUrl(_options.Web, provider),
             ["response_type"] = "code",
-            ["scope"] = isTelegram
-                ? "openid profile telegram:bot_access"
-                : "vkid.personal_info email",
+            ["scope"] = isTelegram ? "openid profile telegram:bot_access" : "vkid.personal_info",
             ["state"] = flow.State,
             ["nonce"] = flow.Nonce,
             ["code_challenge_method"] = "S256",
@@ -293,9 +279,7 @@ public sealed class SocialAuthService(
     }
 
     private bool IsProviderEnabled(SocialProvider provider) =>
-        _options
-            .Web.DeduplicatedOAuthProviders()
-            .Contains(SocialProvidersCatalog.ToWireValue(provider), StringComparer.Ordinal);
+        deployment.SocialProviders.Contains(provider);
 
     private static string FlowCookieName(SocialProvider provider) =>
         "oauth_" + SocialProvidersCatalog.ToWireValue(provider);
