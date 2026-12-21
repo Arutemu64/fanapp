@@ -23,7 +23,7 @@ public sealed class AutomationMigrationTests(PostgresFixture database)
             INSERT INTO "Mailings" ("Id", "ByUserId", "Status") VALUES ({mailing}, {bot}, 'Pending');
             INSERT INTO "ScheduleChanges" ("Id", "Type", "UserId", "MailingId", "NextEventChanged", "CreatedAt")
             VALUES (gen_random_uuid(), 'Moved', {bot}, {mailing}, false, now()),
-                   (gen_random_uuid(), 'Moved', NULL, gen_random_uuid(), false, now());
+                (gen_random_uuid(), 'Moved', NULL, gen_random_uuid(), false, now());
             INSERT INTO "SyncRuns" ("Id", "Source", "Status", "ByUserId")
             VALUES (gen_random_uuid(), 'Tcloud', 'Pending', {Guid.Empty});
             """

@@ -23,7 +23,7 @@ public partial class _20261221082223_RemoveAutomationAccounts : Migration
             UPDATE app_settings SET fest_engine_enabled = EXISTS (
                 SELECT 1 FROM "UserPermissions"
                 WHERE "UserId" = '00000000-0000-0000-0000-000000000001'
-                  AND "Permission" IN ('schedule:manage', '*')
+                AND "Permission" IN ('schedule:manage', '*')
             );
             ALTER TABLE app_settings ALTER COLUMN fest_engine_enabled SET NOT NULL;
 
@@ -52,7 +52,7 @@ public partial class _20261221082223_RemoveAutomationAccounts : Migration
             """
             INSERT INTO "UserPermissions" ("Id", "Permission", "UserId")
             SELECT '00000000-0000-0000-0000-000000000002', 'schedule:manage',
-                   '00000000-0000-0000-0000-000000000001'
+                '00000000-0000-0000-0000-000000000001'
             FROM app_settings WHERE fest_engine_enabled;
 
             UPDATE "ScheduleChanges" SET "UserId" = '00000000-0000-0000-0000-000000000001'
