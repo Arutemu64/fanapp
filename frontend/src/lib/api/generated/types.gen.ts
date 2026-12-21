@@ -20,6 +20,7 @@ export type AppSettingsResponse = {
 	festivalStartsAt: string;
 	festivalEndsAt: string;
 	questEnabled: boolean;
+	festEngineEnabled: boolean;
 	questMaxAward: number;
 	questCancelWindowMinutes: number;
 };
@@ -533,6 +534,7 @@ export type ScheduleChangeEntryResponse = {
 export type ScheduleChangeFullResponse = {
 	id: string;
 	type: ScheduleChangeType;
+	origin: ScheduleChangeOrigin;
 	mailingId: null | string;
 	nextEventChanged: boolean;
 	changedEvent: null | ScheduleChangeEntryResponse;
@@ -540,6 +542,8 @@ export type ScheduleChangeFullResponse = {
 	user: null | UserRefResponse;
 	createdAt: string;
 };
+
+export type ScheduleChangeOrigin = 'user' | 'fest_engine';
 
 export type ScheduleChangeType = 'set_as_current' | 'moved' | 'skipped' | 'unskipped';
 
@@ -698,6 +702,7 @@ export type UnreadNotificationsCountResponse = {
 export type UpdateAppSettingsRequest = {
 	festivalStartsAt?: string;
 	festivalEndsAt?: string;
+	festEngineEnabled?: boolean;
 	questEnabled?: boolean;
 	questMaxAward?: number;
 	questCancelWindowMinutes?: number;

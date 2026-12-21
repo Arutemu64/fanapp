@@ -1,4 +1,3 @@
-using FanFan.Api.Data;
 using FanFan.Api.Features.Sync;
 
 namespace FanFan.Api.Cli;
@@ -13,11 +12,7 @@ public static partial class OperatorCli
     {
         await using var scope = services.CreateAsyncScope();
         var sync = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-        var ok = await sync.ExecuteTicketsSyncAsync(
-            runId: null,
-            UserEntity.SystemUserId,
-            cancellationToken
-        );
+        var ok = await sync.ExecuteTicketsSyncAsync(runId: null, actorId: null, cancellationToken);
         if (!ok)
         {
             return 1;
@@ -35,11 +30,7 @@ public static partial class OperatorCli
     {
         await using var scope = services.CreateAsyncScope();
         var sync = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-        var ok = await sync.ExecuteCosplaySyncAsync(
-            runId: null,
-            UserEntity.SystemUserId,
-            cancellationToken
-        );
+        var ok = await sync.ExecuteCosplaySyncAsync(runId: null, actorId: null, cancellationToken);
         if (!ok)
         {
             return 1;

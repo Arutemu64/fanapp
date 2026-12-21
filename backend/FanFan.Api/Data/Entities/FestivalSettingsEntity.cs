@@ -17,6 +17,8 @@ public sealed class FestivalSettingsEntity
 
     public DateTimeOffset? VotingEndsAt { get; set; }
 
+    public bool FestEngineEnabled { get; set; } = true;
+
     public bool QuestEnabled { get; set; }
 
     public int QuestMaxAward { get; set; } = 100;

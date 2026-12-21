@@ -47,6 +47,7 @@ public sealed class ScheduleChanges(FanFanDbContext db)
             .Select(c => new ScheduleChangeFullResponse(
                 c.Id,
                 c.Type,
+                c.Origin,
                 c.MailingId,
                 c.NextEventChanged,
                 c.ChangedEvent == null

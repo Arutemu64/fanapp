@@ -457,6 +457,7 @@ export type {
 	RevokeUserPermissionResponses,
 	ScheduleChangeEntryResponse,
 	ScheduleChangeFullResponse,
+	ScheduleChangeOrigin,
 	ScheduleChangeType,
 	ScheduleEntryResponse,
 	ScheduleEntryResponseScheduleBlockStartResponse,

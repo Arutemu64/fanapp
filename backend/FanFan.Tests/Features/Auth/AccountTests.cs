@@ -204,21 +204,7 @@ public sealed class AccountTests(PostgresFixture database)
         await using var scope = host.App.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
 
-        // Verify system accounts and festengine-bot permission were seeded by migration.
-        Assert.True(
-            await db.Users.AnyAsync(u => u.Id == UserEntity.SystemUserId && u.Username == "system")
-        );
-        Assert.True(
-            await db.Users.AnyAsync(u =>
-                u.Id == UserEntity.StageConsoleUserId && u.Username == "festengine-bot"
-            )
-        );
-        Assert.True(
-            await db.UserPermissions.AnyAsync(p =>
-                p.UserId == UserEntity.StageConsoleUserId
-                && p.Permission == Permissions.ScheduleManage
-            )
-        );
+        Assert.False(await db.Users.AnyAsync(u => u.Number == 0 || u.Number == 1));
 
         // Simulate DBeaver table-to-table copy from Python backup (users -> Users, socialIdentities -> SocialIdentities, user_permissions -> UserPermissions).
         var importedPasswordUserId = Guid.CreateVersion7();

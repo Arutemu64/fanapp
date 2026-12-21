@@ -71,6 +71,7 @@ public sealed record ScheduleChangeEntryResponse(
 public sealed record ScheduleChangeFullResponse(
     Guid Id,
     ScheduleChangeType Type,
+    ScheduleChangeOrigin Origin,
     Guid? MailingId,
     bool NextEventChanged,
     ScheduleChangeEntryResponse? ChangedEvent,

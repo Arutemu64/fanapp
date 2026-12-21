@@ -54,6 +54,7 @@ public sealed partial class SettingsService(
             FestivalEndsAt: settings.FestivalEndsAt,
             QuestEnabled: settings.QuestEnabled,
             QuestMaxAward: settings.QuestMaxAward,
+            FestEngineEnabled: settings.FestEngineEnabled,
             QuestCancelWindowMinutes: settings.QuestCancelWindowMinutes
         );
     }
@@ -76,6 +77,15 @@ public sealed partial class SettingsService(
         var previous = ProjectPublicConfig(settings, deployment);
         var updated = ApplyFestivalSchedule(settings, input);
         updated |= ApplyQuestSettings(settings, input);
+
+        if (
+            input.FestEngineEnabled.HasValue
+            && settings.FestEngineEnabled != input.FestEngineEnabled.Value
+        )
+        {
+            settings.FestEngineEnabled = input.FestEngineEnabled.Value;
+            updated = true;
+        }
 
         if (!updated)
         {

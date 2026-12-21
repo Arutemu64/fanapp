@@ -19,6 +19,7 @@ export class SettingsForm {
 	private baseline: SettingsDraft;
 	festivalStart = $state('');
 	festivalEnd = $state('');
+	festEngineEnabled = $state(false);
 	questEnabled = $state(false);
 	questMaxAward = $state<number>();
 	questCancelWindow = $state<number>();
@@ -29,12 +30,14 @@ export class SettingsForm {
 	constructor(settings: AppSettingsResponse) {
 		this.festivalStart = toEventDateTimeLocal(settings.festivalStartsAt);
 		this.festivalEnd = toEventDateTimeLocal(settings.festivalEndsAt);
+		this.festEngineEnabled = settings.festEngineEnabled;
 		this.questEnabled = settings.questEnabled;
 		this.questMaxAward = settings.questMaxAward;
 		this.questCancelWindow = settings.questCancelWindowMinutes;
 		this.baseline = $state.raw({
 			festivalStart: this.festivalStart,
 			festivalEnd: this.festivalEnd,
+			festEngineEnabled: this.festEngineEnabled,
 			quest: {
 				enabled: this.questEnabled,
 				max_award: this.questMaxAward,
@@ -43,11 +46,16 @@ export class SettingsForm {
 		});
 	}
 
+	get festEngineChanged() {
+		return this.festEngineEnabled !== this.baseline.festEngineEnabled;
+	}
+
 	hasChanges = $derived.by(() => {
 		const { festivalStart, festivalEnd, quest } = this.baseline;
 		return (
 			this.festivalStart !== festivalStart ||
 			this.festivalEnd !== festivalEnd ||
+			this.festEngineChanged ||
 			this.questEnabled !== quest.enabled ||
 			this.questMaxAward !== quest.max_award ||
 			this.questCancelWindow !== quest.cancel_window_minutes
@@ -98,6 +106,7 @@ export class SettingsForm {
 		return {
 			festivalStart: this.festivalStart,
 			festivalEnd: this.festivalEnd,
+			festEngineEnabled: this.festEngineEnabled,
 			quest: {
 				enabled: this.questEnabled,
 				max_award: this.questMaxAward,

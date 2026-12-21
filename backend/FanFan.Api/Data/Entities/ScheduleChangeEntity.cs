@@ -8,6 +8,7 @@ public sealed class ScheduleChangeEntity
     public ScheduleEntryEntity? ChangedEvent { get; init; }
     public Guid? RelatedEntryId { get; init; }
     public ScheduleEntryEntity? RelatedEntry { get; init; }
+    public ScheduleChangeOrigin Origin { get; init; }
     public Guid? UserId { get; init; }
     public UserEntity? User { get; init; }
     public Guid MailingId { get; init; } = Guid.CreateVersion7();

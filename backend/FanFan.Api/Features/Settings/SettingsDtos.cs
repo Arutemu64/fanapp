@@ -30,6 +30,7 @@ public sealed record AppSettingsResponse(
     DateTimeOffset FestivalStartsAt,
     DateTimeOffset FestivalEndsAt,
     bool QuestEnabled,
+    bool FestEngineEnabled,
     [property: Range(1, int.MaxValue)] int QuestMaxAward,
     [property: Range(0, int.MaxValue)] int QuestCancelWindowMinutes
 );
@@ -39,6 +40,8 @@ public sealed record UpdateAppSettingsRequest : IInputModel
     public PatchField<DateTimeOffset> FestivalStartsAt { get; init; }
 
     public PatchField<DateTimeOffset> FestivalEndsAt { get; init; }
+
+    public PatchField<bool> FestEngineEnabled { get; init; }
 
     public PatchField<bool> QuestEnabled { get; init; }
 
