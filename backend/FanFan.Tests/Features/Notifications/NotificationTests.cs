@@ -11,6 +11,7 @@ using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Quest;
 using FanFan.Api.Features.Realtime;
 using FanFan.Api.Features.Schedule;
+using FanFan.Api.Features.Settings;
 using FanFan.Api.Integrations.Messaging;
 using FanFan.Api.Integrations.Push;
 using FanFan.Api.Integrations.Telegram;
@@ -1223,6 +1224,8 @@ public sealed class NotificationTests(PostgresFixture database)
         using var liveEvents = new LiveEvents(
             dbOptions,
             brokenServices.GetRequiredService<IServiceScopeFactory>(),
+            app.Services.GetRequiredService<ScheduleCache>(),
+            app.Services.GetRequiredService<PublicConfigCache>(),
             NullLogger<LiveEvents>.Instance
         );
 

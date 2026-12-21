@@ -7,6 +7,8 @@ using FanFan.Api.Common.Identity;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Notifications;
+using FanFan.Api.Features.Schedule;
+using FanFan.Api.Features.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -17,6 +19,8 @@ namespace FanFan.Api.Features.Realtime;
 public sealed partial class LiveEvents(
     IOptions<DatabaseOptions> database,
     IServiceScopeFactory scopes,
+    ScheduleCache scheduleCache,
+    PublicConfigCache publicConfig,
     ILogger<LiveEvents> logger
 ) : BackgroundService
 {
@@ -58,6 +62,9 @@ public sealed partial class LiveEvents(
                     await connection.OpenAsync(stoppingToken);
                     await using var command = new NpgsqlCommand("LISTEN fanfan_live", connection);
                     await command.ExecuteNonQueryAsync(stoppingToken);
+                    // Discard any snapshot built during a gap in LISTEN coverage.
+                    scheduleCache.Invalidate();
+                    publicConfig.Invalidate();
                     lock (_gate)
                     {
                         _ready.TrySetResult();
@@ -75,6 +82,8 @@ public sealed partial class LiveEvents(
                 finally
                 {
                     // A LISTEN gap can lose signals. Reconnecting triggers the SPA's catch-up.
+                    scheduleCache.Invalidate();
+                    publicConfig.Invalidate();
                     lock (_gate)
                     {
                         CloseAllClientsLocked();
@@ -175,6 +184,15 @@ public sealed partial class LiveEvents(
                         and var eventName
             )
             {
+                if (eventName == "schedule_updated")
+                {
+                    scheduleCache.Invalidate();
+                }
+                else if (eventName == "config_updated")
+                {
+                    publicConfig.Invalidate();
+                }
+
                 Publish(null, new SseItem<string>("{}", eventName));
                 return;
             }

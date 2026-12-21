@@ -74,6 +74,43 @@ public sealed class ScheduleTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task ScheduleReadersShareOneSnapshotUntilAnotherReplicaImports()
+    {
+        await using var root = await database.CreateAppAsync();
+        await using var replica = CreateApp(root);
+        using var visitor = replica.CreateClient();
+        using var editor = await SignInAsync(root, Permissions.ScheduleSetup);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = timeout.Token;
+        using var stream = new StreamReader(await visitor.GetStreamAsync("/events", ct));
+        Assert.Equal("event: connection_established", await stream.ReadLineAsync(ct));
+
+        var cache = replica.Services.GetRequiredService<ScheduleCache>();
+        var reads = await Task.WhenAll(
+            Enumerable.Range(0, 20).Select(_ => cache.ReadAsync(ct).AsTask())
+        );
+        Assert.All(reads, snapshot => Assert.Same(reads[0], snapshot));
+        visitor.DefaultRequestHeaders.IfNoneMatch.ParseAdd(reads[0].ETag);
+        using var unchanged = await visitor.GetAsync("/schedule", ct);
+        Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+
+        await ImportAsync(editor);
+        string? line;
+        do
+        {
+            line = await stream.ReadLineAsync(ct);
+            Assert.NotNull(line);
+        } while (line != "event: schedule_updated");
+
+        using var updated = await visitor.GetAsync("/schedule", ct);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.NotNull(updated.Headers.ETag);
+        Assert.NotEqual(reads[0].ETag, updated.Headers.ETag.Tag, StringComparer.Ordinal);
+        var schedule = await updated.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Equal(9, schedule.GetProperty("entries").GetArrayLength());
+    }
+
+    [Fact]
     public async Task SchedulePermissionsAreSeparateAndOfflineWritesRequireMatchingIdentity()
     {
         await using var root = await database.CreateAppAsync();

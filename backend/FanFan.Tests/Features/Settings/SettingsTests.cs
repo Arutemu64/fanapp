@@ -13,6 +13,44 @@ namespace FanFan.Tests;
 public sealed class SettingsTests(PostgresFixture database)
 {
     [Fact]
+    public async Task PublicConfigSharesReadsAndRefreshesOnScheduleChangesAcrossReplicas()
+    {
+        await using var app = await database.CreateAppAsync();
+        await using var replica = app.WithWebHostBuilder(_ => { });
+        using var visitor = replica.CreateClient();
+        using var editor = app.CreateClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = timeout.Token;
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var user = new UserEntity { Username = "ScheduleEditor" };
+        user.Permissions.Add(new UserPermissionEntity { Permission = Permissions.ScheduleSetup });
+        db.Users.Add(user);
+        await TestUser.SignInAsync(db, editor, user, Guid.NewGuid().ToString("N"));
+
+        using var stream = new StreamReader(await visitor.GetStreamAsync("/events", ct));
+        await ReadFrameAsync(stream, "connection_established", ct);
+        var cache = replica.Services.GetRequiredService<PublicConfigCache>();
+        var reads = await Task.WhenAll(
+            Enumerable.Range(0, 20).Select(_ => cache.ReadAsync(ct).AsTask())
+        );
+        Assert.All(reads, config => Assert.Same(reads[0], config));
+        var before = await editor.GetFromJsonAsync<PublicConfigResponse>("/config", ct);
+        Assert.Equal(reads[0], before);
+        var changeoverSeconds = reads[0].ScheduleChangeoverSeconds == 42 ? 43 : 42;
+        using var updated = await editor.PatchAsJsonAsync(
+            "/schedule/settings",
+            new { changeoverSeconds },
+            ct
+        );
+        Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
+        var expected = reads[0] with { ScheduleChangeoverSeconds = changeoverSeconds };
+        Assert.Equal(expected, await editor.GetFromJsonAsync<PublicConfigResponse>("/config", ct));
+        await ReadFrameAsync(stream, "config_updated", ct);
+        Assert.Equal(expected, await visitor.GetFromJsonAsync<PublicConfigResponse>("/config", ct));
+    }
+
+    [Fact]
     public void FestivalRequiresPositiveDuration()
     {
         var start = DateTimeOffset.UnixEpoch;
