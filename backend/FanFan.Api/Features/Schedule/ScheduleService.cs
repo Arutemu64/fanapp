@@ -1,6 +1,7 @@
 using FanFan.Api.Common;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Realtime;
+using FanFan.Api.Features.Settings;
 using Microsoft.EntityFrameworkCore;
 using Wolverine.EntityFrameworkCore;
 
@@ -9,6 +10,7 @@ namespace FanFan.Api.Features.Schedule;
 public sealed class ScheduleService(
     FanFanDbContext db,
     IDbContextOutbox<FanFanDbContext> outbox,
+    PublicConfigCache publicConfig,
     TimeProvider clock
 )
 {
@@ -72,12 +74,13 @@ public sealed class ScheduleService(
             settings.AnnouncementCooldownSeconds = input.AnnouncementCooldownSeconds.Value;
         }
 
-        if (
-            input.ChangeoverSeconds.HasValue
-            && settings.ScheduleChangeoverSeconds != input.ChangeoverSeconds.Value
-        )
+        var changeover = input.ChangeoverSeconds.HasValue
+            ? input.ChangeoverSeconds.Value
+            : settings.ScheduleChangeoverSeconds;
+        var publicChanged = settings.ScheduleChangeoverSeconds != changeover;
+        if (publicChanged)
         {
-            settings.ScheduleChangeoverSeconds = input.ChangeoverSeconds.Value;
+            settings.ScheduleChangeoverSeconds = changeover;
             await outbox.PublishAsync(new ConfigUpdated());
         }
 
@@ -89,6 +92,10 @@ public sealed class ScheduleService(
         settings.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        await outbox.FlushOutgoingMessagesAsync();
+        if (publicChanged)
+        {
+            publicConfig.Invalidate();
+            await outbox.FlushOutgoingMessagesAsync();
+        }
     }
 }

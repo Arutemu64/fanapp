@@ -16,6 +16,7 @@ public sealed record PublicDeploymentResponse(
     PublicNotificationsResponse Notifications
 );
 
+[System.ComponentModel.ImmutableObject(true)]
 public sealed record PublicConfigResponse(
     DateTimeOffset FestivalStartsAt,
     DateTimeOffset FestivalEndsAt,

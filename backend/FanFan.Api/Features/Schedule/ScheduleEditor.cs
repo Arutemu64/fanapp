@@ -12,6 +12,7 @@ public sealed partial class ScheduleEditor(
     FanFanDbContext db,
     IDbContextOutbox<FanFanDbContext> outbox,
     CurrentUserProvider user,
+    ScheduleCache cache,
     TimeProvider clock
 )
 {
@@ -34,6 +35,7 @@ public sealed partial class ScheduleEditor(
         await outbox.PublishAsync(update);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        cache.Invalidate();
         await outbox.FlushOutgoingMessagesAsync();
     }
 

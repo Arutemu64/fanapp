@@ -23,6 +23,9 @@ internal static class FeaturesRegistration
         services.AddSingleton<DeliveryWorker>();
 
         services.AddScoped<SettingsService>();
+        services.AddHybridCache();
+        services.AddSingleton<ScheduleCache>();
+        services.AddSingleton<PublicConfigCache>();
         services.AddScoped<ScheduleService>();
         services.AddScoped<ScheduleEditor>();
         services.AddScoped<ScheduleChanges>();

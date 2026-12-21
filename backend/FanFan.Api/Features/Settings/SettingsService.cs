@@ -16,27 +16,13 @@ public sealed partial class SettingsService(
     FanFanDbContext db,
     IDbContextOutbox<FanFanDbContext> outbox,
     PublicDeploymentResponse deployment,
+    PublicConfigCache publicConfig,
     TimeProvider timeProvider,
     ILogger<SettingsService> logger
 )
 {
     [LoggerMessage(1, LogLevel.Information, "Festival settings updated by actor {ActorId}")]
     private static partial void Updated(ILogger logger, string actorId);
-
-    public async Task<PublicConfigResponse> GetPublicConfigAsync(
-        CancellationToken cancellationToken = default
-    )
-    {
-        var settings = await db
-            .FestivalSettings.AsNoTracking()
-            .SingleOrDefaultAsync(
-                x => x.Id == FestivalSettingsEntity.SingletonId,
-                cancellationToken
-            )
-            ?? throw new AppSettingsNotFoundException();
-
-        return ProjectPublicConfig(settings, deployment);
-    }
 
     public static PublicConfigResponse ProjectPublicConfig(
         FestivalSettingsEntity settings,
@@ -107,6 +93,7 @@ public sealed partial class SettingsService(
         await transaction.CommitAsync(cancellationToken);
         if (publicChanged)
         {
+            publicConfig.Invalidate();
             await outbox.FlushOutgoingMessagesAsync();
         }
 

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.Json;
 using FanFan.Api.Common;
 using Microsoft.AspNetCore.Mvc;
 
@@ -27,15 +25,12 @@ public static class ScheduleEndpoints
 
     private static async Task<IResult> GetScheduleAsync(
         HttpContext context,
-        ScheduleService service,
+        ScheduleCache cache,
         CancellationToken ct
     )
     {
-        var payload = JsonSerializer.SerializeToUtf8Bytes(
-            await service.ReadAsync(ct),
-            FanFanJson.DefaultOptions
-        );
-        var etag = $"\"{Convert.ToHexStringLower(SHA256.HashData(payload))}\"";
+        var snapshot = await cache.ReadAsync(ct);
+        var etag = snapshot.ETag;
         context.Response.Headers.CacheControl = "no-cache";
         context.Response.Headers.ETag = etag;
         foreach (var tag in context.Request.GetTypedHeaders().IfNoneMatch)
@@ -46,7 +41,7 @@ public static class ScheduleEndpoints
             }
         }
 
-        return TypedResults.Bytes(payload, "application/json");
+        return TypedResults.Bytes(snapshot.Payload, "application/json");
     }
 
     private static void MapSetup(RouteGroupBuilder setup)

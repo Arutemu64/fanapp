@@ -9,8 +9,8 @@ public static class SettingsEndpoints
     public static IEndpointRouteBuilder MapSettingsEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints
-            .MapGet("/config", async (SettingsService service, CancellationToken ct) =>
-                TypedResults.Ok(await service.GetPublicConfigAsync(ct))
+            .MapGet("/config", async (PublicConfigCache cache, CancellationToken ct) =>
+                TypedResults.Ok(await cache.ReadAsync(ct))
             )
             .WithTags("Config")
             .WithName("GetPublicConfig")
