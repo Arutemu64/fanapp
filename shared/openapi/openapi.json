@@ -7582,12 +7582,19 @@
       "PublicDeploymentResponse": {
         "required": [
           "timezone",
+          "socialProviders",
           "notifications"
         ],
         "type": "object",
         "properties": {
           "timezone": {
             "type": "string"
+          },
+          "socialProviders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SocialProvider"
+            }
           },
           "notifications": {
             "$ref": "#/components/schemas/PublicNotificationsResponse"

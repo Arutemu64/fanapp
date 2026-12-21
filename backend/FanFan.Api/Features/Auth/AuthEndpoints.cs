@@ -1,4 +1,5 @@
 using FanFan.Api.Common;
+using FanFan.Api.Features.Settings;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FanFan.Api.Features.Auth;
@@ -132,8 +133,8 @@ public static class AuthEndpoints
             )
             .AllowAnonymous();
 
-        auth.MapGet("/oauth/providers", (SocialAuthService social) =>
-                TypedResults.Ok(social.ListEnabledProviders())
+        auth.MapGet("/oauth/providers", (PublicDeploymentResponse deployment) =>
+                TypedResults.Ok(new OAuthProvidersResponse(deployment.SocialProviders))
             )
             .WithName("ListOauthProviders")
             .WithSummary("List enabled social login providers")

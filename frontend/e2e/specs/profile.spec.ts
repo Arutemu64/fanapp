@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 
-import type { OAuthProvidersResponse } from '../../src/lib/api/generated/types.gen';
-
 import { expect, json, loggedInAs, organizer, problem, test } from '../fixtures';
+import { deployment, publicConfig } from '../mocks/defaults';
 
 const BLANK_PNG =
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
@@ -47,7 +46,10 @@ test.describe('profile hub', () => {
 		{ tag: '@webkit' },
 		async ({ page, api }) => {
 			api.use({
-				'GET /auth/oauth/providers': json<OAuthProvidersResponse>({ providers: ['vk'] })
+				'GET /config': json({
+					...publicConfig,
+					deployment: { ...deployment, socialProviders: ['vk'] }
+				})
 			});
 			await page.goto('/login?next=%2Fprofile');
 
@@ -334,6 +336,17 @@ test.describe('avatar', () => {
 		await dialog.getByRole('button', { name: 'Сохранить' }).click();
 		await expect.poll(() => patched).toEqual({ avatarSeed: expect.stringMatching(/^[\w-]{12}$/) });
 	});
+});
+
+test('account settings offer only configured providers for linking', async ({ page, api }) => {
+	api.use({
+		...loggedInAs(),
+		'GET /config': json({ ...publicConfig, deployment: { ...deployment, socialProviders: ['vk'] } })
+	});
+	await page.goto('/profile/account');
+	await expect(page.getByText('VK ID', { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Подключить', exact: true })).toHaveCount(1);
+	await expect(page.getByText('Telegram', { exact: true })).toHaveCount(0);
 });
 
 test.describe('account dialogs start fresh on reopen', () => {

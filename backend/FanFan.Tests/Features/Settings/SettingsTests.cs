@@ -36,7 +36,7 @@ public sealed class SettingsTests(PostgresFixture database)
         );
         Assert.All(reads, config => Assert.Same(reads[0], config));
         var before = await editor.GetFromJsonAsync<PublicConfigResponse>("/config", ct);
-        Assert.Equal(reads[0], before);
+        Assert.Equivalent(reads[0], before, strict: true);
         var changeoverSeconds = reads[0].ScheduleChangeoverSeconds == 42 ? 43 : 42;
         using var updated = await editor.PatchAsJsonAsync(
             "/schedule/settings",
@@ -45,9 +45,17 @@ public sealed class SettingsTests(PostgresFixture database)
         );
         Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
         var expected = reads[0] with { ScheduleChangeoverSeconds = changeoverSeconds };
-        Assert.Equal(expected, await editor.GetFromJsonAsync<PublicConfigResponse>("/config", ct));
+        Assert.Equivalent(
+            expected,
+            await editor.GetFromJsonAsync<PublicConfigResponse>("/config", ct),
+            strict: true
+        );
         await ReadFrameAsync(stream, "config_updated", ct);
-        Assert.Equal(expected, await visitor.GetFromJsonAsync<PublicConfigResponse>("/config", ct));
+        Assert.Equivalent(
+            expected,
+            await visitor.GetFromJsonAsync<PublicConfigResponse>("/config", ct),
+            strict: true
+        );
     }
 
     [Fact]

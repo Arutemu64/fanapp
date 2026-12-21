@@ -485,6 +485,7 @@ export type PublicConfigResponse = {
 
 export type PublicDeploymentResponse = {
 	timezone: string;
+	socialProviders: Array<SocialProvider>;
 	notifications: PublicNotificationsResponse;
 };
 

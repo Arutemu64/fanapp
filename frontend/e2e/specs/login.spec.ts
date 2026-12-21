@@ -1,11 +1,9 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 
-import type {
-	CaptchaChallengeResponse,
-	OAuthProvidersResponse
-} from '../../src/lib/api/generated/types.gen';
+import type { CaptchaChallengeResponse } from '../../src/lib/api/generated/types.gen';
 
 import { expect, json, loggedInAs, problem, test } from '../fixtures';
+import { deployment, publicConfig } from '../mocks/defaults';
 
 const CAPTCHA_CHALLENGE = {
 	parameters: {
@@ -25,6 +23,59 @@ async function openEmailStep(page: Page, url = '/login') {
 	await page.getByRole('button', { name: 'Войти по почте' }).click();
 	return page.getByLabel('Почта');
 }
+
+test('waits for provider discovery before showing email as the only option', async ({ page }) => {
+	const pending = Promise.withResolvers<Route>();
+	await page.route('**/api/config', pending.resolve, { times: 1 });
+	await page.goto('/login', { waitUntil: 'commit' });
+	const request = await pending.promise;
+	const email = page.getByRole('button', { name: 'Войти по почте' });
+	const social = page.getByRole('link', { name: /^Войти через / });
+	try {
+		await expect(page.getByRole('heading', { name: 'Вход' })).toBeVisible();
+		await expect(social).toHaveCount(0);
+		await expect(email).toHaveCount(0);
+	} finally {
+		await request.fulfill({ json: publicConfig });
+	}
+	await expect(email).toBeVisible();
+	await expect(social).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Повторить' })).toHaveCount(0);
+});
+
+test('a late config response does not interrupt email login', async ({ page }) => {
+	const pending = Promise.withResolvers<Route>();
+	await page.route('**/api/config', pending.resolve, { times: 1 });
+	await page.goto('/login', { waitUntil: 'commit' });
+	const request = await pending.promise;
+	try {
+		const email = page.getByRole('button', { name: 'Войти по почте' });
+		await expect(email).toBeVisible({ timeout: 10_000 });
+		await email.click();
+		await page.getByLabel('Почта').fill('ann@example.com');
+	} finally {
+		await request.fulfill({
+			json: { ...publicConfig, deployment: { ...deployment, socialProviders: ['vk'] } }
+		});
+	}
+	await expect(page.getByLabel('Почта')).toHaveValue('ann@example.com');
+	await page.getByRole('button', { name: 'Назад' }).click();
+	await expect(page.getByRole('link', { name: 'Войти через VK ID' })).toBeVisible();
+});
+
+test('keeps email login available when provider discovery fails', async ({ page, api }) => {
+	api.use({ 'GET /config': { status: 500 } });
+	await page.goto('/login');
+	await expect(page.getByRole('button', { name: 'Войти по почте' })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Войти через / })).toHaveCount(0);
+	await expect(page.getByText('Не удалось загрузить другие способы входа.')).toBeVisible();
+	api.use({
+		'GET /config': json({ ...publicConfig, deployment: { ...deployment, socialProviders: ['vk'] } })
+	});
+	await page.getByRole('button', { name: 'Повторить' }).click();
+	await expect(page.getByRole('link', { name: 'Войти через VK ID' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Повторить' })).toHaveCount(0);
+});
 
 test.describe('email login', { tag: ['@critical', '@webkit'] }, () => {
 	test('returns to the protected destination after a successful email code', async ({
@@ -280,7 +331,10 @@ test(
 	{ tag: '@a11y' },
 	async ({ page, api, expectAccessible }) => {
 		api.use({
-			'GET /auth/oauth/providers': json<OAuthProvidersResponse>({ providers: ['vk', 'telegram'] }),
+			'GET /config': json({
+				...publicConfig,
+				deployment: { ...deployment, socialProviders: ['vk', 'telegram'] }
+			}),
 			'POST /auth/request-login-code': { status: 204 }
 		});
 		await page.goto('/login');

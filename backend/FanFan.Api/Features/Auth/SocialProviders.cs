@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using FanFan.Api.Common;
@@ -101,19 +102,17 @@ public sealed class SocialProviders(
             ?? throw new SecurityTokenException("Missing Telegram id_token.");
 
         var metadata = await metadataSource.GetConfigurationAsync(cancellationToken);
-        var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
-        var principal = handler.ValidateToken(
-            idToken,
-            new TokenValidationParameters
-            {
-                ValidIssuer = "https://oauth.telegram.org",
-                ValidAudience = _options.Bot.ClientId,
-                IssuerSigningKeys = metadata.SigningKeys,
-                ValidAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256],
-                ClockSkew = TimeSpan.FromMinutes(1),
-            },
-            out _
-        );
+        ClaimsPrincipal principal;
+        try
+        {
+            principal = ValidateTelegramToken(idToken, metadata);
+        }
+        catch (SecurityTokenSignatureKeyNotFoundException)
+        {
+            // Refresh in the background for subsequent logins. Never redeem the code again.
+            metadataSource.RequestRefresh();
+            throw;
+        }
 
         if (principal.FindFirst("nonce")?.Value != flow.Nonce)
         {
@@ -127,6 +126,26 @@ public sealed class SocialProviders(
         var providerUserId = long.Parse(rawId, CultureInfo.InvariantCulture);
 
         return new VerifiedSocialIdentity(SocialProvider.Telegram, subject, providerUserId);
+    }
+
+    private ClaimsPrincipal ValidateTelegramToken(
+        string idToken,
+        OpenIdConnectConfiguration metadata
+    )
+    {
+        var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
+        return handler.ValidateToken(
+            idToken,
+            new TokenValidationParameters
+            {
+                ValidIssuer = "https://oauth.telegram.org",
+                ValidAudience = _options.Bot.ClientId,
+                IssuerSigningKeys = metadata.SigningKeys,
+                ValidAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256],
+                ClockSkew = TimeSpan.FromMinutes(1),
+            },
+            out _
+        );
     }
 
     private async Task<VerifiedSocialIdentity> ExchangeVkAsync(

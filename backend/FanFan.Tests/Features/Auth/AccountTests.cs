@@ -1055,6 +1055,24 @@ public sealed class AccountTests(PostgresFixture database)
         Assert.False(await db.AuthSessions.AnyAsync(s => s.TokenHash == tokenHash));
     }
 
+    [Fact]
+    public async Task PublicConfigListsEnabledLoginProvidersInDisplayOrder()
+    {
+        await using var host = await CreateTestAppAsync(
+            enabledProviders: ["telegram", "vk", "telegram"]
+        );
+        using var client = host.App.CreateClient();
+        var config = await client.GetFromJsonAsync<JsonElement>("/config");
+        var providers = config.GetProperty("deployment").GetProperty("socialProviders");
+        Assert.Equal(
+            ["telegram", "vk"],
+            providers.EnumerateArray().Select(p => p.GetString()),
+            StringComparer.Ordinal
+        );
+        var legacy = await client.GetFromJsonAsync<JsonElement>("/auth/oauth/providers");
+        Assert.True(JsonElement.DeepEquals(providers, legacy.GetProperty("providers")));
+    }
+
     [Theory]
     [InlineData(false, "/login?oauthLoginError=failed&next=%2Fschedule")]
     [InlineData(true, "/profile/account?oauthLinkError=failed")]
@@ -1083,7 +1101,9 @@ public sealed class AccountTests(PostgresFixture database)
         var url = link
             ? (await start.Content.ReadFromJsonAsync<AccountLinkResponse>())!.AuthorizationUrl
             : start.Headers.Location!;
-        var state = QueryHelpers.ParseQuery(url.Query)["state"];
+        var query = QueryHelpers.ParseQuery(url.Query);
+        Assert.Equal("vkid.personal_info", query["scope"].ToString());
+        var state = query["state"];
         using var finish = await client.GetAsync(
             $"/auth/oauth/vk/callback?state={state}&code=ok&device_id=test"
         );

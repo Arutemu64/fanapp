@@ -3,8 +3,8 @@ import type {
 	GetVotingStatusResponse,
 	HealthCheckResponse,
 	ListUserNotificationsResponse,
-	OAuthProvidersResponse,
 	PublicConfigResponse,
+	PublicDeploymentResponse,
 	ScheduleResponse,
 	UnreadNotificationsCountResponse
 } from '../../src/lib/api/generated/types.gen';
@@ -15,7 +15,8 @@ import { json, problem } from './api';
 const DAY_MS = 86_400_000;
 const now = Date.now();
 
-export const deployment = {
+export const deployment: PublicDeploymentResponse = {
+	socialProviders: [],
 	timezone: 'Europe/Moscow',
 	notifications: {
 		vapidPublicKey: null,
@@ -26,16 +27,18 @@ export const deployment = {
 	}
 };
 
+export const publicConfig: PublicConfigResponse = {
+	festivalStartsAt: new Date(now + DAY_MS).toISOString(),
+	festivalEndsAt: new Date(now + 3 * DAY_MS).toISOString(),
+	questEnabled: false,
+	questMaxAward: 100,
+	scheduleChangeoverSeconds: 30,
+	deployment
+};
+
 export const baselineHandlers: Handlers = {
 	'GET /debug/health': json<HealthCheckResponse>({ status: 'healthy' }),
-	'GET /config': json<PublicConfigResponse>({
-		festivalStartsAt: new Date(now + DAY_MS).toISOString(),
-		festivalEndsAt: new Date(now + 3 * DAY_MS).toISOString(),
-		questEnabled: false,
-		questMaxAward: 100,
-		scheduleChangeoverSeconds: 30,
-		deployment
-	}),
+	'GET /config': json(publicConfig),
 	'GET /me': problem('USER_NOT_AUTHENTICATED', 401),
 	'GET /schedule': json<ScheduleResponse>({ currentEventId: null, entries: [] }),
 	'GET /schedule/subscriptions': json({ subscriptions: [] }),
@@ -52,6 +55,5 @@ export const baselineHandlers: Handlers = {
 	'GET /notifications/unread-count': json<UnreadNotificationsCountResponse>({
 		count: 0
 	}),
-	'GET /auth/oauth/providers': json<OAuthProvidersResponse>({ providers: [] }),
 	'GET /auth/captcha-challenge': json<CaptchaChallengeResponse>({ challenge: null })
 };

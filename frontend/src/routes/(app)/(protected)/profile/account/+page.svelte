@@ -2,7 +2,8 @@
 	import { createQuery } from '@tanstack/svelte-query';
 	import { onMount } from 'svelte';
 
-	import { listOauthProvidersOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
+	import { getDeployment } from '#lib/api/deployment.js';
+	import { getPublicConfigOptions } from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { currentUserOptions } from '#lib/services/identity.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
@@ -17,8 +18,8 @@
 	const userQuery = createQuery(() => currentUserOptions());
 	let user = $derived(userQuery.data ?? data.user);
 
-	const providersQuery = createQuery(() => listOauthProvidersOptions());
-	let enabledProviders = $derived(providersQuery.data?.providers ?? []);
+	const config = createQuery(() => getPublicConfigOptions());
+	let enabledProviders = $derived(getDeployment(config.data)?.socialProviders ?? []);
 	const toastService = getToastService();
 
 	const linkErrorToasts = {

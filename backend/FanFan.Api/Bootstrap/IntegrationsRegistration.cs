@@ -28,7 +28,8 @@ internal static class IntegrationsRegistration
             .ConfigurePrimaryHttpMessageHandler(() =>
                 new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
             )
-            .AddStandardResilienceHandler();
+            // Authorization codes can only be redeemed once.
+            .AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
 
         var ticketsCloud = services.AddHttpClient<ITicketsCloudClient, TicketsCloudClient>();
         ticketsCloud.AddStandardResilienceHandler();
