@@ -16,8 +16,8 @@ same PR that changes the intended protection, the same way we keep `.env.example
 
 ## `main-branch-protection.json`
 
-Protects `main` (enforcement: `active`). Repository admins can bypass (`actor_id: 5`) as
-an emergency and solo-merge escape hatch.
+Protects `main` (enforcement: `active`). Repository admins can bypass rules only through pull requests (`actor_id: 5`),
+not through direct pushes to `main`.
 
 - **Pull request required**, 0 approvals — enforces PR-before-merge and conversation
   resolution without blocking a solo maintainer; raise the approval count once the team
@@ -35,7 +35,7 @@ an emergency and solo-merge escape hatch.
   outside that area. The gate also closes the change-detection bypass: if the `changes` job fails, its
   dependents skip, and without the gate those skipped-but-required checks would let a PR
   merge unvalidated; the gate fails instead. Non-strict (no "up to date before merge") to
-  avoid re-run churn; revisit with a merge queue if PR volume grows. This is the documented
+  avoid re-run churn; revisit strict status checks if PR volume grows. This is the documented
   pattern for conditional/matrix jobs — see
   <https://devopsdirective.com/posts/2025/08/github-actions-required-checks-for-conditional-jobs/>.
 - `Frontend (e2e)` is included in the gate; browser failures block merging.
@@ -47,3 +47,9 @@ this binding when importing the ruleset.
 
 Run `python3 -m unittest discover -s scripts -p 'test_*.py'` to verify the
 gate dependencies, required names and source against the workflows.
+
+## `release-tag-protection.json`
+
+Protects `v*` tags (enforcement: `active`). New version tags remain allowed, but
+existing tags cannot be moved, force-pushed, or deleted. There are no bypass
+actors. Publish a new version instead of modifying a released tag.
