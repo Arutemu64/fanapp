@@ -267,7 +267,7 @@ public sealed partial class CurrentUserService(
             .Users.Where(u => u.Id == userId)
             .ExecuteUpdateAsync(
                 s =>
-                    s.SetProperty(u => u.ReceiveVkNotifications, true)
+                    s.SetProperty(u => u.ReceiveVkNotifications, valueExpression: true)
                         .SetProperty(u => u.UpdatedAt, now),
                 ct
             );
@@ -331,7 +331,7 @@ public sealed partial class CurrentUserService(
             .Users.Where(u => u.Id == userId)
             .ExecuteUpdateAsync(
                 s =>
-                    s.SetProperty(u => u.ReceiveTelegramNotifications, true)
+                    s.SetProperty(u => u.ReceiveTelegramNotifications, valueExpression: true)
                         .SetProperty(u => u.UpdatedAt, now),
                 ct
             );

@@ -83,7 +83,7 @@ public static partial class VapidKeyReader
             throw new CryptographicException("Invalid P-256 public key coordinates.");
         }
 
-        Span<byte> point = stackalloc byte[1 + CoordinateSize * 2];
+        Span<byte> point = stackalloc byte[1 + (CoordinateSize * 2)];
         point[0] = 0x04;
         x.CopyTo(point[1..(1 + CoordinateSize)]);
         y.CopyTo(point[(1 + CoordinateSize)..]);

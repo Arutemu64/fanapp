@@ -393,7 +393,7 @@ public sealed partial class ChannelSender(
                 .Users.Where(u => u.Id == userId)
                 .ExecuteUpdateAsync(
                     s =>
-                        s.SetProperty(u => u.ReceiveTelegramNotifications, false)
+                        s.SetProperty(u => u.ReceiveTelegramNotifications, valueExpression: false)
                             .SetProperty(u => u.UpdatedAt, now),
                     ct
                 );
@@ -404,7 +404,7 @@ public sealed partial class ChannelSender(
                 .Users.Where(u => u.Id == userId)
                 .ExecuteUpdateAsync(
                     s =>
-                        s.SetProperty(u => u.ReceiveVkNotifications, false)
+                        s.SetProperty(u => u.ReceiveVkNotifications, valueExpression: false)
                             .SetProperty(u => u.UpdatedAt, now),
                     ct
                 );

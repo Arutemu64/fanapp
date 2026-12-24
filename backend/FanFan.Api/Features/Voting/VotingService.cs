@@ -71,7 +71,7 @@ public sealed partial class VotingService(
         if (userId is null)
         {
             return new GetVotingStatusResponse(
-                false,
+                CanVote: false,
                 VotingStatus.NotAuthenticated,
                 settings.VotingStartsAt,
                 settings.VotingEndsAt

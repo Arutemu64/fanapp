@@ -97,7 +97,7 @@ internal static class UsersResponses
         {
             writer.WriteStartObject();
             writer.WriteProperty("type", "boolean");
-            writer.WriteProperty("const", false);
+            writer.WriteProperty("const", value: false);
             writer.WriteEndObject();
         }
     }

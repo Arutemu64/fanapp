@@ -190,7 +190,7 @@ public static partial class OperatorCli
         for (var partIndex = 0; partIndex < demo.Participants.Count; partIndex++)
         {
             var item = demo.Participants[partIndex];
-            var cosplay2Id = DemoParticipantIdBase + nominationIndex * 100 + partIndex;
+            var cosplay2Id = DemoParticipantIdBase + (nominationIndex * 100) + partIndex;
             var participant = await db.Participants.SingleOrDefaultAsync(
                 p => p.Cosplay2Id == cosplay2Id,
                 cancellationToken

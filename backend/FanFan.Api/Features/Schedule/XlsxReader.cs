@@ -62,7 +62,7 @@ internal static class XlsxReader
         foreach (var row in data.Elements(Sheet + "row"))
         {
             ct.ThrowIfCancellationRequested();
-            index = (int?)row.Attribute("r") ?? index + 1;
+            index = (int?)row.Attribute("r") ?? (index + 1);
             if (index <= reader.Depth + 1 || index > MaxExcelRow)
             {
                 throw new InvalidDataException();
@@ -191,7 +191,7 @@ internal static class XlsxReader
             {
                 throw new InvalidDataException();
             }
-            ordinal = checked(ordinal * 26 + letter - 'A' + 1);
+            ordinal = checked((ordinal * 26) + letter - 'A' + 1);
         }
 
         // Validate the column before Read allocates its cell buffer.

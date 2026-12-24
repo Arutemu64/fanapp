@@ -85,3 +85,20 @@ trim_trailing_whitespace = false
 # Keep runner cancellation advisory. Tests also exercise independent request,
 # worker and shutdown lifetimes, each with its own cancellation boundary.
 dotnet_diagnostic.xUnit1051.severity = suggestion
+
+[FanFan.Api/**.cs]
+dotnet_diagnostic.ASP0018.severity = warning
+dotnet_diagnostic.IDE0040.severity = warning
+dotnet_style_require_accessibility_modifiers = for_non_interface_members
+dotnet_diagnostic.MA0003.severity = suggestion
+MA0003.minimum_method_parameters = 2
+MA0003.expression_kinds = Boolean
+dotnet_diagnostic.IDE0048.severity = suggestion
+dotnet_style_parentheses_in_other_binary_operators = always_for_clarity
+dotnet_style_parentheses_in_arithmetic_binary_operators = always_for_clarity
+dotnet_style_parentheses_in_relational_binary_operators = always_for_clarity
+dotnet_diagnostic.IDE0059.severity = suggestion
+dotnet_diagnostic.CA1502.severity = suggestion
+
+[FanFan.Api/Features/**.cs]
+dotnet_diagnostic.CA1849.severity = warning

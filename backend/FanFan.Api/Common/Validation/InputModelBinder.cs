@@ -257,7 +257,7 @@ public static class InputModelBinder
         if (
             value is IConvertible convertible
             && range.Minimum is IConvertible minConv
-            && range.Maximum is IConvertible maxConv
+            && range.Maximum is IConvertible
         )
         {
             var actual = convertible.ToDouble(System.Globalization.CultureInfo.InvariantCulture);
