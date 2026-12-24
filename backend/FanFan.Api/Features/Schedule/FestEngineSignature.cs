@@ -7,7 +7,10 @@ namespace FanFan.Api.Features.Schedule;
 public static class FestEngineSignature
 {
     // The SDK re-encodes text for verification. Never substitute malformed bytes.
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+    private static readonly UTF8Encoding StrictUtf8 = new(
+        encoderShouldEmitUTF8Identifier: false,
+        throwOnInvalidBytes: true
+    );
 
     public static bool Verify(
         string? secret,

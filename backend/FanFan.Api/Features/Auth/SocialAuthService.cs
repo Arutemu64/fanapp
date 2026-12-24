@@ -129,14 +129,7 @@ public sealed class SocialAuthService(
                 : BuildLoginErrorRedirect("failed", flow.ReturnPath);
         }
 
-        if (
-            isLinkIntent
-            && (
-                currentUser.Id != flow.Initiator
-                || !currentUser.RecentlyAuthenticated
-                || currentUser.Session?.TokenHash != flow.InitiatorSession
-            )
-        )
+        if (isLinkIntent && HasLinkSessionChanged(flow))
         {
             return BuildProfileRedirect("session_changed");
         }
@@ -223,6 +216,11 @@ public sealed class SocialAuthService(
             throw;
         }
     }
+
+    private bool HasLinkSessionChanged(OAuthFlow flow) =>
+        currentUser.Id != flow.Initiator
+        || !currentUser.RecentlyAuthenticated
+        || currentUser.Session?.TokenHash != flow.InitiatorSession;
 
     private string BeginFlow(
         HttpContext context,
