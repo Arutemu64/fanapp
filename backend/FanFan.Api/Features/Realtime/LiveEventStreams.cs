@@ -5,7 +5,7 @@ using System.Threading.Channels;
 using FanFan.Api.Common;
 using FanFan.Api.Common.Identity;
 using FanFan.Api.Data;
-using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 
 namespace FanFan.Api.Features.Realtime;
@@ -18,18 +18,35 @@ internal sealed class LiveEventStreams(IServiceScopeFactory scopes)
     private long _generation;
     private TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private sealed class Client(Guid? userId)
+    private sealed class Client(Guid? userId, CancellationTokenSource? close = null)
     {
         internal Guid? UserId { get; } = userId;
         internal Channel<SseItem<string>> Events { get; } =
             Channel.CreateBounded<SseItem<string>>(ClientCapacity);
         internal volatile bool Closed;
 
-        internal void Close()
+        internal void MarkClosed()
         {
             // Completing a channel alone still lets a slow reader drain stale events.
             Closed = true;
             Events.Writer.TryComplete();
+        }
+
+        internal void Cancel()
+        {
+            if (close is null)
+            {
+                return;
+            }
+
+            try
+            {
+                close.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Stream exited and disposed its cancellation source before cancellation ran.
+            }
         }
     }
 
@@ -62,35 +79,55 @@ internal sealed class LiveEventStreams(IServiceScopeFactory scopes)
 
     internal void Disconnected()
     {
+        List<Client> closed;
         lock (_gate)
         {
-            CloseAllClientsLocked();
+            closed = DetachAllClientsLocked();
             if (_ready.Task.IsCompleted)
             {
                 _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
             }
         }
+
+        CancelClients(closed);
     }
 
     internal void CloseAllClients(long generation)
     {
+        List<Client>? closed = null;
         lock (_gate)
         {
             if (generation == _generation)
             {
-                CloseAllClientsLocked();
+                closed = DetachAllClientsLocked();
             }
+        }
+
+        if (closed is not null)
+        {
+            CancelClients(closed);
         }
     }
 
-    private void CloseAllClientsLocked()
+    private List<Client> DetachAllClientsLocked()
     {
         _generation++;
+        var closed = new List<Client>(_clients.Count);
         foreach (var client in _clients)
         {
-            client.Close();
+            client.MarkClosed();
+            closed.Add(client);
         }
         _clients.Clear();
+        return closed;
+    }
+
+    private static void CancelClients(List<Client> clients)
+    {
+        foreach (var client in clients)
+        {
+            client.Cancel();
+        }
     }
 
     internal void PublishSignal(string eventName) =>
@@ -101,6 +138,7 @@ internal sealed class LiveEventStreams(IServiceScopeFactory scopes)
 
     private void Publish(Guid? recipient, SseItem<string> item, long? generation)
     {
+        List<Client>? overflowed = null;
         lock (_gate)
         {
             // A batch read can finish after the listener has reconnected.
@@ -116,9 +154,23 @@ internal sealed class LiveEventStreams(IServiceScopeFactory scopes)
                     && !client.Events.Writer.TryWrite(item)
                 )
                 {
-                    client.Close();
+                    client.MarkClosed();
+                    (overflowed ??= []).Add(client);
                 }
             }
+
+            if (overflowed is not null)
+            {
+                foreach (var client in overflowed)
+                {
+                    _clients.Remove(client);
+                }
+            }
+        }
+
+        if (overflowed is not null)
+        {
+            CancelClients(overflowed);
         }
     }
 
@@ -148,31 +200,75 @@ internal sealed class LiveEventStreams(IServiceScopeFactory scopes)
         }
     }
 
-    public ServerSentEventsResult<string> Stream(
-        HttpContext context,
-        IHostApplicationLifetime lifetime
-    )
+    public IResult Stream(HttpContext context, IHostApplicationLifetime lifetime)
     {
-        context.Response.Headers["X-Accel-Buffering"] = "no";
         var session =
             context.User.Identity?.IsAuthenticated == true
                 ? context.RequestServices.GetRequiredService<CurrentUserProvider>().Session
                 : null;
-        return TypedResults.ServerSentEvents(
-            ReadEventsAsync(session, lifetime.ApplicationStopping, context.RequestAborted)
-        );
+        return new SseStreamResult(this, session, lifetime.ApplicationStopping);
+    }
+
+    private sealed class SseStreamResult(
+        LiveEventStreams streams,
+        AuthSessionEntity? session,
+        CancellationToken applicationStopping
+    ) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.Headers.ContentType = "text/event-stream";
+            httpContext.Response.Headers.CacheControl = "no-cache,no-store";
+            httpContext.Response.Headers.ContentEncoding = "identity";
+            httpContext.Response.Headers["X-Accel-Buffering"] = "no";
+            httpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+
+            using var close = new CancellationTokenSource();
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(
+                httpContext.RequestAborted,
+                applicationStopping,
+                close.Token
+            );
+
+            try
+            {
+                await SseFormatter.WriteAsync(
+                    streams.ReadEventsCoreAsync(session, close, stop.Token),
+                    httpContext.Response.Body,
+                    stop.Token
+                );
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                // Abort on the request flow when closing interrupted a stalled HTTP write.
+                if (
+                    close.IsCancellationRequested
+                    && !httpContext.RequestAborted.IsCancellationRequested
+                )
+                {
+                    httpContext.Abort();
+                }
+            }
+        }
     }
 
     private async Task<bool> IsActiveAsync(string tokenHash, CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
-        var oldest = now - AuthSessionEntity.AbsoluteLifetime;
-        return await db.AuthSessions.AnyAsync(
-            s => s.TokenHash == tokenHash && s.ExpiresAt > now && s.CreatedAt > oldest,
-            ct
-        );
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+            var oldest = now - AuthSessionEntity.AbsoluteLifetime;
+            return await db.AuthSessions.AnyAsync(
+                s => s.TokenHash == tokenHash && s.ExpiresAt > now && s.CreatedAt > oldest,
+                ct
+            );
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return false;
+        }
     }
 
     internal async IAsyncEnumerable<SseItem<string>> ReadEventsAsync(
@@ -181,13 +277,26 @@ internal sealed class LiveEventStreams(IServiceScopeFactory scopes)
         [EnumeratorCancellation] CancellationToken requestAborted
     )
     {
-        var userId = session?.UserId;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(
             requestAborted,
             applicationStopping
         );
-        var ct = stop.Token;
-        var client = new Client(userId);
+        await foreach (
+            var item in ReadEventsCoreAsync(session, null, stop.Token).WithCancellation(stop.Token)
+        )
+        {
+            yield return item;
+        }
+    }
+
+    private async IAsyncEnumerable<SseItem<string>> ReadEventsCoreAsync(
+        AuthSessionEntity? session,
+        CancellationTokenSource? close,
+        [EnumeratorCancellation] CancellationToken ct
+    )
+    {
+        var userId = session?.UserId;
+        var client = new Client(userId, close);
         try
         {
             if (!await TrySubscribeAsync(client, ct) || client.Closed)

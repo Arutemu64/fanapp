@@ -320,12 +320,12 @@ public sealed partial class TicketTests
                         SELECT 1
                         FROM pg_locks holder
                         JOIN pg_locks waiter
-                          ON waiter.locktype = 'transactionid'
-                         AND waiter.transactionid = holder.transactionid
-                         AND NOT waiter.granted
+                            ON waiter.locktype = 'transactionid'
+                            AND waiter.transactionid = holder.transactionid
+                            AND NOT waiter.granted
                         WHERE holder.pid = pg_backend_pid()
-                          AND holder.locktype = 'transactionid'
-                          AND holder.granted
+                            AND holder.locktype = 'transactionid'
+                            AND holder.granted
                     ) AS "Value"
                     """
                 )
