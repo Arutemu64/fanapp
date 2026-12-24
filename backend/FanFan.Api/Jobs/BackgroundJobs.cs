@@ -130,7 +130,7 @@ public static partial class BackgroundJobs
         {
             await using var scope = services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var notifications = scope.ServiceProvider.GetRequiredService<NotificationService>();
+            var notifications = scope.ServiceProvider.GetRequiredService<BroadcastService>();
 
             Guid? mailingId = message switch
             {

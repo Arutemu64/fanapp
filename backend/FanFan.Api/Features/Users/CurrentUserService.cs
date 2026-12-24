@@ -15,7 +15,7 @@ public sealed partial class CurrentUserService(
     SocialAccountService accounts,
     ExpiringStateStore expiringState,
     IVkCommunityClient vkClient,
-    ChannelSender channelSender,
+    TelegramSender telegramSender,
     TimeProvider clock,
     ILogger<CurrentUserService> logger
 )
@@ -299,7 +299,7 @@ public sealed partial class CurrentUserService(
 
         try
         {
-            await channelSender.SendTelegramConfirmationAsync(userId, ct);
+            await telegramSender.SendTelegramConfirmationAsync(userId, ct);
         }
         catch (NotificationRetryAfterException ex)
         {

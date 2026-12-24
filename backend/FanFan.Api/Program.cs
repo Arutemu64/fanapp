@@ -57,8 +57,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 }
 
-app.MapGet("/events", (HttpContext context, LiveEvents events, IHostApplicationLifetime lifetime) =>
-        events.Stream(context, lifetime)
+app.MapGet(
+        "/events",
+        (HttpContext context, LiveEventStreams events, IHostApplicationLifetime lifetime) =>
+            events.Stream(context, lifetime)
     )
     .WithName("StreamEvents")
     .WithContract(RealtimeResponses.StreamEvents)

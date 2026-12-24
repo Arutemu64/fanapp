@@ -21,10 +21,17 @@ so repeated or delayed signals are safe. Changes to private settings stay silent
 
 Run `curl -N http://127.0.0.1:8000/events` to see the handshake and 15-second
 heartbeats. Update a public setting from an organizer session to see a live
-event. The API closes streams on listener loss or queue overflow. On reconnect
-the frontend invalidates its queries. PostgreSQL carries only public signals and notification `batch_id` notices;
-`LiveEvents` re-reads notifications by batch ID and sends private events only
-to matching connected recipients.
+event. [LiveEvents](FanFan.Api/Features/Realtime/LiveEvents.cs) listens for
+public signals and notification batch IDs from PostgreSQL.
+[NotificationBatchDispatcher](FanFan.Api/Features/Realtime/NotificationBatchDispatcher.cs)
+reads each batch from the database and routes notifications by their stored owner.
+[LiveEventStreams](FanFan.Api/Features/Realtime/LiveEventStreams.cs) checks sessions
+before sending private events.
+
+If a client's queue fills, its stream closes without draining buffered events.
+Listener loss, batch queue overflow or a failed batch read closes all streams.
+The frontend refreshes its queries on reconnect. Each reset advances a generation
+number so queued batches and late query results cannot reach new streams.
 
 ## Set dates for a festival edition
 

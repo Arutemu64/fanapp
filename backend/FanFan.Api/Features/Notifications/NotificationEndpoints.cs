@@ -13,6 +13,14 @@ public static class NotificationEndpoints
             .WithTags("Notifications")
             .RequireAuthorization();
 
+        MapFeed(notifications);
+        MapBroadcasts(notifications);
+        MapPushSubscriptions(endpoints);
+        return endpoints;
+    }
+
+    private static void MapFeed(RouteGroupBuilder notifications)
+    {
         notifications
             .MapGet(
                 "",
@@ -87,15 +95,14 @@ public static class NotificationEndpoints
             .WithDescription(
                 "Creates a test notification for the authenticated user and sends it through all connected channels."
             );
+    }
 
+    private static void MapBroadcasts(RouteGroupBuilder notifications)
+    {
         notifications
             .MapPost(
                 "/broadcasts",
-                async (
-                    HttpContext httpContext,
-                    NotificationService service,
-                    CancellationToken ct
-                ) =>
+                async (HttpContext httpContext, BroadcastService service, CancellationToken ct) =>
                 {
                     var input = await InputModelBinder.BindAndValidateAsync<SendBroadcastRequest>(
                         httpContext,
@@ -115,7 +122,7 @@ public static class NotificationEndpoints
             .MapGet(
                 "/broadcasts",
                 async (
-                    NotificationService service,
+                    BroadcastService service,
                     int limit = 10,
                     string? cursor = null,
                     CancellationToken ct = default
@@ -129,7 +136,7 @@ public static class NotificationEndpoints
         notifications
             .MapPost(
                 "/broadcasts/{mailingId}/cancel",
-                async (Guid mailingId, NotificationService service, CancellationToken ct) =>
+                async (Guid mailingId, BroadcastService service, CancellationToken ct) =>
                 {
                     await service.CancelMailingAsync(mailingId, ct);
                     return TypedResults.NoContent();
@@ -141,7 +148,10 @@ public static class NotificationEndpoints
             .WithContract(NotificationsResponses.CancelBroadcast)
             .WithSummary("Cancel a mailing")
             .WithDescription("Cancels a mailing and deletes its stored notifications.");
+    }
 
+    private static void MapPushSubscriptions(IEndpointRouteBuilder endpoints)
+    {
         var push = endpoints
             .MapGroup("/push-subscriptions")
             .WithTags("Push")
@@ -151,7 +161,7 @@ public static class NotificationEndpoints
                 "",
                 async (
                     HttpContext httpContext,
-                    NotificationService service,
+                    PushSubscriptionService service,
                     CancellationToken ct
                 ) =>
                 {
@@ -177,7 +187,7 @@ public static class NotificationEndpoints
                 "/lookup",
                 async (
                     HttpContext httpContext,
-                    NotificationService service,
+                    PushSubscriptionService service,
                     CancellationToken ct
                 ) =>
                 {
@@ -200,7 +210,7 @@ public static class NotificationEndpoints
                 "/remove",
                 async (
                     HttpContext httpContext,
-                    NotificationService service,
+                    PushSubscriptionService service,
                     CancellationToken ct
                 ) =>
                 {
@@ -219,7 +229,5 @@ public static class NotificationEndpoints
             .WithContract(NotificationsResponses.DeletePushSubscription)
             .WithSummary("Unsubscribe from push notifications")
             .WithDescription("Removes a push subscription endpoint for the authenticated user.");
-
-        return endpoints;
     }
 }

@@ -93,9 +93,9 @@ that only the second branch requires an open event.
 
 ## Active configuration
 
-[Backend EditorConfig](../../backend/.editorconfig) applies ASP0018 and IDE0040
-as warnings across the API and CA1849 only under Features. MA0003, IDE0048,
-IDE0059 and CA1502 are editor suggestions. Run `just backend-check` for the
+[Backend EditorConfig](../../backend/.editorconfig) applies ASP0018, IDE0040
+and CA1502 as warnings across the API and CA1849 only under Features. MA0003,
+IDE0048 and IDE0059 are editor suggestions. Run `just backend-check` for the
 build and formatting checks. The table above records findings before cleanup.
 
 For [code review](../../backend/AGENTS.md), ask a trainee to explain the

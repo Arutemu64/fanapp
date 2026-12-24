@@ -98,7 +98,7 @@ dotnet_style_parentheses_in_other_binary_operators = always_for_clarity
 dotnet_style_parentheses_in_arithmetic_binary_operators = always_for_clarity
 dotnet_style_parentheses_in_relational_binary_operators = always_for_clarity
 dotnet_diagnostic.IDE0059.severity = suggestion
-dotnet_diagnostic.CA1502.severity = suggestion
+dotnet_diagnostic.CA1502.severity = warning
 
 [FanFan.Api/Features/**.cs]
 dotnet_diagnostic.CA1849.severity = warning

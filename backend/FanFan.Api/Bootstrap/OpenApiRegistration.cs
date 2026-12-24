@@ -9,7 +9,6 @@ using FanFan.Api.Features.Tickets;
 using FanFan.Api.Features.Users;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
-using static FanFan.Api.Common.OpenApiConfiguration;
 
 namespace FanFan.Api.Bootstrap;
 
@@ -44,7 +43,7 @@ internal static class OpenApiRegistration
                 typeInfo.Type == typeof(PermissionGrant)
                     ? "Permission"
                     : OpenApiOptions.CreateDefaultSchemaReferenceId(typeInfo);
-            options.AddSchemaTransformer(TransformSchemasAsync);
+            options.AddSchemaTransformer(OpenApiSchemaTransformer.TransformSchemasAsync);
             options.AddSchemaTransformer(DebugResponses.TransformSchemaAsync);
             options.AddSchemaTransformer(AuthResponses.TransformSchemaAsync);
             options.AddSchemaTransformer(UsersResponses.TransformSchemaAsync);
@@ -53,8 +52,8 @@ internal static class OpenApiRegistration
             options.AddSchemaTransformer(NotificationsResponses.TransformSchemaAsync);
             options.AddSchemaTransformer(FeedbackResponses.TransformSchemaAsync);
             options.AddSchemaTransformer(ScheduleResponses.TransformSchemaAsync);
-            options.AddDocumentTransformer(TransformDocumentAsync);
-            options.AddOperationTransformer(TransformOperationAsync);
+            options.AddDocumentTransformer(OpenApiDocumentTransformer.TransformDocumentAsync);
+            options.AddOperationTransformer(OpenApiOperationTransformer.TransformOperationAsync);
         });
 
         return services;

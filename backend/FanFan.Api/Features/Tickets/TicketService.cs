@@ -126,25 +126,10 @@ public sealed partial class TicketService(
         var userId = currentUser.RequireId();
         var roleWire = UserRoles.ToWireValue(input.Role);
 
-        var existing = await db
-            .TicketBatches.AsNoTracking()
-            .Include(b => b.Tickets)
-            .SingleOrDefaultAsync(b => b.Id == input.BatchId, ct);
+        var existing = await LoadBatchAsync(input.BatchId, ct);
         if (existing is not null)
         {
-            if (
-                existing.IssuedByUserId != userId
-                || existing.Role != roleWire
-                || existing.Amount != input.Amount
-            )
-            {
-                throw new ConflictException(ErrorCodes.TicketBatchAlreadyExists);
-            }
-
-            LogBatchReplayed(logger, existing.Id, userId);
-            return new GenerateTicketsResponse(
-                existing.Tickets.Select(t => t.Barcode).Order(StringComparer.Ordinal).ToList()
-            );
+            return VerifyBatchReplay(existing, userId, roleWire, input.Amount);
         }
 
         var now = clock.GetUtcNow();
@@ -193,13 +178,22 @@ public sealed partial class TicketService(
                         is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
                 )
             {
-                await tx.RollbackToSavepointAsync(savepoint, ct);
-                db.ChangeTracker.Clear();
-
                 if (string.Equals(pg.ConstraintName, "PK_TicketBatches", StringComparison.Ordinal))
                 {
+                    await tx.RollbackAsync(ct);
+                    db.ChangeTracker.Clear();
+
+                    var raced = await LoadBatchAsync(input.BatchId, ct);
+                    if (raced is not null)
+                    {
+                        return VerifyBatchReplay(raced, userId, roleWire, input.Amount);
+                    }
+
                     throw new ConflictException(ErrorCodes.TicketBatchAlreadyExists);
                 }
+
+                await tx.RollbackToSavepointAsync(savepoint, ct);
+                db.ChangeTracker.Clear();
 
                 if (
                     pg.ConstraintName?.Contains("Barcode", StringComparison.OrdinalIgnoreCase)
@@ -216,6 +210,34 @@ public sealed partial class TicketService(
         }
 
         throw new InvalidOperationException("Failed to generate unique ticket barcodes.");
+    }
+
+    private Task<TicketBatchEntity?> LoadBatchAsync(Guid batchId, CancellationToken ct) =>
+        db
+            .TicketBatches.AsNoTracking()
+            .Include(b => b.Tickets)
+            .SingleOrDefaultAsync(b => b.Id == batchId, ct);
+
+    private GenerateTicketsResponse VerifyBatchReplay(
+        TicketBatchEntity existing,
+        Guid userId,
+        string roleWire,
+        int amount
+    )
+    {
+        if (
+            existing.IssuedByUserId != userId
+            || !string.Equals(existing.Role, roleWire, StringComparison.Ordinal)
+            || existing.Amount != amount
+        )
+        {
+            throw new ConflictException(ErrorCodes.TicketBatchAlreadyExists);
+        }
+
+        LogBatchReplayed(logger, existing.Id, userId);
+        return new GenerateTicketsResponse(
+            existing.Tickets.Select(t => t.Barcode).Order(StringComparer.Ordinal).ToList()
+        );
     }
 
     public async Task<ListTicketsResponse> ListAsync(

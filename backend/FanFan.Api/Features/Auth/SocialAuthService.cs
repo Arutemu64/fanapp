@@ -12,7 +12,6 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using Npgsql;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
 
@@ -88,58 +87,17 @@ public sealed class SocialAuthService(
         CancellationToken cancellationToken
     )
     {
-        var cookieName = FlowCookieName(provider);
-        if (
-            !IsProviderEnabled(provider)
-            || !context.Request.Cookies.TryGetValue(cookieName, out var protectedFlow)
-        )
+        var flow = ConsumeFlowCookie(context, provider);
+        if (flow is null)
         {
             return BuildLoginErrorRedirect("failed", returnPath: null);
         }
 
-        context.Response.Cookies.Delete(
-            cookieName,
-            new CookieOptions
-            {
-                Path = "/",
-                Secure = _options.Web.CookieSecure,
-                HttpOnly = true,
-                SameSite = SameSiteMode.Lax,
-            }
-        );
-
-        OAuthFlow flow;
-        try
-        {
-            var unprotected = _protector.Unprotect(protectedFlow);
-            flow = JsonSerializer.Deserialize<OAuthFlow>(unprotected, FanFanJson.DefaultOptions)
-                ?? throw new CryptographicException("Null OAuth flow payload.");
-        }
-        catch (Exception ex) when (ex is CryptographicException or JsonException)
-        {
-            return BuildLoginErrorRedirect("failed", returnPath: null);
-        }
-
-        var isLinkIntent = flow.Initiator.HasValue;
         var query = context.Request.Query;
-        if (flow.Provider != provider || query["state"].ToString() != flow.State)
+        var error = ValidateCallback(flow, provider, query);
+        if (error is not null)
         {
-            return isLinkIntent
-                ? BuildProfileRedirect("failed")
-                : BuildLoginErrorRedirect("failed", flow.ReturnPath);
-        }
-
-        if (isLinkIntent && HasLinkSessionChanged(flow))
-        {
-            return BuildProfileRedirect("session_changed");
-        }
-
-        if (query.ContainsKey("error") || string.IsNullOrEmpty(query["code"]))
-        {
-            var reason = query["error"] == "access_denied" ? "cancelled" : "failed";
-            return isLinkIntent
-                ? BuildProfileRedirect(reason)
-                : BuildLoginErrorRedirect(reason, flow.ReturnPath);
+            return error;
         }
 
         try
@@ -153,38 +111,19 @@ public sealed class SocialAuthService(
 
             if (verified.ProviderUserId <= 0 || string.IsNullOrWhiteSpace(verified.Subject))
             {
-                return isLinkIntent
-                    ? BuildProfileRedirect("failed")
-                    : BuildLoginErrorRedirect("failed", flow.ReturnPath);
+                return BuildFailureRedirect(flow);
             }
 
-            if (isLinkIntent)
+            if (flow.Initiator is { } initiator)
             {
-                await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-                var reason = await accounts.FinishLinkAsync(
-                    verified,
-                    flow.Initiator!.Value,
-                    cancellationToken
-                );
-                if (reason is null)
-                {
-                    currentUser.RequireRecentSession();
-                    var token = await sessions.RotateAsync(cancellationToken);
-                    await tx.CommitAsync(cancellationToken);
-                    sessions.SetSessionCookie(context, token);
-                }
-                return BuildProfileRedirect(reason);
+                return await FinishLinkAsync(context, verified, initiator, cancellationToken);
             }
-            await using var login = await db.Database.BeginTransactionAsync(cancellationToken);
-            var userId = await accounts.ResolveLoginAsync(verified, cancellationToken);
-            var loginToken = await sessions.SaveSessionAsync(userId, cancellationToken);
-            await login.CommitAsync(cancellationToken);
-            sessions.SetSessionCookie(context, loginToken);
-            return BuildSeeOther(flow.ReturnPath ?? "/");
+
+            return await FinishLoginAsync(context, verified, flow.ReturnPath, cancellationToken);
         }
         catch (AppException)
         {
-            return isLinkIntent
+            return flow.Initiator.HasValue
                 ? BuildProfileRedirect("session_changed")
                 : BuildLoginErrorRedirect("failed", flow.ReturnPath);
         }
@@ -208,13 +147,112 @@ public sealed class SocialAuthService(
                     or TaskCanceledException
             )
             {
-                return isLinkIntent
-                    ? BuildProfileRedirect("failed")
-                    : BuildLoginErrorRedirect("failed", flow.ReturnPath);
+                return BuildFailureRedirect(flow);
             }
 
             throw;
         }
+    }
+
+    private OAuthFlow? ConsumeFlowCookie(HttpContext context, SocialProvider provider)
+    {
+        var cookieName = FlowCookieName(provider);
+        if (
+            !IsProviderEnabled(provider)
+            || !context.Request.Cookies.TryGetValue(cookieName, out var protectedFlow)
+        )
+        {
+            return null;
+        }
+
+        context.Response.Cookies.Delete(
+            cookieName,
+            new CookieOptions
+            {
+                Path = "/",
+                Secure = _options.Web.CookieSecure,
+                HttpOnly = true,
+                SameSite = SameSiteMode.Lax,
+            }
+        );
+
+        try
+        {
+            var unprotected = _protector.Unprotect(protectedFlow);
+            return JsonSerializer.Deserialize<OAuthFlow>(unprotected, FanFanJson.DefaultOptions)
+                ?? throw new CryptographicException("Null OAuth flow payload.");
+        }
+        catch (Exception ex) when (ex is CryptographicException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private SeeOtherRedirectResult? ValidateCallback(
+        OAuthFlow flow,
+        SocialProvider provider,
+        IQueryCollection query
+    )
+    {
+        if (flow.Provider != provider || query["state"].ToString() != flow.State)
+        {
+            return BuildFailureRedirect(flow);
+        }
+
+        if (flow.Initiator.HasValue && HasLinkSessionChanged(flow))
+        {
+            return BuildProfileRedirect("session_changed");
+        }
+
+        if (query.ContainsKey("error") || string.IsNullOrEmpty(query["code"]))
+        {
+            var reason = query["error"] == "access_denied" ? "cancelled" : "failed";
+            return BuildFailureRedirect(flow, reason);
+        }
+
+        return null;
+    }
+
+    private static SeeOtherRedirectResult BuildFailureRedirect(
+        OAuthFlow flow,
+        string reason = "failed"
+    ) =>
+        flow.Initiator.HasValue
+            ? BuildProfileRedirect(reason)
+            : BuildLoginErrorRedirect(reason, flow.ReturnPath);
+
+    private async Task<IResult> FinishLinkAsync(
+        HttpContext context,
+        VerifiedSocialIdentity verified,
+        Guid initiator,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        var reason = await accounts.FinishLinkAsync(verified, initiator, cancellationToken);
+        if (reason is null)
+        {
+            currentUser.RequireRecentSession();
+            var token = await sessions.RotateAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            sessions.SetSessionCookie(context, token);
+        }
+        return BuildProfileRedirect(reason);
+    }
+
+    private async Task<IResult> FinishLoginAsync(
+        HttpContext context,
+        VerifiedSocialIdentity verified,
+        string? returnPath,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var login = await db.Database.BeginTransactionAsync(cancellationToken);
+        var userId = await accounts.ResolveLoginAsync(verified, cancellationToken);
+        var loginToken = await sessions.SaveSessionAsync(userId, cancellationToken);
+        await login.CommitAsync(cancellationToken);
+        sessions.SetSessionCookie(context, loginToken);
+        return BuildSeeOther(returnPath ?? "/");
     }
 
     private bool HasLinkSessionChanged(OAuthFlow flow) =>

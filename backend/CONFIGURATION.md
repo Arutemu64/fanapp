@@ -111,7 +111,7 @@ do not select a live database for that factory.
   client secrets separately. Keep bot tokens, VK group tokens, sync API
   credentials and webhook secrets in the secret manager. The shared retention
   schedules live in `appsettings.json`. Set event-specific
-  sync schedules and event IDs per deployment. See the [validator](FanFan.Api/Configuration/FanFanOptions.cs).
+  sync schedules and event IDs per deployment. See the [validator](FanFan.Api/Configuration/FanFanOptionsValidator.cs).
 - Mount the VAPID private key read-only and set `Push__PrivateKeyPath` to its
   absolute path. Set `Push__Subscriber` to a contact email. The standalone
   [doctor](FanFan.Api/Cli/DoctorCommands.cs) always requires a key and checks
@@ -122,7 +122,7 @@ do not select a live database for that factory.
 
 ## Validation rules
 
-The API and doctor use the same [application](FanFan.Api/Configuration/FanFanOptions.cs)
+The API and doctor use the same [application](FanFan.Api/Configuration/FanFanOptionsValidator.cs)
 and [database](FanFan.Api/Configuration/DatabaseOptionsValidator.cs) validators.
 
 - Outside Development, use an HTTPS public URL and secure cookies even when

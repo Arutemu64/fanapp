@@ -147,15 +147,7 @@ public sealed partial class ScheduleEditor(
         var target = entries.Find(e => e.Id == id && e.Type == ScheduleEntryType.Event);
         var previous = PreviousEntry(entries, target);
         // A replay of a successful request must not spend the cooldown or announce twice.
-        var alreadyApplied = type switch
-        {
-            ScheduleChangeType.SetAsCurrent => current?.Id == id,
-            ScheduleChangeType.Moved => target != null && previous?.Id == afterId,
-            ScheduleChangeType.Skipped => target?.IsSkipped == true,
-            ScheduleChangeType.Unskipped => target?.IsSkipped == false,
-            _ => false,
-        };
-        if (alreadyApplied)
+        if (IsReplay(type, id, afterId, current, target, previous))
         {
             return false;
         }
@@ -183,7 +175,6 @@ public sealed partial class ScheduleEditor(
                 break;
         }
 
-        var now = clock.GetUtcNow();
         var change = new ScheduleChangeEntity
         {
             Type = type,
@@ -193,8 +184,35 @@ public sealed partial class ScheduleEditor(
             UserId = actorId,
             NextEventChanged =
                 type == ScheduleChangeType.SetAsCurrent || next != NextEvent(entries),
-            CreatedAt = now,
+            CreatedAt = clock.GetUtcNow(),
         };
+        await RecordChangeAsync(transaction, change, ct);
+        return true;
+    }
+
+    private static bool IsReplay(
+        ScheduleChangeType type,
+        Guid? id,
+        Guid? afterId,
+        ScheduleEntryEntity? current,
+        ScheduleEntryEntity? target,
+        ScheduleEntryEntity? previous
+    ) =>
+        type switch
+        {
+            ScheduleChangeType.SetAsCurrent => current?.Id == id,
+            ScheduleChangeType.Moved => target != null && previous?.Id == afterId,
+            ScheduleChangeType.Skipped => target?.IsSkipped == true,
+            ScheduleChangeType.Unskipped => target?.IsSkipped == false,
+            _ => false,
+        };
+
+    private async Task RecordChangeAsync(
+        IDbContextTransaction transaction,
+        ScheduleChangeEntity change,
+        CancellationToken ct
+    )
+    {
         db.Mailings.Add(
             new MailingEntity
             {
@@ -204,17 +222,16 @@ public sealed partial class ScheduleEditor(
                 Body = null,
                 RolesJson = null,
                 TotalCount = 0,
-                CreatedAt = now,
-                UpdatedAt = now,
+                CreatedAt = change.CreatedAt,
+                UpdatedAt = change.CreatedAt,
             }
         );
         db.ScheduleChanges.Add(change);
         await CommitAsync(
             transaction,
-            new ScheduleUpdated(ChangeId: change.Id, OccurredAt: now),
+            new ScheduleUpdated(ChangeId: change.Id, OccurredAt: change.CreatedAt),
             ct
         );
-        return true;
     }
 
     private async Task CheckCooldownAsync(CancellationToken ct)
