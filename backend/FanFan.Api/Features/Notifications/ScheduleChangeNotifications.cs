@@ -136,72 +136,73 @@ public sealed partial class ScheduleChangeNotifications(
         var rearmedIds = new List<Guid>();
         foreach (var sub in subscriptions)
         {
-            int? eventPosition = positions.TryGetValue(sub.EventId, out var ep) ? ep : null;
-            if (
-                sub.EventId != change.ChangedEventId
-                && (
-                    currentPosition is null
-                    || eventPosition is null
-                    || eventPosition < currentPosition
-                )
-            )
+            int? eventPosition = positions.TryGetValue(sub.EventId, out var position)
+                ? position
+                : null;
+            var positionsAhead = eventPosition - currentPosition;
+            if (sub.EventId != change.ChangedEventId && positionsAhead is not >= 0)
             {
                 continue;
             }
 
-            int? positionsAhead = null;
-            int? minutesAhead = null;
-            var reminderDue = false;
-            if (eventPosition is { } epVal && currentPosition is { } cpVal)
-            {
-                positionsAhead = epVal - cpVal;
-                int? secondsAhead = secondsAheadByPosition.GetValueOrDefault(epVal);
-                if (secondsAhead is { } sec)
-                {
-                    minutesAhead = RoundWaitMinutes(sec);
-                }
-
-                reminderDue = IsReminderDue(sub.LeadMinutes, positionsAhead.Value, secondsAhead);
-            }
-
+            var secondsAhead = eventPosition is { } posAhead
+                ? secondsAheadByPosition.GetValueOrDefault(posAhead)
+                : null;
+            var reminderDue =
+                positionsAhead is { } distance
+                && IsReminderDue(sub.LeadMinutes, distance, secondsAhead);
             var kind = ClassifySubscription(sub, change, reminderDue, remindedIds, rearmedIds);
             if (kind is null)
             {
                 continue;
             }
 
-            var title = kind switch
-            {
-                "started" => "Уже на сцене",
-                "soon" => "Скоро на сцене",
-                _ => "Выступление из подписок изменилось",
-            };
-            var body = FormatSubscriptionBody(
-                kind,
-                sub.Event,
-                positionsAhead,
-                minutesAhead,
-                reasonMsg
-            );
             notifications.Add(
-                new NewNotificationItem(
-                    Id: NotificationFormatting.ScheduleNotificationIdFor(
-                        change.Id,
-                        sub.UserId,
-                        $"subscription:{sub.Id}"
-                    ),
-                    UserId: sub.UserId,
-                    Title: title,
-                    Body: body,
-                    Type: NotificationType.ScheduleSubscription,
-                    Path: "/schedule",
-                    MailingId: change.MailingId,
-                    EventId: sub.EventId
+                BuildSubscriptionNotification(
+                    change,
+                    sub,
+                    kind,
+                    positionsAhead,
+                    secondsAhead,
+                    reasonMsg
                 )
             );
         }
 
         return new SubscriptionReminderUpdates(remindedIds, rearmedIds, change.Id);
+    }
+
+    private static NewNotificationItem BuildSubscriptionNotification(
+        ScheduleChangeEntity change,
+        ScheduleSubscriptionEntity sub,
+        string kind,
+        int? positionsAhead,
+        int? secondsAhead,
+        string? reasonMsg
+    )
+    {
+        int? minutesAhead = secondsAhead is { } seconds ? RoundWaitMinutes(seconds) : null;
+        var title = kind switch
+        {
+            "started" => "Уже на сцене",
+            "soon" => "Скоро на сцене",
+            _ => "Выступление из подписок изменилось",
+        };
+        var body = FormatSubscriptionBody(kind, sub.Event, positionsAhead, minutesAhead, reasonMsg);
+        return new NewNotificationItem(
+            Id: NotificationFormatting.ScheduleNotificationIdFor(
+                change.Id,
+                sub.UserId,
+                $"subscription:{sub.Id}"
+            ),
+            UserId: sub.UserId,
+            Title: title,
+            Body: body,
+            Type: NotificationType.ScheduleSubscription,
+            Path: "/schedule",
+            MailingId: change.MailingId,
+            EventId: sub.EventId
+        );
     }
 
     private async Task AppendGlobalAnnouncementsAsync(

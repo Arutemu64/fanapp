@@ -262,6 +262,18 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
             $"Sync run did not finish (lastStatus={lastStatus}, lastError={lastError})."
         );
 
+        // The worker publishes the finished status before releasing its lock. This
+        // statement waits for release, then drops its own lock at implicit commit.
+        var source = app.Services.GetRequiredService<NpgsqlDataSource>();
+        await using (
+            var wait = source.CreateCommand(
+                "SELECT pg_advisory_xact_lock(hashtextextended('sync:tcloud', 0))"
+            )
+        )
+        {
+            await wait.ExecuteNonQueryAsync();
+        }
+
         // CLI invocation runs cleanly and is idempotent.
         using var output = new StringWriter();
         using var error = new StringWriter();

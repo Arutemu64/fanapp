@@ -10,8 +10,9 @@ internal static class JobsRegistration
     public static void AddFanFanJobs(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddHostedService<DatabaseInitializer>();
-        services.AddSingleton<LiveEvents>();
-        services.AddHostedService(sp => sp.GetRequiredService<LiveEvents>());
+        services.AddSingleton<LiveEventStreams>();
+        services.AddSingleton<NotificationBatchDispatcher>();
+        services.AddHostedService<LiveEvents>();
         services.AddWolverine(options => BackgroundJobs.Configure(options, configuration));
     }
 }

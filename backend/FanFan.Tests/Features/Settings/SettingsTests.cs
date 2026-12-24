@@ -136,9 +136,17 @@ public sealed class SettingsTests(PostgresFixture database)
         using var privateReader = new StreamReader(await organizer.GetStreamAsync("/events", ct));
         var authenticated = await ReadFrameAsync(privateReader, "connection_established", ct);
         Assert.True(authenticated.GetProperty("authenticated").GetBoolean());
-        var events = app.Services.GetRequiredService<LiveEvents>();
-        events.NotifyUser(Guid.NewGuid(), JsonSerializer.SerializeToElement(new { id = "other" }));
-        events.NotifyUser(user.Id, JsonSerializer.SerializeToElement(new { id = "mine" }));
+        var events = app.Services.GetRequiredService<LiveEventStreams>();
+        events.PublishNotification(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(new { id = "other" }),
+            events.Generation
+        );
+        events.PublishNotification(
+            user.Id,
+            JsonSerializer.Serialize(new { id = "mine" }),
+            events.Generation
+        );
         var notification = await ReadFrameAsync(privateReader, "notification_created", ct);
         Assert.Equal("mine", notification.GetProperty("id").GetString());
 
@@ -164,7 +172,11 @@ public sealed class SettingsTests(PostgresFixture database)
 
         using var logout = await organizer.PostAsync("/auth/logout", null, ct);
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
-        events.NotifyUser(user.Id, JsonSerializer.SerializeToElement(new { id = "after-logout" }));
+        events.PublishNotification(
+            user.Id,
+            JsonSerializer.Serialize(new { id = "after-logout" }),
+            events.Generation
+        );
         Assert.Null(await privateReader.ReadLineAsync(ct));
 
         await using var restarted = app.WithWebHostBuilder(_ => { });

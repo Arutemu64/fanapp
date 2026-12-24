@@ -2,7 +2,6 @@ using System.Data;
 using FanFan.Api.Data;
 using FanFan.Api.Integrations.Messaging;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Wolverine;
 
 namespace FanFan.Api.Features.Notifications;
@@ -149,21 +148,22 @@ public sealed partial class DeliveryWorker(
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(SendTimeout);
             await using var scope = scopes.CreateAsyncScope();
-            var sender = scope.ServiceProvider.GetRequiredService<ChannelSender>();
             switch (channel)
             {
                 case DeliveryChannel.Telegram:
-                    await sender.SendTelegramAsync(claim.NotificationId, timeout.Token);
+                    await scope
+                        .ServiceProvider.GetRequiredService<TelegramSender>()
+                        .SendTelegramAsync(claim.NotificationId, timeout.Token);
                     break;
                 case DeliveryChannel.Vk:
-                    await sender.SendVkAsync(claim.NotificationId, timeout.Token);
+                    await scope
+                        .ServiceProvider.GetRequiredService<VkSender>()
+                        .SendVkAsync(claim.NotificationId, timeout.Token);
                     break;
                 case DeliveryChannel.Push:
-                    await sender.SendPushAsync(
-                        claim.NotificationId,
-                        claim.DestinationId,
-                        timeout.Token
-                    );
+                    await scope
+                        .ServiceProvider.GetRequiredService<PushSender>()
+                        .SendPushAsync(claim.NotificationId, claim.DestinationId, timeout.Token);
                     break;
             }
         }
@@ -253,7 +253,7 @@ public static class NotificationJobHandler
     )
     {
         await using var scope = scopes.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<NotificationService>();
+        var service = scope.ServiceProvider.GetRequiredService<BroadcastService>();
         await service.ProcessBroadcastAsync(command, ct);
     }
 
@@ -264,7 +264,7 @@ public static class NotificationJobHandler
     )
     {
         await using var scope = scopes.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<NotificationService>();
+        var service = scope.ServiceProvider.GetRequiredService<BroadcastService>();
         await service.DeleteMailingNotificationsAsync(command.MailingId, ct);
     }
 

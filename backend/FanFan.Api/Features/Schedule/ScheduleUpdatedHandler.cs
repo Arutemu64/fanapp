@@ -26,7 +26,7 @@ public static class ScheduleUpdatedHandler
 
         if (message.RetractedMailingId is { } retractedMailingId)
         {
-            var notifications = scope.ServiceProvider.GetRequiredService<NotificationService>();
+            var notifications = scope.ServiceProvider.GetRequiredService<BroadcastService>();
             await notifications.DeleteMailingNotificationsAsync(retractedMailingId, ct);
         }
 

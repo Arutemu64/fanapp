@@ -47,7 +47,12 @@ internal static class FeaturesRegistration
         services.AddScoped<QuestService>();
         services.AddScoped<NotificationFanOut>();
         services.AddScoped<ChannelSender>();
+        services.AddScoped<TelegramSender>();
+        services.AddScoped<VkSender>();
+        services.AddScoped<PushSender>();
         services.AddScoped<NotificationService>();
+        services.AddScoped<BroadcastService>();
+        services.AddScoped<PushSubscriptionService>();
         services.AddScoped<ScheduleChangeNotifications>();
         services.AddScoped<FeedbackService>();
         services.AddScoped<SyncExecutor>();

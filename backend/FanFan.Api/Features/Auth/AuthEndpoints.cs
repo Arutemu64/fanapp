@@ -1,6 +1,5 @@
 using FanFan.Api.Common;
 using FanFan.Api.Features.Settings;
-using Microsoft.AspNetCore.Mvc;
 
 namespace FanFan.Api.Features.Auth;
 
@@ -10,6 +9,15 @@ public static class AuthEndpoints
     {
         var auth = endpoints.MapGroup("/auth").WithTags("Authentication");
 
+        MapPasswordLogin(auth);
+        MapEmailCodeLogin(auth);
+        MapLogout(auth);
+        MapSocialLogin(auth);
+        return endpoints;
+    }
+
+    private static void MapPasswordLogin(RouteGroupBuilder auth)
+    {
         auth.MapPost(
                 "/login",
                 async (
@@ -42,7 +50,10 @@ public static class AuthEndpoints
                 "Authenticates user with email and password. Sets an HttpOnly cookie with an opaque session id."
             )
             .AllowAnonymous();
+    }
 
+    private static void MapEmailCodeLogin(RouteGroupBuilder auth)
+    {
         auth.MapGet(
                 "/captcha-challenge",
                 async (HttpContext httpContext, CaptchaService captcha, CancellationToken ct) =>
@@ -116,7 +127,10 @@ public static class AuthEndpoints
             .WithSummary("Login with email code")
             .WithDescription("Consumes a one-time email code and sets session cookie.")
             .AllowAnonymous();
+    }
 
+    private static void MapLogout(RouteGroupBuilder auth)
+    {
         auth.MapPost(
                 "/logout",
                 async (HttpContext httpContext, SessionService sessions, CancellationToken ct) =>
@@ -132,7 +146,10 @@ public static class AuthEndpoints
                 "Clears session cookie and deletes the server-side session; also emits Clear-Site-Data so the browser drops cookies itself."
             )
             .AllowAnonymous();
+    }
 
+    private static void MapSocialLogin(RouteGroupBuilder auth)
+    {
         auth.MapGet("/oauth/providers", (PublicDeploymentResponse deployment) =>
                 TypedResults.Ok(new OAuthProvidersResponse(deployment.SocialProviders))
             )
@@ -185,7 +202,5 @@ public static class AuthEndpoints
                 "OAuth callback shared by both flows; intent comes from the OAuth state cookie."
             )
             .AllowAnonymous();
-
-        return endpoints;
     }
 }
