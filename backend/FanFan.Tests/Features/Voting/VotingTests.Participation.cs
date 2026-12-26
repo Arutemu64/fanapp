@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using FanFan.Api.Common;
 using FanFan.Api.Data;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -13,7 +14,13 @@ public sealed partial class VotingTests
     [Fact]
     public async Task StatusReflectsAuthenticationTicketAndWindow()
     {
-        await using var app = await database.CreateAppAsync();
+        await using var root = await database.CreateAppAsync();
+        var clock = new ManualTimeProvider(
+            DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+        );
+        await using var app = root.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(clock))
+        );
 
         using var anonymous = app.CreateClient();
         var (noTicket, _, _) = await SignInAsync(app, withTicket: false);
@@ -35,17 +42,28 @@ public sealed partial class VotingTests
         Assert.False(closedStatus.GetProperty("canVote").GetBoolean());
         Assert.Equal("disabled", closedStatus.GetProperty("status").GetString());
 
-        var start = DateTimeOffset.UtcNow.AddMinutes(-10);
-        var end = DateTimeOffset.UtcNow.AddHours(1);
+        var start = clock.GetUtcNow().AddSeconds(1);
+        var end = start.AddMinutes(1);
         using var rangeResp = await organizer.PutAsJsonAsync(
             "/voting/time-range",
             new { votingStartsAt = start, votingEndsAt = end }
         );
         Assert.Equal(HttpStatusCode.NoContent, rangeResp.StatusCode);
 
-        var openStatus = await withTicket.GetFromJsonAsync<JsonElement>("/voting/status");
-        Assert.True(openStatus.GetProperty("canVote").GetBoolean());
-        Assert.Equal("open", openStatus.GetProperty("status").GetString());
+        await AssertWindowAsync(false);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await AssertWindowAsync(true);
+        clock.Advance(TimeSpan.FromSeconds(59));
+        await AssertWindowAsync(true);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await AssertWindowAsync(false);
+
+        async Task AssertWindowAsync(bool open)
+        {
+            var status = await withTicket.GetFromJsonAsync<JsonElement>("/voting/status");
+            Assert.Equal(open, status.GetProperty("canVote").GetBoolean());
+            Assert.Equal(open ? "open" : "disabled", status.GetProperty("status").GetString());
+        }
     }
 
     [Fact]

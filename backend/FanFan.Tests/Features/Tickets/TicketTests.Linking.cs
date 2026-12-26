@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using FanFan.Api.Common;
 using FanFan.Api.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -79,8 +80,8 @@ public sealed partial class TicketTests
     {
         await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
-        var (first, _) = await SignInAsync(app, "visitor");
-        var (second, _) = await SignInAsync(app, "visitor");
+        var (first, firstId) = await SignInAsync(app, "visitor");
+        var (second, secondId) = await SignInAsync(app, "visitor");
         using var _1 = first;
         using var _2 = second;
 
@@ -99,10 +100,18 @@ public sealed partial class TicketTests
 
         try
         {
-            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.NoContent);
+            var winner = Assert.Single(responses, r => r.StatusCode == HttpStatusCode.NoContent);
             var loser = Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Conflict);
             var problem = await loser.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal(ErrorCodes.TicketAlreadyUsed, problem.GetProperty("code").GetString());
+            var (winnerId, loserId) =
+                winner == responses[0] ? (firstId, secondId) : (secondId, firstId);
+            await using var scope = app.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+            var ticket = await db.Tickets.AsNoTracking().SingleAsync(t => t.Barcode == barcode);
+            Assert.Equal(winnerId, ticket.UsedByUserId);
+            var losingUser = await db.Users.AsNoTracking().SingleAsync(u => u.Id == loserId);
+            Assert.Equal("visitor", losingUser.Role);
         }
         finally
         {

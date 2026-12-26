@@ -309,44 +309,7 @@ public sealed partial class TicketTests
             cts.Token
         );
 
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
-        var blocked = false;
-        while (DateTimeOffset.UtcNow < deadline && !requestTask.IsCompleted)
-        {
-            blocked = await db
-                .Database.SqlQueryRaw<bool>(
-                    """
-                    SELECT EXISTS (
-                        SELECT 1
-                        FROM pg_locks holder
-                        JOIN pg_locks waiter
-                            ON waiter.locktype = 'transactionid'
-                            AND waiter.transactionid = holder.transactionid
-                            AND NOT waiter.granted
-                        WHERE holder.pid = pg_backend_pid()
-                            AND holder.locktype = 'transactionid'
-                            AND holder.granted
-                    ) AS "Value"
-                    """
-                )
-                .SingleAsync(cts.Token);
-            if (blocked)
-            {
-                break;
-            }
-
-            await Task.Delay(25, cts.Token);
-        }
-
-        if (!blocked)
-        {
-            await tx.RollbackAsync(cts.Token);
-            using var earlyResponse = await requestTask;
-            Assert.Fail(
-                $"Expected concurrent POST /ticket-batches to block on PK_TicketBatches, but it finished early with {(int)earlyResponse.StatusCode}."
-            );
-        }
-
+        await PostgresLocks.WaitForBlockAsync(db, requestTask, cts.Token);
         await tx.CommitAsync(cts.Token);
         return await requestTask;
     }

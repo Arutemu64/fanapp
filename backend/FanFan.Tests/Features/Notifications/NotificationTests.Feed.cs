@@ -134,47 +134,22 @@ public sealed partial class NotificationTests
         await using var app = CreateApp(root);
 
         var (alice, aliceId, _, _) = await SignInAsync(app);
-        var (bob, _, _, _) = await SignInAsync(app);
+        var (bob, bobId, _, _) = await SignInAsync(app);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var ct = timeout.Token;
+        using var aliceReader = new StreamReader(await alice.GetStreamAsync("/events", ct));
+        using var bobReader = new StreamReader(await bob.GetStreamAsync("/events", ct));
+        await SseFrames.ReadFrameAsync(aliceReader, "connection_established", ct);
+        await SseFrames.ReadFrameAsync(bobReader, "connection_established", ct);
 
-        using var aliceCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        using var bobCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-        using var aliceResp = await alice.GetAsync(
-            "/events",
-            HttpCompletionOption.ResponseHeadersRead,
-            aliceCts.Token
-        );
-        using var bobResp = await bob.GetAsync(
-            "/events",
-            HttpCompletionOption.ResponseHeadersRead,
-            bobCts.Token
-        );
-        using var aliceReader = new StreamReader(
-            await aliceResp.Content.ReadAsStreamAsync(aliceCts.Token)
-        );
-        using var bobReader = new StreamReader(
-            await bobResp.Content.ReadAsStreamAsync(bobCts.Token)
-        );
-
-        // Wait for connection_established handshake on both streams.
-        Assert.Contains(
-            "connection_established",
-            await aliceReader.ReadLineAsync(aliceCts.Token),
-            StringComparison.Ordinal
-        );
-        _ = await aliceReader.ReadLineAsync(aliceCts.Token);
-        _ = await aliceReader.ReadLineAsync(aliceCts.Token);
-        Assert.Contains(
-            "connection_established",
-            await bobReader.ReadLineAsync(bobCts.Token),
-            StringComparison.Ordinal
-        );
-
-        await using (var scope = app.Services.CreateAsyncScope())
-        {
-            var fanOut = scope.ServiceProvider.GetRequiredService<NotificationFanOut>();
-            await fanOut.ExecuteAsync([
+        await using var scope = app.Services.CreateAsyncScope();
+        var fanOut = scope.ServiceProvider.GetRequiredService<NotificationFanOut>();
+        var aliceMessage = Guid.CreateVersion7();
+        var bobMessage = Guid.CreateVersion7();
+        await fanOut.ExecuteAsync(
+            [
                 new NewNotificationItem(
-                    Guid.CreateVersion7(),
+                    aliceMessage,
                     aliceId,
                     "Личное",
                     "Только для Алисы",
@@ -182,39 +157,29 @@ public sealed partial class NotificationTests
                     "/notifications",
                     null
                 ),
-            ]);
-        }
+            ],
+            ct: ct
+        );
+        var first = await SseFrames.ReadFrameAsync(aliceReader, "notification_created", ct);
+        Assert.Equal(aliceMessage, first.GetProperty("id").GetGuid());
+        Assert.Equal("Только для Алисы", first.GetProperty("body").GetString());
 
-        string? eventLine = null;
-        string? dataLine = null;
-        while (!aliceCts.IsCancellationRequested)
-        {
-            var line = await aliceReader.ReadLineAsync(aliceCts.Token);
-            if (line == "event: notification_created")
-            {
-                eventLine = line;
-                dataLine = await aliceReader.ReadLineAsync(aliceCts.Token);
-                break;
-            }
-        }
-
-        Assert.Equal("event: notification_created", eventLine);
-        Assert.NotNull(dataLine);
-        using var payload = JsonDocument.Parse(dataLine!["data: ".Length..]);
-        Assert.Equal("Только для Алисы", payload.RootElement.GetProperty("body").GetString());
-
-        using var bobWait = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-        {
-            while (!bobWait.IsCancellationRequested)
-            {
-                var line = await bobReader.ReadLineAsync(bobWait.Token);
-                if (line is not null && line.Contains("Только для Алисы", StringComparison.Ordinal))
-                {
-                    Assert.Fail("Bob received Alice's private notification.");
-                }
-            }
-        });
+        await fanOut.ExecuteAsync(
+            [
+                new NewNotificationItem(
+                    bobMessage,
+                    bobId,
+                    "Личное",
+                    "Только для Боба",
+                    NotificationType.Message,
+                    "/notifications",
+                    null
+                ),
+            ],
+            ct: ct
+        );
+        var second = await SseFrames.ReadFrameAsync(bobReader, "notification_created", ct);
+        Assert.Equal(bobMessage, second.GetProperty("id").GetGuid());
     }
 
     [Fact]

@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" PrivateAssets="all" />
     <PackageReference Include="RichardSzalay.MockHttp" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
