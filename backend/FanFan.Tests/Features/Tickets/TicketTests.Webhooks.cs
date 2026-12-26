@@ -13,7 +13,7 @@ namespace FanFan.Tests;
 public sealed partial class TicketTests
 {
     [Fact]
-    public async Task TCloudEventRolesAndWebhookWorkWithConstantTimeCheck()
+    public async Task TCloudWebhookRejectsInvalidSecretAndImportsTicketsWithConfiguredRoles()
     {
         var fakeClient = new FakeTicketsCloudClient();
         fakeClient.Orders["ord-1"] =

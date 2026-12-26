@@ -40,12 +40,13 @@ public sealed partial class VotingTests
                 )
                 .SingleAsync();
 
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var voteTask = voter.PostAsJsonAsync(
                 "/voting/votes",
-                new { participantId = participantId }
+                new { participantId },
+                timeout.Token
             );
-            await Task.Delay(300);
-            Assert.False(voteTask.IsCompleted);
+            await PostgresLocks.WaitForBlockAsync(lockDb, voteTask, timeout.Token);
 
             ticket.UsedByUserId = null;
             await lockDb.Votes.Where(v => v.UserId == voterId).ExecuteDeleteAsync();
@@ -92,12 +93,9 @@ public sealed partial class VotingTests
             $"SELECT 1 FROM \"Users\" WHERE \"Id\" = {voterId} FOR UPDATE"
         );
 
-        var voteTask = voter.PostAsJsonAsync(
-            "/voting/votes",
-            new { participantId = participantId }
-        );
-        await Task.Delay(250);
-        Assert.False(voteTask.IsCompleted);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var voteTask = voter.PostAsJsonAsync("/voting/votes", new { participantId }, timeout.Token);
+        await PostgresLocks.WaitForBlockAsync(lockDb, voteTask, timeout.Token);
 
         // Mirrors TicketService.LinkAsync: locks Tickets while still holding Users FOR UPDATE.
         await lockDb.Database.ExecuteSqlAsync(

@@ -29,7 +29,7 @@ public sealed class SettingsTests(PostgresFixture database)
         await TestUser.SignInAsync(db, editor, user, Guid.NewGuid().ToString("N"));
 
         using var stream = new StreamReader(await visitor.GetStreamAsync("/events", ct));
-        await ReadFrameAsync(stream, "connection_established", ct);
+        await SseFrames.ReadFrameAsync(stream, "connection_established", ct);
         var cache = replica.Services.GetRequiredService<PublicConfigCache>();
         var reads = await Task.WhenAll(
             Enumerable.Range(0, 20).Select(_ => cache.ReadAsync(ct).AsTask())
@@ -50,7 +50,7 @@ public sealed class SettingsTests(PostgresFixture database)
             await editor.GetFromJsonAsync<PublicConfigResponse>("/config", ct),
             strict: true
         );
-        await ReadFrameAsync(stream, "config_updated", ct);
+        await SseFrames.ReadFrameAsync(stream, "config_updated", ct);
         Assert.Equivalent(
             expected,
             await visitor.GetFromJsonAsync<PublicConfigResponse>("/config", ct),
@@ -58,12 +58,14 @@ public sealed class SettingsTests(PostgresFixture database)
         );
     }
 
-    [Fact]
-    public void FestivalRequiresPositiveDuration()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void FestivalRequiresPositiveDuration(int durationSeconds)
     {
         var start = DateTimeOffset.UnixEpoch;
         Assert.Throws<InvalidFestivalTimeRangeException>(() =>
-            SettingsService.EnsureValidFestivalRange(start, start)
+            SettingsService.EnsureValidFestivalRange(start, start.AddSeconds(durationSeconds))
         );
     }
 
@@ -124,17 +126,21 @@ public sealed class SettingsTests(PostgresFixture database)
         var ct = timeout.Token;
         using (var initial = new StreamReader(await client.GetStreamAsync("/events", ct)))
         {
-            await ReadFrameAsync(initial, "connection_established", ct);
+            await SseFrames.ReadFrameAsync(initial, "connection_established", ct);
         }
 
         using var reader = new StreamReader(await client.GetStreamAsync("/events", ct));
-        var handshake = await ReadFrameAsync(reader, "connection_established", ct);
+        var handshake = await SseFrames.ReadFrameAsync(reader, "connection_established", ct);
         Assert.False(handshake.GetProperty("authenticated").GetBoolean());
         Assert.NotEqual(Guid.Empty, handshake.GetProperty("connectionId").GetGuid());
         Assert.True(handshake.GetProperty("serverTime").TryGetDateTimeOffset(out _));
 
         using var privateReader = new StreamReader(await organizer.GetStreamAsync("/events", ct));
-        var authenticated = await ReadFrameAsync(privateReader, "connection_established", ct);
+        var authenticated = await SseFrames.ReadFrameAsync(
+            privateReader,
+            "connection_established",
+            ct
+        );
         Assert.True(authenticated.GetProperty("authenticated").GetBoolean());
         var events = app.Services.GetRequiredService<LiveEventStreams>();
         events.PublishNotification(
@@ -147,7 +153,11 @@ public sealed class SettingsTests(PostgresFixture database)
             JsonSerializer.Serialize(new { id = "mine" }),
             events.Generation
         );
-        var notification = await ReadFrameAsync(privateReader, "notification_created", ct);
+        var notification = await SseFrames.ReadFrameAsync(
+            privateReader,
+            "notification_created",
+            ct
+        );
         Assert.Equal("mine", notification.GetProperty("id").GetString());
 
         using var updated = await organizer.PatchAsJsonAsync(
@@ -156,8 +166,8 @@ public sealed class SettingsTests(PostgresFixture database)
             ct
         );
         Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
-        await ReadFrameAsync(reader, "config_updated", ct);
-        await ReadFrameAsync(privateReader, "config_updated", ct);
+        await SseFrames.ReadFrameAsync(reader, "config_updated", ct);
+        await SseFrames.ReadFrameAsync(privateReader, "config_updated", ct);
         var after = await client.GetFromJsonAsync<JsonElement>("/config");
         Assert.Equal(77, after.GetProperty("questMaxAward").GetInt32());
         Assert.Equal(
@@ -167,8 +177,8 @@ public sealed class SettingsTests(PostgresFixture database)
 
         using var rescheduled = await organizer.PatchAsJsonAsync("/settings", nextEdition, ct);
         Assert.Equal(HttpStatusCode.NoContent, rescheduled.StatusCode);
-        await ReadFrameAsync(reader, "config_updated", ct);
-        await ReadFrameAsync(privateReader, "config_updated", ct);
+        await SseFrames.ReadFrameAsync(reader, "config_updated", ct);
+        await SseFrames.ReadFrameAsync(privateReader, "config_updated", ct);
 
         using var logout = await organizer.PostAsync("/auth/logout", null, ct);
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
@@ -191,26 +201,5 @@ public sealed class SettingsTests(PostgresFixture database)
             persisted.GetProperty("festivalEndsAt").GetDateTimeOffset()
         );
         Assert.Equal(77, persisted.GetProperty("questMaxAward").GetInt32());
-    }
-
-    private static async Task<JsonElement> ReadFrameAsync(
-        StreamReader reader,
-        string expected,
-        CancellationToken ct
-    )
-    {
-        while (true)
-        {
-            var name = await reader.ReadLineAsync(ct);
-            var data = await reader.ReadLineAsync(ct);
-            Assert.NotNull(data);
-            Assert.StartsWith("data: ", data, StringComparison.Ordinal);
-            Assert.Equal("", await reader.ReadLineAsync(ct));
-            if (name != "event: ping")
-            {
-                Assert.Equal($"event: {expected}", name);
-                return JsonSerializer.Deserialize<JsonElement>(data[6..]);
-            }
-        }
     }
 }

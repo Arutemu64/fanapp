@@ -400,7 +400,33 @@ jobs:
       - run: dotnet build FanFan.slnx --configuration Release -warnaserror
       - run: dotnet format style FanFan.slnx --no-restore --verify-no-changes
       - run: dotnet format analyzers FanFan.slnx --no-restore --verify-no-changes
-      - run: dotnet test --solution FanFan.slnx --configuration Release --no-build
+      - name: Run backend tests with coverage
+        run: >-
+          dotnet test --solution FanFan.slnx --configuration Release --no-build
+          --coverage --coverage-output-format cobertura --results-directory TestResults
+      - name: Backend coverage summary
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          report, = Path("TestResults").rglob("*.xml")
+          api = ET.parse(report).find("./packages/package[@name='FanFan.Api']")
+          if api is None or api.find(".//line") is None:
+              raise SystemExit("Missing FanFan.Api coverage data")
+          print("## Backend coverage")
+          print()
+          for metric in ("line", "branch"):
+              rate = float(api.attrib[f"{metric}-rate"])
+              print(f"- {metric.title()} coverage {rate:.2%}")
+          PY
+      - name: Upload backend coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-coverage
+          path: backend/TestResults/**/*.xml
+          if-no-files-found: error
+          retention-days: 7
       - run: dotnet ef migrations has-pending-model-changes --project FanFan.Api --configuration Release --no-build
       - name: Check Wolverine generated handlers are up to date
         env:

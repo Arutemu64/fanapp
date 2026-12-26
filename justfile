@@ -127,6 +127,11 @@ root-format:
 backend-test:
     cd backend && dotnet test --solution FanFan.slnx -c Release
 
+# Collect backend Cobertura coverage with PostgreSQL in Docker.
+[group("tests")]
+backend-coverage:
+    cd backend && dotnet test --solution FanFan.slnx -c Release --coverage --coverage-output-format cobertura --results-directory TestResults
+
 [group("tests")]
 backend-check-migrations:
     cd backend && dotnet ef migrations has-pending-model-changes --project FanFan.Api
