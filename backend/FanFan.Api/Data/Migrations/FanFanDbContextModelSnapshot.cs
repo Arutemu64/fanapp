@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226162223_NotificationBatches";
+    public override string LastMigrationId => "20261226215841_TrackSyncRuns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -772,8 +772,14 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("FinishedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<int?>("NewTickets")
+                    .HasColumnType("integer");
+
                 b.Property<string>("Result")
                     .HasColumnType("text");
+
+                b.Property<int?>("RevokedTickets")
+                    .HasColumnType("integer");
 
                 b.Property<string>("Source")
                     .IsRequired()
@@ -785,6 +791,10 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Status")
                     .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<string>("Trigger")
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)");
 

@@ -3613,8 +3613,8 @@
         "tags": [
           "Sync"
         ],
-        "summary": "List sync sources with their last run",
-        "description": "Returns every vendor sync source, whether it is configured, and its most recent run.",
+        "summary": "List sync sources with recent runs",
+        "description": "Returns every vendor sync source, whether it is configured, its last success and up to ten recent runs.",
         "operationId": "ListSyncSources",
         "responses": {
           "200": {
@@ -3665,13 +3665,100 @@
         ]
       }
     },
+    "/sync/runs/{id}": {
+      "get": {
+        "tags": [
+          "Sync"
+        ],
+        "summary": "Get a sync run by ID",
+        "operationId": "GetSyncRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncRunResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [ ]
+          }
+        ]
+      }
+    },
     "/sync/{source}": {
       "post": {
         "tags": [
           "Sync"
         ],
         "summary": "Request a sync",
-        "description": "Queues a sync of the given source and returns immediately with the created run.",
+        "description": "Reuse requestId when retrying the same request to receive the original run.",
         "operationId": "RequestSync",
         "parameters": [
           {
@@ -3680,6 +3767,14 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/SyncSource"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -6921,8 +7016,7 @@
             }
           }
         },
-        "additionalProperties": false,
-        "description": "Status of all supported vendor sync sources."
+        "additionalProperties": false
       },
       "ListTicketsResponse": {
         "required": [
@@ -7451,6 +7545,9 @@
               "SUBSCRIPTION_ALREADY_EXISTS",
               "SUBSCRIPTION_NOT_FOUND",
               "SYNC_ALREADY_RUNNING",
+              "SYNC_REQUEST_CONFLICT",
+              "SYNC_RUN_NOT_FOUND",
+              "SYNC_UNAVAILABLE",
               "TELEGRAM_BOT_BLOCKED",
               "TEST_NOTIFICATION_TOO_FAST",
               "TICKET_ALREADY_USED",
@@ -8205,10 +8302,14 @@
           "id",
           "source",
           "status",
+          "createdAt",
+          "trigger",
           "startedAt",
           "finishedAt",
           "result",
-          "error"
+          "error",
+          "newTickets",
+          "revokedTickets"
         ],
         "type": "object",
         "properties": {
@@ -8221,6 +8322,20 @@
           },
           "status": {
             "$ref": "#/components/schemas/SyncRunStatus"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "trigger": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SyncTrigger"
+              }
+            ]
           },
           "startedAt": {
             "type": [
@@ -8247,10 +8362,23 @@
               "null",
               "string"
             ]
+          },
+          "newTickets": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "revokedTickets": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         },
-        "additionalProperties": false,
-        "description": "Execution state of one vendor sync run."
+        "additionalProperties": false
       },
       "SyncRunStatus": {
         "enum": [
@@ -8272,7 +8400,9 @@
         "required": [
           "source",
           "available",
-          "lastRun"
+          "lastRun",
+          "lastSuccessAt",
+          "recentRuns"
         ],
         "type": "object",
         "properties": {
@@ -8291,10 +8421,30 @@
                 "$ref": "#/components/schemas/SyncRunResponse"
               }
             ]
+          },
+          "lastSuccessAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "recentRuns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncRunResponse"
+            }
           }
         },
-        "additionalProperties": false,
-        "description": "Availability and latest run for one sync source."
+        "additionalProperties": false
+      },
+      "SyncTrigger": {
+        "enum": [
+          "manual",
+          "scheduled",
+          "cli",
+          null
+        ]
       },
       "TCloudEventRoleResponse": {
         "required": [

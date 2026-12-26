@@ -24,7 +24,7 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "FanFan.Api.Features.Sync.RunSyncCommandHandler");
             
             // The actual message execution
-            await FanFan.Api.Features.Sync.RunSyncCommandHandler.Handle(scheduledTcloudSync, _serviceScopeFactory, cancellation).ConfigureAwait(false);
+            await FanFan.Api.Features.Sync.RunSyncCommandHandler.Handle(scheduledTcloudSync, context.Envelope, _serviceScopeFactory, cancellation).ConfigureAwait(false);
         }
     }
 

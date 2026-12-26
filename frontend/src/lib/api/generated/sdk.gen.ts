@@ -95,6 +95,9 @@ import type {
 	GetSettingsData,
 	GetSettingsErrors,
 	GetSettingsResponses,
+	GetSyncRunData,
+	GetSyncRunErrors,
+	GetSyncRunResponses,
 	GetTcloudEventRolesData,
 	GetTcloudEventRolesErrors,
 	GetTcloudEventRolesResponses,
@@ -1317,9 +1320,9 @@ export const grantUserPermission = <ThrowOnError extends boolean = false>(
 	});
 
 /**
- * List sync sources with their last run
+ * List sync sources with recent runs
  *
- * Returns every vendor sync source, whether it is configured, and its most recent run.
+ * Returns every vendor sync source, whether it is configured, its last success and up to ten recent runs.
  */
 export const listSyncSources = <ThrowOnError extends boolean = false>(
 	options?: Options<ListSyncSourcesData, ThrowOnError>
@@ -1337,9 +1340,27 @@ export const listSyncSources = <ThrowOnError extends boolean = false>(
 	});
 
 /**
+ * Get a sync run by ID
+ */
+export const getSyncRun = <ThrowOnError extends boolean = false>(
+	options: Options<GetSyncRunData, ThrowOnError>
+): RequestResult<GetSyncRunResponses, GetSyncRunErrors, ThrowOnError> =>
+	(options.client ?? client).get<GetSyncRunResponses, GetSyncRunErrors, ThrowOnError>({
+		security: [
+			{
+				in: 'cookie',
+				name: 'session_id',
+				type: 'apiKey'
+			}
+		],
+		url: '/sync/runs/{id}',
+		...options
+	});
+
+/**
  * Request a sync
  *
- * Queues a sync of the given source and returns immediately with the created run.
+ * Reuse requestId when retrying the same request to receive the original run.
  */
 export const requestSync = <ThrowOnError extends boolean = false>(
 	options: Options<RequestSyncData, ThrowOnError>

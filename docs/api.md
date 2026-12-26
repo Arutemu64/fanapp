@@ -159,11 +159,26 @@ A `PATCH` that sets a state needs no ID: requesting the state that already holds
 
 ### Long-running actions (202 Accepted)
 
-An action that cannot finish inside the request returns **202** with the created record and a `Location` header pointing at a **status resource** the client re-reads, instead of blocking. `POST /sync/{source}` is the first of these: it queues the work, returns the `SyncRunResponse`, and sets `Location: /sync/sources`.
+Both sync sources require `sync:run` for reads and writes. Deploy the API
+before the new client. Apply [TrackSyncRuns](backend/persistence.md#sync-run-history)
+before starting the worker.
 
-- **The status resource is an existing list endpoint, not a per-run one.** `GET /sync/sources` already reports each source's latest run, including the active one, so a dedicated `GET /sync/runs/{id}` would exist only to satisfy the convention. Add a per-run endpoint if something genuinely needs to poll one run by id — not before.
-- **Prefer SSE over polling for progress.** The root layout maps each `SSEEventName` to the query keys it invalidates (here `sync_run_updated` → `listSyncSourcesQueryKey()`), and a reconnect after a gap invalidates the whole cache, so an update missed while the stream was down self-heals rather than leaving a stale "in progress" on screen. Treat the SSE payload as a nudge to refetch, never as the source of truth.
-- **A second request while one is running is a 409**, mapped to Russian copy by `code` like any other error — not a silent no-op.
+- Send `POST /sync/{source}?requestId={uuid}` with a fresh UUIDv7 per user action.
+  Keep the ID if the response gets lost. Repeating the same ID for the same
+  organizer and source returns the original run, even after completion.
+  Older clients can omit the ID and the server supplies one.
+- Expect 202 with the run, `Location: /api/sync/runs/{id}` and `Retry-After: 5`.
+  Poll `GET /sync/runs/{id}` while active. Back off to 30 seconds. Stop on
+  completion and refresh the source list. This follows the
+  [asynchronous request-reply pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/asynchronous-request-reply).
+- `GET /sync/sources` returns availability, the latest run, last successful
+  completion and up to ten recent runs per source, newest first. The root
+  layout invalidates the list on `sync_run_updated`. The signal carries no
+  private data. A reconnect also refreshes active status.
+- A different request for a busy source returns 409 with `SYNC_ALREADY_RUNNING`
+  and the active `runId` when available. `SYNC_REQUEST_CONFLICT` means the ID
+  belongs to another action. `SYNC_UNAVAILABLE` means the source needs setup.
+  A deliberate retry after a failed run starts a new run with a fresh ID.
 
 ## Inbound webhooks
 

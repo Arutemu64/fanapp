@@ -59,6 +59,9 @@ public static class ErrorCodes
     public const string SyncAlreadyRunning = "SYNC_ALREADY_RUNNING";
     public const string TelegramBotBlocked = "TELEGRAM_BOT_BLOCKED";
     public const string TestNotificationTooFast = "TEST_NOTIFICATION_TOO_FAST";
+    public const string SyncRequestConflict = "SYNC_REQUEST_CONFLICT";
+    public const string SyncRunNotFound = "SYNC_RUN_NOT_FOUND";
+    public const string SyncUnavailable = "SYNC_UNAVAILABLE";
     public const string TicketAlreadyUsed = "TICKET_ALREADY_USED";
     public const string TicketBatchAlreadyExists = "TICKET_BATCH_ALREADY_EXISTS";
     public const string TicketNotFound = "TICKET_NOT_FOUND";
@@ -141,7 +144,10 @@ public static class ErrorCodes
         "SOCIAL_ACCOUNT_NOT_LINKED",
         SubscriptionAlreadyExists,
         SubscriptionNotFound,
-        "SYNC_ALREADY_RUNNING",
+        SyncAlreadyRunning,
+        SyncRequestConflict,
+        SyncRunNotFound,
+        SyncUnavailable,
         "TELEGRAM_BOT_BLOCKED",
         "TEST_NOTIFICATION_TOO_FAST",
         "TICKET_ALREADY_USED",

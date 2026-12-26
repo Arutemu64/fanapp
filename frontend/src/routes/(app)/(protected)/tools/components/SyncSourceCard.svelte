@@ -1,13 +1,17 @@
 <script lang="ts">
-	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { v7 as uuidv7 } from 'uuid';
 
 	import type {
+		SyncRunResponse,
 		SyncRunStatus,
 		SyncSource,
 		SyncSourceStatusResponse
 	} from '#lib/api/generated/index.js';
 
+	import { gotNoApiAnswer } from '#lib/api/errors.js';
 	import {
+		getSyncRunOptions,
 		listSyncSourcesQueryKey,
 		requestSyncMutation
 	} from '#lib/api/generated/@tanstack/svelte-query.gen.js';
@@ -17,6 +21,9 @@
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getToastService } from '#lib/services/toasts.svelte.js';
+	import { formatFestivalDateTime } from '#lib/utils/formatters.js';
+
+	import SyncRunDetails from './SyncRunDetails.svelte';
 
 	interface Props {
 		source: SyncSourceStatusResponse;
@@ -27,9 +34,22 @@
 	const toastService = getToastService();
 	const queryClient = useQueryClient();
 
+	let requestId = uuidv7();
+
+	function refreshSources() {
+		return queryClient.invalidateQueries({ queryKey: listSyncSourcesQueryKey() });
+	}
+
 	const syncMutation = createMutation(() => ({
 		...requestSyncMutation(),
-		onSettled: () => queryClient.invalidateQueries({ queryKey: listSyncSourcesQueryKey() })
+		onSuccess: () => {
+			requestId = uuidv7();
+		},
+		onError: (error) => {
+			if (!gotNoApiAnswer(error)) requestId = uuidv7();
+			toastService.error(error);
+		},
+		onSettled: refreshSources
 	}));
 
 	const SOURCE_LABELS: Record<SyncSource, string> = {
@@ -49,81 +69,116 @@
 		failed: m.status_error()
 	};
 
-	let lastRun = $derived(source.lastRun);
-	let active = $derived(lastRun?.status === 'pending' || lastRun?.status === 'running');
-	let busy = $derived(syncMutation.isPending || active);
-
-	function formatTimestamp(value: string | null | undefined): string {
-		if (!value) {
-			return m.sync_never_run();
-		}
-		return new Date(value).toLocaleString('ru-RU', {
-			day: 'numeric',
-			month: 'long',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
+	function isActive(run: SyncRunResponse | null | undefined) {
+		return run?.status === 'pending' || run?.status === 'running';
 	}
 
+	let latest = $derived.by(() => {
+		const accepted = syncMutation.data;
+		if (
+			accepted &&
+			(!source.lastRun || Date.parse(accepted.createdAt) > Date.parse(source.lastRun.createdAt))
+		) {
+			return accepted;
+		}
+		return source.lastRun;
+	});
+
+	const INITIAL_POLL_MS = 5000;
+	const MAX_POLL_MS = 30000;
+	const runQuery = createQuery(() => ({
+		...getSyncRunOptions({ path: { id: latest?.id ?? '' } }),
+		enabled: isActive(latest),
+		refetchOnReconnect: 'always' as const,
+		refetchInterval: (query) => {
+			if (query.state.data?.finishedAt) return false;
+			return Math.min(
+				INITIAL_POLL_MS * 2 ** Math.max(0, query.state.dataUpdateCount - 1),
+				MAX_POLL_MS
+			);
+		},
+		meta: { quietRefetchErrors: true }
+	}));
+
+	let lastRun = $derived(
+		isActive(latest) && runQuery.data?.id === latest?.id ? (runQuery.data ?? latest) : latest
+	);
+	let active = $derived(isActive(lastRun));
+	let busy = $derived(syncMutation.isPending || active);
+
+	$effect(() => {
+		if (isActive(latest) && lastRun?.finishedAt) void refreshSources();
+	});
+
 	function requestSync() {
-		syncMutation.mutate(
-			{ path: { source: source.source } },
-			{
-				onSuccess: () => toastService.add(m.sync_started(), 'success'),
-				onError: (error) => toastService.error(error)
-			}
-		);
+		if (source.recentRuns.some((run) => run.id === requestId)) requestId = uuidv7();
+		syncMutation.mutate({ path: { source: source.source }, query: { requestId } });
 	}
 </script>
 
 <Card.Root class="w-full max-w-none p-4 sm:p-6">
-	<div class="flex flex-wrap items-start justify-between gap-3">
-		<div class="min-w-0">
+	<div>
+		<div class="flex flex-wrap items-center justify-between gap-3">
 			<h2 class="text-section text-foreground">
 				{SOURCE_LABELS[source.source]}
 			</h2>
-			<p class="mt-1 text-sm text-muted-foreground">
-				{SOURCE_DESCRIPTIONS[source.source]}
-			</p>
+			{#if lastRun}
+				<Badge
+					role="status"
+					variant={lastRun.status === 'failed' ? 'destructive' : 'outline'}
+					class={[
+						'shrink-0',
+						lastRun.status === 'finished' && 'border-success/30 bg-success/10 text-success',
+						active && 'border-info/30 bg-info/10 text-info'
+					]}
+				>
+					{STATUS_LABELS[lastRun.status]}
+				</Badge>
+			{/if}
 		</div>
-		{#if lastRun}
-			<Badge
-				variant={lastRun.status === 'failed' ? 'destructive' : 'outline'}
-				class={[
-					'shrink-0',
-					lastRun.status === 'finished' && 'border-success/30 bg-success/10 text-success',
-					active && 'border-info/30 bg-info/10 text-info'
-				]}
-			>
-				{STATUS_LABELS[lastRun.status]}
-			</Badge>
-		{/if}
-	</div>
-
-	<div class="mt-4 flex flex-col gap-1 text-sm text-muted-foreground">
-		<p>
-			{m.sync_last_run({ when: formatTimestamp(lastRun?.finishedAt ?? lastRun?.startedAt) })}
+		<p class="mt-1 text-sm text-muted-foreground">
+			{SOURCE_DESCRIPTIONS[source.source]}
 		</p>
-		{#if lastRun?.result}
-			<p class="text-foreground">{lastRun.result}</p>
+	</div>
+
+	<div class="grid gap-2 text-sm text-muted-foreground">
+		{#if lastRun?.status !== 'finished'}
+			<p>
+				{source.lastSuccessAt
+					? m.sync_last_run({ when: formatFestivalDateTime(source.lastSuccessAt) })
+					: m.sync_never_run()}
+			</p>
 		{/if}
-		{#if lastRun?.error}
-			<p class="text-destructive">{lastRun.error}</p>
+		{#if lastRun}
+			<SyncRunDetails run={lastRun} />
 		{/if}
 	</div>
 
-	<div class="mt-5">
+	<div>
 		{#if source.available}
 			<Button type="button" class="w-full sm:w-auto" disabled={busy} onclick={requestSync}>
 				{#if busy}
 					<Spinner data-icon="inline-start" />
-					{m.sync_running()}
+					{lastRun?.status === 'pending' ? m.status_queued() : m.sync_running()}
 				{:else}
-					{m.sync_action()}
+					{lastRun?.status === 'failed' ? m.sync_retry() : m.sync_action()}
 				{/if}
 			</Button>
 		{:else}
 			<p class="text-sm text-muted-foreground">{m.sync_not_configured()}</p>
 		{/if}
 	</div>
+	{#if source.recentRuns.length > 1}
+		<details class="border-t text-sm">
+			<summary class="cursor-pointer py-3 font-medium">{m.sync_history()}</summary>
+			<ol class="divide-y">
+				{#each source.recentRuns.slice(1) as run (run.id)}
+					<li class="grid gap-1 py-3 text-muted-foreground">
+						<span class="font-medium text-foreground">{STATUS_LABELS[run.status]}</span>
+						<SyncRunDetails {run} />
+					</li>
+				{/each}
+			</ol>
+		</details>
+	{/if}
 </Card.Root>

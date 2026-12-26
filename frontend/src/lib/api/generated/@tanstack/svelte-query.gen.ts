@@ -37,6 +37,7 @@ import {
 	getSchedule,
 	getScheduleSettings,
 	getSettings,
+	getSyncRun,
 	getTcloudEventRoles,
 	getUser,
 	getVotingDashboard,
@@ -175,6 +176,9 @@ import type {
 	GetSettingsData,
 	GetSettingsError,
 	GetSettingsResponse,
+	GetSyncRunData,
+	GetSyncRunError,
+	GetSyncRunResponse,
 	GetTcloudEventRolesData,
 	GetTcloudEventRolesError,
 	GetTcloudEventRolesResponse,
@@ -1835,9 +1839,9 @@ export const listSyncSourcesQueryKey = (options?: Options<ListSyncSourcesData>) 
 	createQueryKey('listSyncSources', options);
 
 /**
- * List sync sources with their last run
+ * List sync sources with recent runs
  *
- * Returns every vendor sync source, whether it is configured, and its most recent run.
+ * Returns every vendor sync source, whether it is configured, its last success and up to ten recent runs.
  */
 export const listSyncSourcesOptions = (options?: Options<ListSyncSourcesData>) =>
 	queryOptions<
@@ -1858,10 +1862,35 @@ export const listSyncSourcesOptions = (options?: Options<ListSyncSourcesData>) =
 		queryKey: listSyncSourcesQueryKey(options)
 	});
 
+export const getSyncRunQueryKey = (options: Options<GetSyncRunData>) =>
+	createQueryKey('getSyncRun', options);
+
+/**
+ * Get a sync run by ID
+ */
+export const getSyncRunOptions = (options: Options<GetSyncRunData>) =>
+	queryOptions<
+		GetSyncRunResponse,
+		GetSyncRunError,
+		GetSyncRunResponse,
+		ReturnType<typeof getSyncRunQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await getSyncRun({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: getSyncRunQueryKey(options)
+	});
+
 /**
  * Request a sync
  *
- * Queues a sync of the given source and returns immediately with the created run.
+ * Reuse requestId when retrying the same request to receive the original run.
  */
 export const requestSyncMutation = (
 	options?: Partial<Options<RequestSyncData>>

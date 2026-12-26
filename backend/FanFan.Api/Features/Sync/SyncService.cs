@@ -19,97 +19,151 @@ public sealed partial class SyncService(
     ILogger<SyncService> logger
 )
 {
+    private const int RecentRunCount = 10;
+
     [LoggerMessage(
         1,
         LogLevel.Information,
-        "Sync {RunId} requested for {Source} by user {ActorId}"
+        "Queued {Trigger} sync {RunId} for {Source} by {ActorId}"
     )]
     private static partial void LogRequested(
         ILogger logger,
+        SyncTrigger? trigger,
         Guid runId,
-        string source,
-        Guid actorId
+        SyncSource source,
+        Guid? actorId
     );
 
     public async Task<ListSyncSourcesResponse> ListSourcesAsync(CancellationToken ct)
     {
-        var latestBySource = new Dictionary<SyncSource, SyncRunResponse>();
+        var items = new List<SyncSourceStatusResponse>();
         foreach (var source in SyncSourcesCatalog.All)
         {
-            var latest = await db
-                .SyncRuns.AsNoTracking()
-                .Where(r => r.Source == source)
-                .OrderByDescending(r => r.CreatedAt)
+            var runs = db.SyncRuns.AsNoTracking().Where(r => r.Source == source);
+            var recent = await runs.OrderByDescending(r => r.CreatedAt)
                 .ThenByDescending(r => r.Id)
-                .Select(r => new SyncRunResponse(
-                    r.Id,
-                    r.Source,
-                    r.Status,
-                    r.StartedAt,
-                    r.FinishedAt,
-                    r.Result,
-                    r.Error
-                ))
-                .FirstOrDefaultAsync(ct);
-            if (latest is not null)
-            {
-                latestBySource[source] = latest;
-            }
+                .Take(RecentRunCount)
+                .Select(r => SyncRunResponse.From(r))
+                .ToListAsync(ct);
+            var success = await runs.Where(r => r.Status == SyncRunStatus.Finished)
+                .MaxAsync(r => r.FinishedAt, ct);
+            items.Add(
+                new(source, IsSourceAvailable(source), recent.FirstOrDefault(), success, recent)
+            );
         }
-
-        var items = SyncSourcesCatalog
-            .All.Select(source => new SyncSourceStatusResponse(
-                source,
-                IsSourceAvailable(source),
-                latestBySource.GetValueOrDefault(source)
-            ))
-            .ToList();
         return new ListSyncSourcesResponse(items);
     }
 
-    public async Task<SyncRunResponse> RequestSyncAsync(SyncSource source, CancellationToken ct)
+    public async Task<SyncRunResponse> GetRunAsync(Guid id, CancellationToken ct)
     {
-        var actorId = currentUser.RequireId();
-        await tracker.ReapStaleAsync(source, ct);
+        var run = await db.SyncRuns.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, ct)
+            ?? throw new NotFoundException(ErrorCodes.SyncRunNotFound);
+        return SyncRunResponse.From(run);
+    }
 
+    public async Task<SyncRunResponse> RequestSyncAsync(
+        SyncSource source,
+        Guid? requestId,
+        CancellationToken ct
+    )
+    {
+        var actor = currentUser.RequireId();
+        if (requestId == Guid.Empty)
+        {
+            throw new InputValidationException("requestId");
+        }
+        var id = requestId ?? Guid.CreateVersion7();
+        if (requestId.HasValue && await FindRequestAsync(id, source, actor, ct) is { } existing)
+        {
+            return existing;
+        }
+        if (!IsSourceAvailable(source))
+        {
+            throw new ConflictException(ErrorCodes.SyncUnavailable);
+        }
+        var run = await EnqueueAsync(id, source, actor, ct);
+        if (run is not null)
+        {
+            return run;
+        }
+
+        // Two copies of the same request can race before either transaction commits.
+        if (await FindRequestAsync(id, source, actor, ct) is { } duplicate)
+        {
+            return duplicate;
+        }
+        var active = await db
+            .SyncRuns.Where(r => r.Source == source && r.FinishedAt == null)
+            .Select(r => (Guid?)r.Id)
+            .SingleOrDefaultAsync(ct);
+        throw new ConflictException(
+            ErrorCodes.SyncAlreadyRunning,
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["runId"] = active }
+        );
+    }
+
+    private async Task<SyncRunResponse?> FindRequestAsync(
+        Guid id,
+        SyncSource source,
+        Guid actor,
+        CancellationToken ct
+    )
+    {
+        var run = await db.SyncRuns.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, ct);
+        if (run is null)
+        {
+            return null;
+        }
+        if (run.Source != source || run.ByUserId != actor || run.Trigger != SyncTrigger.Manual)
+        {
+            throw new ConflictException(ErrorCodes.SyncRequestConflict);
+        }
+        return SyncRunResponse.From(run);
+    }
+
+    internal async Task ScheduleAsync(SyncSource source, Guid occurrenceId, CancellationToken ct)
+    {
+        if (IsSourceAvailable(source))
+        {
+            await EnqueueAsync(occurrenceId, source, null, ct);
+        }
+    }
+
+    private async Task<SyncRunResponse?> EnqueueAsync(
+        Guid id,
+        SyncSource source,
+        Guid? actor,
+        CancellationToken ct
+    )
+    {
+        await tracker.ReapStaleAsync(source, ct);
         var now = clock.GetUtcNow();
         var run = new SyncRunEntity
         {
-            Id = Guid.CreateVersion7(),
+            Id = id,
             Source = source,
-            Status = SyncRunStatus.Pending,
-            ByUserId = actorId,
+            Trigger = actor.HasValue ? SyncTrigger.Manual : SyncTrigger.Scheduled,
+            ByUserId = actor,
             CreatedAt = now,
             UpdatedAt = now,
         };
-
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.SyncRuns.Add(run);
-        await outbox.PublishAsync(new RunSyncCommand(run.Id, source));
+        await outbox.PublishAsync(new RunSyncCommand(id, source));
         try
         {
             await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
         }
         catch (DbUpdateException ex)
             when (ex.InnerException
                     is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
             )
         {
-            throw new ConflictException(ErrorCodes.SyncAlreadyRunning);
+            return null;
         }
 
+        LogRequested(logger, run.Trigger, id, source, actor);
         await outbox.FlushOutgoingMessagesAsync();
-        LogRequested(logger, run.Id, SyncSourcesCatalog.ToWireValue(source), actorId);
-        return new SyncRunResponse(
-            run.Id,
-            run.Source,
-            run.Status,
-            run.StartedAt,
-            run.FinishedAt,
-            run.Result,
-            run.Error
-        );
+        return SyncRunResponse.From(run);
     }
 
     private bool IsSourceAvailable(SyncSource source) =>

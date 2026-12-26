@@ -11,8 +11,9 @@ event stream.
 [ADR-0062](../docs/adr/0062-dotnet-infrastructure.md) covers provider retries, key storage, notification HTML and Sentry.
 `Program.cs` registers the worker and one PostgreSQL listener per API process.
 Allow Wolverine to initialize its own `jobs` schema in the application database.
-The worker schedules daily removal of expired auth codes and retries failed
-jobs after 1, 2 and 4 seconds before moving them to dead-letter storage.
+The worker removes expired auth state and old notifications daily. It retries
+unhandled exceptions after 1, 2 and 4 seconds before moving the message to
+dead-letter storage. Handled business failures appear in the run history.
 
 `SettingsService` saves a public configuration change and its message in the
 same transaction. It flushes messages after commit. The handler publishes
@@ -142,11 +143,30 @@ secret-path TicketsCloud webhook (`POST /webhooks/tcloud/{token}`).
   separates `users:read`, `users:manage` (role changes and idempotent ticket
   unlink) and `*` (granting and revoking non-wildcard permissions). Unlinking
   leaves the user's role unchanged.
-- [SyncEndpoints](FanFan.Api/Features/Sync/SyncEndpoints.cs) queues sync runs
-  with Wolverine under a partial unique index and a session-level PostgreSQL
-  advisory lock. `SyncRunTracker` reaps runs older than 30 minutes and sends
-  `sync_run_updated` over `fanfan_live`. Set `Scheduler__SyncTcloudCron` to
-  enable recurring syncs, or run `dotnet FanFan.Api.dll sync tcloud`.
+- [SyncEndpoints](FanFan.Api/Features/Sync/SyncEndpoints.cs) and both cron
+  triggers commit a pending run and its Wolverine command together. See
+  [status and retry semantics](../docs/api.md#long-running-actions-202-accepted).
+  Set `Scheduler__SyncTcloudCron` or `Scheduler__SyncCosplay2Cron` to enable
+  scheduled imports. Busy ticks skip that source. The CLI runs the same
+  executor directly and exits with code 1 if busy or failed.
+
+### Sync recovery
+
+A partial unique index admits one unfinished run per source. A PostgreSQL
+advisory lock serializes execution per source across replicas and CLI runs.
+The [command handler](FanFan.Api/Features/Sync/SyncJobs.cs) allows 30 minutes
+per attempt. Cancellation and transient PostgreSQL errors can retry the same
+ID. Vendor clients handle HTTP retries. Check the run result for vendor and
+validation failures. TicketsCloud persists counts with each committed batch.
+Cosplay2 applies the full snapshot in one transaction.
+
+A dead letter closes the matching unfinished run unless another worker owns
+it. Every five minutes the recovery job checks unlocked sources. After 30
+minutes without an update it fails an abandoned running row or reissues a
+pending command with the original ID. A late delivery cannot reopen a closed
+run. The status row remains authoritative if live notification fails.
+See the [background jobs review](../docs/research/background-jobs.md) for
+the failure cases behind these rules.
 
 ## Run locally with Docker
 

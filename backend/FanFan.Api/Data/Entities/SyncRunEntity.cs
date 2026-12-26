@@ -11,6 +11,12 @@ public sealed class SyncRunEntity
 
     public SyncRunStatus Status { get; set; } = SyncRunStatus.Pending;
 
+    public SyncTrigger? Trigger { get; set; }
+
+    public int? NewTickets { get; set; }
+
+    public int? RevokedTickets { get; set; }
+
     public Guid? ByUserId { get; set; }
 
     public DateTimeOffset? StartedAt { get; set; }

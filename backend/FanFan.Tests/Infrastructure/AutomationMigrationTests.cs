@@ -32,6 +32,7 @@ public sealed class AutomationMigrationTests(PostgresFixture database)
         await db.Database.MigrateAsync();
         Assert.False(await db.FestivalSettings.Select(s => s.FestEngineEnabled).SingleAsync());
         Assert.Null(await db.SyncRuns.Select(r => r.ByUserId).SingleAsync());
+        Assert.Null(await db.SyncRuns.Select(r => r.Trigger).SingleAsync());
         Assert.Null(await db.Mailings.Select(m => m.ByUserId).SingleAsync());
         var changes = await db.ScheduleChanges.AsNoTracking().ToListAsync();
         Assert.All(changes, c => Assert.Null(c.UserId));
