@@ -44,7 +44,7 @@ $partial = -not $coverage.Methods.Count -or @($coverage.Methods | Where-Object {
 $methods = @($coverage.Methods | Where-Object {
     if ($Filter -eq 'all') { return $true }
     if ($_.LineCoverageStatus -eq 'unknown' -or $_.BranchCoverageStatus -in @('unknown', 'bounded')) { return $true }
-    if ($Filter -eq 'uncovered') { return $_.CoveredLines -eq 0 }
+    if ($Filter -eq 'uncovered') { return $_.LineCoverage -eq 0 }
     return (100.0 * $_.CoveredLines / $_.TotalLines) -lt $CoverageThreshold -or
         ($_.TotalBranches -gt 0 -and (100.0 * $_.CoveredBranches / $_.TotalBranches) -lt $BranchThreshold)
 } | Sort-Object -Property @{Expression='UncoveredLines';Descending=$true}, @{Expression='LineCoverage';Descending=$false}, Class, Method, File, Signature)
@@ -59,7 +59,7 @@ if ($OutputFormat -eq 'json-v1') {
         CoveredLines, TotalLines, UncoveredLines, CoveredBranches, TotalBranches)
     ConvertTo-Json -InputObject $legacy -Depth 5
     [Console]::Error.WriteLine("METHODS_FILTERED:$($methods.Count)")
-    [Console]::Error.WriteLine("UNCOVERED_METHODS:$(@($methods | Where-Object { $_.LineCoverageStatus -eq 'exact' -and $_.CoveredLines -eq 0 }).Count)")
+    [Console]::Error.WriteLine("UNCOVERED_METHODS:$(@($methods | Where-Object { $_.LineCoverageStatus -eq 'exact' -and $_.LineCoverage -eq 0 }).Count)")
 }
 if ($partial) { exit 3 }
 exit 0

@@ -137,3 +137,8 @@ The `dark:` variant in `app.css` follows the `.dark` class on `<html>`. The HTML
 The Spring 2027 palette pairs forest-green actions and headings with pale leaf surfaces. Blossom pink marks secondary accents. Keep the light page white. On desktop, the sticky header shows its divider once content scrolls beneath it. The home photo fills the rounded card edge to edge. Its dark overlay carries white text over the original key art. Check small text over the brightest crop at phone and desktop widths. [WCAG text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 
 Use the [WCAG contrast guidance](../../.agents/skills/antislop-human/references/WCAG.md) and the [dark-mode guide](../../.agents/skills/modern-web-guidance/guides/visual-design/dark-mode.md).
+
+### Accessibility
+
+- **Text contrast:** normal text needs `4.5:1`. Only large text (`24px+` regular, or about `18.66px+` bold — WCAG's `18pt` / `14pt` bold) qualifies for `3:1` ([WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)). Upstream `antislop` R-25 and `antislop-human` list `18px+`; follow WCAG 1.4.3 here.
+- **Dialog focus trapping:** use the vendored shadcn-svelte `Dialog` / `Sheet` primitives (bits-ui) rather than the static fallback trap in `antislop-human/references/A11Y-PATTERNS.md`, which snapshots tab stops once, includes disabled/hidden controls, and skips keyboard handlers when empty. Add keyboard regression checks for dynamic, disabled, or empty dialogs when changing dialog behavior.
