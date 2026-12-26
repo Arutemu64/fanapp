@@ -42,6 +42,7 @@ jobs:
             profile
             quest
             schedule
+            sync
             tickets
             voting
             backend
