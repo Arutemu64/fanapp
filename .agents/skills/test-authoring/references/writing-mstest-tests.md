@@ -271,7 +271,7 @@ Replace generic `Assert.IsTrue` with specialized assertions -- they give better 
 | `Assert.IsTrue(x == null)` | `Assert.IsNull(x)` |
 | `Assert.AreEqual(a, b)` for same instance | `Assert.AreSame(a, b)` -- reference identity |
 | `Assert.IsTrue(!list.Contains(item))` | `Assert.DoesNotContain(item, list)` |
-| `Assert.IsNotNull(list.Single(predicate))` | `Assert.IsNotNull(Assert.ContainsSingle(list.Where(predicate)))` |
+| `list.Single(predicate)` + `Assert.IsNotNull` | `Assert.ContainsSingle(list)` |
 | `Assert.IsTrue(list.Contains(item))` | `Assert.Contains(item, list)` |
 
 #### String assertions

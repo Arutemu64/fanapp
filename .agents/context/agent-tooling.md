@@ -28,26 +28,25 @@ Use local demo data. Record the same action with the same data before and after 
 
 ## Vendored skills
 
-Update vendored skills with `npx skills update --project`. `skills-lock.json` records their sources. The `fanfan-*` skills are local to Fanapp.
+Update vendored skills with `npx skills update --project`. `skills-lock.json` records their sources. The `fanfan-*` skills are local to Fanapp. After an update:
+
+- Inspect `git diff skills-lock.json` and changed files for new executable scripts, nested duplicate skills, license changes, and untracked files.
+- Confirm local `fanfan-*` skills were not overwritten.
+- Run `npx skills check -p` to verify zero drift from `skills-lock.json`.
 
 Codex discovers skills from their names and descriptions in `.agents/skills/`. Keep those descriptions specific to the tasks that need them. Put project rules and guide links in `AGENTS.md`. Keep examples and longer workflows in the guide or skill that owns them. [Codex skill guidance](https://learn.chatgpt.com/docs/build-skills)
 
-Matt Pocock's engineering and productivity skills are installed in the shared `.agents/skills/` directory. Fanapp disables the Codex plugin in its project settings to prevent duplicate skills. [Upstream bundle](https://github.com/mattpocock/skills) · [MIT license](../skills/LICENSE-mattpocock-skills)
+Matt Pocock's engineering and productivity skills are installed in the shared `.agents/skills/` directory. Fanapp disables `mattpocock-skills@mattpocock` in [`.codex/config.toml`](../../.codex/config.toml); verify skill discovery in a fresh trusted session if plugin-qualified copies still appear. [Upstream bundle](https://github.com/mattpocock/skills) · [MIT license](../skills/LICENSE-mattpocock-skills)
 
-[Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) is installed at `.agents/skills/modern-web-guidance/`. Keep a copy of the upstream [Apache 2.0 license](../skills/modern-web-guidance/LICENSE) in that folder after updates. Its guides use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and include material derived from MDN and W3C, WHATWG, and IETF specifications. [Upstream license notice](https://github.com/GoogleChrome/modern-web-guidance#license)
+[Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) is installed at `.agents/skills/modern-web-guidance/`. A copy of its upstream [Apache 2.0 license](../skills/LICENSE-modern-web-guidance) sits alongside the other vendored licenses so the skill folder stays pure upstream. Its guides use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and include material derived from MDN and W3C, WHATWG, and IETF specifications. Its skill instructions run `npx -y modern-web-guidance@latest`, which updates independently of `skills-lock.json`. [Upstream license notice](https://github.com/GoogleChrome/modern-web-guidance#license)
 
-`npx skills update` overwrites local edits, so re-apply these after one until upstream carries them:
-
-- In `antislop` (R-25) and `antislop-human` (`SKILL.md` and `contrast-check.py`), use the WCAG large-text threshold of 24px, or about 18.66px bold. [W3C, Understanding 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum)
-- `antislop-human/references/A11Y-PATTERNS.md`: the fallback focus trap filters disabled, hidden, inert and non-tabbable controls on each Tab keypress, and handles dialogs with no tab stops.
-- In `test-authoring/references/writing-mstest-tests.md`, preserve the predicate and null check when replacing `Single(predicate)` with `Assert.ContainsSingle`.
-- In `dotnet-test-runner/scripts/Extract-MethodCoverage.ps1`, use `CoveredLines` for the uncovered filter and summary. A small positive percentage can round to zero.
+Vendored skills stay pure upstream with no local patches. Run `npx skills install --force --frozen-lockfile` to restore any folder that drifts from `skills-lock.json`. Project-specific corrections live in the owning Fanapp guide (for example, WCAG contrast and dialog rules in [styling.md](../../docs/frontend/styling.md#accessibility)).
 
 ## Test audits
 
 Use Fanapp's test commands and CI workflow when applying the `test-audit` skill in this checkout. [Testing guide](../../docs/testing.md) · [CI workflow](../../.github/workflows/ci.yml)
 
-The skill's writing guide and proof policy live outside the installed folder. Read them upstream. [Writing tests](https://github.com/openclaw/openclaw/blob/main/docs/help/testing/writing-tests.md) · [Proof policy](https://github.com/openclaw/openclaw/blob/main/.agents/skills/openclaw-testing/SKILL.md#proof-policy) · [MIT license](../skills/LICENSE-openclaw)
+The skill's writing guide and proof policy live outside the installed folder. Read them at the pinned upstream commit (`6a8dff44`). [Writing tests](https://github.com/openclaw/openclaw/blob/6a8dff446563455399e0387731c07965b34f5b61/docs/help/testing/writing-tests.md) · [Proof policy](https://github.com/openclaw/openclaw/blob/6a8dff446563455399e0387731c07965b34f5b61/.agents/skills/openclaw-testing/SKILL.md#proof-policy) · [MIT license](../skills/LICENSE-openclaw)
 
 ## CodeGraph
 
