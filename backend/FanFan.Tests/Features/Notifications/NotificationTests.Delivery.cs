@@ -195,8 +195,9 @@ public sealed partial class NotificationTests
         await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO "Notifications" ("Id", "UserId", "Title", "Body", "Type")
-            VALUES ({withDelivery}, {userId}, 'One', 'Message', 'Broadcast'),
-                   ({inboxOnly}, {userId}, 'Two', 'Message', 'Quest');
+            VALUES
+                ({withDelivery}, {userId}, 'One', 'Message', 'Broadcast'),
+                ({inboxOnly}, {userId}, 'Two', 'Message', 'Quest');
             INSERT INTO "NotificationDeliveries" ("Id", "NotificationId", "Channel", "DestinationId", "BatchId")
             VALUES (gen_random_uuid(), {withDelivery}, 'Telegram', {userId}, {batch});
             """

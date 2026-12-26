@@ -58,8 +58,10 @@ public sealed partial class NotificationTests
         Assert.False(NotificationTypeRules.IsStale(row.Type, row.CreatedAt, now));
     }
 
-    [Fact]
-    public async Task IndependentBroadcastsAndEditorUpdatesDoNotReplaceStageAlerts()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyNewerStageAlertsReplaceLegacyStageAlerts(bool hasCurrentEventId)
     {
         await using var root = await database.CreateAppAsync();
         var push = new FakeWebPushClient();
@@ -121,17 +123,22 @@ public sealed partial class NotificationTests
             db.Notifications.Add(row);
             return row;
         }
+        var legacyStage = MakeRow("/schedule", NotificationType.ScheduleChange, now.AddMinutes(-2));
         var stage = MakeRow(
             "/schedule",
             NotificationType.ScheduleChange,
             now.AddMinutes(-1),
-            act.Id
+            hasCurrentEventId ? act.Id : null
         );
         var editor = MakeRow("/schedule/changes", NotificationType.ScheduleChange, now);
         var first = MakeRow("/notifications", NotificationType.Broadcast, now.AddSeconds(-1));
         var second = MakeRow("/notifications", NotificationType.Broadcast, now);
         await db.SaveChangesAsync();
         var sender = scope.ServiceProvider.GetRequiredService<PushSender>();
+        var superseded = await Assert.ThrowsAsync<UserNotReachableException>(() =>
+            sender.SendPushAsync(legacyStage.Id, sub.Id, CancellationToken.None)
+        );
+        Assert.Equal("NotificationSuperseded", superseded.Message);
         await sender.SendPushAsync(stage.Id, sub.Id, CancellationToken.None);
         await sender.SendPushAsync(first.Id, sub.Id, CancellationToken.None);
         await sender.SendPushAsync(second.Id, sub.Id, CancellationToken.None);
@@ -139,11 +146,14 @@ public sealed partial class NotificationTests
         Assert.Equal(4, push.Sent.Count);
         Assert.Equal("schedule", push.Sent.First().Topic);
         Assert.All(push.Sent.Skip(1), send => Assert.Null(send.Topic));
-        act.IsCurrent = false;
-        await db.SaveChangesAsync();
-        await Assert.ThrowsAsync<UserNotReachableException>(() =>
-            sender.SendPushAsync(stage.Id, sub.Id, CancellationToken.None)
-        );
+        if (hasCurrentEventId)
+        {
+            act.IsCurrent = false;
+            await db.SaveChangesAsync();
+            await Assert.ThrowsAsync<UserNotReachableException>(() =>
+                sender.SendPushAsync(stage.Id, sub.Id, CancellationToken.None)
+            );
+        }
     }
 
     [Fact]

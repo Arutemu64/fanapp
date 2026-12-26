@@ -50,7 +50,7 @@ public sealed partial class ChannelSender(
             throw new UserNotReachableException("NotificationSuperseded");
         }
 
-        if (notification.CurrentEventId != null || notification.EventId != null)
+        if (notification.IsStageAnnouncement() || notification.EventId != null)
         {
             // Stage snapshots share a topic. Subscription updates replace only the same act.
             var newer = db.VisibleNotifications()
@@ -61,7 +61,7 @@ public sealed partial class ChannelSender(
                 );
             var superseded = notification.EventId is { } eventId
                 ? await newer.AnyAsync(n => n.EventId == eventId, ct)
-                : await newer.AnyAsync(n => n.CurrentEventId != null, ct);
+                : await newer.AnyAsync(n => n.Path == notification.Path, ct);
             if (superseded)
             {
                 throw new UserNotReachableException("NotificationSuperseded");

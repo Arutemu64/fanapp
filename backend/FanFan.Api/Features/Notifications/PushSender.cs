@@ -163,10 +163,6 @@ public sealed partial class PushSender(
             return "sub" + Base64Url.EncodeToString(eventId.ToByteArray(bigEndian: true));
         }
 
-        return
-            notification.Type == NotificationType.ScheduleChange
-            && notification.CurrentEventId != null
-            ? "schedule"
-            : null;
+        return notification.IsStageAnnouncement() ? "schedule" : null;
     }
 }

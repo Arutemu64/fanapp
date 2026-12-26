@@ -28,14 +28,18 @@ public partial class _20261226162223_NotificationBatches : Migration
             UPDATE "Notifications" n
             SET "BatchId" = COALESCE(
                 (SELECT d."BatchId" FROM "NotificationDeliveries" d
-                 WHERE d."NotificationId" = n."Id" LIMIT 1), n."Id");
+                    WHERE d."NotificationId" = n."Id" LIMIT 1),
+                n."Id"
+            );
             ALTER TABLE "Notifications" ALTER COLUMN "BatchId" SET NOT NULL;
 
             UPDATE "Notifications" n SET "CurrentEventId" = c."ChangedEventId"
             FROM "ScheduleChanges" c
             WHERE n."MailingId" = c."MailingId" AND c."Type" = 'SetAsCurrent'
-              AND ((n."Type" = 'ScheduleChange' AND n."Path" = '/schedule')
-                   OR (n."Type" = 'ScheduleSubscription' AND n."EventId" = c."ChangedEventId"));
+                AND (
+                    (n."Type" = 'ScheduleChange' AND n."Path" = '/schedule')
+                    OR (n."Type" = 'ScheduleSubscription' AND n."EventId" = c."ChangedEventId")
+                );
             """);
 
         migrationBuilder.CreateIndex(
