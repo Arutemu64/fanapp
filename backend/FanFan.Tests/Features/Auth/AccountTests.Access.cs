@@ -1,14 +1,43 @@
 using System.Net;
 using System.Text.Json;
 using FanFan.Api.Common;
+using FanFan.Api.Data;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FanFan.Tests;
 
 public sealed partial class AccountTests
 {
+    [Fact]
+    public async Task ProfilePatchRejectsTrailingNewlinesAndAllowsOmittedFields()
+    {
+        await using var host = await CreateTestAppAsync();
+        using var client = host.App.CreateClient();
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var user = new UserEntity { Username = "Alice" };
+        db.Users.Add(user);
+        await TestUser.SignInAsync(db, client, user, Guid.NewGuid().ToString("N"));
+
+        foreach (var (field, value) in new[] { ("username", "Alice\n"), ("avatarSeed", "abcd\n") })
+        {
+            using var invalid = await client.PatchAsJsonAsync(
+                "/me",
+                new Dictionary<string, string>(StringComparer.Ordinal) { [field] = value }
+            );
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            var problem = await invalid.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(ErrorCodes.ValidationError, problem.GetProperty("code").GetString());
+            Assert.True(problem.GetProperty("errors").TryGetProperty(field, out _));
+        }
+
+        using var valid = await client.PatchAsJsonAsync("/me", new { avatarSeed = "abcd" });
+        Assert.Equal(HttpStatusCode.NoContent, valid.StatusCode);
+    }
+
     [Fact]
     public async Task DeniedAccessCoversEveryProtectedEndpointAndOfflineMismatch()
     {

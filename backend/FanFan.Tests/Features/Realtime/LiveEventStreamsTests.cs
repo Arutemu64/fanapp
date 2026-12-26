@@ -30,7 +30,7 @@ public sealed class LiveEventStreamsTests
 
         for (var i = 0; i <= LiveEventStreams.ClientCapacity; i++)
         {
-            streams.PublishSignal("schedule_updated");
+            streams.PublishSignal(SseEventName.ScheduleUpdated);
             Assert.True(await fast.MoveNextAsync());
             Assert.Equal("schedule_updated", fast.Current.EventType);
         }
@@ -51,7 +51,7 @@ public sealed class LiveEventStreamsTests
             .GetAsyncEnumerator();
         Assert.True(await previous.MoveNextAsync());
         var generation = streams.Generation;
-        streams.PublishSignal("config_updated");
+        streams.PublishSignal(SseEventName.ConfigUpdated);
         streams.Disconnected();
         Assert.False(await previous.MoveNextAsync());
 
@@ -67,7 +67,7 @@ public sealed class LiveEventStreamsTests
 
         streams.PublishNotification(session.UserId, "{}", generation);
         streams.CloseAllClients(generation);
-        streams.PublishSignal("schedule_updated");
+        streams.PublishSignal(SseEventName.ScheduleUpdated);
         Assert.True(await current.MoveNextAsync());
         Assert.Equal("schedule_updated", current.Current.EventType);
     }
@@ -107,7 +107,7 @@ public sealed class LiveEventStreamsTests
         dispatcher.Complete();
         await dispatcher.RunAsync(timeout.Token);
         Assert.False(databaseRequested);
-        streams.PublishSignal("config_updated");
+        streams.PublishSignal(SseEventName.ConfigUpdated);
         Assert.True(await current.MoveNextAsync());
         Assert.Equal("config_updated", current.Current.EventType);
     }
@@ -138,14 +138,14 @@ public sealed class LiveEventStreamsTests
         Assert.True(await fast.MoveNextAsync());
 
         blockingBody.BlockWrites();
-        streams.PublishSignal("schedule_updated");
+        streams.PublishSignal(SseEventName.ScheduleUpdated);
         Assert.True(await fast.MoveNextAsync());
         Assert.Equal("schedule_updated", fast.Current.EventType);
         await blockingBody.WriteBlocked.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         for (var i = 0; i <= LiveEventStreams.ClientCapacity; i++)
         {
-            streams.PublishSignal("schedule_updated");
+            streams.PublishSignal(SseEventName.ScheduleUpdated);
             Assert.True(await fast.MoveNextAsync());
             Assert.Equal("schedule_updated", fast.Current.EventType);
         }
@@ -176,7 +176,7 @@ public sealed class LiveEventStreamsTests
         await blockingBody.FirstFlushCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         blockingBody.BlockWrites();
-        streams.PublishSignal("config_updated");
+        streams.PublishSignal(SseEventName.ConfigUpdated);
         await blockingBody.WriteBlocked.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         streams.Disconnected();

@@ -61,7 +61,7 @@ public sealed record GetVotingNominationResponse(
     IReadOnlyList<ParticipantFullResponse> Participants
 );
 
-public sealed record AddVoteRequest : IInputModel
+public sealed record AddVoteRequest
 {
     public required Guid ParticipantId { get; init; }
 }
@@ -86,14 +86,14 @@ public sealed record GetVotingDashboardResponse(
     IReadOnlyList<VotingDashboardNominationResponse> Nominations
 );
 
-public sealed record SetVotingTimeRangeRequest : IInputModel
+public sealed record SetVotingTimeRangeRequest
 {
     public required DateTimeOffset? VotingStartsAt { get; init; }
 
     public required DateTimeOffset? VotingEndsAt { get; init; }
 }
 
-public sealed record UpdateNominationRequest : IInputModel, IValidatableObject
+public sealed record UpdateNominationRequest : IValidatableObject
 {
     public PatchField<bool> IsVotable { get; init; }
 

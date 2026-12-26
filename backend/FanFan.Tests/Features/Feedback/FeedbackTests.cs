@@ -42,18 +42,23 @@ public sealed class FeedbackTests(PostgresFixture database)
             Json
         );
         Assert.Equal(HttpStatusCode.BadRequest, invalidUuid.StatusCode);
+        var invalidUuidError = await invalidUuid.Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.Equal(ErrorCodes.ValidationError, invalidUuidError.GetProperty("code").GetString());
+        Assert.True(
+            invalidUuidError.GetProperty("errors").TryGetProperty("feedbackId", out var uuidErrors)
+                && uuidErrors.GetArrayLength() > 0
+        );
 
         var emptyText = await authorClient.PostAsJsonAsync("/feedback", new { text = "" }, Json);
         Assert.Equal(HttpStatusCode.BadRequest, emptyText.StatusCode);
-        var emptyError = (await emptyText.Content.ReadFromJsonAsync<JsonElement>(Json));
-        Assert.Equal(
-            "tooShort",
-            emptyError.GetProperty("errors").GetProperty("text")[0].GetString()
+        var emptyError = await emptyText.Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.Equal(ErrorCodes.ValidationError, emptyError.GetProperty("code").GetString());
+        Assert.Equal("/problems/validation-error", emptyError.GetProperty("type").GetString());
+        Assert.True(
+            emptyError.GetProperty("errors").TryGetProperty("text", out var emptyMessages)
+                && emptyMessages.GetArrayLength() > 0
         );
-        Assert.Equal(
-            1,
-            emptyError.GetProperty("limits").GetProperty("text").GetProperty("minLength").GetInt32()
-        );
+        Assert.False(emptyError.TryGetProperty("limits", out _));
 
         var tooLong = await authorClient.PostAsJsonAsync(
             "/feedback",
@@ -61,19 +66,13 @@ public sealed class FeedbackTests(PostgresFixture database)
             Json
         );
         Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
-        var tooLongError = (await tooLong.Content.ReadFromJsonAsync<JsonElement>(Json));
-        Assert.Equal(
-            "tooLong",
-            tooLongError.GetProperty("errors").GetProperty("text")[0].GetString()
+        var tooLongError = await tooLong.Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.Equal(ErrorCodes.ValidationError, tooLongError.GetProperty("code").GetString());
+        Assert.True(
+            tooLongError.GetProperty("errors").TryGetProperty("text", out var tooLongMessages)
+                && tooLongMessages.GetArrayLength() > 0
         );
-        Assert.Equal(
-            2000,
-            tooLongError
-                .GetProperty("limits")
-                .GetProperty("text")
-                .GetProperty("maxLength")
-                .GetInt32()
-        );
+        Assert.False(tooLongError.TryGetProperty("limits", out _));
 
         var emojiTooLong = await authorClient.PostAsJsonAsync(
             "/feedback",
@@ -81,19 +80,15 @@ public sealed class FeedbackTests(PostgresFixture database)
             Json
         );
         Assert.Equal(HttpStatusCode.BadRequest, emojiTooLong.StatusCode);
-        var emojiTooLongError = (await emojiTooLong.Content.ReadFromJsonAsync<JsonElement>(Json));
-        Assert.Equal(
-            "tooLong",
-            emojiTooLongError.GetProperty("errors").GetProperty("text")[0].GetString()
-        );
-        Assert.Equal(
-            2000,
+        var emojiTooLongError = await emojiTooLong.Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.Equal(ErrorCodes.ValidationError, emojiTooLongError.GetProperty("code").GetString());
+        Assert.True(
             emojiTooLongError
-                .GetProperty("limits")
-                .GetProperty("text")
-                .GetProperty("maxLength")
-                .GetInt32()
+                .GetProperty("errors")
+                .TryGetProperty("text", out var emojiTooLongMessages)
+                && emojiTooLongMessages.GetArrayLength() > 0
         );
+        Assert.False(emojiTooLongError.TryGetProperty("limits", out _));
 
         var emojiOk = await authorClient.PostAsJsonAsync(
             "/feedback",
@@ -116,6 +111,8 @@ public sealed class FeedbackTests(PostgresFixture database)
             Json
         );
         Assert.Equal(HttpStatusCode.BadRequest, unknownField.StatusCode);
+        var unknownFieldError = await unknownField.Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.Equal(ErrorCodes.ValidationError, unknownFieldError.GetProperty("code").GetString());
 
         var feedbackId = Guid.CreateVersion7();
         var created = await authorClient.PostAsJsonAsync(

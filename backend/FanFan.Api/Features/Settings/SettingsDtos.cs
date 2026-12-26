@@ -1,8 +1,8 @@
-using System.ComponentModel.DataAnnotations;
 using FanFan.Api.Common;
 
 namespace FanFan.Api.Features.Settings;
 
+/// <summary>Public notification channel availability and identifiers.</summary>
 public sealed record PublicNotificationsResponse(
     string? VapidPublicKey,
     bool TelegramEnabled,
@@ -11,12 +11,14 @@ public sealed record PublicNotificationsResponse(
     int? VkGroupId
 );
 
+/// <summary>Public deployment configuration needed before login.</summary>
 public sealed record PublicDeploymentResponse(
     string Timezone,
     IReadOnlyList<SocialProvider> SocialProviders,
     PublicNotificationsResponse Notifications
 );
 
+/// <summary>Public festival configuration exposed to all visitors.</summary>
 [System.ComponentModel.ImmutableObject(true)]
 public sealed record PublicConfigResponse(
     DateTimeOffset FestivalStartsAt,
@@ -27,16 +29,18 @@ public sealed record PublicConfigResponse(
     PublicDeploymentResponse Deployment
 );
 
+/// <summary>Organizer-managed festival settings.</summary>
 public sealed record AppSettingsResponse(
     DateTimeOffset FestivalStartsAt,
     DateTimeOffset FestivalEndsAt,
     bool QuestEnabled,
     bool FestEngineEnabled,
-    [property: Range(1, int.MaxValue)] int QuestMaxAward,
-    [property: Range(0, int.MaxValue)] int QuestCancelWindowMinutes
+    int QuestMaxAward,
+    int QuestCancelWindowMinutes
 );
 
-public sealed record UpdateAppSettingsRequest : IInputModel
+/// <summary>JSON Merge Patch payload for updating organizer festival settings.</summary>
+public sealed record UpdateAppSettingsRequest
 {
     public PatchField<DateTimeOffset> FestivalStartsAt { get; init; }
 
@@ -46,9 +50,9 @@ public sealed record UpdateAppSettingsRequest : IInputModel
 
     public PatchField<bool> QuestEnabled { get; init; }
 
-    [Range(1, 10_000)]
+    [PatchRange(1, 10_000)]
     public PatchField<int> QuestMaxAward { get; init; }
 
-    [Range(0, 1440)]
+    [PatchRange(0, 1440)]
     public PatchField<int> QuestCancelWindowMinutes { get; init; }
 }

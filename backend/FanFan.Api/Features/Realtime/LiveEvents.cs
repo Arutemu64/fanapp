@@ -88,22 +88,27 @@ internal sealed partial class LiveEvents(
             if (
                 root.TryGetProperty("event", out var name)
                 && name.ValueKind == JsonValueKind.String
-                && name.GetString()
-                    is ("config_updated" or "schedule_updated" or "sync_run_updated")
-                        and var eventName
             )
             {
-                if (eventName == "schedule_updated")
+                if (name.ValueEquals(SseEventName.ScheduleUpdated.ToWireValue()))
                 {
                     scheduleCache.Invalidate();
-                }
-                else if (eventName == "config_updated")
-                {
-                    publicConfig.Invalidate();
+                    streams.PublishSignal(SseEventName.ScheduleUpdated);
+                    return;
                 }
 
-                streams.PublishSignal(eventName);
-                return;
+                if (name.ValueEquals(SseEventName.ConfigUpdated.ToWireValue()))
+                {
+                    publicConfig.Invalidate();
+                    streams.PublishSignal(SseEventName.ConfigUpdated);
+                    return;
+                }
+
+                if (name.ValueEquals(SseEventName.SyncRunUpdated.ToWireValue()))
+                {
+                    streams.PublishSignal(SseEventName.SyncRunUpdated);
+                    return;
+                }
             }
 
             // Neither the recipient nor the body is trusted to NOTIFY; re-read by batch_id from PostgreSQL.

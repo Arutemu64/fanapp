@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using FanFan.Api.Common;
 
 namespace FanFan.Api.Features.Notifications;
@@ -26,8 +27,8 @@ public static class NotificationEndpoints
                 "",
                 async (
                     NotificationService service,
-                    int limit = 10,
-                    string? cursor = null,
+                    [Range(1, 100)] int limit = 10,
+                    [MaxLength(200)] string? cursor = null,
                     CancellationToken ct = default
                 ) => TypedResults.Ok(await service.ListAsync(limit, cursor, ct))
             )
@@ -53,7 +54,6 @@ public static class NotificationEndpoints
                 await service.MarkAllReadAsync(ct);
                 return TypedResults.NoContent();
             })
-            .Produces(StatusCodes.Status204NoContent)
             .WithName("MarkAllNotificationsRead")
             .WithSummary("Mark all notifications as read")
             .WithDescription("Marks all unread notifications for the authenticated user as read.");
@@ -62,22 +62,15 @@ public static class NotificationEndpoints
             .MapPost(
                 "/mark-read",
                 async (
-                    HttpContext httpContext,
+                    MarkNotificationsReadRequest input,
                     NotificationService service,
                     CancellationToken ct
                 ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<MarkNotificationsReadRequest>(
-                            httpContext,
-                            ct
-                        );
                     await service.MarkReadAsync(input, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<MarkNotificationsReadRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
             .WithName("MarkNotificationsRead")
             .WithSummary("Mark specific notifications as read")
             .WithDescription("Marks the given notifications as read for the authenticated user.");
@@ -88,9 +81,8 @@ public static class NotificationEndpoints
                 await service.SendTestAsync(ct);
                 return TypedResults.NoContent();
             })
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("SendTestNotification")
-            .WithContract(NotificationsResponses.SendTestNotification)
             .WithSummary("Send test notification")
             .WithDescription(
                 "Creates a test notification for the authenticated user and sends it through all connected channels."
@@ -102,19 +94,15 @@ public static class NotificationEndpoints
         notifications
             .MapPost(
                 "/broadcasts",
-                async (HttpContext httpContext, BroadcastService service, CancellationToken ct) =>
-                {
-                    var input = await InputModelBinder.BindAndValidateAsync<SendBroadcastRequest>(
-                        httpContext,
-                        ct
-                    );
-                    return TypedResults.Ok(await service.SendBroadcastAsync(input, ct));
-                }
+                async (
+                    SendBroadcastRequest input,
+                    BroadcastService service,
+                    CancellationToken ct
+                ) => TypedResults.Ok(await service.SendBroadcastAsync(input, ct))
             )
             .RequireAuthorization(AuthorizationPolicies.NotificationsSend)
-            .Accepts<SendBroadcastRequest>("application/json")
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("SendBroadcast")
-            .WithContract(NotificationsResponses.SendBroadcast)
             .WithSummary("Send broadcast notification")
             .WithDescription("Creates a new mailing broadcast for specified user roles.");
 
@@ -123,8 +111,8 @@ public static class NotificationEndpoints
                 "/broadcasts",
                 async (
                     BroadcastService service,
-                    int limit = 10,
-                    string? cursor = null,
+                    [Range(1, 100)] int limit = 10,
+                    [MaxLength(200)] string? cursor = null,
                     CancellationToken ct = default
                 ) => TypedResults.Ok(await service.ListBroadcastsAsync(limit, cursor, ct))
             )
@@ -143,9 +131,9 @@ public static class NotificationEndpoints
                 }
             )
             .RequireAuthorization(AuthorizationPolicies.NotificationsSend)
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("CancelBroadcast")
-            .WithContract(NotificationsResponses.CancelBroadcast)
             .WithSummary("Cancel a mailing")
             .WithDescription("Cancels a mailing and deletes its stored notifications.");
     }
@@ -160,24 +148,17 @@ public static class NotificationEndpoints
         push.MapPost(
                 "",
                 async (
-                    HttpContext httpContext,
+                    CreatePushSubscriptionRequest input,
                     PushSubscriptionService service,
                     CancellationToken ct
                 ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<CreatePushSubscriptionRequest>(
-                            httpContext,
-                            ct
-                        );
                     await service.CreatePushSubscriptionAsync(input, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<CreatePushSubscriptionRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("CreatePushSubscription")
-            .WithContract(NotificationsResponses.CreatePushSubscription)
             .WithSummary("Subscribe to push notifications")
             .WithDescription(
                 "Registers a push subscription endpoint for the authenticated user's device."
@@ -186,20 +167,11 @@ public static class NotificationEndpoints
         push.MapPost(
                 "/lookup",
                 async (
-                    HttpContext httpContext,
+                    CheckPushSubscriptionRequest input,
                     PushSubscriptionService service,
                     CancellationToken ct
-                ) =>
-                {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<CheckPushSubscriptionRequest>(
-                            httpContext,
-                            ct
-                        );
-                    return TypedResults.Ok(await service.CheckPushSubscriptionAsync(input, ct));
-                }
+                ) => TypedResults.Ok(await service.CheckPushSubscriptionAsync(input, ct))
             )
-            .Accepts<CheckPushSubscriptionRequest>("application/json")
             .WithName("CheckPushSubscription")
             .WithSummary("Check push subscription")
             .WithDescription(
@@ -209,25 +181,20 @@ public static class NotificationEndpoints
         push.MapPost(
                 "/remove",
                 async (
-                    HttpContext httpContext,
+                    DeletePushSubscriptionRequest input,
                     PushSubscriptionService service,
                     CancellationToken ct
                 ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<DeletePushSubscriptionRequest>(
-                            httpContext,
-                            ct
-                        );
                     await service.DeletePushSubscriptionAsync(input, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<DeletePushSubscriptionRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("DeletePushSubscription")
-            .WithContract(NotificationsResponses.DeletePushSubscription)
             .WithSummary("Unsubscribe from push notifications")
-            .WithDescription("Removes a push subscription endpoint for the authenticated user.");
+            .WithDescription(
+                "Removes the push subscription with the given endpoint for the authenticated user."
+            );
     }
 }

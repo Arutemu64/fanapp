@@ -11,6 +11,7 @@ namespace FanFan.Api.Features.Users;
 
 public static partial class UsernameCatalog
 {
+    internal const string Pattern = @"[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9_]{2,24}";
     public const int MinLength = 3;
     public const int MaxLength = 25;
     private const int MaxSuggestionAttempts = 500;
@@ -155,7 +156,7 @@ public static partial class UsernameCatalog
     private static readonly string[] ProfanityRoots = LoadWordList("roots_ru").ToArray();
 
     [GeneratedRegex(
-        @"\A[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9_]{2,24}\z",
+        @"\A" + Pattern + @"\z",
         RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000
     )]

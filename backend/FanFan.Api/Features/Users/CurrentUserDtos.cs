@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using FanFan.Api.Common;
 
 namespace FanFan.Api.Features.Users;
@@ -22,7 +21,7 @@ public sealed record CurrentUserResponse(
     string Username,
     UserRole Role,
     int Number,
-    [property: StrictEmailAddress] string? Email,
+    string? Email,
     string AvatarSeed,
     bool HasPassword,
     bool CanRecoverPassword,
@@ -37,25 +36,27 @@ public sealed record CurrentUserResponse(
 public sealed record UsernameSuggestionResponse(string Username);
 
 /// <summary>JSON Merge Patch payload for updating the current user's profile.</summary>
-public sealed record UpdateCurrentUserRequest : IInputModel
+public sealed record UpdateCurrentUserRequest
 {
-    [
-        MinLength(3),
-        MaxLength(25),
-        RegularExpression(@"^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9_]{2,24}$")
-    ]
+    [PatchPattern(
+        "^" + UsernameCatalog.Pattern + "$",
+        UsernameCatalog.MinLength,
+        UsernameCatalog.MaxLength
+    )]
     public PatchField<string> Username { get; init; }
 
-    [RegularExpression(@"^[A-Za-z0-9_-]{4,32}$")]
+    [PatchPattern("^[A-Za-z0-9_-]{4,32}$", 4, 32)]
     public PatchField<string> AvatarSeed { get; init; }
 }
 
 /// <summary>JSON Merge Patch payload for updating the current user's notification preferences.</summary>
-public sealed record UpdateUserSettingsRequest : IInputModel
+public sealed record UpdateUserSettingsRequest
 {
     public PatchField<bool> ReceiveAllAnnouncements { get; init; }
 
+    [DisableOnly]
     public PatchField<bool> ReceiveTelegramNotifications { get; init; }
 
+    [DisableOnly]
     public PatchField<bool> ReceiveVkNotifications { get; init; }
 }

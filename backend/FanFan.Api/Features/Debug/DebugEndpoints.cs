@@ -1,9 +1,9 @@
-using FanFan.Api.Common;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace FanFan.Api.Features.Debug;
 
+/// <summary>Application health check status payload.</summary>
 public sealed record HealthCheckResponse(string Status);
 
 public static class DebugEndpoints
@@ -21,17 +21,9 @@ public static class DebugEndpoints
                 ) =>
                 {
                     var report = await healthChecks.CheckHealthAsync(ct);
-                    var healthy = report.Status == HealthStatus.Healthy;
-                    var output = new HealthCheckResponse(healthy ? "healthy" : "unhealthy");
-                    return healthy
-                        ? TypedResults.Ok(output)
-                        : TypedResults.Problem(
-                            statusCode: StatusCodes.Status503ServiceUnavailable,
-                            extensions: new Dictionary<string, object?>(StringComparer.Ordinal)
-                            {
-                                ["code"] = ErrorCodes.HttpError,
-                            }
-                        );
+                    return report.Status == HealthStatus.Healthy
+                        ? TypedResults.Ok(new HealthCheckResponse("healthy"))
+                        : TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
                 }
             )
             .WithName("HealthCheck")

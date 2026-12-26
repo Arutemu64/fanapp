@@ -271,6 +271,9 @@ export type Options<
 	meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
 
+/**
+ * Stream live updates
+ */
 export const streamEvents = <ThrowOnError extends boolean = false>(
 	options?: Options<StreamEventsData, ThrowOnError, unknown>
 ): Promise<ServerSentEventsResult<StreamEventsResponses>> =>
@@ -441,6 +444,9 @@ export const updateSettings = <ThrowOnError extends boolean = false>(
 		}
 	});
 
+/**
+ * Get festival schedule
+ */
 export const getSchedule = <ThrowOnError extends boolean = false>(
 	options?: Options<GetScheduleData, ThrowOnError>
 ): RequestResult<GetScheduleResponses, GetScheduleErrors, ThrowOnError> =>
@@ -449,6 +455,9 @@ export const getSchedule = <ThrowOnError extends boolean = false>(
 		...options
 	});
 
+/**
+ * Import schedule spreadsheet
+ */
 export const importSchedule = <ThrowOnError extends boolean = false>(
 	options: Options<ImportScheduleData, ThrowOnError>
 ): RequestResult<ImportScheduleResponses, ImportScheduleErrors, ThrowOnError> =>
@@ -469,6 +478,9 @@ export const importSchedule = <ThrowOnError extends boolean = false>(
 		}
 	});
 
+/**
+ * Get stage schedule settings
+ */
 export const getScheduleSettings = <ThrowOnError extends boolean = false>(
 	options?: Options<GetScheduleSettingsData, ThrowOnError>
 ): RequestResult<GetScheduleSettingsResponses, GetScheduleSettingsErrors, ThrowOnError> =>
@@ -488,6 +500,9 @@ export const getScheduleSettings = <ThrowOnError extends boolean = false>(
 		...options
 	});
 
+/**
+ * Update stage schedule settings
+ */
 export const updateScheduleSettings = <ThrowOnError extends boolean = false>(
 	options: Options<UpdateScheduleSettingsData, ThrowOnError>
 ): RequestResult<UpdateScheduleSettingsResponses, UpdateScheduleSettingsErrors, ThrowOnError> =>
@@ -511,6 +526,9 @@ export const updateScheduleSettings = <ThrowOnError extends boolean = false>(
 		}
 	});
 
+/**
+ * Clear current stage event
+ */
 export const clearCurrentEvent = <ThrowOnError extends boolean = false>(
 	options?: Options<ClearCurrentEventData, ThrowOnError>
 ): RequestResult<ClearCurrentEventResponses, ClearCurrentEventErrors, ThrowOnError> =>
@@ -530,6 +548,9 @@ export const clearCurrentEvent = <ThrowOnError extends boolean = false>(
 		...options
 	});
 
+/**
+ * Set current stage event
+ */
 export const setCurrentEvent = <ThrowOnError extends boolean = false>(
 	options: Options<SetCurrentEventData, ThrowOnError>
 ): RequestResult<SetCurrentEventResponses, SetCurrentEventErrors, ThrowOnError> =>
@@ -549,6 +570,9 @@ export const setCurrentEvent = <ThrowOnError extends boolean = false>(
 		}
 	});
 
+/**
+ * Skip, restore or move a schedule event
+ */
 export const updateScheduleEvent = <ThrowOnError extends boolean = false>(
 	options: Options<UpdateScheduleEventData, ThrowOnError>
 ): RequestResult<UpdateScheduleEventResponses, UpdateScheduleEventErrors, ThrowOnError> =>
@@ -572,6 +596,9 @@ export const updateScheduleEvent = <ThrowOnError extends boolean = false>(
 		}
 	});
 
+/**
+ * List stage schedule changes
+ */
 export const listScheduleChanges = <ThrowOnError extends boolean = false>(
 	options?: Options<ListScheduleChangesData, ThrowOnError>
 ): RequestResult<ListScheduleChangesResponses, ListScheduleChangesErrors, ThrowOnError> =>
@@ -591,6 +618,9 @@ export const listScheduleChanges = <ThrowOnError extends boolean = false>(
 		...options
 	});
 
+/**
+ * Undo a schedule change
+ */
 export const undoScheduleChange = <ThrowOnError extends boolean = false>(
 	options: Options<UndoScheduleChangeData, ThrowOnError>
 ): RequestResult<UndoScheduleChangeResponses, UndoScheduleChangeErrors, ThrowOnError> =>
@@ -610,6 +640,9 @@ export const undoScheduleChange = <ThrowOnError extends boolean = false>(
 		...options
 	});
 
+/**
+ * List my event reminder subscriptions
+ */
 export const listSubscriptions = <ThrowOnError extends boolean = false>(
 	options?: Options<ListSubscriptionsData, ThrowOnError>
 ): RequestResult<ListSubscriptionsResponses, ListSubscriptionsErrors, ThrowOnError> =>
@@ -629,6 +662,9 @@ export const listSubscriptions = <ThrowOnError extends boolean = false>(
 		...options
 	});
 
+/**
+ * Subscribe to event reminders
+ */
 export const createSubscription = <ThrowOnError extends boolean = false>(
 	options: Options<CreateSubscriptionData, ThrowOnError>
 ): RequestResult<CreateSubscriptionResponses, CreateSubscriptionErrors, ThrowOnError> =>
@@ -652,6 +688,9 @@ export const createSubscription = <ThrowOnError extends boolean = false>(
 		}
 	});
 
+/**
+ * Remove an event reminder subscription
+ */
 export const deleteSubscription = <ThrowOnError extends boolean = false>(
 	options: Options<DeleteSubscriptionData, ThrowOnError>
 ): RequestResult<DeleteSubscriptionResponses, DeleteSubscriptionErrors, ThrowOnError> =>
@@ -1863,7 +1902,7 @@ export const checkPushSubscription = <ThrowOnError extends boolean = false>(
 /**
  * Unsubscribe from push notifications
  *
- * Removes a push subscription endpoint for the authenticated user.
+ * Removes the push subscription with the given endpoint for the authenticated user.
  */
 export const deletePushSubscription = <ThrowOnError extends boolean = false>(
 	options: Options<DeletePushSubscriptionData, ThrowOnError>

@@ -5,6 +5,7 @@ using FanFan.Api.Data;
 
 namespace FanFan.Api.Features.Schedule;
 
+/// <summary>Public festival programme and current active event.</summary>
 public sealed record ScheduleResponse(
     Guid? CurrentEventId,
     IReadOnlyList<ScheduleEntryResponse> Entries
@@ -28,26 +29,30 @@ public sealed record ScheduleEventFullResponse(
     int? Position
 ) : ScheduleEntryResponse(Id, Title);
 
+/// <summary>Stage timing and announcement cooldown settings.</summary>
 public sealed record ScheduleSettingsResponse(
     int AnnouncementCooldownSeconds,
     int ChangeoverSeconds
 );
 
-public sealed record UpdateScheduleSettingsRequest : IInputModel
+/// <summary>JSON Merge Patch payload for stage timing settings.</summary>
+public sealed record UpdateScheduleSettingsRequest
 {
-    [Range(1, int.MaxValue)]
+    [PatchRange(1, int.MaxValue)]
     public PatchField<int> AnnouncementCooldownSeconds { get; init; }
 
-    [Range(0, 600)]
+    [PatchRange(0, 600)]
     public PatchField<int> ChangeoverSeconds { get; init; }
 }
 
-public sealed record SetCurrentScheduleEventRequest : IInputModel
+/// <summary>Payload for setting the active stage event.</summary>
+public sealed record SetCurrentScheduleEventRequest
 {
     public required Guid EventId { get; init; }
 }
 
-public sealed record UpdateScheduleEventRequest : IInputModel, IValidatableObject
+/// <summary>JSON Merge Patch payload for skipping, restoring or moving a schedule entry.</summary>
+public sealed record UpdateScheduleEventRequest : IValidatableObject
 {
     public PatchField<bool> IsSkipped { get; init; }
     public PatchField<Guid?> PlaceAfterEntryId { get; init; }
@@ -85,7 +90,8 @@ public sealed record ListScheduleChangesResponse(
     string? NextCursor
 );
 
-public sealed record CreateSubscriptionRequest : IInputModel
+/// <summary>Payload for subscribing to reminders before a schedule event.</summary>
+public sealed record CreateSubscriptionRequest
 {
     public required Guid EventId { get; init; }
 

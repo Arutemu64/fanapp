@@ -1,5 +1,4 @@
 using FanFan.Api.Common;
-using FanFan.Api.Features.Users;
 
 namespace FanFan.Api.Features.Auth;
 
@@ -10,25 +9,21 @@ public static class CredentialEndpoints
         me.MapPost(
                 "/password",
                 async (
+                    ChangePasswordRequest input,
                     HttpContext httpContext,
                     SessionService sessions,
                     PasswordAuthService passwords,
                     CancellationToken ct
                 ) =>
                 {
-                    var input = await InputModelBinder.BindAndValidateAsync<ChangePasswordRequest>(
-                        httpContext,
-                        ct
-                    );
                     var token = await passwords.ChangePasswordAsync(input, ct);
                     sessions.SetSessionCookie(httpContext, token);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<ChangePasswordRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("ChangeCurrentUserPassword")
-            .WithContract(AuthResponses.ChangeCurrentUserPassword)
             .WithSummary("Change current user password")
             .WithDescription(
                 "Requires an email address. Use a recent login for setup, or the current password or a recent email-code login for replacement. Revokes other sessions."
@@ -37,15 +32,12 @@ public static class CredentialEndpoints
         me.MapPost(
                 "/email",
                 async (
+                    ChangeEmailRequest input,
                     HttpContext httpContext,
                     EmailCodeService emailCodes,
                     CancellationToken ct
                 ) =>
                 {
-                    var input = await InputModelBinder.BindAndValidateAsync<ChangeEmailRequest>(
-                        httpContext,
-                        ct
-                    );
                     await emailCodes.RequestEmailChangeAsync(
                         ClientIpResolver.GetClientIp(httpContext),
                         input,
@@ -54,10 +46,10 @@ public static class CredentialEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<ChangeEmailRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("ChangeCurrentUserEmail")
-            .WithContract(AuthResponses.ChangeCurrentUserEmail)
             .WithSummary("Change current user email")
             .WithDescription(
                 "Sends a confirmation code to the new address. The stored email changes only once that code is confirmed."
@@ -66,26 +58,21 @@ public static class CredentialEndpoints
         me.MapPost(
                 "/email/confirm",
                 async (
+                    ConfirmEmailCodeRequest input,
                     HttpContext httpContext,
                     SessionService sessions,
                     EmailCodeService emailCodes,
                     CancellationToken ct
                 ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<ConfirmEmailCodeRequest>(
-                            httpContext,
-                            ct
-                        );
                     var token = await emailCodes.ConfirmEmailCodeAsync(input, ct);
                     sessions.SetSessionCookie(httpContext, token);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<ConfirmEmailCodeRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("ConfirmEmailCode")
-            .WithContract(AuthResponses.LoginWithCode)
             .WithSummary("Confirm user email with code")
             .WithDescription(
                 "Confirms the new address in the same recently authenticated session and revokes other sessions."
@@ -105,9 +92,9 @@ public static class CredentialEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("UnlinkSocialAccount")
-            .WithContract(UsersResponses.UnlinkSocialAccount)
             .WithSummary("Unlink social account")
             .WithDescription(
                 "Unlinks the provider's account from the currently authenticated user."

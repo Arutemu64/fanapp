@@ -1,5 +1,3 @@
-using FanFan.Api.Common;
-
 namespace FanFan.Api.Features.Users;
 
 public static class CurrentUserEndpoints
@@ -13,21 +11,18 @@ public static class CurrentUserEndpoints
 
         me.MapPatch(
                 "",
-                async (HttpContext httpContext, CurrentUserService service, CancellationToken ct) =>
+                async (
+                    UpdateCurrentUserRequest input,
+                    CurrentUserService service,
+                    CancellationToken ct
+                ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<UpdateCurrentUserRequest>(
-                            httpContext,
-                            ct
-                        );
                     await service.UpdateProfileAsync(input, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<UpdateCurrentUserRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("UpdateCurrentUser")
-            .WithContract(UsersResponses.UpdateCurrentUser)
             .WithSummary("Update current user")
             .WithDescription("Updates the currently authenticated user's profile information.");
 
@@ -42,19 +37,16 @@ public static class CurrentUserEndpoints
 
         me.MapPatch(
                 "/settings",
-                async (HttpContext httpContext, CurrentUserService service, CancellationToken ct) =>
+                async (
+                    UpdateUserSettingsRequest input,
+                    CurrentUserService service,
+                    CancellationToken ct
+                ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<UpdateUserSettingsRequest>(
-                            httpContext,
-                            ct
-                        );
                     await service.UpdateSettingsAsync(input, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<UpdateUserSettingsRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
             .WithName("UpdateCurrentUserSettings")
             .WithSummary("Update current user settings")
             .WithDescription("Updates the currently authenticated user's profile settings.");
@@ -67,9 +59,10 @@ public static class CurrentUserEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("EnableVkNotifications")
-            .WithContract(UsersResponses.EnableVkNotifications)
             .WithSummary("Turn on VK notifications")
             .WithDescription(
                 "Asks VK whether its community may message the current user's linked VK account and, if so, turns VK notifications on."
@@ -83,9 +76,10 @@ public static class CurrentUserEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("EnableTelegramNotifications")
-            .WithContract(UsersResponses.EnableVkNotifications)
             .WithSummary("Turn on Telegram notifications")
             .WithDescription(
                 "Sends a confirmation message through the bot to the current user's linked Telegram account and, if it arrives, turns Telegram notifications on."

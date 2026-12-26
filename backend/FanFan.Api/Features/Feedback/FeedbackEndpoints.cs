@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using FanFan.Api.Common;
 
 namespace FanFan.Api.Features.Feedback;
@@ -11,20 +12,18 @@ public static class FeedbackEndpoints
         feedback
             .MapPost(
                 "",
-                async (HttpContext httpContext, FeedbackService service, CancellationToken ct) =>
+                async (
+                    SubmitFeedbackRequest input,
+                    FeedbackService service,
+                    CancellationToken ct
+                ) =>
                 {
-                    var input = await InputModelBinder.BindAndValidateAsync<SubmitFeedbackRequest>(
-                        httpContext,
-                        ct
-                    );
                     var output = await service.SubmitAsync(input, ct);
                     return TypedResults.Created($"/feedback/{output.FeedbackId}", output);
                 }
             )
-            .Accepts<SubmitFeedbackRequest>("application/json")
-            .Produces<SubmitFeedbackResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("SubmitFeedback")
-            .WithContract(FeedbackResponses.SubmitFeedback)
             .WithSummary("Submit app feedback")
             .WithDescription("Submits free-text feedback about the app from the current user.");
 
@@ -34,8 +33,8 @@ public static class FeedbackEndpoints
                 async (
                     FeedbackService service,
                     CancellationToken ct,
-                    int limit = 20,
-                    string? cursor = null
+                    [Range(1, 100)] int limit = 20,
+                    [MaxLength(200)] string? cursor = null
                 ) => TypedResults.Ok(await service.ListAsync(limit, cursor, ct))
             )
             .RequireAuthorization(AuthorizationPolicies.FeedbackRead)

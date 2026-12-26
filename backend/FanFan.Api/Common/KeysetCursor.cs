@@ -41,35 +41,17 @@ public static class KeysetCursor
     {
         if (limit is < 1 or > 100)
         {
-            throw new InputValidationException([
-                new ValidationErrorDetail(
-                    ["query", "limit"],
-                    "invalid",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                ),
-            ]);
+            throw new InputValidationException("limit", "Limit must be between 1 and 100.");
         }
 
         if (cursor?.Length > 200)
         {
-            throw new InputValidationException([
-                new ValidationErrorDetail(
-                    ["query", "cursor"],
-                    "tooLong",
-                    new Dictionary<string, object>(StringComparer.Ordinal) { ["maxLength"] = 200 }
-                ),
-            ]);
+            throw new InputValidationException("cursor", "Cursor exceeds maximum length.");
         }
 
         if (q?.Length > 100)
         {
-            throw new InputValidationException([
-                new ValidationErrorDetail(
-                    ["query", "q"],
-                    "tooLong",
-                    new Dictionary<string, object>(StringComparer.Ordinal) { ["maxLength"] = 100 }
-                ),
-            ]);
+            throw new InputValidationException("q", "Query exceeds maximum length.");
         }
     }
 

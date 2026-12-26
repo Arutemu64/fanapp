@@ -14,10 +14,12 @@ public static class FestEngineEndpoints
             .MapPost("/webhooks/festengine", ProcessEventAsync)
             .Accepts<FestEngineEvent>("application/json")
             .Produces<FestEngineWebhookResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithTags("Webhooks")
             .AllowAnonymous()
             .WithName("ProcessFestengineEvent")
-            .WithContract(FestEngineResponses.ProcessEvent)
             .WithSummary("Process FestEngine webhook")
             .WithDescription(
                 "Applies stage events from the FestEngine playback console: the current act, skips and moves. Signed per Standard Webhooks."
@@ -84,26 +86,14 @@ public static class FestEngineEndpoints
             );
             if (evt is null || string.IsNullOrEmpty(evt.Type) || evt.Data is null)
             {
-                throw new InputValidationException([
-                    new ValidationErrorDetail(
-                        ["body"],
-                        "invalid",
-                        new Dictionary<string, object>(StringComparer.Ordinal)
-                    ),
-                ]);
+                throw new InputValidationException(string.Empty, "Invalid FestEngine payload.");
             }
 
             return evt;
         }
         catch (JsonException)
         {
-            throw new InputValidationException([
-                new ValidationErrorDetail(
-                    ["body"],
-                    "invalid",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                ),
-            ]);
+            throw new InputValidationException(string.Empty, "Invalid FestEngine payload.");
         }
     }
 }

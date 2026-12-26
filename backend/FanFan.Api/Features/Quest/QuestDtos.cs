@@ -36,8 +36,9 @@ public sealed record ListQuestHistoryResponse(
 
 public sealed record FindQuestPlayersResponse(IReadOnlyList<QuestPlayerResponse> Players);
 
-public sealed record AwardQuestPointsRequest : IInputModel, IValidatableObject
+public sealed record AwardQuestPointsRequest
 {
+    [UuidV7]
     public required Guid AwardId { get; init; }
 
     [Range(UserEntity.MinGeneratedNumber, UserEntity.MaxGeneratedNumber)]
@@ -48,14 +49,6 @@ public sealed record AwardQuestPointsRequest : IInputModel, IValidatableObject
 
     [Required, MinLength(1), MaxLength(200)]
     public required string Message { get; init; }
-
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-    {
-        if (AwardId.Version != 7)
-        {
-            yield return new ValidationResult("awardId must be a UUIDv7.", [nameof(AwardId)]);
-        }
-    }
 }
 
 public sealed record AwardQuestPointsResponse(Guid AwardId);

@@ -1,13 +1,19 @@
+using System.Text.Json;
 using FanFan.Api.Common;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace FanFan.Api.Middleware;
 
-internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger)
-    : IExceptionHandler
+internal sealed class ApiExceptionHandler : IExceptionHandler
 {
-    [LoggerMessage(3, LogLevel.Error, "Unhandled exception while handling request")]
-    private static partial void Unhandled(ILogger logger, Exception exception);
+    public static bool ShouldSuppressDiagnostics(Exception exception) =>
+        exception
+            is InputValidationException
+                or AppException { StatusCode: < StatusCodes.Status500InternalServerError }
+                or BadHttpRequestException
+                {
+                    StatusCode: < StatusCodes.Status500InternalServerError
+                };
 
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
@@ -20,12 +26,24 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
             case InputValidationException validation:
                 await ProblemResponseWriter.WriteValidationAsync(httpContext, validation.Errors);
                 break;
-            case AppException { StatusCode: not StatusCodes.Status500InternalServerError } app:
+            case AppException app:
                 await ProblemResponseWriter.WriteAsync(
                     httpContext,
                     app.StatusCode,
                     app.Code,
                     app.Extensions
+                );
+                break;
+            case BadHttpRequestException { StatusCode: StatusCodes.Status400BadRequest } badInput:
+                var field = badInput.InnerException is JsonException jsonEx
+                    ? jsonEx.Path ?? string.Empty
+                    : string.Empty;
+                await ProblemResponseWriter.WriteValidationAsync(
+                    httpContext,
+                    new Dictionary<string, string[]>(StringComparer.Ordinal)
+                    {
+                        [field] = ["Invalid request payload or parameter."],
+                    }
                 );
                 break;
             case BadHttpRequestException badRequest:
@@ -36,7 +54,6 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
                 );
                 break;
             default:
-                Unhandled(logger, exception);
                 await ProblemResponseWriter.WriteAsync(
                     httpContext,
                     StatusCodes.Status500InternalServerError,

@@ -38,14 +38,17 @@ public sealed partial class TicketTests
         using var anonymous = app.CreateClient();
         using var _m = manager;
 
-        await ExpectErrorAsync(
-            await manager.PutAsJsonAsync(
-                "/tickets/tcloud-event-roles",
-                new { eventRoles = new[] { new { eventId = "   ", role = "participant" } } }
-            ),
-            HttpStatusCode.BadRequest,
-            ErrorCodes.InvalidTcloudEventId
-        );
+        foreach (var eventId in new[] { "", "   " })
+        {
+            await ExpectErrorAsync(
+                await manager.PutAsJsonAsync(
+                    "/tickets/tcloud-event-roles",
+                    new { eventRoles = new[] { new { eventId, role = "participant" } } }
+                ),
+                HttpStatusCode.BadRequest,
+                ErrorCodes.InvalidTcloudEventId
+            );
+        }
 
         using var saved = await manager.PutAsJsonAsync(
             "/tickets/tcloud-event-roles",

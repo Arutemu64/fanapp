@@ -17,8 +17,6 @@ type ApiErrorCode = ProblemDetails['code'];
 
 type ApiProblem = Record<string, unknown> & { code: string };
 
-type ValidationContext = Record<string, unknown>;
-
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return Boolean(value) && typeof value === 'object';
 }
@@ -31,19 +29,17 @@ function getApiProblem(error: unknown): ApiProblem | null {
 	return { ...error, code: error.code };
 }
 
-function getValidationErrors(problem: ApiProblem) {
+function normalizeFieldKey(key: string): string {
+	const root = key.split('.')[0] ?? '';
+	const base = root.replace(/\[\d+\]$/u, '');
+	return base ? base.charAt(0).toLowerCase() + base.slice(1) : '';
+}
+
+function getValidationFields(problem: ApiProblem): string[] {
 	if (!isRecord(problem.errors)) return [];
-	const limits = isRecord(problem.limits) ? problem.limits : {};
 	return Object.entries(problem.errors).flatMap(([key, messages]) => {
-		if (!Array.isArray(messages) || typeof messages[0] !== 'string') return [];
-		const context = limits[key];
-		return [
-			{
-				field: key.replace(/\[\d+\]$/u, ''),
-				type: messages[0],
-				context: isRecord(context) ? context : {}
-			}
-		];
+		if (!Array.isArray(messages) || messages.length === 0) return [];
+		return [normalizeFieldKey(key)];
 	});
 }
 
@@ -64,56 +60,16 @@ function getFieldLabel(fieldName: string): string | null {
 	return labels[fieldName] ?? null;
 }
 
-function uncapitalize(text: string): string {
-	return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-function tooShortReason(ctx: ValidationContext): string {
-	if (typeof ctx.minLength === 'number') {
-		return uncapitalize(m.validation_min_chars({ count: ctx.minLength }));
-	}
-	return m.validation_too_short();
-}
-
-function tooLongReason(ctx: ValidationContext): string {
-	if (typeof ctx.maxLength === 'number') {
-		return uncapitalize(m.validation_max_chars({ count: ctx.maxLength }));
-	}
-	return m.validation_too_long();
-}
-
-const VALIDATION_TYPE_MESSAGES: Record<string, (ctx: ValidationContext) => string> = {
-	required: m.validation_missing,
-	tooShort: tooShortReason,
-	tooLong: tooLongReason,
-	pattern: m.validation_bad_format,
-	invalid: m.validation_bad_format,
-	minimum: m.validation_too_small,
-	maximum: m.validation_too_large,
-	number: m.validation_number_required
-};
-
 function capitalize(text: string): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function getValidationMessage(problem: ApiProblem): string {
-	const firstError = getValidationErrors(problem)[0];
-	if (!firstError) {
-		return m.validation_check_form();
-	}
-
-	const fieldLabel = getFieldLabel(firstError.field);
-	const reason = VALIDATION_TYPE_MESSAGES[firstError.type]?.(firstError.context);
-
-	if (fieldLabel && reason) {
-		return m.validation_check_field_reason({ fieldLabel, reason });
-	}
-	if (fieldLabel) {
-		return m.validation_check_field({ fieldLabel });
-	}
-	if (reason) {
-		return capitalize(reason);
+	for (const field of getValidationFields(problem)) {
+		const fieldLabel = getFieldLabel(field);
+		if (fieldLabel) {
+			return m.validation_check_field({ fieldLabel });
+		}
 	}
 	return m.validation_check_form();
 }
@@ -128,15 +84,11 @@ export function getApiFieldError(error: unknown, field: string): string | null {
 		return null;
 	}
 
-	const fieldError = getValidationErrors(problem).find((item) => item.field === field);
-	if (!fieldError) {
+	if (!getValidationFields(problem).includes(field)) {
 		return null;
 	}
 
-	const reason = (VALIDATION_TYPE_MESSAGES[fieldError.type] ?? m.validation_bad_format)(
-		fieldError.context
-	);
-	return capitalize(reason);
+	return capitalize(m.validation_bad_format());
 }
 
 function formatRetryAfter(value: unknown): string {

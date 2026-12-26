@@ -1,5 +1,5 @@
+using System.ComponentModel.DataAnnotations;
 using FanFan.Api.Common;
-using Microsoft.AspNetCore.Mvc;
 
 namespace FanFan.Api.Features.Users;
 
@@ -16,11 +16,11 @@ public static class UserAdminEndpoints
                 async (
                     UserAdminService service,
                     CancellationToken ct,
-                    int limit = 20,
-                    string? cursor = null,
-                    string? q = null,
+                    [Range(1, 100)] int limit = 20,
+                    [MaxLength(200)] string? cursor = null,
+                    [MaxLength(100)] string? q = null,
                     string? role = null,
-                    string? hasTicket = null
+                    bool? hasTicket = null
                 ) =>
                     TypedResults.Ok(
                         await service.ListAsync(
@@ -28,7 +28,7 @@ public static class UserAdminEndpoints
                             cursor,
                             q,
                             ParseOptionalRole(role),
-                            ParseOptionalBool(hasTicket, "hasTicket"),
+                            hasTicket,
                             ct
                         )
                     )
@@ -45,8 +45,8 @@ public static class UserAdminEndpoints
                 async (Guid userId, UserAdminService service, CancellationToken ct) =>
                     TypedResults.Ok(await service.GetAsync(userId, ct))
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetUser")
-            .WithContract(UsersResponses.GetUser)
             .WithSummary("Get user details")
             .WithDescription(
                 "Profile basics, linked external accounts and granted permissions for one user. Requires users:read."
@@ -58,23 +58,17 @@ public static class UserAdminEndpoints
                 "/{userId}/role",
                 async (
                     Guid userId,
-                    HttpContext httpContext,
+                    SetUserRoleRequest input,
                     UserAdminService service,
                     CancellationToken ct
                 ) =>
                 {
-                    var input = await InputModelBinder.BindAndValidateAsync<SetUserRoleRequest>(
-                        httpContext,
-                        ct
-                    );
                     await service.SetRoleAsync(userId, input.Role, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<SetUserRoleRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("SetUserRole")
-            .WithContract(UsersResponses.SetUserRole)
             .WithSummary("Change a user's role")
             .WithDescription(
                 "Sets another user's role. Requires users:manage; an organizer cannot change their own role."
@@ -89,7 +83,6 @@ public static class UserAdminEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Produces(StatusCodes.Status204NoContent)
             .WithName("UnlinkUserTicket")
             .WithSummary("Unlink a user's ticket")
             .WithDescription(
@@ -112,9 +105,8 @@ public static class UserAdminEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GrantUserPermission")
-            .WithContract(UsersResponses.SetUserRole)
             .WithSummary("Grant a permission")
             .WithDescription(
                 "Grants one permission to another user; idempotent. Requires the superuser grant."
@@ -135,9 +127,8 @@ public static class UserAdminEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("RevokeUserPermission")
-            .WithContract(UsersResponses.SetUserRole)
             .WithSummary("Revoke a permission")
             .WithDescription(
                 "Revokes one permission from another user; idempotent. Requires the superuser grant."
@@ -158,34 +149,10 @@ public static class UserAdminEndpoints
             return role;
         }
 
-        throw new InputValidationException([
-            new ValidationErrorDetail(
-                ["query", "role"],
-                "invalid",
-                new Dictionary<string, object>(StringComparer.Ordinal)
-            ),
-        ]);
-    }
-
-    private static bool? ParseOptionalBool(string? raw, string field)
-    {
-        if (raw is null)
-        {
-            return null;
-        }
-
-        if (bool.TryParse(raw, out var value))
-        {
-            return value;
-        }
-
-        throw new InputValidationException([
-            new ValidationErrorDetail(
-                ["query", field],
-                "invalid",
-                new Dictionary<string, object>(StringComparer.Ordinal)
-            ),
-        ]);
+        throw new InputValidationException(
+            "role",
+            "Expected 'visitor', 'participant', 'volunteer' or 'organizer'."
+        );
     }
 
     private static PermissionGrant ParsePermissionPathParameter(string raw)
@@ -195,12 +162,6 @@ public static class UserAdminEndpoints
             return permission;
         }
 
-        throw new InputValidationException([
-            new ValidationErrorDetail(
-                ["path", "permission"],
-                "invalid",
-                new Dictionary<string, object>(StringComparer.Ordinal)
-            ),
-        ]);
+        throw new InputValidationException("permission", "Unknown permission.");
     }
 }

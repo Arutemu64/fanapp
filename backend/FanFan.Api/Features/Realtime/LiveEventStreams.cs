@@ -130,11 +130,15 @@ internal sealed class LiveEventStreams(IServiceScopeFactory scopes)
         }
     }
 
-    internal void PublishSignal(string eventName) =>
-        Publish(null, new SseItem<string>("{}", eventName), null);
+    internal void PublishSignal(SseEventName eventName) =>
+        Publish(null, new SseItem<string>("{}", eventName.ToWireValue()), null);
 
     internal void PublishNotification(Guid recipient, string json, long generation) =>
-        Publish(recipient, new SseItem<string>(json, "notification_created"), generation);
+        Publish(
+            recipient,
+            new SseItem<string>(json, SseEventName.NotificationCreated.ToWireValue()),
+            generation
+        );
 
     private void Publish(Guid? recipient, SseItem<string> item, long? generation)
     {
@@ -313,7 +317,10 @@ internal sealed class LiveEventStreams(IServiceScopeFactory scopes)
                 },
                 FanFanJson.DefaultOptions
             );
-            yield return new SseItem<string>(handshake, "connection_established");
+            yield return new SseItem<string>(
+                handshake,
+                SseEventName.ConnectionEstablished.ToWireValue()
+            );
 
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
             var ping = timer.WaitForNextTickAsync(ct).AsTask();
@@ -333,7 +340,13 @@ internal sealed class LiveEventStreams(IServiceScopeFactory scopes)
                 }
 
                 // Recheck on heartbeats and before sending private data, including across replicas.
-                if (session is not null && item.EventType is "ping" or "notification_created")
+                if (
+                    session is not null
+                    && (
+                        item.EventType == SseEventName.Ping.ToWireValue()
+                        || item.EventType == SseEventName.NotificationCreated.ToWireValue()
+                    )
+                )
                 {
                     if (!await IsActiveAsync(session.TokenHash, ct) || client.Closed)
                     {
@@ -379,7 +392,7 @@ internal sealed class LiveEventStreams(IServiceScopeFactory scopes)
 
                 return (
                     true,
-                    new SseItem<string>("{}", "ping"),
+                    new SseItem<string>("{}", SseEventName.Ping.ToWireValue()),
                     timer.WaitForNextTickAsync(ct).AsTask(),
                     available
                 );

@@ -146,40 +146,6 @@ public sealed partial class CurrentUserService(
         CancellationToken cancellationToken
     )
     {
-        var errors = new List<ValidationErrorDetail>();
-        if (input.ReceiveTelegramNotifications.BoxedValue is true)
-        {
-            errors.Add(
-                new ValidationErrorDetail(
-                    ["body", "receiveTelegramNotifications"],
-                    "invalid",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                    {
-                        ["expected"] = "False",
-                    }
-                )
-            );
-        }
-
-        if (input.ReceiveVkNotifications.BoxedValue is true)
-        {
-            errors.Add(
-                new ValidationErrorDetail(
-                    ["body", "receiveVkNotifications"],
-                    "invalid",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                    {
-                        ["expected"] = "False",
-                    }
-                )
-            );
-        }
-
-        if (errors.Count > 0)
-        {
-            throw new InputValidationException(errors);
-        }
-
         var user = currentUser.RequireUser();
         var changed = false;
 

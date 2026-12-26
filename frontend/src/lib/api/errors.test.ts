@@ -15,8 +15,8 @@ import { fetchRecordingConnectionFailures, HttpFailure } from './transport';
 
 const CONNECTION_FAILED = 'Не удалось связаться с сервером. Попробуй ещё раз.';
 
-function validationError(field: string, type: string, limits = {}) {
-	return { code: 'VALIDATION_ERROR', errors: { [field]: [type] }, limits: { [field]: limits } };
+function validationError(field: string, message = 'The field is invalid.') {
+	return { code: 'VALIDATION_ERROR', errors: { [field]: [message] } };
 }
 
 describe('getApiErrorDetail', () => {
@@ -70,31 +70,36 @@ describe('getApiErrorDetail', () => {
 		const unreadable = { code: 'INVALID_SCHEDULE_FILE', reason: 'unreadable_file' };
 		expect(getApiErrorDetail(unknown)).toBe(getApiErrorDetail(unreadable));
 	});
+	it('maps a validation failure on a known field to Russian copy without leaking English diagnostics', () => {
+		expect(getApiErrorDetail(validationError('email', 'The Email field is required.'))).toBe(
+			'Проверь поле «почта»'
+		);
+		expect(getApiErrorDetail(validationError('unknownField', 'Invalid value.'))).toBe(
+			'Проверь заполнение формы'
+		);
+	});
 });
 
 describe('getApiFieldError', () => {
-	it('returns the reason for the named body field', () => {
-		const error = validationError('username', 'tooShort');
-		expect(getApiFieldError(error, 'username')).toBe('Слишком короткое значение');
+	it('returns Russian copy for the named body field without leaking server English', () => {
+		const error = validationError('username', 'The field Username must be at least 3 characters.');
+		expect(getApiFieldError(error, 'username')).toBe('Неверный формат');
 	});
 
-	it('matches a field inside a list by its name, not the index', () => {
-		const error = validationError('roles[0]', 'enum');
-		expect(getApiFieldError(error, 'roles')).toBe('Неверный формат');
+	it('matches a field inside a list or nested item by its root name', () => {
+		expect(getApiFieldError(validationError('roles[0]'), 'roles')).toBe('Неверный формат');
+		expect(getApiFieldError(validationError('eventRoles[0].eventId'), 'eventRoles')).toBe(
+			'Неверный формат'
+		);
 	});
 
-	it('keeps a field that is itself named like the location', () => {
-		const error = validationError('body', 'tooShort');
-		expect(getApiFieldError(error, 'body')).toBe('Слишком короткое значение');
-	});
-
-	it('names the limit the input broke when the server sends it', () => {
-		const error = validationError('body', 'tooLong', { maxLength: 500 });
-		expect(getApiFieldError(error, 'body')).toBe('Максимум 500 символов');
+	it('keeps a field that is itself named body', () => {
+		const error = validationError('body');
+		expect(getApiFieldError(error, 'body')).toBe('Неверный формат');
 	});
 
 	it('ignores errors about other fields', () => {
-		const error = validationError('email', 'required');
+		const error = validationError('email');
 		expect(getApiFieldError(error, 'password')).toBeNull();
 	});
 

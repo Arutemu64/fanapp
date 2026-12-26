@@ -19,13 +19,7 @@ public sealed class ScheduleChanges(FanFanDbContext db)
         if (limit is < 1 or > 100 || cursor?.Length > 200)
         {
             var field = cursor?.Length > 200 ? "cursor" : "limit";
-            throw new InputValidationException([
-                new(
-                    ["query", field],
-                    "invalid",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                ),
-            ]);
+            throw new InputValidationException(field);
         }
 
         var query = db.ScheduleChanges.AsNoTracking();
