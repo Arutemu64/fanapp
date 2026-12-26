@@ -200,24 +200,21 @@ public sealed partial class BroadcastService(
     {
         var actorId = currentUser.RequireId();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var mailing = await db
-            .Mailings.FromSql($"SELECT * FROM \"Mailings\" WHERE \"Id\" = {mailingId} FOR UPDATE")
-            .SingleOrDefaultAsync(ct)
-            ?? throw new NotFoundException(ErrorCodes.MailingNotFound);
-
-        if (mailing.Status == MailingStatus.Cancelled)
+        if (!await CancelAsync(db, mailingId, clock.GetUtcNow(), ct))
         {
+            if (!await db.Mailings.AnyAsync(m => m.Id == mailingId, ct))
+            {
+                throw new NotFoundException(ErrorCodes.MailingNotFound);
+            }
             throw new ConflictException(ErrorCodes.MailingCancelled);
         }
 
-        mailing.Status = MailingStatus.Cancelled;
-        mailing.UpdatedAt = clock.GetUtcNow();
-        await outbox.PublishAsync(new CancelMailingCommand(mailing.Id));
+        await outbox.PublishAsync(new CancelMailingCommand(mailingId));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         await outbox.FlushOutgoingMessagesAsync();
 
-        LogMailingCancelRequested(logger, mailing.Id, actorId);
+        LogMailingCancelRequested(logger, mailingId, actorId);
     }
 
     public async Task MarkMailingFailedAsync(Guid mailingId, CancellationToken ct)
@@ -233,18 +230,35 @@ public sealed partial class BroadcastService(
             );
     }
 
-    public async Task DeleteMailingNotificationsAsync(Guid mailingId, CancellationToken ct)
+    internal static async Task<bool> CancelAsync(
+        FanFanDbContext db,
+        Guid mailingId,
+        DateTimeOffset now,
+        CancellationToken ct
+    )
     {
-        var now = clock.GetUtcNow();
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db
-            .Mailings.Where(m => m.Id == mailingId)
+        var changed = await db
+            .Mailings.Where(m => m.Id == mailingId && m.Status != MailingStatus.Cancelled)
             .ExecuteUpdateAsync(
                 s =>
                     s.SetProperty(m => m.Status, MailingStatus.Cancelled)
                         .SetProperty(m => m.UpdatedAt, now),
                 ct
             );
+        if (changed == 0)
+        {
+            return false;
+        }
+        const string signal = """{"event":"notifications_updated"}""";
+        await db.Database.ExecuteSqlAsync($"SELECT pg_notify('fanfan_live', {signal})", ct);
+        return true;
+    }
+
+    public async Task DeleteMailingNotificationsAsync(Guid mailingId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Persisted undo jobs from earlier releases may still need to cancel the mailing.
+        await CancelAsync(db, mailingId, clock.GetUtcNow(), ct);
         await db.Notifications.Where(n => n.MailingId == mailingId).ExecuteDeleteAsync(ct);
         await tx.CommitAsync(ct);
 

@@ -45,7 +45,7 @@ public sealed partial class ScheduleChangeNotifications(
         }
 
         var referenceTime = occurredAt ?? change.CreatedAt;
-        if (clock.GetUtcNow() - referenceTime > NotificationTypeRules.ScheduleLifetime)
+        if (clock.GetUtcNow() - referenceTime >= NotificationTypeRules.ScheduleLifetime)
         {
             LogStaleChange(logger, change.Id);
             await MarkMailingFailedAsync(change.MailingId, ct);
@@ -64,7 +64,10 @@ public sealed partial class ScheduleChangeNotifications(
         var notifications = new List<NewNotificationItem>();
 
         SubscriptionReminderUpdates? reminderUpdates = null;
-        if (change.ChangedEvent is not null)
+        var overtaken =
+            change.Type == ScheduleChangeType.SetAsCurrent
+            && change.ChangedEventId != currentEvent?.Id;
+        if (!overtaken && change.ChangedEvent is not null)
         {
             var changeoverSeconds = await db
                 .FestivalSettings.AsNoTracking()
@@ -82,7 +85,7 @@ public sealed partial class ScheduleChangeNotifications(
             );
         }
 
-        if (change.NextEventChanged && currentEvent is not null)
+        if (!overtaken && change.NextEventChanged && currentEvent is not null)
         {
             await AppendGlobalAnnouncementsAsync(
                 change,
@@ -97,7 +100,13 @@ public sealed partial class ScheduleChangeNotifications(
 
         try
         {
-            await fanOut.ExecuteAsync(notifications, change.MailingId, reminderUpdates, ct);
+            await fanOut.ExecuteAsync(
+                notifications,
+                change.MailingId,
+                reminderUpdates,
+                referenceTime,
+                ct
+            );
         }
         catch (ConflictException ex) when (ex.Code == ErrorCodes.MailingCancelled)
         {
@@ -201,7 +210,8 @@ public sealed partial class ScheduleChangeNotifications(
             Type: NotificationType.ScheduleSubscription,
             Path: "/schedule",
             MailingId: change.MailingId,
-            EventId: sub.EventId
+            EventId: sub.EventId,
+            CurrentEventId: kind == "started" ? sub.EventId : null
         );
     }
 
@@ -231,6 +241,7 @@ public sealed partial class ScheduleChangeNotifications(
                     ),
                     UserId: userId,
                     Title: "На сцене",
+                    CurrentEventId: currentEvent.Id,
                     Body: body,
                     Type: NotificationType.ScheduleChange,
                     Path: "/schedule",

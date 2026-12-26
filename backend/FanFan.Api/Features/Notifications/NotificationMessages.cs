@@ -11,7 +11,8 @@ public sealed record NewNotificationItem(
     NotificationType Type,
     string? Path,
     Guid? MailingId,
-    Guid? EventId = null
+    Guid? EventId = null,
+    Guid? CurrentEventId = null
 );
 
 public sealed record CreateNotificationCommand(NewNotificationItem Notification);

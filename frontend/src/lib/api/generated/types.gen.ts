@@ -735,6 +735,7 @@ export type SseEventName =
 	| 'ping'
 	| 'schedule_updated'
 	| 'notification_created'
+	| 'notifications_updated'
 	| 'sync_run_updated'
 	| 'config_updated';
 

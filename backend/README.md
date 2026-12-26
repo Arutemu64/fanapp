@@ -24,7 +24,10 @@ heartbeats. Update a public setting from an organizer session to see a live
 event. [LiveEvents](FanFan.Api/Features/Realtime/LiveEvents.cs) listens for
 public signals and notification batch IDs from PostgreSQL.
 [NotificationBatchDispatcher](FanFan.Api/Features/Realtime/NotificationBatchDispatcher.cs)
-reads each batch from the database and routes notifications by their stored owner.
+reads inbox rows by batch ID and routes notifications by their stored owner.
+A user with no external channels still receives this event. A recall sends
+`notifications_updated` without any message or recipient data. Clients refetch
+the signed-in user's feed and unread count.
 [LiveEventStreams](FanFan.Api/Features/Realtime/LiveEventStreams.cs) checks sessions
 before sending private events.
 
@@ -91,9 +94,27 @@ The audit record and Wolverine message commit together. The worker sends
 changeover change triggers `config_updated` from the schedule settings.
 
 Each announced change reserves a mailing ID. Undo removes the change and
-queues its mailing ID for retraction. `ScheduleUpdatedHandler` delivers
-subscriber reminders, global announcements and editor notices, and retracts
-notifications when undone.
+cancels the mailing in the same transaction. As with broadcast recall, the
+feed and unread count exclude cancelled mailings immediately. A background
+job deletes the inbox rows and their delivery records. Requests already in
+flight may still reach the provider.
+
+[NotificationFanOut](FanFan.Api/Features/Notifications/NotificationFanOut.cs)
+commits a mailing in one transaction. It groups inserts by 500 and stages
+work for linked, enabled messengers and registered push devices. A finished
+mailing counts inbox items. Provider acceptance and read status are separate.
+
+Schedule alerts expire ten minutes after the source change. A delayed start
+must still match the current act during planning and external delivery.
+Stage snapshots replace earlier stage snapshots. Subscription updates replace
+earlier updates for the same act. Editor notices and broadcasts stay separate.
+
+[DeliveryWorker](FanFan.Api/Features/Notifications/DeliveryWorker.cs) retries
+explicit throttling and transient rejections. An unknown outcome, including
+an expired sending lease, ends attempts for Telegram and Web Push. VK can retry
+with the same `random_id`. This favors avoiding duplicate alerts at the cost of
+occasionally missing an external send. The inbox copy remains available.
+See the [delivery review](../docs/research/notification-delivery.md).
 
 `POST /webhooks/festengine` uses `StandardWebhooks.StandardWebhooks` to verify
 the original UTF-8 body and the integer-second timestamp against UTC (±300 s).

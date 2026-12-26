@@ -10,6 +10,7 @@ public enum SseEventName
     Ping,
     ScheduleUpdated,
     NotificationCreated,
+    NotificationsUpdated,
     SyncRunUpdated,
     ConfigUpdated,
 }

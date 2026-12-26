@@ -35,9 +35,17 @@
 		cancelMutation.isPending ? cancelMutation.variables.path.mailingId : null
 	);
 
+	const PENDING_REFRESH_MS = 3000;
+
 	const mailingsQuery = createInfiniteQuery(() => ({
 		...listBroadcastsInfiniteOptions({ query: { limit: BROADCAST_PAGE_SIZE } }),
 		initialPageParam: {},
+		refetchInterval: (query) => {
+			const pending = query.state.data?.pages.some((page) =>
+				page.mailings.some((mailing) => mailing.status === 'pending')
+			);
+			return pending ? PENDING_REFRESH_MS : false;
+		},
 		getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined
 	}));
 

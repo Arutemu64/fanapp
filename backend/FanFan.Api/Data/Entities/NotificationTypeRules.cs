@@ -14,9 +14,6 @@ public static class NotificationTypeRules
                 or NotificationType.Broadcast
                 or NotificationType.Message;
 
-    public static bool IsReplacedByLater(this NotificationType type) =>
-        type is NotificationType.ScheduleChange;
-
     public static TimeSpan? RemainingLifetime(
         NotificationType type,
         DateTimeOffset createdAt,
@@ -27,5 +24,5 @@ public static class NotificationTypeRules
         NotificationType type,
         DateTimeOffset createdAt,
         DateTimeOffset now
-    ) => RemainingLifetime(type, createdAt, now) is { } remaining && remaining < TimeSpan.Zero;
+    ) => RemainingLifetime(type, createdAt, now) is { } remaining && remaining <= TimeSpan.Zero;
 }

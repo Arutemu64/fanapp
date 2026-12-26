@@ -68,11 +68,8 @@ internal sealed partial class NotificationBatchDispatcher(
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        var rows = await db
-            .Notifications.AsNoTracking()
-            .Where(n =>
-                db.NotificationDeliveries.Any(d => d.BatchId == batchId && d.NotificationId == n.Id)
-            )
+        var rows = await db.VisibleNotifications()
+            .Where(n => n.BatchId == batchId)
             .ToListAsync(stoppingToken);
 
         foreach (var row in rows)

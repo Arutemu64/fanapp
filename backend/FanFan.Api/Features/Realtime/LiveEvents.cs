@@ -104,6 +104,12 @@ internal sealed partial class LiveEvents(
                     return;
                 }
 
+                if (name.ValueEquals(SseEventName.NotificationsUpdated.ToWireValue()))
+                {
+                    streams.PublishSignal(SseEventName.NotificationsUpdated);
+                    return;
+                }
+
                 if (name.ValueEquals(SseEventName.SyncRunUpdated.ToWireValue()))
                 {
                     streams.PublishSignal(SseEventName.SyncRunUpdated);

@@ -210,6 +210,11 @@ test.describe('notifications', { tag: '@critical' }, () => {
 		await expect(item(newest.title)).toBeVisible();
 		await expect.poll(() => requests.at(-1)?.get('cursor')).toBe('cursor-after-refetch');
 		await expect(item(older.title)).toHaveCount(1);
+
+		firstPage = [first];
+		await emitSse(page, 'notifications_updated', {});
+		await expect(item(newest.title)).toHaveCount(0);
+		await expect(item(first.title)).toBeVisible();
 	});
 
 	test('shows the empty state when there are no notifications', async ({ page, api }) => {

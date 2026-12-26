@@ -1,6 +1,7 @@
 using FanFan.Api.Common;
 using FanFan.Api.Common.Identity;
 using FanFan.Api.Data;
+using FanFan.Api.Features.Notifications;
 using FanFan.Api.Features.Realtime;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -281,6 +282,7 @@ public sealed partial class ScheduleEditor(
             SetSkipped(change.ChangedEvent!, change.Type == ScheduleChangeType.Unskipped);
         }
 
+        await BroadcastService.CancelAsync(db, change.MailingId, clock.GetUtcNow(), ct);
         db.ScheduleChanges.Remove(change);
         await CommitAsync(
             transaction,

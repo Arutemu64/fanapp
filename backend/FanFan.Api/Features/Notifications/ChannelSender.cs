@@ -42,18 +42,26 @@ public sealed partial class ChannelSender(
             throw new UserNotReachableException("NotificationExpired");
         }
 
-        if (notification.Type.IsReplacedByLater())
+        if (
+            notification.CurrentEventId is { } currentId
+            && !await db.ScheduleEntries.AnyAsync(e => e.Id == currentId && e.IsCurrent, ct)
+        )
         {
-            var superseded = await db
-                .Notifications.AsNoTracking()
-                .AnyAsync(
-                    n =>
-                        n.UserId == notification.UserId
-                        && n.Type == notification.Type
-                        && n.CreatedAt > notification.CreatedAt
-                        && n.MailingId != notification.MailingId,
-                    ct
+            throw new UserNotReachableException("NotificationSuperseded");
+        }
+
+        if (notification.CurrentEventId != null || notification.EventId != null)
+        {
+            // Stage snapshots share a topic. Subscription updates replace only the same act.
+            var newer = db.VisibleNotifications()
+                .Where(n =>
+                    n.UserId == notification.UserId
+                    && n.Type == notification.Type
+                    && n.CreatedAt > notification.CreatedAt
                 );
+            var superseded = notification.EventId is { } eventId
+                ? await newer.AnyAsync(n => n.EventId == eventId, ct)
+                : await newer.AnyAsync(n => n.CurrentEventId != null, ct);
             if (superseded)
             {
                 throw new UserNotReachableException("NotificationSuperseded");

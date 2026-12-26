@@ -132,8 +132,18 @@ public sealed partial class NotificationTests
         );
 
         // Cancel removes stored notifications and rejects a second cancel.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var reader = new StreamReader(
+            await volunteer.GetStreamAsync("/events", timeout.Token)
+        );
+        await SseFrames.ReadFrameAsync(reader, "connection_established", timeout.Token);
         var cancel = await staff.PostAsync($"/notifications/broadcasts/{mailingId}/cancel", null);
         Assert.Equal(HttpStatusCode.NoContent, cancel.StatusCode);
+        await SseFrames.ReadFrameAsync(reader, "notifications_updated", timeout.Token);
+        var feed = await volunteer.GetFromJsonAsync<JsonElement>("/notifications");
+        Assert.Empty(feed.GetProperty("notifications").EnumerateArray());
+        var count = await volunteer.GetFromJsonAsync<JsonElement>("/notifications/unread-count");
+        Assert.Equal(0, count.GetProperty("count").GetInt32());
         await ExpectErrorAsync(
             await staff.PostAsync($"/notifications/broadcasts/{mailingId}/cancel", null),
             HttpStatusCode.Conflict,

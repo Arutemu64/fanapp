@@ -25,7 +25,7 @@ public sealed class NotificationService(
         var userId = currentUser.RequireId();
         KeysetCursor.ValidatePageQuery(limit, cursor);
 
-        var query = db.Notifications.AsNoTracking().Where(n => n.UserId == userId);
+        var query = db.VisibleNotifications().Where(n => n.UserId == userId);
         if (cursor is not null)
         {
             var after = KeysetCursor.Decode(cursor);
@@ -67,8 +67,7 @@ public sealed class NotificationService(
     public async Task<UnreadNotificationsCountResponse> UnreadCountAsync(CancellationToken ct)
     {
         var userId = currentUser.RequireId();
-        var count = await db
-            .Notifications.AsNoTracking()
+        var count = await db.VisibleNotifications()
             .CountAsync(n => n.UserId == userId && n.SeenAt == null, ct);
         return new UnreadNotificationsCountResponse(count);
     }
@@ -138,4 +137,14 @@ public sealed class NotificationService(
             throw;
         }
     }
+}
+
+internal static class NotificationQueries
+{
+    internal static IQueryable<NotificationEntity> VisibleNotifications(this FanFanDbContext db) =>
+        db
+            .Notifications.AsNoTracking()
+            .Where(n =>
+                !db.Mailings.Any(m => m.Id == n.MailingId && m.Status == MailingStatus.Cancelled)
+            );
 }
