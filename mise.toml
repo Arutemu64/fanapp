@@ -1,9 +1,9 @@
 [tools]
 # Application runtime; Renovate uses .github/renovate/mise.toml for Node 24.
-node = "26.13.1"
+node = "26.15.1"
 pnpm = "12.28.0"
 just = "1.59.0"
-hadolint = "2.15.1"
+hadolint = "2.16.1"
 editorconfig-checker = "4.0.2"
 gitleaks = "8.30.1"
 
