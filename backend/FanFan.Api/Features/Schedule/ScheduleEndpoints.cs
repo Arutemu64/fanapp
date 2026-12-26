@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using FanFan.Api.Common;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.OpenApi;
 
 namespace FanFan.Api.Features.Schedule;
 
@@ -15,7 +16,15 @@ public static class ScheduleEndpoints
             .WithName("GetSchedule")
             .WithSummary("Get festival schedule")
             .Produces<ScheduleResponse>()
-            .Produces(StatusCodes.Status304NotModified);
+            .Produces(StatusCodes.Status304NotModified)
+            .AddOpenApiOperationTransformer(
+                (operation, _, _) =>
+                {
+                    AddCacheHeaders(operation.Responses?["200"]);
+                    AddCacheHeaders(operation.Responses?["304"]);
+                    return Task.CompletedTask;
+                }
+            );
 
         MapSetup(schedule.MapGroup("").RequireAuthorization(AuthorizationPolicies.ScheduleSetup));
         MapManagement(
@@ -23,6 +32,29 @@ public static class ScheduleEndpoints
         );
         MapSubscriptions(schedule.MapGroup("/subscriptions").RequireAuthorization());
     }
+
+    private static void AddCacheHeaders(IOpenApiResponse? response)
+    {
+        if (response is not OpenApiResponse result)
+        {
+            return;
+        }
+
+        result.Headers ??= new Dictionary<string, IOpenApiHeader>(StringComparer.OrdinalIgnoreCase);
+        result.Headers["ETag"] = CacheHeader(
+            "Send this value in If-None-Match on the next request."
+        );
+        result.Headers["Cache-Control"] = CacheHeader(
+            "Revalidate the schedule before reuse (no-cache)."
+        );
+    }
+
+    private static OpenApiHeader CacheHeader(string description) =>
+        new()
+        {
+            Description = description,
+            Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+        };
 
     private static async Task<IResult> GetScheduleAsync(
         HttpContext context,

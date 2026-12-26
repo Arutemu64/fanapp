@@ -32,6 +32,9 @@ export type AppSettingsResponse = {
 };
 
 export type AwardQuestPointsRequest = {
+	/**
+	 * Must be a UUIDv7.
+	 */
 	awardId: string;
 	userNumber: number;
 	amount: number;
@@ -182,6 +185,9 @@ export type FindQuestPlayersResponse = {
  * Request payload to generate an idempotent batch of tickets.
  */
 export type GenerateTicketsRequest = {
+	/**
+	 * Must be a UUIDv7.
+	 */
 	batchId: string;
 	role: UserRole;
 	amount: number;
@@ -240,6 +246,7 @@ export type InvalidScheduleFileProblem = {
 	status: number;
 	code: string;
 	reason: InvalidScheduleFileReason;
+	requestId: null | string;
 	columns?: null | Array<string>;
 	column?: null | string;
 	row?: null | number;
@@ -680,6 +687,9 @@ export type ScheduleSettingsResponse = {
  * Payload for sending an organizer broadcast mailing.
  */
 export type SendBroadcastRequest = {
+	/**
+	 * Must be a UUIDv7.
+	 */
 	mailingId: string;
 	body: string;
 	roles: Array<UserRole>;
@@ -732,6 +742,9 @@ export type SseEventName =
  * Payload for submitting free-text feedback about the app.
  */
 export type SubmitFeedbackRequest = {
+	/**
+	 * Must be a UUIDv7.
+	 */
 	feedbackId?: string;
 	text: string;
 };

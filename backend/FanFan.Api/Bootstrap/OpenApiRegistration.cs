@@ -107,6 +107,11 @@ internal static class OpenApiRegistration
                 && propSchema is OpenApiSchema mutableProp
             )
             {
+                if (prop.IsDefined(typeof(UuidV7Attribute)))
+                {
+                    mutableProp.Description = "Must be a UUIDv7.";
+                }
+
                 if (prop.GetCustomAttribute<StrictEmailAddressAttribute>() is not null)
                 {
                     mutableProp.Format = "email";

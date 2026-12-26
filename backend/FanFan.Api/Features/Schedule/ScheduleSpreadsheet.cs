@@ -32,6 +32,7 @@ public sealed record InvalidScheduleFileProblem(
     int Status,
     string Code,
     InvalidScheduleFileReason Reason,
+    string? RequestId,
     string[]? Columns = null,
     string? Column = null,
     int? Row = null,

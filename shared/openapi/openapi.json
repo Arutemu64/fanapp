@@ -645,6 +645,20 @@
         "responses": {
           "200": {
             "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Send this value in If-None-Match on the next request.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "Revalidate the schedule before reuse (no-cache).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -654,7 +668,21 @@
             }
           },
           "304": {
-            "description": "Not Modified"
+            "description": "Not Modified",
+            "headers": {
+              "ETag": {
+                "description": "Send this value in If-None-Match on the next request.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "Revalidate the schedule before reuse (no-cache).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "description": "Unexpected error.",
@@ -5975,6 +6003,7 @@
         "properties": {
           "awardId": {
             "type": "string",
+            "description": "Must be a UUIDv7.",
             "format": "uuid"
           },
           "userNumber": {
@@ -6434,6 +6463,7 @@
         "properties": {
           "batchId": {
             "type": "string",
+            "description": "Must be a UUIDv7.",
             "format": "uuid"
           },
           "role": {
@@ -6646,7 +6676,8 @@
           "title",
           "status",
           "code",
-          "reason"
+          "reason",
+          "requestId"
         ],
         "type": "object",
         "properties": {
@@ -6665,6 +6696,12 @@
           },
           "reason": {
             "$ref": "#/components/schemas/InvalidScheduleFileReason"
+          },
+          "requestId": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "columns": {
             "type": [
@@ -7955,6 +7992,7 @@
         "properties": {
           "mailingId": {
             "type": "string",
+            "description": "Must be a UUIDv7.",
             "format": "uuid"
           },
           "body": {
@@ -8081,6 +8119,7 @@
         "properties": {
           "feedbackId": {
             "type": "string",
+            "description": "Must be a UUIDv7.",
             "format": "uuid"
           },
           "text": {
