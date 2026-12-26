@@ -274,8 +274,8 @@ importers:
         specifier: 3.4.1
         version: 3.4.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.2(@typescript-eslint/types@8.71.2))(vite@8.4.0(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(svelte@5.60.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       '@sveltejs/load-config':
-        specifier: 0.2.3
-        version: 0.2.3
+        specifier: 0.2.4
+        version: 0.2.4
       '@sveltejs/vite-devtools-svelte':
         specifier: 0.11.0
         version: 0.11.0(@sveltejs/kit@3.4.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.2(@typescript-eslint/types@8.71.2))(vite@8.4.0(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(svelte@5.60.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(supports-color@7.2.0)(svelte@5.60.2(@typescript-eslint/types@8.71.2))(vite@8.4.0(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
@@ -1686,8 +1686,8 @@ packages:
       typescript:
         optional: true
 
-  '@sveltejs/load-config@0.2.3':
-    resolution: {integrity: sha512-VT3qmUb8pRV2QrZjd8iAmtg8lf4W0TIjZbvXtz5MKei/q96teWZgGJyyidJzOjzZzvdq616eSRVeMYIQChUTAQ==}
+  '@sveltejs/load-config@0.2.4':
+    resolution: {integrity: sha512-7DhNT+Yc8xTaWsMpTRokkpr1WBuI/LGK2EI+s5m2f/5YkfP2IhRP6e6fzf3Q5CeuwFmBD64rNWxPPVdtCpcybQ==}
     engines: {node: '>= 18.0.0'}
 
   '@sveltejs/load-config@0.2.4':
@@ -5001,7 +5001,7 @@ snapshots:
       '@opentelemetry/api': 1.9.1
       typescript: 6.0.3
 
-  '@sveltejs/load-config@0.2.3': {}
+  '@sveltejs/load-config@0.2.4': {}
 
   '@sveltejs/load-config@0.2.4': {}
 
