@@ -58,7 +58,7 @@
 		"eslint-plugin-perfectionist": "5.14.0",
 		"eslint-plugin-playwright": "2.12.2",
 		"eslint-plugin-svelte": "3.24.1",
-		"globals": "17.14.0",
+		"globals": "17.15.0",
 		"knip": "6.49.0",
 		"mdsvex": "1.2.0",
 		"prettier": "3.10.1",
