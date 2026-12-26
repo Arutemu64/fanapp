@@ -108,9 +108,9 @@ public sealed partial class TicketTests
                 winner == responses[0] ? (firstId, secondId) : (secondId, firstId);
             await using var scope = app.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var ticket = await db.Tickets.SingleAsync(t => t.Barcode == barcode);
+            var ticket = await db.Tickets.AsNoTracking().SingleAsync(t => t.Barcode == barcode);
             Assert.Equal(winnerId, ticket.UsedByUserId);
-            var losingUser = await db.Users.SingleAsync(u => u.Id == loserId);
+            var losingUser = await db.Users.AsNoTracking().SingleAsync(u => u.Id == loserId);
             Assert.Equal("visitor", losingUser.Role);
         }
         finally
