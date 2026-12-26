@@ -1697,10 +1697,6 @@ packages:
     resolution: {integrity: sha512-7DhNT+Yc8xTaWsMpTRokkpr1WBuI/LGK2EI+s5m2f/5YkfP2IhRP6e6fzf3Q5CeuwFmBD64rNWxPPVdtCpcybQ==}
     engines: {node: '>= 18.0.0'}
 
-  '@sveltejs/load-config@0.2.4':
-    resolution: {integrity: sha512-7DhNT+Yc8xTaWsMpTRokkpr1WBuI/LGK2EI+s5m2f/5YkfP2IhRP6e6fzf3Q5CeuwFmBD64rNWxPPVdtCpcybQ==}
-    engines: {node: '>= 18.0.0'}
-
   '@sveltejs/vite-devtools-svelte@0.11.0':
     resolution: {integrity: sha512-/t+YuBc8Y2mFLJYFG1BYOFA2doomuzGyGPytOYJS1QKx/QMNZMHo6peYcUbs02ZnSiTuan7JGmbUmlOw2qjLBg==}
     engines: {node: '>=22.0.0'}
@@ -5015,8 +5011,6 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
       typescript: 6.0.3
-
-  '@sveltejs/load-config@0.2.4': {}
 
   '@sveltejs/load-config@0.2.4': {}
 
