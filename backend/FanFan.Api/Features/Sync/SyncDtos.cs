@@ -2,23 +2,42 @@ using FanFan.Api.Data;
 
 namespace FanFan.Api.Features.Sync;
 
-/// <summary>Execution state of one vendor sync run.</summary>
 public sealed record SyncRunResponse(
     Guid Id,
     SyncSource Source,
     SyncRunStatus Status,
+    DateTimeOffset CreatedAt,
+    SyncTrigger? Trigger,
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt,
     string? Result,
-    string? Error
-);
+    string? Error,
+    int? NewTickets,
+    int? RevokedTickets
+)
+{
+    internal static SyncRunResponse From(SyncRunEntity run) =>
+        new(
+            run.Id,
+            run.Source,
+            run.Status,
+            run.CreatedAt,
+            run.Trigger,
+            run.StartedAt,
+            run.FinishedAt,
+            run.Result,
+            run.Error,
+            run.NewTickets,
+            run.RevokedTickets
+        );
+}
 
-/// <summary>Availability and latest run for one sync source.</summary>
 public sealed record SyncSourceStatusResponse(
     SyncSource Source,
     bool Available,
-    SyncRunResponse? LastRun
+    SyncRunResponse? LastRun,
+    DateTimeOffset? LastSuccessAt,
+    IReadOnlyList<SyncRunResponse> RecentRuns
 );
 
-/// <summary>Status of all supported vendor sync sources.</summary>
 public sealed record ListSyncSourcesResponse(IReadOnlyList<SyncSourceStatusResponse> Sources);

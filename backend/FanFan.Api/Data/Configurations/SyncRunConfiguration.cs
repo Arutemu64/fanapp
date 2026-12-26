@@ -18,6 +18,7 @@ internal sealed class SyncRunConfiguration : IEntityTypeConfiguration<SyncRunEnt
         entity.Property(x => x.Id).ValueGeneratedNever();
         entity.Property(x => x.Source).HasConversion<string>().HasMaxLength(32);
         entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+        entity.Property(x => x.Trigger).HasConversion<string>().HasMaxLength(32);
         entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         entity.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
         entity.HasIndex(x => x.Source).IsUnique().HasFilter("\"FinishedAt\" IS NULL");

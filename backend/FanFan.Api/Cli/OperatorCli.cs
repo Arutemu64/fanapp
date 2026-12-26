@@ -1,5 +1,6 @@
 using System.CommandLine;
 using FanFan.Api.Common;
+using FanFan.Api.Data;
 
 namespace FanFan.Api.Cli;
 
@@ -99,9 +100,9 @@ public static partial class OperatorCli
         );
 
         var tickets = new Command("tcloud");
-        tickets.SetAction((_, ct) => RunSyncTcloudAsync(services, stdout, ct));
+        tickets.SetAction((_, ct) => RunSyncAsync(services, SyncSource.Tcloud, stdout, ct));
         var cosplay = new Command("cosplay2");
-        cosplay.SetAction((_, ct) => RunSyncCosplay2Async(services, stdout, ct));
+        cosplay.SetAction((_, ct) => RunSyncAsync(services, SyncSource.Cosplay2, stdout, ct));
         var seed = new Command("seed");
         seed.SetAction((_, ct) => RunDemoSeedAsync(services, stdout, ct));
         var root = new RootCommand

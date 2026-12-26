@@ -16,7 +16,7 @@ public static partial class BackgroundJobs
     public const string Schema = "jobs";
     public static readonly TimeSpan DeadLetterRetention = TimeSpan.FromDays(7);
 
-    [LoggerMessage(1, LogLevel.Error, "Failed to mark abandoned mailing as failed")]
+    [LoggerMessage(1, LogLevel.Error, "Failed to mark abandoned job as failed")]
     private static partial void LogAbandonFailed(ILogger logger, Exception exception);
 
     public static void Configure(WolverineOptions options, IConfiguration configuration)
@@ -36,7 +36,7 @@ public static partial class BackgroundJobs
         options.Durability.DeadLetterQueueExpiration = DeadLetterRetention;
         options.LocalQueueFor<ConfigUpdated>().Sequential();
         options.LocalQueueFor<ScheduleUpdated>().Sequential();
-        options.LocalQueueFor<RunSyncCommand>().Sequential();
+        options.LocalQueueFor<RunSyncCommand>();
         options.LocalQueueFor<CreateNotificationCommand>();
         options.LocalQueueFor<ProcessBroadcastCommand>();
         options.LocalQueueFor<CancelMailingCommand>();
@@ -49,10 +49,11 @@ public static partial class BackgroundJobs
                 TimeSpan.FromSeconds(4)
             )
             .Then.MoveToErrorQueue()
-            .And(MarkAbandonedMailingAsync, "Mark abandoned mailing failed");
+            .And(MarkAbandonedJobAsync, "Mark abandoned job failed");
 
         var timeZone = ResolveTimeZone(configuration["Timezone"]);
         ScheduleIfConfigured<RecoverDueDeliveries>(options, "* * * * *", timeZone);
+        ScheduleIfConfigured<RecoverSyncRuns>(options, "*/5 * * * *", timeZone);
         ScheduleIfConfigured<PurgeNotifications>(
             options,
             configuration["Scheduler:NotificationRetentionCron"],
@@ -101,7 +102,7 @@ public static partial class BackgroundJobs
         }
     }
 
-    internal static ValueTask MarkAbandonedMailingAsync(
+    internal static ValueTask MarkAbandonedJobAsync(
         IWolverineRuntime runtime,
         IEnvelopeLifecycle lifecycle,
         Exception exception
@@ -119,7 +120,8 @@ public static partial class BackgroundJobs
     )
     {
         if (
-            message is not ProcessBroadcastCommand
+            message is not RunSyncCommand
+            && message is not ProcessBroadcastCommand
             && message is not ScheduleUpdated { ChangeId: not null }
         )
         {
@@ -129,6 +131,11 @@ public static partial class BackgroundJobs
         try
         {
             await using var scope = services.CreateAsyncScope();
+            if (message is RunSyncCommand sync)
+            {
+                await scope.ServiceProvider.GetRequiredService<SyncRunTracker>().AbandonAsync(sync);
+                return;
+            }
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
             var notifications = scope.ServiceProvider.GetRequiredService<BroadcastService>();
 

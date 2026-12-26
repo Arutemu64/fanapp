@@ -3,6 +3,7 @@ using FanFan.Api.Data;
 using Medallion.Threading.Postgres;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Wolverine.EntityFrameworkCore;
 
 namespace FanFan.Api.Features.Sync;
 
@@ -31,6 +32,23 @@ public sealed partial class SyncRunTracker(
     [LoggerMessage(4, LogLevel.Warning, "Sync {RunId} failed for {Source}")]
     private static partial void LogFailed(ILogger logger, Guid runId, string source);
 
+    [LoggerMessage(5, LogLevel.Warning, "Could not signal a sync status change")]
+    private static partial void LogSignalFailed(ILogger logger, Exception exception);
+
+    public async Task AbandonAsync(RunSyncCommand command)
+    {
+        await using var guard = await TryAcquireLockAsync(command.Source, CancellationToken.None);
+        // A duplicate may exhaust its retries while another worker still owns the run.
+        await CompleteAsync(
+            command.SyncRunId,
+            command.Source,
+            null,
+            SyncFailedError,
+            guard is null,
+            CancellationToken.None
+        );
+    }
+
     public async Task ReapStaleAsync(SyncSource source, CancellationToken ct)
     {
         await using var lockHandle = await TryAcquireLockAsync(source, ct);
@@ -40,6 +58,26 @@ public sealed partial class SyncRunTracker(
         }
 
         await ReapStaleHoldingLockAsync(source, ct);
+
+        // A delayed command is still valid. Reissue its ID if dispatch was interrupted.
+        await using var scope = scopes.CreateAsyncScope();
+        var outbox = scope.ServiceProvider.GetRequiredService<IDbContextOutbox<FanFanDbContext>>();
+        var now = clock.GetUtcNow();
+        var cutoff = now - StaleRunTimeout;
+        var pending = await outbox.DbContext.SyncRuns.SingleOrDefaultAsync(
+            r =>
+                r.Source == source
+                && r.FinishedAt == null
+                && r.Status == SyncRunStatus.Pending
+                && r.UpdatedAt < cutoff,
+            ct
+        );
+        if (pending is not null)
+        {
+            pending.UpdatedAt = now;
+            await outbox.PublishAsync(new RunSyncCommand(pending.Id, source));
+            await outbox.SaveChangesAndFlushMessagesAsync(ct);
+        }
     }
 
     public async Task<ActiveSyncRun?> StartAsync(
@@ -64,7 +102,10 @@ public sealed partial class SyncRunTracker(
         var started = false;
         try
         {
-            await ReapStaleHoldingLockAsync(source, ct);
+            if (runId is null)
+            {
+                await ReapStaleHoldingLockAsync(source, ct);
+            }
             var activeId = await CreateOrClaimRunAsync(source, runId, byUserId, ct);
             if (activeId is null)
             {
@@ -91,7 +132,12 @@ public sealed partial class SyncRunTracker(
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         var reaped = await db
-            .SyncRuns.Where(r => r.Source == source && r.FinishedAt == null && r.CreatedAt < cutoff)
+            .SyncRuns.Where(r =>
+                r.Source == source
+                && r.FinishedAt == null
+                && r.Status == SyncRunStatus.Running
+                && r.UpdatedAt < cutoff
+            )
             .ExecuteUpdateAsync(
                 s =>
                     s.SetProperty(r => r.Status, SyncRunStatus.Failed)
@@ -102,6 +148,7 @@ public sealed partial class SyncRunTracker(
             );
         if (reaped > 0)
         {
+            await NotifyAsync(db, ct);
             LogReaped(logger, SyncSourcesCatalog.ToWireValue(source), reaped);
         }
     }
@@ -128,6 +175,7 @@ public sealed partial class SyncRunTracker(
                     Source = source,
                     Status = SyncRunStatus.Running,
                     ByUserId = byUserId,
+                    Trigger = byUserId.HasValue ? SyncTrigger.Manual : SyncTrigger.Cli,
                     StartedAt = now,
                     CreatedAt = now,
                     UpdatedAt = now,
@@ -151,15 +199,11 @@ public sealed partial class SyncRunTracker(
         {
             targetId = runId.Value;
             var updated = await db
-                .SyncRuns.Where(r =>
-                    r.Id == targetId
-                    && r.Status != SyncRunStatus.Finished
-                    && r.Status != SyncRunStatus.Failed
-                )
+                .SyncRuns.Where(r => r.Id == targetId && r.Source == source && r.FinishedAt == null)
                 .ExecuteUpdateAsync(
                     s =>
                         s.SetProperty(r => r.Status, SyncRunStatus.Running)
-                            .SetProperty(r => r.StartedAt, now)
+                            .SetProperty(r => r.StartedAt, r => r.StartedAt ?? now)
                             .SetProperty(r => r.UpdatedAt, now),
                     ct
                 );
@@ -173,56 +217,65 @@ public sealed partial class SyncRunTracker(
         return targetId;
     }
 
-    private async Task FinishRunAsync(
+    private async Task CompleteAsync(
         Guid runId,
         SyncSource source,
-        string result,
+        string? result,
+        string? error,
+        bool pendingOnly,
         CancellationToken ct
     )
     {
         var now = clock.GetUtcNow();
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db
-            .SyncRuns.Where(r => r.Id == runId)
+        var status = error is null ? SyncRunStatus.Finished : SyncRunStatus.Failed;
+        var changed = await db
+            .SyncRuns.Where(r =>
+                r.Id == runId
+                && r.Source == source
+                && r.FinishedAt == null
+                && (!pendingOnly || r.Status == SyncRunStatus.Pending)
+            )
             .ExecuteUpdateAsync(
                 s =>
-                    s.SetProperty(r => r.Status, SyncRunStatus.Finished)
+                    s.SetProperty(r => r.Status, status)
                         .SetProperty(r => r.Result, result)
-                        .SetProperty(r => r.FinishedAt, now)
-                        .SetProperty(r => r.UpdatedAt, now),
-                ct
-            );
-        await NotifyAsync(db, ct);
-        LogFinished(logger, runId, SyncSourcesCatalog.ToWireValue(source));
-    }
-
-    private async Task FailRunAsync(
-        Guid runId,
-        SyncSource source,
-        string error,
-        CancellationToken ct
-    )
-    {
-        var now = clock.GetUtcNow();
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db
-            .SyncRuns.Where(r => r.Id == runId)
-            .ExecuteUpdateAsync(
-                s =>
-                    s.SetProperty(r => r.Status, SyncRunStatus.Failed)
                         .SetProperty(r => r.Error, error)
                         .SetProperty(r => r.FinishedAt, now)
                         .SetProperty(r => r.UpdatedAt, now),
                 ct
             );
+        if (changed == 0)
+        {
+            return;
+        }
         await NotifyAsync(db, ct);
-        LogFailed(logger, runId, SyncSourcesCatalog.ToWireValue(source));
+        if (error is null)
+        {
+            LogFinished(logger, runId, SyncSourcesCatalog.ToWireValue(source));
+        }
+        else
+        {
+            LogFailed(logger, runId, SyncSourcesCatalog.ToWireValue(source));
+        }
     }
 
-    private static Task<int> NotifyAsync(FanFanDbContext db, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"SELECT pg_notify('fanfan_live', {NotifySignal})", ct);
+    private async Task NotifyAsync(FanFanDbContext db, CancellationToken ct)
+    {
+        try
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT pg_notify('fanfan_live', {NotifySignal})",
+                ct
+            );
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // Status is committed. A missed refresh must not change its outcome.
+            LogSignalFailed(logger, ex);
+        }
+    }
 
     private async Task<IAsyncDisposable?> TryAcquireLockAsync(
         SyncSource source,
@@ -250,14 +303,14 @@ public sealed partial class SyncRunTracker(
 
         public async Task FinishAsync(string result, CancellationToken ct)
         {
-            await tracker.FinishRunAsync(runId, source, result, ct);
+            await tracker.CompleteAsync(runId, source, result, null, false, ct);
             _completed = true;
             await lockHandle.DisposeAsync();
         }
 
         public async Task FailAsync(string error, CancellationToken ct)
         {
-            await tracker.FailRunAsync(runId, source, error, ct);
+            await tracker.CompleteAsync(runId, source, null, error, false, ct);
             _completed = true;
             await lockHandle.DisposeAsync();
         }

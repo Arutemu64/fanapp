@@ -2,6 +2,7 @@ import type {
 	ListSyncSourcesResponse,
 	ListTicketsResponse,
 	SetTCloudEventRolesRequest,
+	SyncRunResponse,
 	SyncSourceStatusResponse,
 	TCloudEventRolesResponse
 } from '../../src/lib/api/generated/types.gen';
@@ -36,8 +37,8 @@ const TICKETS: ListTicketsResponse = {
 };
 
 const SOURCES: SyncSourceStatusResponse[] = [
-	{ source: 'cosplay2', available: true, lastRun: null },
-	{ source: 'tcloud', available: true, lastRun: null }
+	{ source: 'cosplay2', available: true, lastRun: null, recentRuns: [], lastSuccessAt: null },
+	{ source: 'tcloud', available: true, lastRun: null, recentRuns: [], lastSuccessAt: null }
 ];
 
 test.describe('tickets tool', () => {
@@ -96,4 +97,79 @@ test.describe('tickets tool', () => {
 			]
 		});
 	});
+});
+
+test('retries a failed sync and refreshes the result without a live event', async ({
+	page,
+	expectAccessible,
+	api
+}) => {
+	api.use(organizer());
+	const failed: SyncRunResponse = {
+		source: 'cosplay2',
+		id: HOLDER_ID,
+		trigger: 'scheduled',
+		status: 'failed',
+		createdAt: '2026-12-27T13:00:00Z',
+		startedAt: '2026-12-27T13:00:05Z',
+		finishedAt: '2026-12-27T13:00:07Z',
+		result: null,
+		error: 'Проверь номинации в Cosplay2.',
+		newTickets: null,
+		revokedTickets: null
+	};
+	let latest = failed;
+	api.use({
+		'GET /sync/sources': () =>
+			json<ListSyncSourcesResponse>({
+				sources: [
+					{
+						source: 'cosplay2',
+						available: true,
+						lastRun: latest,
+						lastSuccessAt: latest.status === 'finished' ? latest.finishedAt : null,
+						recentRuns: latest === failed ? [failed] : [latest, failed]
+					}
+				]
+			}),
+		'POST /sync/cosplay2': (route) => {
+			const id = new URL(route.request().url()).searchParams.get('requestId') ?? '';
+			latest = {
+				...failed,
+				id,
+				trigger: 'manual',
+				status: 'pending',
+				createdAt: '2026-12-27T13:02:00Z',
+				startedAt: null,
+				finishedAt: null,
+				error: null
+			};
+			api.use({
+				[`GET /sync/runs/${id}`]: () => {
+					latest = {
+						...latest,
+						status: 'finished',
+						startedAt: '2026-12-27T13:02:01Z',
+						finishedAt: '2026-12-27T13:02:05Z',
+						result: 'Номинаций: 2, участников: 38'
+					};
+					return json(latest);
+				}
+			});
+			return json(latest, 202);
+		}
+	});
+	await page.goto('/tools/sync');
+	await expect(page.getByText('Проверь номинации в Cosplay2.')).toBeVisible();
+	await page.getByRole('button', { name: 'Повторить синхронизацию' }).click();
+	await expect(page.getByText('Номинаций: 2, участников: 38')).toBeVisible();
+	expect(latest.id).toMatch(/^[a-f0-9-]{36}$/u);
+	expect(api.countCalls('POST /sync/cosplay2')).toBe(1);
+	await page.getByText('Предыдущие запуски').click();
+	await expect(page.getByText(/По расписанию/u)).toBeVisible();
+	await expect(page.getByText('Проверь номинации в Cosplay2.')).toBeVisible();
+	await expectAccessible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+		true
+	);
 });

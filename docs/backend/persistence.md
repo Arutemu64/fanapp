@@ -16,6 +16,14 @@ at startup. It applies migrations and ensures festival settings exist.
 Review the [EF deployment considerations](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying#apply-migrations-at-runtime)
 before changing the single API deployment or its database privileges.
 
+## Sync run history
+
+`TrackSyncRuns` adds nullable trigger and ticket count columns. Existing rows
+keep their status and result text. An unknown trigger stays null because an
+old unattended run and a deleted organizer can both have no actor. Rollback
+drops only those three columns. Back up the database first if you need to
+preserve trigger attribution or counts from incomplete imports.
+
 ## Notification batches
 
 Stop API writers before applying `NotificationBatches`. The migration fills

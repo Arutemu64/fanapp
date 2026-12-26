@@ -310,9 +310,6 @@ export type ListSubscriptionsResponse = {
 	subscriptions: Array<SubscriptionFullResponse>;
 };
 
-/**
- * Status of all supported vendor sync sources.
- */
 export type ListSyncSourcesResponse = {
 	sources: Array<SyncSourceStatusResponse>;
 };
@@ -524,6 +521,9 @@ export type ProblemDetails = {
 		| 'SUBSCRIPTION_ALREADY_EXISTS'
 		| 'SUBSCRIPTION_NOT_FOUND'
 		| 'SYNC_ALREADY_RUNNING'
+		| 'SYNC_REQUEST_CONFLICT'
+		| 'SYNC_RUN_NOT_FOUND'
+		| 'SYNC_UNAVAILABLE'
 		| 'TELEGRAM_BOT_BLOCKED'
 		| 'TEST_NOTIFICATION_TOO_FAST'
 		| 'TICKET_ALREADY_USED'
@@ -767,31 +767,33 @@ export type SubscriptionFullResponse = {
 	event: SubscriptionEventResponse;
 };
 
-/**
- * Execution state of one vendor sync run.
- */
 export type SyncRunResponse = {
 	id: string;
 	source: SyncSource;
 	status: SyncRunStatus;
+	createdAt: string;
+	trigger: null | SyncTrigger;
 	startedAt: null | string;
 	finishedAt: null | string;
 	result: null | string;
 	error: null | string;
+	newTickets: null | number;
+	revokedTickets: null | number;
 };
 
 export type SyncRunStatus = 'pending' | 'running' | 'finished' | 'failed';
 
 export type SyncSource = 'cosplay2' | 'tcloud';
 
-/**
- * Availability and latest run for one sync source.
- */
 export type SyncSourceStatusResponse = {
 	source: SyncSource;
 	available: boolean;
 	lastRun: null | SyncRunResponse;
+	lastSuccessAt: null | string;
+	recentRuns: Array<SyncRunResponse>;
 };
+
+export type SyncTrigger = 'manual' | 'scheduled' | 'cli';
 
 /**
  * Maps one TicketsCloud event ID to the role granted by its tickets.
@@ -2950,12 +2952,57 @@ export type ListSyncSourcesResponses = {
 
 export type ListSyncSourcesResponse2 = ListSyncSourcesResponses[keyof ListSyncSourcesResponses];
 
+export type GetSyncRunData = {
+	body?: never;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: '/sync/runs/{id}';
+};
+
+export type GetSyncRunErrors = {
+	/**
+	 * Invalid request.
+	 */
+	400: ProblemDetails;
+	/**
+	 * Not authenticated.
+	 */
+	401: ProblemDetails;
+	/**
+	 * Access denied.
+	 */
+	403: ProblemDetails;
+	/**
+	 * Not Found
+	 */
+	404: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type GetSyncRunError = GetSyncRunErrors[keyof GetSyncRunErrors];
+
+export type GetSyncRunResponses = {
+	/**
+	 * OK
+	 */
+	200: SyncRunResponse;
+};
+
+export type GetSyncRunResponse = GetSyncRunResponses[keyof GetSyncRunResponses];
+
 export type RequestSyncData = {
 	body?: never;
 	path: {
 		source: SyncSource;
 	};
-	query?: never;
+	query?: {
+		requestId?: string;
+	};
 	url: '/sync/{source}';
 };
 

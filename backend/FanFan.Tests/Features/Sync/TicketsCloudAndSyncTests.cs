@@ -28,6 +28,9 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
 {
     private sealed class FakeTicketsCloudClient : ITicketsCloudClient
     {
+        public int Attempts;
+        public bool InterruptFirstAttempt { get; init; }
+        public bool FailAfterPages { get; init; }
         public List<ExternalTicket> Tickets { get; } = [];
         public List<RevokedExternalTicket> Revoked { get; } = [];
 
@@ -36,9 +39,18 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         )
         {
             await Task.Yield();
+            Attempts++;
             foreach (var ticket in Tickets)
             {
                 yield return ticket;
+            }
+            if (InterruptFirstAttempt && Attempts == 1)
+            {
+                throw new NpgsqlException("Simulated interruption", new TimeoutException());
+            }
+            if (FailAfterPages)
+            {
+                throw new HttpRequestException("Vendor failed after batch");
             }
         }
 
@@ -214,9 +226,10 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
 
         using var queued = await runner.PostAsync("/sync/tcloud", null);
         Assert.Equal(HttpStatusCode.Accepted, queued.StatusCode);
-        Assert.Equal("/api/sync/sources", queued.Headers.Location?.ToString());
+        Assert.NotNull(queued.Headers.RetryAfter);
         var run = await queued.Content.ReadFromJsonAsync<JsonElement>();
         var runId = run.GetProperty("id").GetGuid();
+        Assert.Equal($"/api/sync/runs/{runId}", queued.Headers.Location?.ToString());
 
         var finished = false;
         string? lastStatus = null;
@@ -465,4 +478,281 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         {
             Content = new StringContent(body, Encoding.UTF8, "application/json"),
         };
+
+    private sealed class FailCompletionSignal
+        : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public int Count;
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command,
+            Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (
+                command.CommandText.Contains("pg_notify", StringComparison.Ordinal)
+                && Interlocked.Increment(ref Count) == 2
+            )
+            {
+                throw new InvalidOperationException("Simulated signal failure");
+            }
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    [Fact]
+    public async Task MissedSignalKeepsCommittedImportSuccessful()
+    {
+        var fake = new FakeTicketsCloudClient();
+        fake.Tickets.Add(new ExternalTicket("ord", "tkt", "TEST-BAR", "evt"));
+        await using var root = await database.CreateAppAsync();
+        await using var baseApp = CreateApp(root, fake);
+        var interceptor = new FailCompletionSignal();
+        await using var app = baseApp.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.ConfigureDbContext<FanFanDbContext>(o => o.AddInterceptors(interceptor))
+            )
+        );
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
+        var ok = await executor.ExecuteAsync(SyncSource.Tcloud, null, null, CancellationToken.None);
+        Assert.Equal(2, interceptor.Count);
+        Assert.Equal(SyncOutcome.Finished, ok);
+        Assert.True(await db.Tickets.AnyAsync(t => t.Barcode == "TEST-BAR"));
+        var run = await db.SyncRuns.AsNoTracking().SingleAsync();
+        Assert.Equal(SyncRunStatus.Finished, run.Status);
+        Assert.NotNull(run.Result);
+        Assert.Null(run.Error);
+    }
+
+    [Fact]
+    public async Task DelayedCommandStillClaimsPendingRun()
+    {
+        var fake = new FakeTicketsCloudClient();
+        fake.Tickets.Add(new ExternalTicket("ord", "tkt", "TEST-BAR", "evt"));
+        await using var root = await database.CreateAppAsync();
+        await using var app = CreateApp(root, fake);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var when = DateTimeOffset.UtcNow.AddMinutes(-31);
+        var pending = new SyncRunEntity
+        {
+            Source = SyncSource.Tcloud,
+            CreatedAt = when,
+            UpdatedAt = when,
+        };
+        db.SyncRuns.Add(pending);
+        await db.SaveChangesAsync();
+        await RunSyncCommandHandler.Handle(
+            new RunSyncCommand(pending.Id, pending.Source),
+            app.Services.GetRequiredService<IServiceScopeFactory>(),
+            CancellationToken.None
+        );
+        var run = await db.SyncRuns.AsNoTracking().SingleAsync();
+        Assert.Equal(SyncRunStatus.Finished, run.Status);
+        Assert.Null(run.Error);
+        Assert.NotNull(run.StartedAt);
+        Assert.True(await db.Tickets.AnyAsync(t => t.Barcode == "TEST-BAR"));
+    }
+
+    [Fact]
+    public async Task BusyCliReportsSkipped()
+    {
+        var fake = new FakeTicketsCloudClient();
+        await using var root = await database.CreateAppAsync();
+        await using var app = CreateApp(root, fake);
+        var tracker = app.Services.GetRequiredService<SyncRunTracker>();
+        await using var run = await tracker.StartAsync(
+            SyncSource.Tcloud,
+            null,
+            null,
+            CancellationToken.None
+        );
+        Assert.NotNull(run);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = await OperatorCli.RunAsync(
+            app.Services,
+            ["sync", "tcloud"],
+            output: output,
+            error: error
+        );
+        Assert.Equal(1, code);
+        Assert.Contains("skipped", output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(0, fake.Attempts);
+    }
+
+    [Fact]
+    public async Task FailedRunReportsCommittedTicketBatch()
+    {
+        var fake = new FakeTicketsCloudClient { FailAfterPages = true };
+        for (var i = 0; i < 200; i++)
+        {
+            fake.Tickets.Add(new ExternalTicket("ord", $"tkt{i}", $"BAR{i}", "evt"));
+        }
+        await using var root = await database.CreateAppAsync();
+        await using var app = CreateApp(root, fake);
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
+        await executor.ExecuteAsync(SyncSource.Tcloud, null, null, CancellationToken.None);
+        Assert.Equal(200, await db.Tickets.CountAsync());
+        Assert.Equal(200, (await db.SyncRuns.SingleAsync()).NewTickets);
+        Assert.Equal(SyncRunStatus.Failed, (await db.SyncRuns.SingleAsync()).Status);
+        Assert.Equal(1, fake.Attempts);
+    }
+
+    [Fact]
+    public async Task RequestIdSurvivesLostResponseAndHistoryRequiresPermission()
+    {
+        await using var root = await database.CreateAppAsync();
+        await using var app = CreateApp(root, new FakeTicketsCloudClient());
+        using var runner = await SignInAsync(app, Permissions.SyncRun);
+        using var denied = await SignInAsync(app);
+        var id = Guid.CreateVersion7();
+        var url = $"/sync/tcloud?requestId={id}";
+        using var first = await runner.PostAsync(url, null);
+        Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
+        using var again = await runner.PostAsync(url, null);
+        Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
+        var run = await runner.GetFromJsonAsync<JsonElement>($"/sync/runs/{id}");
+        Assert.Equal(id, run.GetProperty("id").GetGuid());
+        Assert.Equal("manual", run.GetProperty("trigger").GetString());
+        var list = await runner.GetFromJsonAsync<JsonElement>("/sync/sources");
+        Assert.Equal(
+            1,
+            list.GetProperty("sources")
+                .EnumerateArray()
+                .Single(s => s.GetProperty("source").GetString() == "tcloud")
+                .GetProperty("recentRuns")
+                .GetArrayLength()
+        );
+        using var other = await SignInAsync(app, Permissions.SyncRun);
+        using var replay = await other.PostAsync(url, null);
+        Assert.Equal(HttpStatusCode.Conflict, replay.StatusCode);
+        using var missing = await runner.GetAsync($"/sync/runs/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        using var forbidden = await denied.GetAsync($"/sync/runs/{id}");
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var post = await denied.PostAsync(url, null);
+        Assert.Equal(HttpStatusCode.Forbidden, post.StatusCode);
+        using var unavailable = await runner.PostAsync("/sync/cosplay2", null);
+        Assert.Equal(HttpStatusCode.Conflict, unavailable.StatusCode);
+    }
+
+    [Fact]
+    public async Task ScheduledRedeliveryUsesTheSameRunAndLateAbandonmentCannotChangeSuccess()
+    {
+        var fake = new FakeTicketsCloudClient { InterruptFirstAttempt = true };
+        for (var i = 0; i < 200; i++)
+        {
+            fake.Tickets.Add(new ExternalTicket("ord", $"id{i}", $"BAR{i}", "evt"));
+        }
+        await using var root = await database.CreateAppAsync();
+        await using var app = CreateApp(root, fake);
+        var scopes = app.Services.GetRequiredService<IServiceScopeFactory>();
+        var timer = new ScheduledTcloudSync();
+        var envelope = new Wolverine.Envelope(timer);
+        await RunSyncCommandHandler.Handle(timer, envelope, scopes, CancellationToken.None);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (!await db.SyncRuns.AnyAsync(r => r.Status == SyncRunStatus.Finished, timeout.Token))
+        {
+            await Task.Delay(100, timeout.Token);
+        }
+        await RunSyncCommandHandler.Handle(timer, envelope, scopes, CancellationToken.None);
+        await FanFan.Api.Jobs.BackgroundJobs.MarkAbandonedMessageAsync(
+            new RunSyncCommand(envelope.Id, SyncSource.Tcloud),
+            app.Services,
+            NullLogger.Instance
+        );
+        var run = await db.SyncRuns.SingleAsync();
+        Assert.Equal(envelope.Id, run.Id);
+        Assert.Equal(SyncTrigger.Scheduled, run.Trigger);
+        Assert.Equal(SyncRunStatus.Finished, run.Status);
+        Assert.Equal(2, fake.Attempts);
+        Assert.Equal(200, run.NewTickets);
+        Assert.Equal(200, await db.Tickets.CountAsync());
+    }
+
+    [Fact]
+    public async Task DeadLetterClosesPendingRunButCannotFailAnActiveWorker()
+    {
+        await using var app = await database.CreateAppAsync();
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var pending = new SyncRunEntity { Source = SyncSource.Tcloud };
+        db.SyncRuns.Add(pending);
+        await db.SaveChangesAsync();
+        await FanFan.Api.Jobs.BackgroundJobs.MarkAbandonedMessageAsync(
+            new RunSyncCommand(pending.Id, pending.Source),
+            app.Services,
+            NullLogger.Instance
+        );
+        await db.Entry(pending).ReloadAsync();
+        Assert.Equal(SyncRunStatus.Failed, pending.Status);
+        Assert.NotNull(pending.FinishedAt);
+        var tracker = app.Services.GetRequiredService<SyncRunTracker>();
+        await using var active = await tracker.StartAsync(
+            SyncSource.Tcloud,
+            null,
+            null,
+            CancellationToken.None
+        );
+        Assert.NotNull(active);
+        await tracker.AbandonAsync(new RunSyncCommand(active.Id, SyncSource.Tcloud));
+        Assert.Equal(
+            SyncRunStatus.Running,
+            (await db.SyncRuns.SingleAsync(r => r.Id == active.Id)).Status
+        );
+    }
+
+    [Fact]
+    public async Task RecoveryReissuesPendingWorkAndClosesAbandonedExecutionWithoutAnotherRequest()
+    {
+        var fake = new FakeTicketsCloudClient();
+        await using var root = await database.CreateAppAsync();
+        await using var app = CreateApp(root, fake);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var stale =
+            DateTimeOffset.UtcNow - SyncRunTracker.StaleRunTimeout - TimeSpan.FromMinutes(1);
+        var pending = new SyncRunEntity
+        {
+            Source = SyncSource.Tcloud,
+            CreatedAt = stale,
+            UpdatedAt = stale,
+        };
+        var abandoned = new SyncRunEntity
+        {
+            Source = SyncSource.Cosplay2,
+            Status = SyncRunStatus.Running,
+            CreatedAt = stale,
+            UpdatedAt = stale,
+            StartedAt = stale,
+        };
+        db.SyncRuns.AddRange(pending, abandoned);
+        await db.SaveChangesAsync();
+        var tracker = app.Services.GetRequiredService<SyncRunTracker>();
+        await RunSyncCommandHandler.Handle(new RecoverSyncRuns(), tracker, CancellationToken.None);
+        await db.Entry(abandoned).ReloadAsync();
+        Assert.Equal(SyncRunStatus.Failed, abandoned.Status);
+        Assert.Equal(SyncRunTracker.StaleRunError, abandoned.Error);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (
+            !await db.SyncRuns.AnyAsync(
+                r => r.Id == pending.Id && r.Status == SyncRunStatus.Finished,
+                timeout.Token
+            )
+        )
+        {
+            await Task.Delay(100, timeout.Token);
+        }
+        Assert.Equal(1, fake.Attempts);
+    }
 }
