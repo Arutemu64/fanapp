@@ -14,6 +14,7 @@ using FanFan.Api.Features.Tickets;
 using FanFan.Api.Features.Users;
 using FanFan.Api.Features.Voting;
 using JasperFx;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 if (OperatorCli.IsStandaloneCommand(args))
@@ -54,7 +55,7 @@ if (OperatorCli.IsCliInvocation(args))
 app.UseFanFanHttpPipeline();
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.MapGet(
@@ -63,9 +64,37 @@ app.MapGet(
             events.Stream(context, lifetime)
     )
     .WithName("StreamEvents")
-    .WithContract(RealtimeResponses.StreamEvents)
+    .WithSummary("Stream live updates")
     .WithTags("SSE")
-    .AllowAnonymous();
+    .AllowAnonymous()
+    .AddOpenApiOperationTransformer(
+        async (operation, context, ct) =>
+        {
+            var eventNameSchema = await context.GetOrCreateSchemaAsync(
+                typeof(SseEventName),
+                cancellationToken: ct
+            );
+            context.Document?.AddComponent("SseEventName", eventNameSchema);
+            var itemSchema = await context.GetOrCreateSchemaAsync(
+                typeof(SseStreamItem),
+                cancellationToken: ct
+            );
+            if (itemSchema is OpenApiSchema { Properties: { } props })
+            {
+                props["event"] = new OpenApiSchemaReference("SseEventName", context.Document);
+            }
+
+            operation.Responses ??= new OpenApiResponses();
+            operation.Responses["200"] = new OpenApiResponse
+            {
+                Description = "SSE stream established.",
+                Content = new Dictionary<string, IOpenApiMediaType>(StringComparer.Ordinal)
+                {
+                    ["text/event-stream"] = new OpenApiMediaType { ItemSchema = itemSchema },
+                },
+            };
+        }
+    );
 app.MapDebugEndpoints();
 app.MapSettingsEndpoints();
 app.MapScheduleEndpoints();

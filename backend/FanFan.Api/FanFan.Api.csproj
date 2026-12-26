@@ -3,6 +3,9 @@
     <UserSecretsId>fanfan-api-8f607d9a-3ced-465b-919e-390bb8ab38ab</UserSecretsId>
     <Version>2.1.0</Version>
     <InvariantGlobalization>false</InvariantGlobalization>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Emit XML summaries for OpenAPI without requiring docs on every public member, partial type or enum value. -->
+    <NoWarn>$(NoWarn);CS1591;SA1600;SA1601;SA1602</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

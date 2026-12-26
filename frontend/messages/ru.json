@@ -1070,7 +1070,6 @@
 	"users_search_placeholder": "Имя, почта или билет",
 	"validation_bad_format": "неверный формат",
 	"validation_check_field": "Проверь поле «{fieldLabel}»",
-	"validation_check_field_reason": "Проверь поле «{fieldLabel}»: {reason}",
 	"validation_check_form": "Проверь заполнение формы",
 	"validation_code_length": "Код должен состоять из 6 цифр",
 	"validation_code_required": "Введи код из письма",
@@ -1100,13 +1099,7 @@
 			}
 		}
 	],
-	"validation_missing": "не заполнено",
-	"validation_number_required": "нужно число",
 	"validation_password_required": "Введи пароль",
-	"validation_too_large": "значение слишком большое",
-	"validation_too_long": "слишком длинное значение",
-	"validation_too_short": "слишком короткое значение",
-	"validation_too_small": "значение слишком маленькое",
 	"verification_code_hint": "Введи 6 цифр из письма.",
 	"verification_code_label": "Код подтверждения",
 	"verification_resend": "Отправить код ещё раз",

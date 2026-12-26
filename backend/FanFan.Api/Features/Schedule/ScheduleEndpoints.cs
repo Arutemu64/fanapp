@@ -1,5 +1,7 @@
+using System.ComponentModel.DataAnnotations;
 using FanFan.Api.Common;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.OpenApi;
 
 namespace FanFan.Api.Features.Schedule;
 
@@ -12,9 +14,17 @@ public static class ScheduleEndpoints
             .MapGet("", GetScheduleAsync)
             .AllowAnonymous()
             .WithName("GetSchedule")
-            .WithContract(ScheduleResponses.GetSchedule)
+            .WithSummary("Get festival schedule")
             .Produces<ScheduleResponse>()
-            .Produces(StatusCodes.Status304NotModified);
+            .Produces(StatusCodes.Status304NotModified)
+            .AddOpenApiOperationTransformer(
+                (operation, _, _) =>
+                {
+                    AddCacheHeaders(operation.Responses?["200"]);
+                    AddCacheHeaders(operation.Responses?["304"]);
+                    return Task.CompletedTask;
+                }
+            );
 
         MapSetup(schedule.MapGroup("").RequireAuthorization(AuthorizationPolicies.ScheduleSetup));
         MapManagement(
@@ -22,6 +32,29 @@ public static class ScheduleEndpoints
         );
         MapSubscriptions(schedule.MapGroup("/subscriptions").RequireAuthorization());
     }
+
+    private static void AddCacheHeaders(IOpenApiResponse? response)
+    {
+        if (response is not OpenApiResponse result)
+        {
+            return;
+        }
+
+        result.Headers ??= new Dictionary<string, IOpenApiHeader>(StringComparer.OrdinalIgnoreCase);
+        result.Headers["ETag"] = CacheHeader(
+            "Send this value in If-None-Match on the next request."
+        );
+        result.Headers["Cache-Control"] = CacheHeader(
+            "Revalidate the schedule before reuse (no-cache)."
+        );
+    }
+
+    private static OpenApiHeader CacheHeader(string description) =>
+        new()
+        {
+            Description = description,
+            Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+        };
 
     private static async Task<IResult> GetScheduleAsync(
         HttpContext context,
@@ -49,39 +82,43 @@ public static class ScheduleEndpoints
         setup
             .MapPost(
                 "/import",
-                async (HttpRequest request, ScheduleEditor editor, CancellationToken ct) =>
+                async (IFormFile file, ScheduleEditor editor, CancellationToken ct) =>
                 {
-                    var rows = await ScheduleSpreadsheet.ReadAsync(request, ct);
+                    var rows = await ScheduleSpreadsheet.ReadAsync(file, ct);
                     await editor.ImportAsync(rows, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<ImportScheduleRequest>("multipart/form-data")
+            .DisableAntiforgery()
             .WithName("ImportSchedule")
-            .Produces<InvalidScheduleFileProblem>(400, ProblemResponseWriter.MediaType);
+            .WithSummary("Import schedule spreadsheet")
+            .Produces<InvalidScheduleFileProblem>(
+                StatusCodes.Status400BadRequest,
+                ProblemResponseWriter.MediaType
+            );
 
         setup
             .MapGet("/settings", async (ScheduleService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.GetSettingsAsync(ct))
             )
-            .WithName("GetScheduleSettings");
+            .WithName("GetScheduleSettings")
+            .WithSummary("Get stage schedule settings");
 
         setup
             .MapPatch(
                 "/settings",
-                async (HttpContext context, ScheduleService service, CancellationToken ct) =>
+                async (
+                    UpdateScheduleSettingsRequest input,
+                    ScheduleService service,
+                    CancellationToken ct
+                ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<UpdateScheduleSettingsRequest>(
-                            context,
-                            ct
-                        );
                     await service.UpdateSettingsAsync(input, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<UpdateScheduleSettingsRequest>("application/json")
-            .WithName("UpdateScheduleSettings");
+            .WithName("UpdateScheduleSettings")
+            .WithSummary("Update stage schedule settings");
     }
 
     private static void MapManagement(RouteGroupBuilder manage)
@@ -89,20 +126,20 @@ public static class ScheduleEndpoints
         manage
             .MapPut(
                 "/current",
-                async (HttpContext context, ScheduleEditor editor, CancellationToken ct) =>
+                async (
+                    SetCurrentScheduleEventRequest input,
+                    ScheduleEditor editor,
+                    CancellationToken ct
+                ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<SetCurrentScheduleEventRequest>(
-                            context,
-                            ct
-                        );
                     await editor.SetCurrentAsync(input.EventId, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<SetCurrentScheduleEventRequest>("application/json")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("SetCurrentEvent")
-            .WithContract(ScheduleResponses.SetCurrentEvent);
+            .WithSummary("Set current stage event");
 
         manage
             .MapDelete("/current", async (ScheduleEditor editor, CancellationToken ct) =>
@@ -110,31 +147,28 @@ public static class ScheduleEndpoints
                 await editor.SetCurrentAsync(null, ct);
                 return TypedResults.NoContent();
             })
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("ClearCurrentEvent")
-            .WithContract(ScheduleResponses.ClearCurrentEvent);
+            .WithSummary("Clear current stage event");
 
         manage
             .MapPatch(
                 "/{eventId}",
                 async (
                     Guid eventId,
-                    HttpContext context,
+                    UpdateScheduleEventRequest input,
                     ScheduleEditor editor,
                     CancellationToken ct
                 ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<UpdateScheduleEventRequest>(
-                            context,
-                            ct
-                        );
                     await editor.UpdateEventAsync(eventId, input, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<UpdateScheduleEventRequest>("application/json")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("UpdateScheduleEvent")
-            .WithContract(ScheduleResponses.SetCurrentEvent);
+            .WithSummary("Skip, restore or move a schedule event");
 
         manage
             .MapGet(
@@ -142,11 +176,12 @@ public static class ScheduleEndpoints
                 async (
                     ScheduleChanges changes,
                     CancellationToken ct,
-                    int limit = 20,
-                    string? cursor = null
+                    [Range(1, 100)] int limit = 20,
+                    [MaxLength(200)] string? cursor = null
                 ) => TypedResults.Ok(await changes.ListAsync(limit, cursor, ct))
             )
-            .WithName("ListScheduleChanges");
+            .WithName("ListScheduleChanges")
+            .WithSummary("List stage schedule changes");
 
         manage
             .MapDelete(
@@ -161,8 +196,10 @@ public static class ScheduleEndpoints
                     return TypedResults.NoContent();
                 }
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("UndoScheduleChange")
-            .WithContract(ScheduleResponses.UndoScheduleChange);
+            .WithSummary("Undo a schedule change");
     }
 
     private static void MapSubscriptions(RouteGroupBuilder subscriptions)
@@ -171,24 +208,29 @@ public static class ScheduleEndpoints
             .MapGet("", async (Subscriptions service, CancellationToken ct) =>
                 TypedResults.Ok(await service.ListAsync(ct))
             )
-            .WithName("ListSubscriptions");
+            .WithName("ListSubscriptions")
+            .WithSummary("List my event reminder subscriptions");
 
         subscriptions
-            .MapPost("", async (HttpContext context, Subscriptions service, CancellationToken ct) =>
-            {
-                var input = await InputModelBinder.BindAndValidateAsync<CreateSubscriptionRequest>(
-                    context,
-                    ct
-                );
-                var created = await service.CreateAsync(input, ct);
-                return TypedResults.Created(
-                    $"/api/schedule/subscriptions/{created.SubscriptionId}",
-                    created
-                );
-            })
-            .Accepts<CreateSubscriptionRequest>("application/json")
+            .MapPost(
+                "",
+                async (
+                    CreateSubscriptionRequest input,
+                    Subscriptions service,
+                    CancellationToken ct
+                ) =>
+                {
+                    var created = await service.CreateAsync(input, ct);
+                    return TypedResults.Created(
+                        $"/api/schedule/subscriptions/{created.SubscriptionId}",
+                        created
+                    );
+                }
+            )
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("CreateSubscription")
-            .WithContract(ScheduleResponses.CreateSubscription);
+            .WithSummary("Subscribe to event reminders");
 
         subscriptions
             .MapDelete(
@@ -199,7 +241,8 @@ public static class ScheduleEndpoints
                     return TypedResults.NoContent();
                 }
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("DeleteSubscription")
-            .WithContract(ScheduleResponses.UndoScheduleChange);
+            .WithSummary("Remove an event reminder subscription");
     }
 }

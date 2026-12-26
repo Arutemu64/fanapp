@@ -16,13 +16,7 @@ public sealed class PushSubscriptionService(FanFanDbContext db, CurrentUserProvi
     {
         if (!WebPushClient.IsSafeEndpointSyntax(input.Endpoint, out _))
         {
-            throw new InputValidationException([
-                new ValidationErrorDetail(
-                    ["body", "endpoint"],
-                    "invalid",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                ),
-            ]);
+            throw new InputValidationException("endpoint", "Invalid push endpoint.");
         }
 
         var userId = currentUser.RequireId();

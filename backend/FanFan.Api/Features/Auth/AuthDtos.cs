@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using FanFan.Api.Common;
 
 namespace FanFan.Api.Features.Auth;
@@ -11,7 +11,7 @@ public static class ClientIpResolver
 }
 
 /// <summary>JSON payload for email and password sign-in.</summary>
-public sealed record LoginRequest : IInputModel
+public sealed record LoginRequest
 {
     [Required, StrictEmailAddress]
     public required string Email { get; init; }
@@ -21,10 +21,10 @@ public sealed record LoginRequest : IInputModel
 }
 
 /// <summary>Self-hosted ALTCHA challenge wrapper.</summary>
-public sealed record CaptchaChallengeResponse(JsonObject? Challenge);
+public sealed record CaptchaChallengeResponse(Dictionary<string, JsonElement>? Challenge);
 
 /// <summary>Request payload for issuing an email sign-in code.</summary>
-public sealed record LoginCodeRequest : IInputModel
+public sealed record LoginCodeRequest
 {
     [Required, StrictEmailAddress]
     public required string Email { get; init; }
@@ -34,7 +34,7 @@ public sealed record LoginCodeRequest : IInputModel
 }
 
 /// <summary>Request payload for consuming a six-digit email sign-in code.</summary>
-public sealed record LoginWithCodeRequest : IInputModel
+public sealed record LoginWithCodeRequest
 {
     [Required, StrictEmailAddress]
     public required string Email { get; init; }
@@ -44,21 +44,21 @@ public sealed record LoginWithCodeRequest : IInputModel
 }
 
 /// <summary>Request payload for confirming a pending email change.</summary>
-public sealed record ConfirmEmailCodeRequest : IInputModel
+public sealed record ConfirmEmailCodeRequest
 {
     [Required, MinLength(6), MaxLength(6), RegularExpression(@"^\d{6}$")]
     public required string Code { get; init; }
 }
 
 /// <summary>Request payload for starting an email address change.</summary>
-public sealed record ChangeEmailRequest : IInputModel
+public sealed record ChangeEmailRequest
 {
     [Required, StrictEmailAddress]
     public required string NewEmail { get; init; }
 }
 
 /// <summary>Request payload for setting or changing the current user's password.</summary>
-public sealed record ChangePasswordRequest : IInputModel
+public sealed record ChangePasswordRequest
 {
     [MaxLength(128)]
     public string? OldPassword { get; init; }
@@ -70,4 +70,5 @@ public sealed record ChangePasswordRequest : IInputModel
 /// <summary>Enabled OAuth providers in configured display order.</summary>
 public sealed record OAuthProvidersResponse(IReadOnlyList<SocialProvider> Providers);
 
+/// <summary>Provider authorization URL to initiate account linking.</summary>
 public sealed record AccountLinkResponse(Uri AuthorizationUrl);

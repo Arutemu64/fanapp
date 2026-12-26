@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -14,22 +15,17 @@ public static class TicketEndpoints
         endpoints
             .MapPost(
                 "/me/ticket",
-                async (HttpContext httpContext, TicketService service, CancellationToken ct) =>
+                async (LinkTicketRequest input, TicketService service, CancellationToken ct) =>
                 {
-                    var input = await InputModelBinder.BindAndValidateAsync<LinkTicketRequest>(
-                        httpContext,
-                        ct
-                    );
                     await service.LinkAsync(input, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<LinkTicketRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithTags("Current user")
             .RequireAuthorization()
             .WithName("LinkTicket")
-            .WithContract(TicketsResponses.LinkTicket)
             .WithSummary("Link ticket")
             .WithDescription("Links provided ticket to current user.");
 
@@ -44,9 +40,9 @@ public static class TicketEndpoints
                 async (
                     TicketService service,
                     CancellationToken ct,
-                    int limit = 20,
-                    string? cursor = null,
-                    string? q = null
+                    [Range(1, 100)] int limit = 20,
+                    [MaxLength(200)] string? cursor = null,
+                    [MaxLength(100)] string? q = null
                 ) => TypedResults.Ok(await service.ListAsync(limit, cursor, q, ct))
             )
             .WithName("ListTickets")
@@ -68,19 +64,16 @@ public static class TicketEndpoints
         tickets
             .MapPut(
                 "/tcloud-event-roles",
-                async (HttpContext httpContext, TicketService service, CancellationToken ct) =>
+                async (
+                    SetTCloudEventRolesRequest input,
+                    TicketService service,
+                    CancellationToken ct
+                ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<SetTCloudEventRolesRequest>(
-                            httpContext,
-                            ct
-                        );
                     await service.SetTCloudEventRolesAsync(input, ct);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<SetTCloudEventRolesRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
             .WithName("SetTcloudEventRoles")
             .WithSummary("Replace TicketsCloud event roles")
             .WithDescription("Replaces the whole event-to-role mapping for future ticket imports.");
@@ -88,22 +81,16 @@ public static class TicketEndpoints
         endpoints
             .MapPost(
                 "/ticket-batches",
-                async (HttpContext httpContext, TicketService service, CancellationToken ct) =>
+                async (GenerateTicketsRequest input, TicketService service, CancellationToken ct) =>
                 {
-                    var input = await InputModelBinder.BindAndValidateAsync<GenerateTicketsRequest>(
-                        httpContext,
-                        ct
-                    );
                     var result = await service.GenerateBatchAsync(input, ct);
                     return TypedResults.Created($"/ticket-batches/{input.BatchId}", result);
                 }
             )
-            .Accepts<GenerateTicketsRequest>("application/json")
-            .Produces<GenerateTicketsResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithTags("Tickets")
             .RequireAuthorization(AuthorizationPolicies.TicketsManage)
             .WithName("CreateTicketBatch")
-            .WithContract(TicketsResponses.CreateTicketBatch)
             .WithSummary("Generate a batch of tickets")
             .WithDescription(
                 "Generates a batch of new tickets for the given role. Repeating the same batchId returns the existing barcodes."
@@ -113,10 +100,10 @@ public static class TicketEndpoints
             .MapPost("/webhooks/tcloud/{token}", ProcessTCloudOrderAsync)
             .Accepts<TCloudWebhookPayload>("application/json")
             .Produces<TCloudWebhookResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
             .WithTags("Webhooks")
             .AllowAnonymous()
             .WithName("ProcessTcloudOrder")
-            .WithContract(TicketsResponses.ProcessTcloudOrder)
             .WithSummary("Process TicketsCloud webhook")
             .WithDescription("Handles incoming webhook events from TicketsCloud ticketing system.");
 
@@ -148,24 +135,12 @@ public static class TicketEndpoints
         }
         catch (JsonException)
         {
-            throw new InputValidationException([
-                new ValidationErrorDetail(
-                    ["body"],
-                    "invalid",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                ),
-            ]);
+            throw new InputValidationException(string.Empty, "Invalid webhook payload.");
         }
 
         if (payload?.Data?.Id is null)
         {
-            throw new InputValidationException([
-                new ValidationErrorDetail(
-                    ["body", "data", "id"],
-                    "required",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                ),
-            ]);
+            throw new InputValidationException("data.id", "Order ID is required.");
         }
 
         var count = await importer.ProcessOrderAsync(payload.Data.Id, ct);
@@ -174,14 +149,13 @@ public static class TicketEndpoints
 
     private static bool IsWebhookTokenValid(string incoming, string? expected)
     {
-        if (string.IsNullOrEmpty(expected))
+        if (string.IsNullOrEmpty(incoming) || string.IsNullOrEmpty(expected))
         {
             return false;
         }
 
-        // Hash both sides so FixedTimeEquals does not leak secret length.
-        var incomingHash = SHA256.HashData(Encoding.UTF8.GetBytes(incoming));
-        var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(expected));
-        return CryptographicOperations.FixedTimeEquals(incomingHash, expectedHash);
+        var left = SHA256.HashData(Encoding.UTF8.GetBytes(incoming));
+        var right = SHA256.HashData(Encoding.UTF8.GetBytes(expected));
+        return CryptographicOperations.FixedTimeEquals(left, right);
     }
 }

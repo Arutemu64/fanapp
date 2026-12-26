@@ -30,29 +30,24 @@ public static class VotingEndpoints
                 async (string nominationCode, VotingService voting, CancellationToken ct) =>
                     TypedResults.Ok(await voting.GetNominationAsync(nominationCode, ct))
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetVotingNomination")
-            .WithContract(VotingResponses.GetVotingNomination)
             .WithSummary("Get voting nomination details")
             .AllowAnonymous();
 
         group
             .MapPost(
                 "/votes",
-                async (HttpContext httpContext, VotingService voting, CancellationToken ct) =>
+                async (AddVoteRequest input, VotingService voting, CancellationToken ct) =>
                 {
-                    var input = await InputModelBinder.BindAndValidateAsync<AddVoteRequest>(
-                        httpContext,
-                        ct
-                    );
                     var output = await voting.AddVoteAsync(input, ct);
                     return TypedResults.Created($"/voting/votes/{output.VoteId}", output);
                 }
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("AddVote")
-            .WithContract(VotingResponses.AddVote)
             .WithSummary("Cast a vote")
-            .Accepts<AddVoteRequest>("application/json")
-            .Produces<AddVoteResponse>(StatusCodes.Status201Created)
             .RequireAuthorization();
 
         group
@@ -64,8 +59,8 @@ public static class VotingEndpoints
                     return TypedResults.NoContent();
                 }
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("CancelVote")
-            .WithContract(VotingResponses.CancelVote)
             .WithSummary("Cancel a vote")
             .RequireAuthorization();
 
@@ -80,22 +75,19 @@ public static class VotingEndpoints
         group
             .MapPut(
                 "/time-range",
-                async (HttpContext httpContext, VotingService voting, CancellationToken ct) =>
+                async (
+                    SetVotingTimeRangeRequest input,
+                    VotingService voting,
+                    CancellationToken ct
+                ) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<SetVotingTimeRangeRequest>(
-                            httpContext,
-                            ct
-                        );
                     await voting.SetTimeRangeAsync(input, ct);
                     return TypedResults.NoContent();
                 }
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("SetVotingTimeRange")
-            .WithContract(VotingResponses.SetVotingTimeRange)
             .WithSummary("Set voting time range")
-            .Accepts<SetVotingTimeRangeRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization(AuthorizationPolicies.VotingManage);
 
         group
@@ -103,15 +95,11 @@ public static class VotingEndpoints
                 "/nominations/{nominationId:guid}",
                 async (
                     Guid nominationId,
-                    HttpContext httpContext,
+                    UpdateNominationRequest body,
                     VotingService voting,
                     CancellationToken ct
                 ) =>
                 {
-                    var body = await InputModelBinder.BindAndValidateAsync<UpdateNominationRequest>(
-                        httpContext,
-                        ct
-                    );
                     if (body.IsVotable.HasValue)
                     {
                         await voting.SetNominationVotableAsync(
@@ -124,11 +112,9 @@ public static class VotingEndpoints
                     return TypedResults.NoContent();
                 }
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("UpdateNomination")
-            .WithContract(VotingResponses.UpdateNomination)
             .WithSummary("Update a nomination")
-            .Accepts<UpdateNominationRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization(AuthorizationPolicies.VotingManage);
 
         group

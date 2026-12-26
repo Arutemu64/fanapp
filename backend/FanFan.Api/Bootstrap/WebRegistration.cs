@@ -14,17 +14,18 @@ internal static class WebRegistration
     public static void AddFanFanWeb(this IServiceCollection services)
     {
         services.AddHealthChecks();
+        services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+        services.AddValidation();
         services.AddExceptionHandler<ApiExceptionHandler>();
+        services.AddExceptionHandler(options =>
+            options.SuppressDiagnosticsCallback = context =>
+                ApiExceptionHandler.ShouldSuppressDiagnostics(context.Exception)
+        );
         services.AddProblemDetails(options =>
-            options.CustomizeProblemDetails = context =>
-            {
-                var problem = context.ProblemDetails;
-                problem.Extensions.TryAdd("code", ErrorCodes.HttpError);
-                problem.Extensions["requestId"] = context.HttpContext.GetRequestId();
-            }
+            options.CustomizeProblemDetails = ProblemResponseWriter.Customize
         );
         services.ConfigureHttpJsonOptions(options =>
-            FanFanJson.Configure(options.SerializerOptions)
+            FanFanJson.Configure(options.SerializerOptions, strictHttp: true)
         );
         services.AddSingleton(sp =>
         {

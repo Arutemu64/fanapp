@@ -7,7 +7,7 @@ public sealed record UserListItemResponse(
     Guid Id,
     string Username,
     UserRole Role,
-    [property: StrictEmailAddress] string? Email,
+    string? Email,
     string AvatarSeed,
     string? TicketBarcode,
     DateTimeOffset CreatedAt
@@ -28,7 +28,7 @@ public sealed record UserDetailsResponse(
     Guid Id,
     string Username,
     UserRole Role,
-    [property: StrictEmailAddress] string? Email,
+    string? Email,
     string AvatarSeed,
     string? TicketBarcode,
     DateTimeOffset CreatedAt,
@@ -37,7 +37,7 @@ public sealed record UserDetailsResponse(
 );
 
 /// <summary>Request payload for changing another user's role.</summary>
-public sealed record SetUserRoleRequest : IInputModel
+public sealed record SetUserRoleRequest
 {
     public required UserRole Role { get; init; }
 }

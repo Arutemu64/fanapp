@@ -93,6 +93,8 @@ public sealed class ScheduleTests(PostgresFixture database)
         visitor.DefaultRequestHeaders.IfNoneMatch.ParseAdd(reads[0].ETag);
         using var unchanged = await visitor.GetAsync("/schedule", ct);
         Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+        Assert.Equal(reads[0].ETag, unchanged.Headers.ETag?.Tag);
+        Assert.True(unchanged.Headers.CacheControl?.NoCache);
 
         await ImportAsync(editor);
         string? line;
@@ -416,6 +418,12 @@ public sealed class ScheduleTests(PostgresFixture database)
         var problem = await rejected.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("INVALID_SCHEDULE_FILE", problem.GetProperty("code").GetString());
         Assert.Equal("unreadable_file", problem.GetProperty("reason").GetString());
+        Assert.Equal(
+            Assert.Single(
+                rejected.Headers.GetValues(RequestContextMiddlewareExtensions.RequestIdHeader)
+            ),
+            problem.GetProperty("requestId").GetString()
+        );
         Assert.True(JsonElement.DeepEquals(before, (await GetAsync(other)).GetProperty("entries")));
 
         await ImportAsync(setup);

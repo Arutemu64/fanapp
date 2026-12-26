@@ -21,16 +21,13 @@ public static class AuthEndpoints
         auth.MapPost(
                 "/login",
                 async (
+                    LoginRequest input,
                     HttpContext httpContext,
                     SessionService sessions,
                     PasswordAuthService passwords,
                     CancellationToken ct
                 ) =>
                 {
-                    var input = await InputModelBinder.BindAndValidateAsync<LoginRequest>(
-                        httpContext,
-                        ct
-                    );
                     var token = await passwords.LoginAsync(
                         EmailNormalizer.NormalizeOrThrowDomain(input.Email),
                         input.Password,
@@ -41,10 +38,9 @@ public static class AuthEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<LoginRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("Login")
-            .WithContract(AuthResponses.Login)
             .WithSummary("Login and create session")
             .WithDescription(
                 "Authenticates user with email and password. Sets an HttpOnly cookie with an opaque session id."
@@ -64,8 +60,8 @@ public static class AuthEndpoints
                         )
                     )
             )
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("GetCaptchaChallenge")
-            .WithContract(AuthResponses.GetCaptchaChallenge)
             .WithSummary("Get a captcha challenge")
             .WithDescription(
                 "Issues a single-use ALTCHA proof-of-work challenge for the login-code request."
@@ -75,15 +71,12 @@ public static class AuthEndpoints
         auth.MapPost(
                 "/request-login-code",
                 async (
+                    LoginCodeRequest input,
                     HttpContext httpContext,
                     EmailCodeService emailCodes,
                     CancellationToken ct
                 ) =>
                 {
-                    var input = await InputModelBinder.BindAndValidateAsync<LoginCodeRequest>(
-                        httpContext,
-                        ct
-                    );
                     await emailCodes.RequestLoginCodeAsync(
                         ClientIpResolver.GetClientIp(httpContext),
                         input,
@@ -92,10 +85,10 @@ public static class AuthEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<LoginCodeRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
             .WithName("RequestLoginCode")
-            .WithContract(AuthResponses.RequestLoginCode)
             .WithSummary("Request email login code")
             .WithDescription(
                 "Sends a one-time six-digit sign-in code to the requested email address."
@@ -105,25 +98,21 @@ public static class AuthEndpoints
         auth.MapPost(
                 "/login-with-code",
                 async (
+                    LoginWithCodeRequest input,
                     HttpContext httpContext,
                     SessionService sessions,
                     EmailCodeService emailCodes,
                     CancellationToken ct
                 ) =>
                 {
-                    var input = await InputModelBinder.BindAndValidateAsync<LoginWithCodeRequest>(
-                        httpContext,
-                        ct
-                    );
                     var token = await emailCodes.LoginWithCodeAsync(input, ct);
                     sessions.SetSessionCookie(httpContext, token);
                     return TypedResults.NoContent();
                 }
             )
-            .Accepts<LoginWithCodeRequest>("application/json")
-            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("LoginWithCode")
-            .WithContract(AuthResponses.LoginWithCode)
             .WithSummary("Login with email code")
             .WithDescription("Consumes a one-time email code and sets session cookie.")
             .AllowAnonymous();
@@ -139,7 +128,6 @@ public static class AuthEndpoints
                     return TypedResults.NoContent();
                 }
             )
-            .Produces(StatusCodes.Status204NoContent)
             .WithName("Logout")
             .WithSummary("Logout user")
             .WithDescription(
@@ -174,8 +162,8 @@ public static class AuthEndpoints
                 }
             )
             .Produces(StatusCodes.Status302Found)
+            .Produces(StatusCodes.Status303SeeOther)
             .WithName("StartSocialLogin")
-            .WithContract(AuthResponses.StartSocialLogin)
             .WithSummary("Start social login")
             .WithDescription(
                 "Redirects the browser to the provider's OAuth page to begin signing in."

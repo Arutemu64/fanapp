@@ -1,5 +1,5 @@
 {
-  "openapi": "3.1.2",
+  "openapi": "3.2.0",
   "info": {
     "title": "FAN FAN API",
     "description": "Backend of the FAN FAN anime convention companion app: the programme, voting, notifications, the quest and the staff tools. Errors are RFC 9457 problem details; map them by `code`. Browser writes require the X-FanFan-Client: web header.",
@@ -15,6 +15,7 @@
         "tags": [
           "SSE"
         ],
+        "summary": "Stream live updates",
         "operationId": "StreamEvents",
         "responses": {
           "200": {
@@ -22,23 +23,36 @@
             "content": {
               "text/event-stream": {
                 "itemSchema": {
+                  "required": [
+                    "data",
+                    "event"
+                  ],
                   "type": "object",
                   "properties": {
                     "data": {
                       "type": "string"
                     },
                     "event": {
-                      "$ref": "#/components/schemas/SSEEventName"
+                      "$ref": "#/components/schemas/SseEventName"
                     },
                     "id": {
-                      "type": "string"
+                      "type": [
+                        "null",
+                        "string"
+                      ]
                     },
                     "retry": {
-                      "type": "integer",
+                      "maximum": 2147483647,
                       "minimum": 0,
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
                       "format": "int32"
                     }
-                  }
+                  },
+                  "additionalProperties": false,
+                  "description": "Single Server-Sent Event frame emitted on `GET /events`."
                 }
               }
             }
@@ -110,6 +124,26 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -142,26 +176,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Ticket not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Ticket cannot be linked.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -207,6 +221,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -239,16 +263,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The batch ID belongs to a different batch.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -304,6 +318,9 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -323,9 +340,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "Unknown endpoint."
           }
         }
       }
@@ -343,30 +357,21 @@
             "name": "webhook-id",
             "in": "header",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "type": "string"
             }
           },
           {
             "name": "webhook-timestamp",
             "in": "header",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "type": "string"
             }
           },
           {
             "name": "webhook-signature",
             "in": "header",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -391,6 +396,36 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -403,45 +438,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The service user lacks schedule:manage.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Unknown endpoint, bad signature, or unknown number.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -513,6 +509,16 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not authenticated.",
             "content": {
@@ -535,16 +541,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Settings unavailable.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -580,6 +576,16 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
@@ -620,16 +626,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "Settings unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -644,19 +640,20 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "Get festival schedule",
         "operationId": "GetSchedule",
         "responses": {
           "200": {
             "description": "OK",
             "headers": {
               "ETag": {
-                "description": "Schedule version for If-None-Match.",
+                "description": "Send this value in If-None-Match on the next request.",
                 "schema": {
                   "type": "string"
                 }
               },
               "Cache-Control": {
-                "description": "Revalidate the schedule before reuse.",
+                "description": "Revalidate the schedule before reuse (no-cache).",
                 "schema": {
                   "type": "string"
                 }
@@ -674,13 +671,13 @@
             "description": "Not Modified",
             "headers": {
               "ETag": {
-                "description": "Schedule version for If-None-Match.",
+                "description": "Send this value in If-None-Match on the next request.",
                 "schema": {
                   "type": "string"
                 }
               },
               "Cache-Control": {
-                "description": "Revalidate the schedule before reuse.",
+                "description": "Revalidate the schedule before reuse (no-cache).",
                 "schema": {
                   "type": "string"
                 }
@@ -705,12 +702,21 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "Import schedule spreadsheet",
         "operationId": "ImportSchedule",
         "requestBody": {
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/ImportScheduleRequest"
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
               }
             }
           },
@@ -773,6 +779,7 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "Get stage schedule settings",
         "operationId": "GetScheduleSettings",
         "responses": {
           "200": {
@@ -826,6 +833,7 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "Update stage schedule settings",
         "operationId": "UpdateScheduleSettings",
         "requestBody": {
           "content": {
@@ -894,6 +902,7 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "Set current stage event",
         "operationId": "SetCurrentEvent",
         "requestBody": {
           "content": {
@@ -908,6 +917,26 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
@@ -948,35 +977,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "Event not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -989,10 +989,21 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "Clear current stage event",
         "operationId": "ClearCurrentEvent",
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
@@ -1023,25 +1034,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1056,6 +1048,7 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "Skip, restore or move a schedule event",
         "operationId": "UpdateScheduleEvent",
         "parameters": [
           {
@@ -1082,6 +1075,26 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -1121,35 +1134,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "Event not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1164,12 +1148,15 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "List stage schedule changes",
         "operationId": "ListScheduleChanges",
         "parameters": [
           {
             "name": "limit",
             "in": "query",
             "schema": {
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 20
@@ -1179,10 +1166,8 @@
             "name": "cursor",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "maxLength": 200,
+              "type": "string"
             }
           }
         ],
@@ -1250,6 +1235,7 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "Undo a schedule change",
         "operationId": "UndoScheduleChange",
         "parameters": [
           {
@@ -1265,6 +1251,26 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
@@ -1305,16 +1311,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "Record not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1329,6 +1325,7 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "List my event reminder subscriptions",
         "operationId": "ListSubscriptions",
         "responses": {
           "200": {
@@ -1382,6 +1379,7 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "Subscribe to event reminders",
         "operationId": "CreateSubscription",
         "requestBody": {
           "content": {
@@ -1396,18 +1394,30 @@
         "responses": {
           "201": {
             "description": "Created",
-            "headers": {
-              "Location": {
-                "description": "Created subscription.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CreateSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1444,26 +1454,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Event not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Already subscribed.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1485,6 +1475,7 @@
         "tags": [
           "Schedule"
         ],
+        "summary": "Remove an event reminder subscription",
         "operationId": "DeleteSubscription",
         "parameters": [
           {
@@ -1500,6 +1491,16 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
@@ -1533,16 +1534,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Record not found.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1581,6 +1572,26 @@
           "204": {
             "description": "No Content"
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -1603,35 +1614,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid email or password.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1662,8 +1644,8 @@
               }
             }
           },
-          "default": {
-            "description": "Unexpected error.",
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1672,17 +1654,8 @@
               }
             }
           },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
+          "default": {
+            "description": "Unexpected error.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1717,7 +1690,27 @@
             "description": "No Content"
           },
           "403": {
-            "description": "Access denied, missing client header or untrusted origin.",
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1738,35 +1731,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The email could not be delivered.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1800,6 +1764,26 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -1822,35 +1806,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "User not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1950,16 +1905,16 @@
             "name": "next",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "type": "string"
             }
           }
         ],
         "responses": {
           "302": {
             "description": "Found"
+          },
+          "303": {
+            "description": "See Other"
           },
           "400": {
             "description": "Invalid request.",
@@ -1980,9 +1935,6 @@
                 }
               }
             }
-          },
-          "303": {
-            "description": "Redirect on provider error."
           }
         }
       }
@@ -2109,6 +2061,16 @@
           "204": {
             "description": "No Content"
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -2141,16 +2103,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Username already taken.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2306,6 +2258,36 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -2328,36 +2310,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No social account is linked.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Messenger delivery is not permitted yet.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Checked too recently.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2386,6 +2338,36 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -2408,36 +2390,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No social account is linked.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Messenger delivery is not permitted yet.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Checked too recently.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2476,6 +2428,26 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -2508,35 +2480,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "User not found.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2575,6 +2518,36 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -2607,45 +2580,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "User not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Email already in use by another account.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2684,6 +2618,26 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -2716,35 +2670,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "User not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2783,6 +2708,26 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -2815,26 +2760,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "User not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Cannot remove the user's last remaining sign-in method.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2939,6 +2864,8 @@
             "name": "limit",
             "in": "query",
             "schema": {
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 20
@@ -2948,20 +2875,16 @@
             "name": "cursor",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "maxLength": 200,
+              "type": "string"
             }
           },
           {
             "name": "q",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "maxLength": 100,
+              "type": "string"
             }
           }
         ],
@@ -3162,6 +3085,8 @@
             "name": "limit",
             "in": "query",
             "schema": {
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 20
@@ -3171,44 +3096,30 @@
             "name": "cursor",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "maxLength": 200,
+              "type": "string"
             }
           },
           {
             "name": "q",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "maxLength": 100,
+              "type": "string"
             }
           },
           {
             "name": "role",
             "in": "query",
             "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/UserRole"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/UserRole"
             }
           },
           {
             "name": "hasTicket",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "boolean"
-              ]
+              "type": "boolean"
             }
           }
         ],
@@ -3301,6 +3212,16 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not authenticated.",
             "content": {
@@ -3333,16 +3254,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "User not found.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3392,6 +3303,16 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -3424,16 +3345,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "User not found.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3552,6 +3463,16 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -3584,16 +3505,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "User not found.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3639,6 +3550,16 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -3671,16 +3592,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "User not found.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3775,18 +3686,20 @@
         "responses": {
           "202": {
             "description": "Accepted",
-            "headers": {
-              "Location": {
-                "description": "The status resource to re-read for progress.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SyncRunResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -3823,16 +3736,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A sync for this source is already running.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3939,6 +3842,16 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -3951,16 +3864,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nomination not found.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3992,18 +3895,30 @@
         "responses": {
           "201": {
             "description": "Created",
-            "headers": {
-              "Location": {
-                "description": "The cast vote.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AddVoteResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -4040,26 +3955,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Participant not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Already voted in this nomination.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4098,6 +3993,16 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -4130,16 +4035,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No vote found to cancel.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4233,6 +4128,16 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -4265,16 +4170,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Festival settings not found.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4323,6 +4218,16 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -4355,16 +4260,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nomination not found.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4455,8 +4350,8 @@
               }
             }
           },
-          "401": {
-            "description": "Not authenticated.",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4465,8 +4360,8 @@
               }
             }
           },
-          "403": {
-            "description": "Access denied.",
+          "401": {
+            "description": "Not authenticated.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4505,6 +4400,8 @@
             "name": "limit",
             "in": "query",
             "schema": {
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 20
@@ -4514,10 +4411,8 @@
             "name": "cursor",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "maxLength": 200,
+              "type": "string"
             }
           }
         ],
@@ -4532,8 +4427,8 @@
               }
             }
           },
-          "401": {
-            "description": "Not authenticated.",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4542,8 +4437,8 @@
               }
             }
           },
-          "403": {
-            "description": "Access denied.",
+          "401": {
+            "description": "Not authenticated.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4593,6 +4488,8 @@
             "in": "query",
             "required": true,
             "schema": {
+              "maxLength": 64,
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -4669,6 +4566,8 @@
             "in": "path",
             "required": true,
             "schema": {
+              "maximum": 999999,
+              "minimum": 100000,
               "type": "integer",
               "format": "int32"
             }
@@ -4681,6 +4580,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QuestPlayerResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -4717,16 +4626,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The user does not exist.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4771,6 +4670,26 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -4810,26 +4729,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "The user does not exist.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The award ID is taken by a different award.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -4849,6 +4748,8 @@
             "name": "limit",
             "in": "query",
             "schema": {
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 20
@@ -4858,10 +4759,8 @@
             "name": "cursor",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "maxLength": 200,
+              "type": "string"
             }
           }
         ],
@@ -4946,6 +4845,26 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -4985,26 +4904,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "The award does not exist.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The award is already cancelled or its window expired.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -5027,6 +4926,8 @@
             "name": "limit",
             "in": "query",
             "schema": {
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 10
@@ -5036,10 +4937,8 @@
             "name": "cursor",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "maxLength": 200,
+              "type": "string"
             }
           }
         ],
@@ -5291,6 +5190,16 @@
           "204": {
             "description": "No Content"
           },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -5313,25 +5222,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited — too many requests.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5377,6 +5267,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -5416,16 +5316,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "The mailing ID belongs to a different broadcast.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -5446,6 +5336,8 @@
             "name": "limit",
             "in": "query",
             "schema": {
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 10
@@ -5455,10 +5347,8 @@
             "name": "cursor",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "maxLength": 200,
+              "type": "string"
             }
           }
         ],
@@ -5544,6 +5434,26 @@
           "204": {
             "description": "No Content"
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -5576,26 +5486,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Mailing not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Mailing cannot be cancelled.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5634,6 +5524,16 @@
           "204": {
             "description": "No Content"
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -5666,16 +5566,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Push subscription already exists.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5775,7 +5665,7 @@
           "Push"
         ],
         "summary": "Unsubscribe from push notifications",
-        "description": "Removes a push subscription endpoint for the authenticated user.",
+        "description": "Removes the push subscription with the given endpoint for the authenticated user.",
         "operationId": "DeletePushSubscription",
         "requestBody": {
           "content": {
@@ -5790,6 +5680,16 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
@@ -5823,16 +5723,6 @@
           },
           "default": {
             "description": "Unexpected error.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No subscription has this endpoint.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5878,6 +5768,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied, missing client header or untrusted origin.",
             "content": {
@@ -5917,16 +5817,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "The feedback ID belongs to another submission.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -5947,6 +5837,8 @@
             "name": "limit",
             "in": "query",
             "schema": {
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 20
@@ -5956,10 +5848,8 @@
             "name": "cursor",
             "in": "query",
             "schema": {
-              "type": [
-                "null",
-                "string"
-              ]
+              "maxLength": 200,
+              "type": "string"
             }
           }
         ],
@@ -6035,7 +5925,9 @@
             "type": "string",
             "format": "uri"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Provider authorization URL to initiate account linking."
       },
       "AddVoteRequest": {
         "required": [
@@ -6060,7 +5952,8 @@
             "type": "string",
             "format": "uuid"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "AppSettingsResponse": {
         "required": [
@@ -6088,18 +5981,16 @@
             "type": "boolean"
           },
           "questMaxAward": {
-            "maximum": 2147483647,
-            "minimum": 1,
             "type": "integer",
             "format": "int32"
           },
           "questCancelWindowMinutes": {
-            "maximum": 2147483647,
-            "minimum": 0,
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Organizer-managed festival settings."
       },
       "AwardQuestPointsRequest": {
         "required": [
@@ -6112,7 +6003,8 @@
         "properties": {
           "awardId": {
             "type": "string",
-            "format": "uuid7"
+            "description": "Must be a UUIDv7.",
+            "format": "uuid"
           },
           "userNumber": {
             "maximum": 999999,
@@ -6144,7 +6036,8 @@
             "type": "string",
             "format": "uuid"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "CaptchaChallengeResponse": {
         "required": [
@@ -6158,7 +6051,9 @@
               "object"
             ]
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Self-hosted ALTCHA challenge wrapper."
       },
       "ChangeEmailRequest": {
         "required": [
@@ -6171,7 +6066,8 @@
             "format": "email"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Request payload for starting an email address change."
       },
       "ChangePasswordRequest": {
         "required": [
@@ -6192,7 +6088,8 @@
             "type": "string"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Request payload for setting or changing the current user's password."
       },
       "CheckPushSubscriptionRequest": {
         "required": [
@@ -6205,7 +6102,8 @@
             "type": "string"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Payload for checking whether a Web Push endpoint is subscribed."
       },
       "CheckPushSubscriptionResponse": {
         "required": [
@@ -6216,7 +6114,8 @@
           "subscribed": {
             "type": "boolean"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ConfirmEmailCodeRequest": {
         "required": [
@@ -6231,7 +6130,8 @@
             "type": "string"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Request payload for confirming a pending email change."
       },
       "ContenderResponse": {
         "required": [
@@ -6252,7 +6152,8 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "CreatePushSubscriptionRequest": {
         "required": [
@@ -6275,7 +6176,8 @@
             "type": "string"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Payload for registering a Web Push subscription."
       },
       "CreateSubscriptionRequest": {
         "required": [
@@ -6295,7 +6197,8 @@
             "format": "int32"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Payload for subscribing to reminders before a schedule event."
       },
       "CreateSubscriptionResponse": {
         "required": [
@@ -6307,7 +6210,8 @@
             "type": "string",
             "format": "uuid"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "CurrentUserResponse": {
         "required": [
@@ -6345,8 +6249,7 @@
             "type": [
               "null",
               "string"
-            ],
-            "format": "email"
+            ]
           },
           "avatarSeed": {
             "type": "string"
@@ -6385,7 +6288,9 @@
               "$ref": "#/components/schemas/UserSocialIdentityResponse"
             }
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Profile, access grants and preferences for the signed-in user."
       },
       "DeletePushSubscriptionRequest": {
         "required": [
@@ -6398,7 +6303,8 @@
             "type": "string"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Payload for removing a Web Push subscription."
       },
       "DrawVotingContestWinnerResponse": {
         "required": [
@@ -6421,7 +6327,8 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "FeedbackResponse": {
         "required": [
@@ -6446,7 +6353,9 @@
           "user": {
             "$ref": "#/components/schemas/UserRefResponse"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Single feedback submission visible to staff."
       },
       "FestEngineEvent": {
         "required": [
@@ -6465,7 +6374,8 @@
           "data": {
             "$ref": "#/components/schemas/FestEngineEventData"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "FestEngineEventData": {
         "type": "object",
@@ -6486,7 +6396,8 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "FestEngineRow": {
         "type": "object",
@@ -6503,7 +6414,8 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "FestEngineWebhookResponse": {
         "required": [
@@ -6514,7 +6426,8 @@
           "status": {
             "$ref": "#/components/schemas/FestEngineWebhookStatus"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "FestEngineWebhookStatus": {
         "enum": [
@@ -6537,7 +6450,8 @@
               "$ref": "#/components/schemas/QuestPlayerResponse"
             }
           }
-        }
+        },
+        "additionalProperties": false
       },
       "GenerateTicketsRequest": {
         "required": [
@@ -6549,7 +6463,8 @@
         "properties": {
           "batchId": {
             "type": "string",
-            "format": "uuid7"
+            "description": "Must be a UUIDv7.",
+            "format": "uuid"
           },
           "role": {
             "$ref": "#/components/schemas/UserRole"
@@ -6561,7 +6476,8 @@
             "format": "int32"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Request payload to generate an idempotent batch of tickets."
       },
       "GenerateTicketsResponse": {
         "required": [
@@ -6575,7 +6491,9 @@
               "type": "string"
             }
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Barcodes created by a ticket batch request."
       },
       "GetQuestResponse": {
         "required": [
@@ -6613,7 +6531,8 @@
               }
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "GetVotingDashboardResponse": {
         "required": [
@@ -6648,7 +6567,8 @@
               "$ref": "#/components/schemas/VotingDashboardNominationResponse"
             }
           }
-        }
+        },
+        "additionalProperties": false
       },
       "GetVotingNominationResponse": {
         "required": [
@@ -6698,7 +6618,8 @@
               "$ref": "#/components/schemas/ParticipantFullResponse"
             }
           }
-        }
+        },
+        "additionalProperties": false
       },
       "GetVotingStatusResponse": {
         "required": [
@@ -6729,7 +6650,8 @@
             ],
             "format": "date-time"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "HealthCheckResponse": {
         "required": [
@@ -6738,23 +6660,15 @@
         "type": "object",
         "properties": {
           "status": {
-            "const": "healthy",
             "type": "string"
           }
-        }
-      },
-      "ImportScheduleRequest": {
-        "required": [
-          "file"
-        ],
-        "type": "object",
-        "properties": {
-          "file": {
-            "type": "string",
-            "format": "binary"
-          }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Application health check status payload."
+      },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
       },
       "InvalidScheduleFileProblem": {
         "required": [
@@ -6762,7 +6676,8 @@
           "title",
           "status",
           "code",
-          "reason"
+          "reason",
+          "requestId"
         ],
         "type": "object",
         "properties": {
@@ -6777,11 +6692,16 @@
             "format": "int32"
           },
           "code": {
-            "const": "INVALID_SCHEDULE_FILE",
             "type": "string"
           },
           "reason": {
             "$ref": "#/components/schemas/InvalidScheduleFileReason"
+          },
+          "requestId": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "columns": {
             "type": [
@@ -6812,7 +6732,8 @@
             ],
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "InvalidScheduleFileReason": {
         "enum": [
@@ -6844,7 +6765,8 @@
           "player": {
             "$ref": "#/components/schemas/QuestPlayerResponse"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "LinkTicketRequest": {
         "required": [
@@ -6857,7 +6779,8 @@
             "type": "string"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Request payload to link a ticket barcode to the current account."
       },
       "ListBroadcastsResponse": {
         "required": [
@@ -6878,7 +6801,8 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ListFeedbackResponse": {
         "required": [
@@ -6899,7 +6823,9 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Keyset-paginated list of feedback submissions."
       },
       "ListQuestAwardsResponse": {
         "required": [
@@ -6920,7 +6846,8 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ListQuestHistoryResponse": {
         "required": [
@@ -6941,7 +6868,8 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ListScheduleChangesResponse": {
         "required": [
@@ -6962,7 +6890,8 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ListSubscriptionsResponse": {
         "required": [
@@ -6976,7 +6905,8 @@
               "$ref": "#/components/schemas/SubscriptionFullResponse"
             }
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ListSyncSourcesResponse": {
         "required": [
@@ -6990,7 +6920,9 @@
               "$ref": "#/components/schemas/SyncSourceStatusResponse"
             }
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Status of all supported vendor sync sources."
       },
       "ListTicketsResponse": {
         "required": [
@@ -7016,7 +6948,9 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Keyset-paginated list of tickets."
       },
       "ListUserNotificationsResponse": {
         "required": [
@@ -7037,7 +6971,9 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Keyset-paginated list of user notifications."
       },
       "ListUsersResponse": {
         "required": [
@@ -7063,7 +6999,9 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Keyset-paginated directory of users."
       },
       "ListVotingNominationsResponse": {
         "required": [
@@ -7077,7 +7015,8 @@
               "$ref": "#/components/schemas/NominationVotingResponse"
             }
           }
-        }
+        },
+        "additionalProperties": false
       },
       "LoginCodeRequest": {
         "required": [
@@ -7097,7 +7036,8 @@
             ]
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Request payload for issuing an email sign-in code."
       },
       "LoginRequest": {
         "required": [
@@ -7115,7 +7055,8 @@
             "type": "string"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "JSON payload for email and password sign-in."
       },
       "LoginWithCodeRequest": {
         "required": [
@@ -7135,7 +7076,8 @@
             "type": "string"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Request payload for consuming a six-digit email sign-in code."
       },
       "MailingResponse": {
         "required": [
@@ -7186,7 +7128,8 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "MailingStatus": {
         "enum": [
@@ -7212,7 +7155,8 @@
             }
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Payload for marking specific notifications as read."
       },
       "NominationVoteResponse": {
         "required": [
@@ -7229,7 +7173,8 @@
             "type": "string",
             "format": "uuid"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "NominationVotingResponse": {
         "required": [
@@ -7272,7 +7217,8 @@
               }
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "NotificationResponse": {
         "required": [
@@ -7324,7 +7270,9 @@
             ],
             "format": "date-time"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Single notification delivered to the authenticated user."
       },
       "NotificationType": {
         "enum": [
@@ -7350,7 +7298,9 @@
               "$ref": "#/components/schemas/SocialProvider"
             }
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Enabled OAuth providers in configured display order."
       },
       "ParticipantFullResponse": {
         "required": [
@@ -7390,7 +7340,8 @@
               }
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ParticipantVoteResponse": {
         "required": [
@@ -7402,7 +7353,8 @@
             "type": "string",
             "format": "uuid"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "Permission": {
         "enum": [
@@ -7536,9 +7488,6 @@
               }
             }
           },
-          "limits": {
-            "type": "object"
-          },
           "requestId": {
             "type": [
               "null",
@@ -7581,7 +7530,9 @@
           "deployment": {
             "$ref": "#/components/schemas/PublicDeploymentResponse"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Public festival configuration exposed to all visitors."
       },
       "PublicDeploymentResponse": {
         "required": [
@@ -7603,7 +7554,9 @@
           "notifications": {
             "$ref": "#/components/schemas/PublicNotificationsResponse"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Public deployment configuration needed before login."
       },
       "PublicNotificationsResponse": {
         "required": [
@@ -7640,7 +7593,9 @@
             ],
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Public notification channel availability and identifiers."
       },
       "QuestAwardItemResponse": {
         "required": [
@@ -7693,7 +7648,8 @@
           "canCancel": {
             "type": "boolean"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "QuestHistoryItemResponse": {
         "required": [
@@ -7727,7 +7683,8 @@
             ],
             "format": "date-time"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "QuestPlayerResponse": {
         "required": [
@@ -7757,7 +7714,8 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ScheduleChangeEntryResponse": {
         "required": [
@@ -7785,7 +7743,8 @@
           "title": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ScheduleChangeFullResponse": {
         "required": [
@@ -7855,7 +7814,8 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ScheduleChangeOrigin": {
         "enum": [
@@ -7914,7 +7874,8 @@
           "title": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ScheduleEntryResponseScheduleEventFullResponse": {
         "required": [
@@ -7968,7 +7929,8 @@
           "title": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ScheduleEntryType": {
         "enum": [
@@ -7997,7 +7959,9 @@
               "$ref": "#/components/schemas/ScheduleEntryResponse"
             }
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Public festival programme and current active event."
       },
       "ScheduleSettingsResponse": {
         "required": [
@@ -8014,7 +7978,9 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Stage timing and announcement cooldown settings."
       },
       "SendBroadcastRequest": {
         "required": [
@@ -8026,7 +7992,8 @@
         "properties": {
           "mailingId": {
             "type": "string",
-            "format": "uuid7"
+            "description": "Must be a UUIDv7.",
+            "format": "uuid"
           },
           "body": {
             "maxLength": 500,
@@ -8041,7 +8008,8 @@
             }
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Payload for sending an organizer broadcast mailing."
       },
       "SendBroadcastResponse": {
         "required": [
@@ -8053,7 +8021,8 @@
             "type": "string",
             "format": "uuid"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "SetCurrentScheduleEventRequest": {
         "required": [
@@ -8066,7 +8035,8 @@
             "format": "uuid"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Payload for setting the active stage event."
       },
       "SetTCloudEventRolesRequest": {
         "required": [
@@ -8082,7 +8052,8 @@
             }
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Replaces the entire TicketsCloud event-to-role mapping."
       },
       "SetUserRoleRequest": {
         "required": [
@@ -8094,7 +8065,8 @@
             "$ref": "#/components/schemas/UserRole"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Request payload for changing another user's role."
       },
       "SetVotingTimeRangeRequest": {
         "required": [
@@ -8127,7 +8099,7 @@
         ],
         "type": "string"
       },
-      "SSEEventName": {
+      "SseEventName": {
         "enum": [
           "connection_established",
           "ping",
@@ -8136,7 +8108,8 @@
           "sync_run_updated",
           "config_updated"
         ],
-        "type": "string"
+        "type": "string",
+        "description": "Event names emitted by the live Server-Sent Events stream."
       },
       "SubmitFeedbackRequest": {
         "required": [
@@ -8146,7 +8119,8 @@
         "properties": {
           "feedbackId": {
             "type": "string",
-            "format": "uuid7"
+            "description": "Must be a UUIDv7.",
+            "format": "uuid"
           },
           "text": {
             "maxLength": 2000,
@@ -8154,7 +8128,8 @@
             "type": "string"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Payload for submitting free-text feedback about the app."
       },
       "SubmitFeedbackResponse": {
         "required": [
@@ -8166,7 +8141,8 @@
             "type": "string",
             "format": "uuid"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "SubscriptionEventResponse": {
         "required": [
@@ -8198,7 +8174,8 @@
             ],
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "SubscriptionFullResponse": {
         "required": [
@@ -8219,7 +8196,8 @@
           "event": {
             "$ref": "#/components/schemas/SubscriptionEventResponse"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "SyncRunResponse": {
         "required": [
@@ -8269,7 +8247,9 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Execution state of one vendor sync run."
       },
       "SyncRunStatus": {
         "enum": [
@@ -8311,7 +8291,9 @@
               }
             ]
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Availability and latest run for one sync source."
       },
       "TCloudEventRoleResponse": {
         "required": [
@@ -8328,7 +8310,8 @@
             "$ref": "#/components/schemas/UserRole"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Maps one TicketsCloud event ID to the role granted by its tickets."
       },
       "TCloudEventRolesResponse": {
         "required": [
@@ -8346,7 +8329,9 @@
               "$ref": "#/components/schemas/TCloudEventRoleResponse"
             }
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Current TicketsCloud configuration status and event-to-role mapping."
       },
       "TCloudWebhookOrderRef": {
         "required": [
@@ -8357,7 +8342,9 @@
           "id": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "TicketsCloud webhook order reference."
       },
       "TCloudWebhookPayload": {
         "required": [
@@ -8368,7 +8355,9 @@
           "data": {
             "$ref": "#/components/schemas/TCloudWebhookOrderRef"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Inbound TicketsCloud order webhook payload."
       },
       "TCloudWebhookResponse": {
         "required": [
@@ -8380,7 +8369,9 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Summary returned after processing a TicketsCloud webhook."
       },
       "TicketListItemResponse": {
         "required": [
@@ -8428,7 +8419,9 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Single ticket row in the organizer ticket directory."
       },
       "UnreadNotificationsCountResponse": {
         "required": [
@@ -8440,7 +8433,9 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Unread notification count for the authenticated user."
       },
       "UpdateAppSettingsRequest": {
         "type": "object",
@@ -8472,7 +8467,8 @@
             "format": "int32"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "JSON Merge Patch payload for updating organizer festival settings."
       },
       "UpdateCurrentUserRequest": {
         "type": "object",
@@ -8484,11 +8480,14 @@
             "type": "string"
           },
           "avatarSeed": {
+            "maxLength": 32,
+            "minLength": 4,
             "pattern": "^[A-Za-z0-9_-]{4,32}$",
             "type": "string"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "JSON Merge Patch payload for updating the current user's profile."
       },
       "UpdateNominationRequest": {
         "type": "object",
@@ -8513,7 +8512,8 @@
             "format": "uuid"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "JSON Merge Patch payload for skipping, restoring or moving a schedule entry."
       },
       "UpdateScheduleSettingsRequest": {
         "type": "object",
@@ -8531,7 +8531,8 @@
             "format": "int32"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "JSON Merge Patch payload for stage timing settings."
       },
       "UpdateUserSettingsRequest": {
         "type": "object",
@@ -8540,15 +8541,20 @@
             "type": "boolean"
           },
           "receiveTelegramNotifications": {
-            "type": "boolean",
-            "const": false
+            "enum": [
+              false
+            ],
+            "type": "boolean"
           },
           "receiveVkNotifications": {
-            "type": "boolean",
-            "const": false
+            "enum": [
+              false
+            ],
+            "type": "boolean"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "JSON Merge Patch payload for updating the current user's notification preferences."
       },
       "UserBaseResponse": {
         "required": [
@@ -8568,7 +8574,8 @@
           "role": {
             "$ref": "#/components/schemas/UserRole"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "UserDetailsResponse": {
         "required": [
@@ -8598,8 +8605,7 @@
             "type": [
               "null",
               "string"
-            ],
-            "format": "email"
+            ]
           },
           "avatarSeed": {
             "type": "string"
@@ -8626,7 +8632,9 @@
               "$ref": "#/components/schemas/Permission"
             }
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Staff detail card for a single user account."
       },
       "UserListItemResponse": {
         "required": [
@@ -8654,8 +8662,7 @@
             "type": [
               "null",
               "string"
-            ],
-            "format": "email"
+            ]
           },
           "avatarSeed": {
             "type": "string"
@@ -8670,7 +8677,9 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Compact user row in the staff user directory."
       },
       "UsernameSuggestionResponse": {
         "required": [
@@ -8681,7 +8690,9 @@
           "username": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Randomly generated available username candidate."
       },
       "UserRefResponse": {
         "required": [
@@ -8697,7 +8708,9 @@
           "username": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Compact reference to a user attached to a record."
       },
       "UserRole": {
         "enum": [
@@ -8725,7 +8738,9 @@
           "receiveVkNotifications": {
             "type": "boolean"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Notification delivery preferences for the current user."
       },
       "UserSocialIdentityResponse": {
         "required": [
@@ -8740,7 +8755,9 @@
           "canUnlink": {
             "type": "boolean"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Social identity provider linked to the current user."
       },
       "UserSocialLinkResponse": {
         "required": [
@@ -8755,7 +8772,9 @@
           "id": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Linked external identity visible to staff."
       },
       "UserTicketResponse": {
         "required": [
@@ -8775,7 +8794,9 @@
           "role": {
             "$ref": "#/components/schemas/UserRole"
           }
-        }
+        },
+        "additionalProperties": false,
+        "description": "Ticket summary linked to the current user."
       },
       "VotingDashboardNominationResponse": {
         "required": [
@@ -8815,7 +8836,8 @@
               }
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "VotingStatus": {
         "enum": [

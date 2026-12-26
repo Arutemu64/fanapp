@@ -64,7 +64,9 @@ public sealed class CaptchaService(
             }
         );
         return new CaptchaChallengeResponse(
-            JsonSerializer.SerializeToNode(challenge, AltchaJson.SerializerOptions)!.AsObject()
+            JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(
+                JsonSerializer.SerializeToUtf8Bytes(challenge, AltchaJson.SerializerOptions)
+            )
         );
     }
 

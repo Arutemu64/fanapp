@@ -588,6 +588,9 @@ export const updateSettingsMutation = (
 export const getScheduleQueryKey = (options?: Options<GetScheduleData>) =>
 	createQueryKey('getSchedule', options);
 
+/**
+ * Get festival schedule
+ */
 export const getScheduleOptions = (options?: Options<GetScheduleData>) =>
 	queryOptions<
 		GetScheduleResponse,
@@ -607,6 +610,9 @@ export const getScheduleOptions = (options?: Options<GetScheduleData>) =>
 		queryKey: getScheduleQueryKey(options)
 	});
 
+/**
+ * Import schedule spreadsheet
+ */
 export const importScheduleMutation = (
 	options?: Partial<Options<ImportScheduleData>>
 ): MutationOptions<ImportScheduleResponse, ImportScheduleError, Options<ImportScheduleData>> => {
@@ -630,6 +636,9 @@ export const importScheduleMutation = (
 export const getScheduleSettingsQueryKey = (options?: Options<GetScheduleSettingsData>) =>
 	createQueryKey('getScheduleSettings', options);
 
+/**
+ * Get stage schedule settings
+ */
 export const getScheduleSettingsOptions = (options?: Options<GetScheduleSettingsData>) =>
 	queryOptions<
 		GetScheduleSettingsResponse,
@@ -649,6 +658,9 @@ export const getScheduleSettingsOptions = (options?: Options<GetScheduleSettings
 		queryKey: getScheduleSettingsQueryKey(options)
 	});
 
+/**
+ * Update stage schedule settings
+ */
 export const updateScheduleSettingsMutation = (
 	options?: Partial<Options<UpdateScheduleSettingsData>>
 ): MutationOptions<
@@ -673,6 +685,9 @@ export const updateScheduleSettingsMutation = (
 	return mutationOptions;
 };
 
+/**
+ * Clear current stage event
+ */
 export const clearCurrentEventMutation = (
 	options?: Partial<Options<ClearCurrentEventData>>
 ): MutationOptions<
@@ -697,6 +712,9 @@ export const clearCurrentEventMutation = (
 	return mutationOptions;
 };
 
+/**
+ * Set current stage event
+ */
 export const setCurrentEventMutation = (
 	options?: Partial<Options<SetCurrentEventData>>
 ): MutationOptions<SetCurrentEventResponse, SetCurrentEventError, Options<SetCurrentEventData>> => {
@@ -717,6 +735,9 @@ export const setCurrentEventMutation = (
 	return mutationOptions;
 };
 
+/**
+ * Skip, restore or move a schedule event
+ */
 export const updateScheduleEventMutation = (
 	options?: Partial<Options<UpdateScheduleEventData>>
 ): MutationOptions<
@@ -744,6 +765,9 @@ export const updateScheduleEventMutation = (
 export const listScheduleChangesQueryKey = (options?: Options<ListScheduleChangesData>) =>
 	createQueryKey('listScheduleChanges', options);
 
+/**
+ * List stage schedule changes
+ */
 export const listScheduleChangesOptions = (options?: Options<ListScheduleChangesData>) =>
 	queryOptions<
 		ListScheduleChangesResponse2,
@@ -802,13 +826,15 @@ export const listScheduleChangesInfiniteQueryKey = (
 ): QueryKey<Options<ListScheduleChangesData>> =>
 	createQueryKey('listScheduleChanges', options, true);
 
+/**
+ * List stage schedule changes
+ */
 export const listScheduleChangesInfiniteOptions = (options?: Options<ListScheduleChangesData>) => {
 	const opts = infiniteQueryOptions<
 		ListScheduleChangesResponse2,
 		ListScheduleChangesError,
 		InfiniteData<ListScheduleChangesResponse2>,
 		QueryKey<Options<ListScheduleChangesData>>,
-		| null
 		| string
 		| Pick<QueryKey<Options<ListScheduleChangesData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
@@ -842,6 +868,9 @@ export const listScheduleChangesInfiniteOptions = (options?: Options<ListSchedul
 	return opts as Omit<typeof opts, 'initialData'>;
 };
 
+/**
+ * Undo a schedule change
+ */
 export const undoScheduleChangeMutation = (
 	options?: Partial<Options<UndoScheduleChangeData>>
 ): MutationOptions<
@@ -869,6 +898,9 @@ export const undoScheduleChangeMutation = (
 export const listSubscriptionsQueryKey = (options?: Options<ListSubscriptionsData>) =>
 	createQueryKey('listSubscriptions', options);
 
+/**
+ * List my event reminder subscriptions
+ */
 export const listSubscriptionsOptions = (options?: Options<ListSubscriptionsData>) =>
 	queryOptions<
 		ListSubscriptionsResponse2,
@@ -888,6 +920,9 @@ export const listSubscriptionsOptions = (options?: Options<ListSubscriptionsData
 		queryKey: listSubscriptionsQueryKey(options)
 	});
 
+/**
+ * Subscribe to event reminders
+ */
 export const createSubscriptionMutation = (
 	options?: Partial<Options<CreateSubscriptionData>>
 ): MutationOptions<
@@ -912,6 +947,9 @@ export const createSubscriptionMutation = (
 	return mutationOptions;
 };
 
+/**
+ * Remove an event reminder subscription
+ */
 export const deleteSubscriptionMutation = (
 	options?: Partial<Options<DeleteSubscriptionData>>
 ): MutationOptions<
@@ -1497,9 +1535,7 @@ export const listTicketsInfiniteOptions = (options?: Options<ListTicketsData>) =
 		ListTicketsError,
 		InfiniteData<ListTicketsResponse2>,
 		QueryKey<Options<ListTicketsData>>,
-		| null
-		| string
-		| Pick<QueryKey<Options<ListTicketsData>>[0], 'body' | 'headers' | 'path' | 'query'>
+		string | Pick<QueryKey<Options<ListTicketsData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
 		{
@@ -1629,7 +1665,7 @@ export const listUsersInfiniteOptions = (options?: Options<ListUsersData>) => {
 		ListUsersError,
 		InfiniteData<ListUsersResponse2>,
 		QueryKey<Options<ListUsersData>>,
-		null | string | Pick<QueryKey<Options<ListUsersData>>[0], 'body' | 'headers' | 'path' | 'query'>
+		string | Pick<QueryKey<Options<ListUsersData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
 		{
@@ -2133,9 +2169,7 @@ export const listQuestHistoryInfiniteOptions = (options?: Options<ListQuestHisto
 		ListQuestHistoryError,
 		InfiniteData<ListQuestHistoryResponse2>,
 		QueryKey<Options<ListQuestHistoryData>>,
-		| null
-		| string
-		| Pick<QueryKey<Options<ListQuestHistoryData>>[0], 'body' | 'headers' | 'path' | 'query'>
+		string | Pick<QueryKey<Options<ListQuestHistoryData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
 		{
@@ -2255,9 +2289,7 @@ export const listQuestAwardsInfiniteOptions = (options?: Options<ListQuestAwards
 		ListQuestAwardsError,
 		InfiniteData<ListQuestAwardsResponse2>,
 		QueryKey<Options<ListQuestAwardsData>>,
-		| null
-		| string
-		| Pick<QueryKey<Options<ListQuestAwardsData>>[0], 'body' | 'headers' | 'path' | 'query'>
+		string | Pick<QueryKey<Options<ListQuestAwardsData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
 		{
@@ -2388,7 +2420,6 @@ export const listUserNotificationsInfiniteOptions = (
 		ListUserNotificationsError,
 		InfiniteData<ListUserNotificationsResponse2>,
 		QueryKey<Options<ListUserNotificationsData>>,
-		| null
 		| string
 		| Pick<QueryKey<Options<ListUserNotificationsData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
@@ -2578,9 +2609,7 @@ export const listBroadcastsInfiniteOptions = (options?: Options<ListBroadcastsDa
 		ListBroadcastsError,
 		InfiniteData<ListBroadcastsResponse2>,
 		QueryKey<Options<ListBroadcastsData>>,
-		| null
-		| string
-		| Pick<QueryKey<Options<ListBroadcastsData>>[0], 'body' | 'headers' | 'path' | 'query'>
+		string | Pick<QueryKey<Options<ListBroadcastsData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
 		{
@@ -2723,7 +2752,7 @@ export const checkPushSubscriptionMutation = (
 /**
  * Unsubscribe from push notifications
  *
- * Removes a push subscription endpoint for the authenticated user.
+ * Removes the push subscription with the given endpoint for the authenticated user.
  */
 export const deletePushSubscriptionMutation = (
 	options?: Partial<Options<DeletePushSubscriptionData>>
@@ -2791,9 +2820,7 @@ export const listFeedbackInfiniteOptions = (options?: Options<ListFeedbackData>)
 		ListFeedbackError,
 		InfiniteData<ListFeedbackResponse2>,
 		QueryKey<Options<ListFeedbackData>>,
-		| null
-		| string
-		| Pick<QueryKey<Options<ListFeedbackData>>[0], 'body' | 'headers' | 'path' | 'query'>
+		string | Pick<QueryKey<Options<ListFeedbackData>>[0], 'body' | 'headers' | 'path' | 'query'>
 	>(
 		// @ts-ignore
 		{

@@ -30,9 +30,8 @@ public static class SyncEndpoints
                     return TypedResults.Accepted("/api/sync/sources", run);
                 }
             )
-            .Produces<SyncRunResponse>(StatusCodes.Status202Accepted)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("RequestSync")
-            .WithContract(SyncResponses.RequestSync)
             .WithSummary("Request a sync")
             .WithDescription(
                 "Queues a sync of the given source and returns immediately with the created run."
@@ -48,15 +47,6 @@ public static class SyncEndpoints
             return source;
         }
 
-        throw new InputValidationException([
-            new ValidationErrorDetail(
-                ["path", "source"],
-                "invalid",
-                new Dictionary<string, object>(StringComparer.Ordinal)
-                {
-                    ["expected"] = "'cosplay2' or 'tcloud'",
-                }
-            ),
-        ]);
+        throw new InputValidationException("source", "Expected 'cosplay2' or 'tcloud'.");
     }
 }

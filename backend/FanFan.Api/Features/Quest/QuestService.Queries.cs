@@ -154,13 +154,7 @@ public sealed partial class QuestService
     {
         if (string.IsNullOrEmpty(rawQuery) || rawQuery.Length > 64)
         {
-            throw new InputValidationException([
-                new ValidationErrorDetail(
-                    ["query", "q"],
-                    "invalid",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                ),
-            ]);
+            throw new InputValidationException("q");
         }
 
         await GetEnabledSettingsAsync(ct);
@@ -210,13 +204,7 @@ public sealed partial class QuestService
     {
         if (number is < UserEntity.MinGeneratedNumber or > UserEntity.MaxGeneratedNumber)
         {
-            throw new InputValidationException([
-                new ValidationErrorDetail(
-                    ["path", "number"],
-                    "invalid",
-                    new Dictionary<string, object>(StringComparer.Ordinal)
-                ),
-            ]);
+            throw new InputValidationException("number");
         }
 
         await GetEnabledSettingsAsync(ct);

@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations;
 using FanFan.Api.Common;
+using FanFan.Api.Data;
 
 namespace FanFan.Api.Features.Quest;
 
@@ -12,8 +14,8 @@ public static class QuestEndpoints
             .MapGet("", async (QuestService quest, CancellationToken ct) =>
                 TypedResults.Ok(await quest.GetQuestAsync(ct))
             )
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("GetQuest")
-            .WithContract(QuestResponses.GetQuest)
             .WithSummary("Get the quest");
 
         group
@@ -21,18 +23,23 @@ public static class QuestEndpoints
                 "/history",
                 async (
                     QuestService quest,
-                    int limit = 20,
-                    string? cursor = null,
+                    [Range(1, 100)] int limit = 20,
+                    [MaxLength(200)] string? cursor = null,
                     CancellationToken ct = default
                 ) => TypedResults.Ok(await quest.ListHistoryAsync(limit, cursor, ct))
             )
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("ListQuestHistory")
-            .WithContract(QuestResponses.GetQuest)
             .WithSummary("List my quest awards");
 
         group
-            .MapGet("/players", async (string q, QuestService quest, CancellationToken ct) =>
-                TypedResults.Ok(await quest.FindPlayersAsync(q, ct))
+            .MapGet(
+                "/players",
+                async (
+                    [Required, MinLength(1), MaxLength(64)] string q,
+                    QuestService quest,
+                    CancellationToken ct
+                ) => TypedResults.Ok(await quest.FindPlayersAsync(q, ct))
             )
             .WithName("FindQuestPlayers")
             .WithSummary("Find quest players")
@@ -41,33 +48,31 @@ public static class QuestEndpoints
         group
             .MapGet(
                 "/players/{number:int}",
-                async (int number, QuestService quest, CancellationToken ct) =>
-                    TypedResults.Ok(await quest.GetPlayerAsync(number, ct))
+                async (
+                    [Range(UserEntity.MinGeneratedNumber, UserEntity.MaxGeneratedNumber)]
+                        int number,
+                    QuestService quest,
+                    CancellationToken ct
+                ) => TypedResults.Ok(await quest.GetPlayerAsync(number, ct))
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetQuestPlayer")
-            .WithContract(QuestResponses.GetQuestPlayer)
             .WithSummary("Get a quest player")
             .RequireAuthorization(AuthorizationPolicies.QuestAward);
 
         group
             .MapPost(
                 "/awards",
-                async (HttpContext httpContext, QuestService quest, CancellationToken ct) =>
+                async (AwardQuestPointsRequest input, QuestService quest, CancellationToken ct) =>
                 {
-                    var input =
-                        await InputModelBinder.BindAndValidateAsync<AwardQuestPointsRequest>(
-                            httpContext,
-                            ct
-                        );
                     var output = await quest.AwardPointsAsync(input, ct);
                     return TypedResults.Created($"/quest/awards/{output.AwardId}", output);
                 }
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("AwardQuestPoints")
-            .WithContract(QuestResponses.AwardQuestPoints)
             .WithSummary("Award quest points")
-            .Accepts<AwardQuestPointsRequest>("application/json")
-            .Produces<AwardQuestPointsResponse>(StatusCodes.Status201Created)
             .RequireAuthorization(AuthorizationPolicies.QuestAward);
 
         group
@@ -76,8 +81,8 @@ public static class QuestEndpoints
                 async (
                     HttpContext httpContext,
                     QuestService quest,
-                    int limit = 20,
-                    string? cursor = null,
+                    [Range(1, 100)] int limit = 20,
+                    [MaxLength(200)] string? cursor = null,
                     CancellationToken ct = default
                 ) =>
                 {
@@ -133,8 +138,9 @@ public static class QuestEndpoints
                     return TypedResults.NoContent();
                 }
             )
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("CancelQuestAward")
-            .WithContract(QuestResponses.CancelQuestAward)
             .WithSummary("Cancel a quest award");
 
         return group;

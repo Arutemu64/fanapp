@@ -146,10 +146,13 @@ Run `docker compose logs api db` to investigate startup problems.
 3. [Features/](FanFan.Api/Features/) groups code by feature. Start with the
    feature's `*Endpoints.cs` file to find the handler for a URL. Follow the
    service call to see the business logic. Files named `*Dtos.cs` describe
-   the data the API accepts or returns. Keep endpoint-specific OpenAPI
-   responses and schema adjustments in the feature. Use
-   [operation transformers](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/customize-openapi?view=aspnetcore-11.0)
-   through `WithContract` for custom responses.
+   the data the API accepts or returns. Endpoints rely on Minimal API parameter
+   binding, `AddValidation()` DataAnnotations, `TypedResults` and
+   `ProducesProblem` metadata so ASP.NET Core generates the OpenAPI 3.2 contract
+   directly from code and XML doc comments.
+   For `PatchField<T>`, use [PATCH validation attributes](FanFan.Api/Common/Validation/PatchValidation.cs)
+   to check only supplied values. The OpenAPI transformer applies the same
+   constraints to the schema for `T`.
 4. [Data/](FanFan.Api/Data/) contains the database models and migrations.
    Services use [FanFanDbContext](FanFan.Api/Data/FanFanDbContext.cs) to read
    and write PostgreSQL data through Entity Framework Core (EF).

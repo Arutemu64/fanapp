@@ -175,16 +175,7 @@ public static class SocialProvidersCatalog
             return provider;
         }
 
-        throw new InputValidationException([
-            new ValidationErrorDetail(
-                ["path", "provider"],
-                "invalid",
-                new Dictionary<string, object>(StringComparer.Ordinal)
-                {
-                    ["expected"] = "'telegram' or 'vk'",
-                }
-            ),
-        ]);
+        throw new InputValidationException("provider", "Expected 'telegram' or 'vk'.");
     }
 
     public static string ToWireValue(SocialProvider provider) =>

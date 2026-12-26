@@ -66,8 +66,19 @@ public class UpstreamServiceException(
     IReadOnlyDictionary<string, object?>? extensions = null
 ) : AppException(code, StatusCodes.Status502BadGateway, extensions);
 
-public sealed class InputValidationException(IReadOnlyList<ValidationErrorDetail> errors)
-    : Exception(ErrorCodes.ValidationError)
+public sealed class InputValidationException : Exception
 {
-    public IReadOnlyList<ValidationErrorDetail> Errors { get; } = errors;
+    public InputValidationException(string field, string message = "Invalid value.")
+        : base(ErrorCodes.ValidationError)
+    {
+        Errors = new Dictionary<string, string[]>(StringComparer.Ordinal) { [field] = [message] };
+    }
+
+    public InputValidationException(IReadOnlyDictionary<string, string[]> errors)
+        : base(ErrorCodes.ValidationError)
+    {
+        Errors = errors;
+    }
+
+    public IReadOnlyDictionary<string, string[]> Errors { get; }
 }

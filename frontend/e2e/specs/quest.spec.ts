@@ -248,7 +248,7 @@ test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 			'GET /quest/awards': json(QUEST_AWARDS),
 			'GET /quest/players': json<FindQuestPlayersResponse>({ players: [questPlayer(0, 240)] }),
 			'POST /quest/awards': problem('VALIDATION_ERROR', 400, {
-				errors: { message: ['tooLong'] }
+				errors: { message: ['The field Message must be a string with a maximum length of 200.'] }
 			})
 		});
 
@@ -261,6 +261,7 @@ test.describe('quest', { tag: ['@critical', '@webkit'] }, () => {
 
 		await expect(page.getByLabel('За что')).toBeFocused();
 		await expect(page.getByLabel('За что')).toHaveAttribute('aria-invalid', 'true');
+		await expect(page.getByText('Неверный формат')).toBeVisible();
 	});
 
 	test('closes the confirmation dialog after cancelling an award', async ({ page, api }) => {

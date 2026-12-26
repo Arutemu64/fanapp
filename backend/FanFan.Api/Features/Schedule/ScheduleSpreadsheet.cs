@@ -3,8 +3,6 @@ using FanFan.Api.Data;
 
 namespace FanFan.Api.Features.Schedule;
 
-public sealed record ImportScheduleRequest(IFormFile File) : IInputModel;
-
 public sealed record ScheduleRow(
     ScheduleEntryType Type,
     string Title,
@@ -34,6 +32,7 @@ public sealed record InvalidScheduleFileProblem(
     int Status,
     string Code,
     InvalidScheduleFileReason Reason,
+    string? RequestId,
     string[]? Columns = null,
     string? Column = null,
     int? Row = null,
@@ -58,28 +57,8 @@ public static class ScheduleSpreadsheet
         "nomination_title",
     ];
 
-    public static async Task<List<ScheduleRow>> ReadAsync(HttpRequest request, CancellationToken ct)
+    public static async Task<List<ScheduleRow>> ReadAsync(IFormFile file, CancellationToken ct)
     {
-        if (!request.HasFormContentType)
-        {
-            throw InvalidForm();
-        }
-
-        IFormCollection form;
-        try
-        {
-            form = await request.ReadFormAsync(ct);
-        }
-        catch (InvalidDataException)
-        {
-            throw InvalidForm();
-        }
-
-        if (form.Count != 0 || form.Files.Count != 1 || form.Files["file"] is not { } file)
-        {
-            throw InvalidForm();
-        }
-
         if (file.Length > MaxBytes)
         {
             throw Invalid(InvalidScheduleFileReason.FileTooLarge);
@@ -101,15 +80,6 @@ public static class ScheduleSpreadsheet
         await using var stream = file.OpenReadStream();
         return await ParseAsync(stream, ct);
     }
-
-    private static InputValidationException InvalidForm() =>
-        new([
-            new(
-                ["body", "file"],
-                "invalid",
-                new Dictionary<string, object>(StringComparer.Ordinal)
-            ),
-        ]);
 
     public static async Task<List<ScheduleRow>> ParseAsync(Stream stream, CancellationToken ct)
     {

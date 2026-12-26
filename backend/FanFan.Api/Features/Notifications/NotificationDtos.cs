@@ -12,6 +12,7 @@ public static class NotificationLimits
     public const int PushKeyMaxLength = 256;
 }
 
+/// <summary>Single notification delivered to the authenticated user.</summary>
 public sealed record NotificationResponse(
     Guid Id,
     string Title,
@@ -23,21 +24,26 @@ public sealed record NotificationResponse(
     DateTimeOffset? SeenAt
 );
 
+/// <summary>Keyset-paginated list of user notifications.</summary>
 public sealed record ListUserNotificationsResponse(
     IReadOnlyList<NotificationResponse> Notifications,
     string? NextCursor
 );
 
+/// <summary>Unread notification count for the authenticated user.</summary>
 public sealed record UnreadNotificationsCountResponse(int Count);
 
-public sealed record MarkNotificationsReadRequest : IInputModel
+/// <summary>Payload for marking specific notifications as read.</summary>
+public sealed record MarkNotificationsReadRequest
 {
     [MaxLength(NotificationLimits.MarkReadMaxItems)]
     public required List<Guid> NotificationIds { get; init; }
 }
 
-public sealed record SendBroadcastRequest : IInputModel, IValidatableObject
+/// <summary>Payload for sending an organizer broadcast mailing.</summary>
+public sealed record SendBroadcastRequest
 {
+    [UuidV7]
     public required Guid MailingId { get; init; }
 
     [Required, MinLength(1), MaxLength(NotificationLimits.BroadcastBodyMaxLength)]
@@ -45,19 +51,6 @@ public sealed record SendBroadcastRequest : IInputModel, IValidatableObject
 
     [MinLength(1)]
     public required List<UserRole> Roles { get; init; }
-
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-    {
-        if (MailingId.Version != 7)
-        {
-            yield return new ValidationResult("mailingId must be a UUIDv7.", [nameof(MailingId)]);
-        }
-
-        if (Body.Length > NotificationLimits.BroadcastBodyMaxLength)
-        {
-            yield return new ValidationResult("body exceeds UTF-16 length limit.", [nameof(Body)]);
-        }
-    }
 }
 
 public sealed record SendBroadcastResponse(Guid MailingId);
@@ -77,7 +70,8 @@ public sealed record ListBroadcastsResponse(
     string? NextCursor
 );
 
-public sealed record CreatePushSubscriptionRequest : IInputModel
+/// <summary>Payload for registering a Web Push subscription.</summary>
+public sealed record CreatePushSubscriptionRequest
 {
     [Required, MaxLength(NotificationLimits.PushEndpointMaxLength)]
     public required string Endpoint { get; init; }
@@ -89,7 +83,8 @@ public sealed record CreatePushSubscriptionRequest : IInputModel
     public required string Auth { get; init; }
 }
 
-public sealed record CheckPushSubscriptionRequest : IInputModel
+/// <summary>Payload for checking whether a Web Push endpoint is subscribed.</summary>
+public sealed record CheckPushSubscriptionRequest
 {
     [Required, MaxLength(NotificationLimits.PushEndpointMaxLength)]
     public required string Endpoint { get; init; }
@@ -97,7 +92,8 @@ public sealed record CheckPushSubscriptionRequest : IInputModel
 
 public sealed record CheckPushSubscriptionResponse(bool Subscribed);
 
-public sealed record DeletePushSubscriptionRequest : IInputModel
+/// <summary>Payload for removing a Web Push subscription.</summary>
+public sealed record DeletePushSubscriptionRequest
 {
     [Required, MaxLength(NotificationLimits.PushEndpointMaxLength)]
     public required string Endpoint { get; init; }

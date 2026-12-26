@@ -4,6 +4,9 @@ export type ClientOptions = {
 	baseUrl: `${string}://${string}` | (string & {});
 };
 
+/**
+ * Provider authorization URL to initiate account linking.
+ */
 export type AccountLinkResponse = {
 	authorizationUrl: string;
 };
@@ -16,6 +19,9 @@ export type AddVoteResponse = {
 	voteId: string;
 };
 
+/**
+ * Organizer-managed festival settings.
+ */
 export type AppSettingsResponse = {
 	festivalStartsAt: string;
 	festivalEndsAt: string;
@@ -26,6 +32,9 @@ export type AppSettingsResponse = {
 };
 
 export type AwardQuestPointsRequest = {
+	/**
+	 * Must be a UUIDv7.
+	 */
 	awardId: string;
 	userNumber: number;
 	amount: number;
@@ -36,21 +45,33 @@ export type AwardQuestPointsResponse = {
 	awardId: string;
 };
 
+/**
+ * Self-hosted ALTCHA challenge wrapper.
+ */
 export type CaptchaChallengeResponse = {
 	challenge: null | {
 		[key: string]: unknown;
 	};
 };
 
+/**
+ * Request payload for starting an email address change.
+ */
 export type ChangeEmailRequest = {
 	newEmail: string;
 };
 
+/**
+ * Request payload for setting or changing the current user's password.
+ */
 export type ChangePasswordRequest = {
 	oldPassword?: null | string;
 	newPassword: string;
 };
 
+/**
+ * Payload for checking whether a Web Push endpoint is subscribed.
+ */
 export type CheckPushSubscriptionRequest = {
 	endpoint: string;
 };
@@ -59,6 +80,9 @@ export type CheckPushSubscriptionResponse = {
 	subscribed: boolean;
 };
 
+/**
+ * Request payload for confirming a pending email change.
+ */
 export type ConfirmEmailCodeRequest = {
 	code: string;
 };
@@ -69,12 +93,18 @@ export type ContenderResponse = {
 	votesCount: number;
 };
 
+/**
+ * Payload for registering a Web Push subscription.
+ */
 export type CreatePushSubscriptionRequest = {
 	endpoint: string;
 	p256dh: string;
 	auth: string;
 };
 
+/**
+ * Payload for subscribing to reminders before a schedule event.
+ */
 export type CreateSubscriptionRequest = {
 	eventId: string;
 	leadMinutes: number;
@@ -84,6 +114,9 @@ export type CreateSubscriptionResponse = {
 	subscriptionId: string;
 };
 
+/**
+ * Profile, access grants and preferences for the signed-in user.
+ */
 export type CurrentUserResponse = {
 	id: string;
 	username: string;
@@ -100,6 +133,9 @@ export type CurrentUserResponse = {
 	socialIdentities: Array<UserSocialIdentityResponse>;
 };
 
+/**
+ * Payload for removing a Web Push subscription.
+ */
 export type DeletePushSubscriptionRequest = {
 	endpoint: string;
 };
@@ -109,6 +145,9 @@ export type DrawVotingContestWinnerResponse = {
 	poolSize: number;
 };
 
+/**
+ * Single feedback submission visible to staff.
+ */
 export type FeedbackResponse = {
 	id: string;
 	text: string;
@@ -142,12 +181,21 @@ export type FindQuestPlayersResponse = {
 	players: Array<QuestPlayerResponse>;
 };
 
+/**
+ * Request payload to generate an idempotent batch of tickets.
+ */
 export type GenerateTicketsRequest = {
+	/**
+	 * Must be a UUIDv7.
+	 */
 	batchId: string;
 	role: UserRole;
 	amount: number;
 };
 
+/**
+ * Barcodes created by a ticket batch request.
+ */
 export type GenerateTicketsResponse = {
 	barcodes: Array<string>;
 };
@@ -183,20 +231,22 @@ export type GetVotingStatusResponse = {
 	votingEndsAt: null | string;
 };
 
+/**
+ * Application health check status payload.
+ */
 export type HealthCheckResponse = {
-	status: 'healthy';
+	status: string;
 };
 
-export type ImportScheduleRequest = {
-	file: Blob | File;
-};
+export type IFormFile = Blob | File;
 
 export type InvalidScheduleFileProblem = {
 	type: string;
 	title: string;
 	status: number;
-	code: 'INVALID_SCHEDULE_FILE';
+	code: string;
 	reason: InvalidScheduleFileReason;
+	requestId: null | string;
 	columns?: null | Array<string>;
 	column?: null | string;
 	row?: null | number;
@@ -221,6 +271,9 @@ export type LeaderboardEntryResponse = {
 	player: QuestPlayerResponse;
 };
 
+/**
+ * Request payload to link a ticket barcode to the current account.
+ */
 export type LinkTicketRequest = {
 	barcode: string;
 };
@@ -230,6 +283,9 @@ export type ListBroadcastsResponse = {
 	nextCursor: null | string;
 };
 
+/**
+ * Keyset-paginated list of feedback submissions.
+ */
 export type ListFeedbackResponse = {
 	feedback: Array<FeedbackResponse>;
 	nextCursor: null | string;
@@ -254,21 +310,33 @@ export type ListSubscriptionsResponse = {
 	subscriptions: Array<SubscriptionFullResponse>;
 };
 
+/**
+ * Status of all supported vendor sync sources.
+ */
 export type ListSyncSourcesResponse = {
 	sources: Array<SyncSourceStatusResponse>;
 };
 
+/**
+ * Keyset-paginated list of tickets.
+ */
 export type ListTicketsResponse = {
 	tickets: Array<TicketListItemResponse>;
 	total: number;
 	nextCursor: null | string;
 };
 
+/**
+ * Keyset-paginated list of user notifications.
+ */
 export type ListUserNotificationsResponse = {
 	notifications: Array<NotificationResponse>;
 	nextCursor: null | string;
 };
 
+/**
+ * Keyset-paginated directory of users.
+ */
 export type ListUsersResponse = {
 	users: Array<UserListItemResponse>;
 	total: number;
@@ -279,16 +347,25 @@ export type ListVotingNominationsResponse = {
 	nominations: Array<NominationVotingResponse>;
 };
 
+/**
+ * Request payload for issuing an email sign-in code.
+ */
 export type LoginCodeRequest = {
 	email: string;
 	captchaToken?: null | string;
 };
 
+/**
+ * JSON payload for email and password sign-in.
+ */
 export type LoginRequest = {
 	email: string;
 	password: string;
 };
 
+/**
+ * Request payload for consuming a six-digit email sign-in code.
+ */
 export type LoginWithCodeRequest = {
 	email: string;
 	code: string;
@@ -306,6 +383,9 @@ export type MailingResponse = {
 
 export type MailingStatus = 'pending' | 'finished' | 'cancelled' | 'failed';
 
+/**
+ * Payload for marking specific notifications as read.
+ */
 export type MarkNotificationsReadRequest = {
 	notificationIds: Array<string>;
 };
@@ -324,6 +404,9 @@ export type NominationVotingResponse = {
 	userVote: null | NominationVoteResponse;
 };
 
+/**
+ * Single notification delivered to the authenticated user.
+ */
 export type NotificationResponse = {
 	id: string;
 	title: string;
@@ -344,6 +427,9 @@ export type NotificationType =
 	| 'broadcast'
 	| 'test';
 
+/**
+ * Enabled OAuth providers in configured display order.
+ */
 export type OAuthProvidersResponse = {
 	providers: Array<SocialProvider>;
 };
@@ -466,15 +552,15 @@ export type ProblemDetails = {
 	errors?: {
 		[key: string]: Array<string>;
 	};
-	limits?: {
-		[key: string]: unknown;
-	};
 	/**
 	 * Log reference for an unexpected server error.
 	 */
 	requestId?: null | string;
 };
 
+/**
+ * Public festival configuration exposed to all visitors.
+ */
 export type PublicConfigResponse = {
 	festivalStartsAt: string;
 	festivalEndsAt: string;
@@ -484,12 +570,18 @@ export type PublicConfigResponse = {
 	deployment: PublicDeploymentResponse;
 };
 
+/**
+ * Public deployment configuration needed before login.
+ */
 export type PublicDeploymentResponse = {
 	timezone: string;
 	socialProviders: Array<SocialProvider>;
 	notifications: PublicNotificationsResponse;
 };
 
+/**
+ * Public notification channel availability and identifiers.
+ */
 export type PublicNotificationsResponse = {
 	vapidPublicKey: null | string;
 	telegramEnabled: boolean;
@@ -575,17 +667,29 @@ export type ScheduleEntryResponseScheduleEventFullResponse = {
 
 export type ScheduleEntryType = 'event' | 'block_start';
 
+/**
+ * Public festival programme and current active event.
+ */
 export type ScheduleResponse = {
 	currentEventId: null | string;
 	entries: Array<ScheduleEntryResponse>;
 };
 
+/**
+ * Stage timing and announcement cooldown settings.
+ */
 export type ScheduleSettingsResponse = {
 	announcementCooldownSeconds: number;
 	changeoverSeconds: number;
 };
 
+/**
+ * Payload for sending an organizer broadcast mailing.
+ */
 export type SendBroadcastRequest = {
+	/**
+	 * Must be a UUIDv7.
+	 */
 	mailingId: string;
 	body: string;
 	roles: Array<UserRole>;
@@ -595,14 +699,23 @@ export type SendBroadcastResponse = {
 	mailingId: string;
 };
 
+/**
+ * Payload for setting the active stage event.
+ */
 export type SetCurrentScheduleEventRequest = {
 	eventId: string;
 };
 
+/**
+ * Replaces the entire TicketsCloud event-to-role mapping.
+ */
 export type SetTCloudEventRolesRequest = {
 	eventRoles: Array<TCloudEventRoleResponse>;
 };
 
+/**
+ * Request payload for changing another user's role.
+ */
 export type SetUserRoleRequest = {
 	role: UserRole;
 };
@@ -614,6 +727,9 @@ export type SetVotingTimeRangeRequest = {
 
 export type SocialProvider = 'telegram' | 'vk';
 
+/**
+ * Event names emitted by the live Server-Sent Events stream.
+ */
 export type SseEventName =
 	| 'connection_established'
 	| 'ping'
@@ -622,7 +738,13 @@ export type SseEventName =
 	| 'sync_run_updated'
 	| 'config_updated';
 
+/**
+ * Payload for submitting free-text feedback about the app.
+ */
 export type SubmitFeedbackRequest = {
+	/**
+	 * Must be a UUIDv7.
+	 */
 	feedbackId?: string;
 	text: string;
 };
@@ -644,6 +766,9 @@ export type SubscriptionFullResponse = {
 	event: SubscriptionEventResponse;
 };
 
+/**
+ * Execution state of one vendor sync run.
+ */
 export type SyncRunResponse = {
 	id: string;
 	source: SyncSource;
@@ -658,34 +783,55 @@ export type SyncRunStatus = 'pending' | 'running' | 'finished' | 'failed';
 
 export type SyncSource = 'cosplay2' | 'tcloud';
 
+/**
+ * Availability and latest run for one sync source.
+ */
 export type SyncSourceStatusResponse = {
 	source: SyncSource;
 	available: boolean;
 	lastRun: null | SyncRunResponse;
 };
 
+/**
+ * Maps one TicketsCloud event ID to the role granted by its tickets.
+ */
 export type TCloudEventRoleResponse = {
 	eventId: string;
 	role: UserRole;
 };
 
+/**
+ * Current TicketsCloud configuration status and event-to-role mapping.
+ */
 export type TCloudEventRolesResponse = {
 	available: boolean;
 	eventRoles: Array<TCloudEventRoleResponse>;
 };
 
+/**
+ * TicketsCloud webhook order reference.
+ */
 export type TCloudWebhookOrderRef = {
 	id: string;
 };
 
+/**
+ * Inbound TicketsCloud order webhook payload.
+ */
 export type TCloudWebhookPayload = {
 	data: TCloudWebhookOrderRef;
 };
 
+/**
+ * Summary returned after processing a TicketsCloud webhook.
+ */
 export type TCloudWebhookResponse = {
 	newTicketsCount: number;
 };
 
+/**
+ * Single ticket row in the organizer ticket directory.
+ */
 export type TicketListItemResponse = {
 	id: string;
 	barcode: string;
@@ -696,10 +842,16 @@ export type TicketListItemResponse = {
 	createdAt: string;
 };
 
+/**
+ * Unread notification count for the authenticated user.
+ */
 export type UnreadNotificationsCountResponse = {
 	count: number;
 };
 
+/**
+ * JSON Merge Patch payload for updating organizer festival settings.
+ */
 export type UpdateAppSettingsRequest = {
 	festivalStartsAt?: string;
 	festivalEndsAt?: string;
@@ -709,6 +861,9 @@ export type UpdateAppSettingsRequest = {
 	questCancelWindowMinutes?: number;
 };
 
+/**
+ * JSON Merge Patch payload for updating the current user's profile.
+ */
 export type UpdateCurrentUserRequest = {
 	username?: string;
 	avatarSeed?: string;
@@ -718,16 +873,25 @@ export type UpdateNominationRequest = {
 	isVotable?: boolean;
 };
 
+/**
+ * JSON Merge Patch payload for skipping, restoring or moving a schedule entry.
+ */
 export type UpdateScheduleEventRequest = {
 	isSkipped?: boolean;
 	placeAfterEntryId?: null | string;
 };
 
+/**
+ * JSON Merge Patch payload for stage timing settings.
+ */
 export type UpdateScheduleSettingsRequest = {
 	announcementCooldownSeconds?: number;
 	changeoverSeconds?: number;
 };
 
+/**
+ * JSON Merge Patch payload for updating the current user's notification preferences.
+ */
 export type UpdateUserSettingsRequest = {
 	receiveAllAnnouncements?: boolean;
 	receiveTelegramNotifications?: false;
@@ -740,6 +904,9 @@ export type UserBaseResponse = {
 	role: UserRole;
 };
 
+/**
+ * Staff detail card for a single user account.
+ */
 export type UserDetailsResponse = {
 	id: string;
 	username: string;
@@ -752,6 +919,9 @@ export type UserDetailsResponse = {
 	permissions: Array<Permission>;
 };
 
+/**
+ * Compact user row in the staff user directory.
+ */
 export type UserListItemResponse = {
 	id: string;
 	username: string;
@@ -762,10 +932,16 @@ export type UserListItemResponse = {
 	createdAt: string;
 };
 
+/**
+ * Randomly generated available username candidate.
+ */
 export type UsernameSuggestionResponse = {
 	username: string;
 };
 
+/**
+ * Compact reference to a user attached to a record.
+ */
 export type UserRefResponse = {
 	id: string;
 	username: string;
@@ -773,22 +949,34 @@ export type UserRefResponse = {
 
 export type UserRole = 'visitor' | 'participant' | 'volunteer' | 'organizer';
 
+/**
+ * Notification delivery preferences for the current user.
+ */
 export type UserSettingsResponse = {
 	receiveAllAnnouncements: boolean;
 	receiveTelegramNotifications: boolean;
 	receiveVkNotifications: boolean;
 };
 
+/**
+ * Social identity provider linked to the current user.
+ */
 export type UserSocialIdentityResponse = {
 	provider: SocialProvider;
 	canUnlink: boolean;
 };
 
+/**
+ * Linked external identity visible to staff.
+ */
 export type UserSocialLinkResponse = {
 	provider: SocialProvider;
 	id: string;
 };
 
+/**
+ * Ticket summary linked to the current user.
+ */
 export type UserTicketResponse = {
 	id: string;
 	barcode: string;
@@ -875,11 +1063,11 @@ export type LinkTicketErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Ticket not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Ticket cannot be linked.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -920,7 +1108,7 @@ export type CreateTicketBatchErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * The batch ID belongs to a different batch.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -956,7 +1144,7 @@ export type ProcessTcloudOrderErrors = {
 	 */
 	400: ProblemDetails;
 	/**
-	 * Unknown endpoint.
+	 * Not Found
 	 */
 	404: unknown;
 	/**
@@ -980,9 +1168,9 @@ export type ProcessTcloudOrderResponse =
 export type ProcessFestengineEventData = {
 	body: FestEngineEvent;
 	headers?: {
-		'webhook-id'?: null | string;
-		'webhook-timestamp'?: null | string;
-		'webhook-signature'?: null | string;
+		'webhook-id'?: string;
+		'webhook-timestamp'?: string;
+		'webhook-signature'?: string;
 	};
 	path?: never;
 	query?: never;
@@ -995,15 +1183,15 @@ export type ProcessFestengineEventErrors = {
 	 */
 	400: ProblemDetails;
 	/**
-	 * The service user lacks schedule:manage.
+	 * Forbidden
 	 */
 	403: ProblemDetails;
 	/**
-	 * Unknown endpoint, bad signature, or unknown number.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -1071,7 +1259,7 @@ export type GetSettingsErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Settings unavailable.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -1112,7 +1300,7 @@ export type UpdateSettingsErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Settings unavailable.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -1158,7 +1346,9 @@ export type GetScheduleResponses = {
 export type GetScheduleResponse = GetScheduleResponses[keyof GetScheduleResponses];
 
 export type ImportScheduleData = {
-	body: ImportScheduleRequest;
+	body: {
+		file: IFormFile;
+	};
 	path?: never;
 	query?: never;
 	url: '/schedule/import';
@@ -1284,7 +1474,7 @@ export type ClearCurrentEventErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -1326,11 +1516,11 @@ export type SetCurrentEventErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Event not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -1373,11 +1563,11 @@ export type UpdateScheduleEventErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Event not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -1403,7 +1593,7 @@ export type ListScheduleChangesData = {
 	path?: never;
 	query?: {
 		limit?: number;
-		cursor?: null | string;
+		cursor?: string;
 	};
 	url: '/schedule/changes';
 };
@@ -1462,9 +1652,13 @@ export type UndoScheduleChangeErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Record not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
+	/**
+	 * Conflict
+	 */
+	409: ProblemDetails;
 	/**
 	 * Unexpected error.
 	 */
@@ -1538,11 +1732,11 @@ export type CreateSubscriptionErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Event not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Already subscribed.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -1586,7 +1780,7 @@ export type DeleteSubscriptionErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Record not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -1620,7 +1814,7 @@ export type LoginErrors = {
 	 */
 	400: ProblemDetails;
 	/**
-	 * Invalid email or password.
+	 * Unauthorized
 	 */
 	401: ProblemDetails;
 	/**
@@ -1628,7 +1822,7 @@ export type LoginErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -1657,7 +1851,7 @@ export type GetCaptchaChallengeData = {
 
 export type GetCaptchaChallengeErrors = {
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -1691,15 +1885,15 @@ export type RequestLoginCodeErrors = {
 	 */
 	400: ProblemDetails;
 	/**
-	 * Access denied, missing client header or untrusted origin.
+	 * Forbidden
 	 */
 	403: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
-	 * The email could not be delivered.
+	 * Bad Gateway
 	 */
 	502: ProblemDetails;
 	/**
@@ -1736,11 +1930,11 @@ export type LoginWithCodeErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * User not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -1821,7 +2015,7 @@ export type StartSocialLoginData = {
 		provider: SocialProvider;
 	};
 	query?: {
-		next?: null | string;
+		next?: string;
 	};
 	url: '/auth/oauth/{provider}/start';
 };
@@ -1933,7 +2127,7 @@ export type UpdateCurrentUserErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Username already taken.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -2043,15 +2237,15 @@ export type EnableVkNotificationsErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * No social account is linked.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Messenger delivery is not permitted yet.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
-	 * Checked too recently.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -2090,15 +2284,15 @@ export type EnableTelegramNotificationsErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * No social account is linked.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Messenger delivery is not permitted yet.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
-	 * Checked too recently.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -2141,11 +2335,11 @@ export type ChangeCurrentUserPasswordErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * User not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -2188,15 +2382,15 @@ export type ChangeCurrentUserEmailErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * User not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Email already in use by another account.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -2239,11 +2433,11 @@ export type ConfirmEmailCodeErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * User not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -2286,11 +2480,11 @@ export type UnlinkSocialAccountErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * User not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Cannot remove the user's last remaining sign-in method.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -2355,8 +2549,8 @@ export type ListTicketsData = {
 	path?: never;
 	query?: {
 		limit?: number;
-		cursor?: null | string;
-		q?: null | string;
+		cursor?: string;
+		q?: string;
 	};
 	url: '/tickets';
 };
@@ -2468,10 +2662,10 @@ export type ListUsersData = {
 	path?: never;
 	query?: {
 		limit?: number;
-		cursor?: null | string;
-		q?: null | string;
-		role?: UserRole | null;
-		hasTicket?: null | boolean;
+		cursor?: string;
+		q?: string;
+		role?: UserRole;
+		hasTicket?: boolean;
 	};
 	url: '/users';
 };
@@ -2529,7 +2723,7 @@ export type GetUserErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * User not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -2572,7 +2766,7 @@ export type SetUserRoleErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * User not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -2655,7 +2849,7 @@ export type RevokeUserPermissionErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * User not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -2701,7 +2895,7 @@ export type GrantUserPermissionErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * User not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -2778,7 +2972,7 @@ export type RequestSyncErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * A sync for this source is already running.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -2865,7 +3059,7 @@ export type GetVotingNominationErrors = {
 	 */
 	400: ProblemDetails;
 	/**
-	 * Nomination not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -2907,11 +3101,11 @@ export type AddVoteErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Participant not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Already voted in this nomination.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -2954,7 +3148,7 @@ export type CancelVoteErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * No vote found to cancel.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -3029,7 +3223,7 @@ export type SetVotingTimeRangeErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Festival settings not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -3073,7 +3267,7 @@ export type UpdateNominationErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Nomination not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -3141,7 +3335,7 @@ export type GetQuestErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Forbidden
 	 */
 	403: ProblemDetails;
 	/**
@@ -3166,7 +3360,7 @@ export type ListQuestHistoryData = {
 	path?: never;
 	query?: {
 		limit?: number;
-		cursor?: null | string;
+		cursor?: string;
 	};
 	url: '/quest/history';
 };
@@ -3181,7 +3375,7 @@ export type ListQuestHistoryErrors = {
 	 */
 	401: ProblemDetails;
 	/**
-	 * Access denied.
+	 * Forbidden
 	 */
 	403: ProblemDetails;
 	/**
@@ -3263,7 +3457,7 @@ export type GetQuestPlayerErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * The user does not exist.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -3288,7 +3482,7 @@ export type ListQuestAwardsData = {
 	path?: never;
 	query?: {
 		limit?: number;
-		cursor?: null | string;
+		cursor?: string;
 	};
 	url: '/quest/awards';
 };
@@ -3344,11 +3538,11 @@ export type AwardQuestPointsErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * The user does not exist.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * The award ID is taken by a different award.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -3391,11 +3585,11 @@ export type CancelQuestAwardErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * The award does not exist.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * The award is already cancelled or its window expired.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -3420,7 +3614,7 @@ export type ListUserNotificationsData = {
 	path?: never;
 	query?: {
 		limit?: number;
-		cursor?: null | string;
+		cursor?: string;
 	};
 	url: '/notifications';
 };
@@ -3583,7 +3777,7 @@ export type SendTestNotificationErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Rate limited — too many requests.
+	 * Too Many Requests
 	 */
 	429: ProblemDetails;
 	/**
@@ -3610,7 +3804,7 @@ export type ListBroadcastsData = {
 	path?: never;
 	query?: {
 		limit?: number;
-		cursor?: null | string;
+		cursor?: string;
 	};
 	url: '/notifications/broadcasts';
 };
@@ -3666,7 +3860,7 @@ export type SendBroadcastErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * The mailing ID belongs to a different broadcast.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -3709,11 +3903,11 @@ export type CancelBroadcastErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Mailing not found.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
-	 * Mailing cannot be cancelled.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -3754,7 +3948,7 @@ export type CreatePushSubscriptionErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * Push subscription already exists.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**
@@ -3836,7 +4030,7 @@ export type DeletePushSubscriptionErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * No subscription has this endpoint.
+	 * Not Found
 	 */
 	404: ProblemDetails;
 	/**
@@ -3863,7 +4057,7 @@ export type ListFeedbackData = {
 	path?: never;
 	query?: {
 		limit?: number;
-		cursor?: null | string;
+		cursor?: string;
 	};
 	url: '/feedback';
 };
@@ -3919,7 +4113,7 @@ export type SubmitFeedbackErrors = {
 	 */
 	403: ProblemDetails;
 	/**
-	 * The feedback ID belongs to another submission.
+	 * Conflict
 	 */
 	409: ProblemDetails;
 	/**

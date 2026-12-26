@@ -2,31 +2,25 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Validation;
 
 namespace FanFan.Api.Common;
 
-/// <summary>
-/// Marker interface for client-supplied request DTOs that forbid unknown JSON fields.
-/// </summary>
-public interface IInputModel;
-
 public static class FanFanJson
 {
-    public static readonly JsonSerializerOptions DefaultOptions = CreateOptions(
-        disallowUnmapped: false
-    );
+    public static readonly JsonSerializerOptions DefaultOptions = CreateOptions(strictHttp: false);
 
-    public static readonly JsonSerializerOptions StrictInputOptions = CreateOptions(
-        disallowUnmapped: true
-    );
-
-    public static void Configure(JsonSerializerOptions options, bool disallowUnmapped = false)
+    public static void Configure(JsonSerializerOptions options, bool strictHttp = false)
     {
         options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
-        options.RespectNullableAnnotations = disallowUnmapped;
         options.DictionaryKeyPolicy = null;
         options.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
-        options.UnmappedMemberHandling = disallowUnmapped
+        options.NumberHandling = strictHttp
+            ? JsonNumberHandling.Strict
+            : JsonNumberHandling.AllowReadingFromString;
+        options.RespectNullableAnnotations = strictHttp;
+        options.RespectRequiredConstructorParameters = strictHttp;
+        options.UnmappedMemberHandling = strictHttp
             ? JsonUnmappedMemberHandling.Disallow
             : JsonUnmappedMemberHandling.Skip;
 
@@ -38,10 +32,10 @@ public static class FanFanJson
         );
     }
 
-    private static JsonSerializerOptions CreateOptions(bool disallowUnmapped)
+    private static JsonSerializerOptions CreateOptions(bool strictHttp)
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        Configure(options, disallowUnmapped);
+        Configure(options, strictHttp);
         return options;
     }
 
@@ -112,18 +106,11 @@ public sealed partial class AwareDateTimeOffsetJsonConverter : JsonConverter<Dat
     }
 }
 
-public interface IOptionalValue
-{
-    bool HasValue { get; }
-
-    object? BoxedValue { get; }
-}
-
 /// <summary>
 /// Represents an optional RFC 7396 JSON Merge Patch property.
 /// Default value indicates the field was omitted from the JSON payload.
 /// </summary>
-public readonly struct PatchField<T> : IOptionalValue
+public readonly struct PatchField<T>
 {
     private readonly T _value;
 
@@ -135,12 +122,11 @@ public readonly struct PatchField<T> : IOptionalValue
 
     public bool HasValue { get; }
 
+    [SkipValidation]
     public T Value =>
         HasValue
             ? _value
             : throw new InvalidOperationException("PatchField value was not provided.");
-
-    public object? BoxedValue => HasValue ? _value : null;
 
     public static implicit operator PatchField<T>(T value) => new(value);
 }
@@ -178,7 +164,6 @@ public sealed class OptionalJsonConverter<T>(bool allowsNullValueType)
                 throw new JsonException("Field cannot be null.");
             }
 
-            // Reference types inside PatchField<T> check nullability via InputValidator; default value types reject null above.
             return new PatchField<T>(default!);
         }
 
