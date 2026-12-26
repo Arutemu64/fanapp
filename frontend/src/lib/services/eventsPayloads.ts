@@ -19,6 +19,7 @@ type SSEEventMap = EventPayloads<{
 	connection_established: EventsHandshakePayload;
 	schedule_updated: undefined;
 	notification_created: NotificationResponse;
+	notifications_updated: undefined;
 	sync_run_updated: undefined;
 	config_updated: undefined;
 	ping: undefined;
@@ -93,6 +94,7 @@ const PAYLOAD_READERS: {
 	connection_established: readHandshake,
 	schedule_updated: readSignal,
 	notification_created: readNotification,
+	notifications_updated: readSignal,
 	sync_run_updated: readSignal,
 	config_updated: readSignal,
 	ping: readSignal

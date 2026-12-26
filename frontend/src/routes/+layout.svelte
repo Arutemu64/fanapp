@@ -113,6 +113,7 @@
 		eventsClient.on('schedule_updated', handleScheduleUpdated);
 		eventsClient.on('config_updated', handleConfigUpdated);
 		eventsClient.on('notification_created', handleNotificationCreated);
+		eventsClient.on('notifications_updated', refreshInbox);
 		eventsClient.on('sync_run_updated', handleSyncRunUpdated);
 
 		return () => {
@@ -125,6 +126,7 @@
 			eventsClient.off('schedule_updated', handleScheduleUpdated);
 			eventsClient.off('config_updated', handleConfigUpdated);
 			eventsClient.off('notification_created', handleNotificationCreated);
+			eventsClient.off('notifications_updated', refreshInbox);
 			eventsClient.off('sync_run_updated', handleSyncRunUpdated);
 		};
 	});
@@ -159,9 +161,13 @@
 		void queryClient.invalidateQueries({ queryKey: getVotingStatusQueryKey() });
 	}
 
-	function handleNotificationCreated(notification: NotificationResponse) {
+	function refreshInbox() {
 		void queryClient.invalidateQueries({ queryKey: countUnreadNotificationsQueryKey() });
 		void queryClient.invalidateQueries({ queryKey: listUserNotificationsQueryKey() });
+	}
+
+	function handleNotificationCreated(notification: NotificationResponse) {
+		refreshInbox();
 		if (notification.type === 'quest') {
 			void queryClient.invalidateQueries({ queryKey: getQuestQueryKey() });
 			void queryClient.invalidateQueries({ queryKey: listQuestHistoryQueryKey() });

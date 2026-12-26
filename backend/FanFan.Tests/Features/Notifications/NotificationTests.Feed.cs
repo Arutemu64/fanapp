@@ -161,6 +161,10 @@ public sealed partial class NotificationTests
             ct: ct
         );
         var first = await SseFrames.ReadFrameAsync(aliceReader, "notification_created", ct);
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        Assert.False(
+            await db.NotificationDeliveries.AnyAsync(d => d.NotificationId == aliceMessage)
+        );
         Assert.Equal(aliceMessage, first.GetProperty("id").GetGuid());
         Assert.Equal("Только для Алисы", first.GetProperty("body").GetString());
 

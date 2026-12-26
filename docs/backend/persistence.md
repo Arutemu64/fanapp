@@ -16,6 +16,16 @@ at startup. It applies migrations and ensures festival settings exist.
 Review the [EF deployment considerations](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying#apply-migrations-at-runtime)
 before changing the single API deployment or its database privileges.
 
+## Notification batches
+
+Stop API writers before applying `NotificationBatches`. The migration fills
+the inbox batch ID from existing deliveries, falling back to the notification
+ID for inbox-only rows. It also recovers the current act for start alerts
+from schedule history. Deploy the new API before resuming writes. Old versions
+omit the required batch ID. Rollback drops both new fields and the batch index.
+It preserves the inbox and delivery records. Older servers cannot signal live
+updates for inbox-only rows, so clients need to refresh after a rollback.
+
 ## Removing automation accounts
 
 Stop old API instances and sync workers before applying `RemoveAutomationAccounts`.

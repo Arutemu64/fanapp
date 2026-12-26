@@ -41,8 +41,8 @@ public sealed partial class DeliveryWorker(
     {
         while (!ct.IsCancellationRequested)
         {
-            var claims = await ClaimAsync(command, ct);
-            if (claims.Count == 0)
+            var (claims, hasMore) = await ClaimAsync(command, ct);
+            if (claims.Count == 0 && !hasMore)
             {
                 return;
             }
@@ -73,7 +73,7 @@ public sealed partial class DeliveryWorker(
         return rows.Select(r => new DeliverBatchCommand(r.BatchId, r.Channel)).ToList();
     }
 
-    private async Task<List<DeliveryClaim>> ClaimAsync(
+    private async Task<(List<DeliveryClaim> Claims, bool HasMore)> ClaimAsync(
         DeliverBatchCommand command,
         CancellationToken ct
     )
@@ -103,12 +103,14 @@ public sealed partial class DeliveryWorker(
         foreach (var row in rows)
         {
             row.UpdatedAt = now;
-            if (row.Attempts >= MaxAttempts)
+            // A lost lease can mean the provider accepted the previous request.
+            var uncertain = row.Status is DeliveryStatus.Sending or DeliveryStatus.Ambiguous;
+            if (row.Attempts >= MaxAttempts || (uncertain && row.Channel != DeliveryChannel.Vk))
             {
                 row.Status = DeliveryStatus.Ambiguous;
                 row.DueAt = null;
                 row.Lease = null;
-                row.LastError = "LeaseExpired";
+                row.LastError ??= "LeaseExpired";
                 continue;
             }
 
@@ -130,7 +132,7 @@ public sealed partial class DeliveryWorker(
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return claims;
+        return (claims, rows.Count == ClaimBatchSize);
     }
 
     private async Task DeliverOneAsync(
@@ -197,7 +199,8 @@ public sealed partial class DeliveryWorker(
             status = DeliveryStatus.Ambiguous;
             error = ex.GetType().Name;
             LogAmbiguousOutcome(logger, claim.Id, error);
-            if (claim.Attempts < MaxAttempts)
+            // VK reuses the same random_id across attempts.
+            if (channel == DeliveryChannel.Vk && claim.Attempts < MaxAttempts)
             {
                 retryIn = 10 * (1 << claim.Attempts);
             }

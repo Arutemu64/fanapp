@@ -158,7 +158,7 @@ public sealed partial class NotificationTests
     {
         await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
-        var (_, userId, _, _) = await SignInAsync(app);
+        var (_, userId, _, _) = await SignInAsync(app, telegramId: 123, vkId: 456);
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         var fanOut = scope.ServiceProvider.GetRequiredService<NotificationFanOut>();
@@ -177,5 +177,37 @@ public sealed partial class NotificationTests
         Assert.Equal(2, await db.NotificationDeliveries.CountAsync(d => d.NotificationId == id));
         // Wolverine tracks durable local commands in the same context as delivery rows.
         Assert.False(db.ChangeTracker.HasChanges());
+    }
+
+    [Fact]
+    public async Task InboxUpgradePreservesBatchAndRowsWithoutDeliveries()
+    {
+        await using var root = await database.CreateAppAsync();
+        await using var app = CreateApp(root);
+        var (_, userId, _, _) = await SignInAsync(app);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        const string previous = "20261221082223_RemoveAutomationAccounts";
+        await db.Database.MigrateAsync(previous);
+        var withDelivery = Guid.CreateVersion7();
+        var inboxOnly = Guid.CreateVersion7();
+        var batch = Guid.CreateVersion7();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO "Notifications" ("Id", "UserId", "Title", "Body", "Type")
+            VALUES
+                ({withDelivery}, {userId}, 'One', 'Message', 'Broadcast'),
+                ({inboxOnly}, {userId}, 'Two', 'Message', 'Quest');
+            INSERT INTO "NotificationDeliveries" ("Id", "NotificationId", "Channel", "DestinationId", "BatchId")
+            VALUES (gen_random_uuid(), {withDelivery}, 'Telegram', {userId}, {batch});
+            """
+        );
+        await db.Database.MigrateAsync();
+        var rows = await db.Notifications.ToDictionaryAsync(n => n.Id, n => n.BatchId);
+        Assert.Equal(batch, rows[withDelivery]);
+        Assert.Equal(inboxOnly, rows[inboxOnly]);
+        await db.Database.MigrateAsync(previous);
+        Assert.Equal(2, await db.Notifications.CountAsync());
+        Assert.Equal(batch, await db.NotificationDeliveries.Select(d => d.BatchId).SingleAsync());
     }
 }

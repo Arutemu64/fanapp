@@ -29,6 +29,7 @@ public sealed class NotificationFanOut(
         IReadOnlyList<NewNotificationItem> notifications,
         Guid? mailingId = null,
         SubscriptionReminderUpdates? reminderUpdates = null,
+        DateTimeOffset? occurredAt = null,
         CancellationToken ct = default
     )
     {
@@ -65,7 +66,7 @@ public sealed class NotificationFanOut(
 
         foreach (var chunk in notifications.Chunk(ChunkSize))
         {
-            await StageChunkAsync(chunk, ct);
+            await StageChunkAsync(chunk, occurredAt, ct);
         }
 
         if (reminderUpdates is not null)
@@ -103,9 +104,16 @@ public sealed class NotificationFanOut(
         await outbox.FlushOutgoingMessagesAsync();
     }
 
-    private async Task StageChunkAsync(NewNotificationItem[] chunk, CancellationToken ct)
+    private async Task StageChunkAsync(
+        NewNotificationItem[] chunk,
+        DateTimeOffset? occurredAt,
+        CancellationToken ct
+    )
     {
-        var insertedIds = await InsertNotificationsAsync(chunk, ct);
+        var batchId = Guid.CreateVersion7();
+        var now = clock.GetUtcNow();
+        var createdAt = occurredAt ?? now;
+        var insertedIds = await InsertNotificationsAsync(chunk, batchId, createdAt, ct);
         if (insertedIds.Count == 0)
         {
             return;
@@ -113,48 +121,48 @@ public sealed class NotificationFanOut(
 
         var newlyInserted = chunk.Where(item => insertedIds.Contains(item.Id)).ToList();
         var userIds = newlyInserted.Select(item => item.UserId).Distinct().ToList();
-        var subscriptions = await db
-            .PushSubscriptions.AsNoTracking()
-            .Where(s => userIds.Contains(s.UserId))
-            .Select(s => new { s.UserId, s.Id })
+        var messengers = await db
+            .SocialIdentities.Where(s =>
+                userIds.Contains(s.UserId)
+                && (
+                    (s.Provider == "telegram" && s.User.ReceiveTelegramNotifications)
+                    || (s.Provider == "vk" && s.User.ReceiveVkNotifications)
+                )
+            )
+            .Select(s => new
+            {
+                s.UserId,
+                Channel = s.Provider == "telegram" ? DeliveryChannel.Telegram : DeliveryChannel.Vk,
+                DestinationId = s.UserId,
+            })
+            .ToListAsync(ct);
+        var devices = await db
+            .PushSubscriptions.Where(s => userIds.Contains(s.UserId))
+            .Select(s => new
+            {
+                s.UserId,
+                Channel = DeliveryChannel.Push,
+                DestinationId = s.Id,
+            })
             .ToListAsync(ct);
 
-        var devicesByUser = subscriptions
-            .GroupBy(s => s.UserId)
-            .ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToList());
-
-        var batchId = Guid.CreateVersion7();
-        var now = clock.GetUtcNow();
-        var stagedChannels = new List<DeliveryChannel>
-        {
-            DeliveryChannel.Telegram,
-            DeliveryChannel.Vk,
-        };
-        var hasPush = false;
-
+        var destinations = messengers.Concat(devices).ToLookup(d => d.UserId);
+        var stagedChannels = new HashSet<DeliveryChannel>();
         foreach (var item in newlyInserted)
         {
-            db.NotificationDeliveries.Add(
-                NewDelivery(batchId, item.Id, DeliveryChannel.Telegram, item.UserId, now)
-            );
-            db.NotificationDeliveries.Add(
-                NewDelivery(batchId, item.Id, DeliveryChannel.Vk, item.UserId, now)
-            );
-            if (devicesByUser.TryGetValue(item.UserId, out var deviceIds))
+            foreach (var destination in destinations[item.UserId])
             {
-                hasPush = true;
-                foreach (var deviceId in deviceIds)
-                {
-                    db.NotificationDeliveries.Add(
-                        NewDelivery(batchId, item.Id, DeliveryChannel.Push, deviceId, now)
-                    );
-                }
+                stagedChannels.Add(destination.Channel);
+                db.NotificationDeliveries.Add(
+                    NewDelivery(
+                        batchId,
+                        item.Id,
+                        destination.Channel,
+                        destination.DestinationId,
+                        now
+                    )
+                );
             }
-        }
-
-        if (hasPush)
-        {
-            stagedChannels.Add(DeliveryChannel.Push);
         }
 
         var signal = JsonSerializer.Serialize(new { batch_id = batchId });
@@ -170,10 +178,11 @@ public sealed class NotificationFanOut(
 
     private async Task<HashSet<Guid>> InsertNotificationsAsync(
         NewNotificationItem[] chunk,
+        Guid batchId,
+        DateTimeOffset createdAt,
         CancellationToken ct
     )
     {
-        var now = clock.GetUtcNow();
         await db.Database.OpenConnectionAsync(ct);
 
         await using var cmd = db.Database.GetDbConnection().CreateCommand();
@@ -184,7 +193,9 @@ public sealed class NotificationFanOut(
         {
             var item = chunk[i];
             var sanitizedBody = NotificationHtml.Sanitize(item.Body);
-            values.Add($"(@id{i}, @u{i}, @t{i}, @b{i}, @ty{i}, @p{i}, @m{i}, @e{i}, @now, @now)");
+            values.Add(
+                $"(@id{i}, @u{i}, @t{i}, @b{i}, @ty{i}, @p{i}, @m{i}, @e{i}, @current{i}, @batch, @now, @now)"
+            );
             cmd.Parameters.Add(new NpgsqlParameter($"id{i}", item.Id));
             cmd.Parameters.Add(new NpgsqlParameter($"u{i}", item.UserId));
             cmd.Parameters.Add(new NpgsqlParameter($"t{i}", item.Title));
@@ -194,13 +205,17 @@ public sealed class NotificationFanOut(
             cmd.Parameters.Add(
                 new NpgsqlParameter($"m{i}", (object?)item.MailingId ?? DBNull.Value)
             );
+            cmd.Parameters.Add(
+                new NpgsqlParameter($"current{i}", (object?)item.CurrentEventId ?? DBNull.Value)
+            );
             cmd.Parameters.Add(new NpgsqlParameter($"e{i}", (object?)item.EventId ?? DBNull.Value));
         }
 
-        cmd.Parameters.Add(new NpgsqlParameter("now", now));
+        cmd.Parameters.Add(new NpgsqlParameter("batch", batchId));
+        cmd.Parameters.Add(new NpgsqlParameter("now", createdAt));
         cmd.CommandText = $"""
             INSERT INTO "Notifications"
-                ("Id", "UserId", "Title", "Body", "Type", "Path", "MailingId", "EventId", "CreatedAt", "UpdatedAt")
+                ("Id", "UserId", "Title", "Body", "Type", "Path", "MailingId", "EventId", "CurrentEventId", "BatchId", "CreatedAt", "UpdatedAt")
             VALUES {string.Join(", ", values)}
             ON CONFLICT ("Id") DO NOTHING
             RETURNING "Id"

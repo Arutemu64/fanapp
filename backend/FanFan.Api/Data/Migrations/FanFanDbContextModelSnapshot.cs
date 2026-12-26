@@ -16,7 +16,7 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221082223_RemoveAutomationAccounts";
+    public override string LastMigrationId => "20261226162223_NotificationBatches";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -388,6 +388,9 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.Property<Guid>("BatchId")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("Body")
                     .IsRequired()
                     .HasColumnType("text");
@@ -396,6 +399,9 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("timestamp with time zone")
                     .HasDefaultValueSql("now()");
+
+                b.Property<Guid?>("CurrentEventId")
+                    .HasColumnType("uuid");
 
                 b.Property<Guid?>("EventId")
                     .HasColumnType("uuid");
@@ -427,6 +433,8 @@ partial class FanFanDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.HasKey("Id");
+
+                b.HasIndex("BatchId");
 
                 b.HasIndex("CreatedAt");
 

@@ -32,7 +32,7 @@ test.describe('broadcast history', { tag: '@critical' }, () => {
 
 		await expect(page.getByRole('heading', { name: 'История рассылок' })).toBeVisible();
 		await expect(page.getByText(BODY)).toBeVisible();
-		await expect(page.getByText('Отправлена', { exact: true })).toBeVisible();
+		await expect(page.getByText('В ленте', { exact: true })).toBeVisible();
 		await expect(page.getByText('10 получателей', { exact: false })).toBeVisible();
 
 		api.use({
@@ -49,6 +49,25 @@ test.describe('broadcast history', { tag: '@critical' }, () => {
 
 		await expect(page.getByText('Отозвана', { exact: true })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Отозвать', exact: true })).toHaveCount(0);
+	});
+
+	test('refreshes a queued broadcast until it reaches the inbox', async ({ page, api }) => {
+		api.use(organizer());
+		api.use({
+			'GET /notifications/broadcasts': json<ListBroadcastsResponse>({
+				nextCursor: null,
+				mailings: [{ ...FINISHED, status: 'pending', totalCount: 0 }]
+			})
+		});
+		await page.goto('/tools/broadcast');
+		await expect(page.getByText('В очереди', { exact: true })).toBeVisible();
+		api.use({
+			'GET /notifications/broadcasts': json<ListBroadcastsResponse>({
+				nextCursor: null,
+				mailings: [FINISHED]
+			})
+		});
+		await expect(page.getByText('В ленте', { exact: true })).toBeVisible({ timeout: 10000 });
 	});
 
 	test('shows the empty state when nothing has been sent', async ({ page, api }) => {

@@ -87,7 +87,11 @@ public sealed partial class PushSender(
             { } remaining
         )
         {
-            ttl = remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
+            if (remaining <= TimeSpan.Zero)
+            {
+                throw new UserNotReachableException("NotificationExpired");
+            }
+            ttl = remaining;
         }
 
         var urgency = notification.Type.IsTimeSensitive() ? "high" : "normal";
@@ -159,12 +163,6 @@ public sealed partial class PushSender(
             return "sub" + Base64Url.EncodeToString(eventId.ToByteArray(bigEndian: true));
         }
 
-        return notification.Type switch
-        {
-            NotificationType.ScheduleChange => "schedule",
-            NotificationType.ScheduleSubscription => "subscription",
-            NotificationType.Broadcast => "broadcast",
-            _ => null,
-        };
+        return notification.IsStageAnnouncement() ? "schedule" : null;
     }
 }

@@ -50,6 +50,7 @@ export class EventsClient {
 		config_updated: new Set(),
 		sync_run_updated: new Set(),
 		notification_created: new Set(),
+		notifications_updated: new Set(),
 		ping: new Set()
 	};
 	/* eslint-enable svelte/prefer-svelte-reactivity */
