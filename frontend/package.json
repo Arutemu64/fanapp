@@ -33,7 +33,7 @@
 		"@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
 		"@eslint/js": "10.0.1",
 		"@hey-api/openapi-ts": "0.99.0",
-		"@iconify-json/simple-icons": "1.2.104",
+		"@iconify-json/simple-icons": "1.2.107",
 		"@inlang/paraglide-js": "3.5.0",
 		"@inlang/paraglide-js-svelte": "1.0.5",
 		"@inlang/plugin-message-format": "4.6.1",
