@@ -259,8 +259,8 @@ importers:
         specifier: 3.12.4
         version: 3.12.4
       '@lucide/svelte':
-        specifier: 1.89.0
-        version: 1.89.0(svelte@5.60.2(@typescript-eslint/types@8.71.2))
+        specifier: 1.94.0
+        version: 1.94.0(svelte@5.60.2(@typescript-eslint/types@8.71.2))
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
@@ -915,8 +915,8 @@ packages:
   '@lix-js/sdk@0.20.1':
     resolution: {integrity: sha512-oscOFP8Cr1My6Wh2KVYC9+aJ1mHs+d7vnD+7PPJaA4L+Y1FR37Sm99SrFGfvUizaj/XtRi2GlDF2IOFt9iXMNQ==}
 
-  '@lucide/svelte@1.89.0':
-    resolution: {integrity: sha512-O1343lq1/N/Iwi8z43ceUpa/7ZatvZYJf7EZNfCgQKlQ4pDXjpsDnEScpQDkDT8zFWCGdCYu+sET1503f/5nAw==}
+  '@lucide/svelte@1.94.0':
+    resolution: {integrity: sha512-mS8AiC38M0lZ25gve4k4Fyw9K5ATWZlcbTOSRoaXsxqXTcVH0Xkxek7Pdk84Kac3sl7FXQn1wK/ItvCFD4ufyg==}
     peerDependencies:
       svelte: ^5
 
@@ -4489,7 +4489,7 @@ snapshots:
       binaryen: 130.0.0
       fflate: 0.8.3
 
-  '@lucide/svelte@1.89.0(svelte@5.60.2(@typescript-eslint/types@8.71.2))':
+  '@lucide/svelte@1.94.0(svelte@5.60.2(@typescript-eslint/types@8.71.2))':
     dependencies:
       svelte: 5.60.2(@typescript-eslint/types@8.71.2)
 
