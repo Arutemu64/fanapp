@@ -33,7 +33,7 @@
     "automerge": false
   },
   "toolSettings": {
-    "pnpmMinimumReleaseAgeExcludeSecurityUpdates": false
+    "minimumReleaseAgeExcludeSecurityUpdates": false
   },
   "lockFileMaintenance": {
     "enabled": true,
