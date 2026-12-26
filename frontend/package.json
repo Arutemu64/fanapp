@@ -91,7 +91,7 @@
 		"@sentry/sveltekit": "11.28.0",
 		"@tanstack/svelte-query": "6.4.10",
 		"@tanstack/svelte-query-persist-client": "6.4.10",
-		"altcha": "3.8.0",
+		"altcha": "3.9.0",
 		"idb-keyval": "6.3.0",
 		"runed": "0.38.0",
 		"svelte-sonner": "1.2.3",
