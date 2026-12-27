@@ -1,6 +1,6 @@
 # ADR-0039: uvloop and httptools for the backend's event loop and HTTP parser
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0064](0064-aspnet-deployment.md)
 - **Date:** 2026-10-21
 - **Deciders:** Project maintainers
 

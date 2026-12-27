@@ -1,6 +1,6 @@
 # ADR-0006: Dishka for dependency injection
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0064](0064-aspnet-deployment.md)
 - **Date:** 2026-07-09
 - **Deciders:** Project maintainers
 

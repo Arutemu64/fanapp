@@ -10,7 +10,7 @@ Some writes wait out a lost connection instead of failing ([ADR-0038](../adr/003
 
 | Write               | Why a resend is safe                                                                       | Screen             |
 | ------------------- | ------------------------------------------------------------------------------------------ | ------------------ |
-| Quest award         | client-generated `award_id` (ADR-0034): a replay returns the original award                | `AwardForm`        |
+| Quest award         | client-generated `awardId` (ADR-0034): a replay returns the original award                 | `AwardForm`        |
 | Subscribe to an act | one subscription per user and act: a replay's `SUBSCRIPTION_ALREADY_EXISTS` counts as done | `SubscribeModal`   |
 | Unsubscribe         | targets one subscription: a replay's `SUBSCRIPTION_NOT_FOUND` counts as done               | `UnsubscribeModal` |
 | Feedback            | client-generated `feedbackId` (ADR-0034) and matching author and text                      | feedback page      |

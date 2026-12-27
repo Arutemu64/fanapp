@@ -1,6 +1,6 @@
 # ADR-0065: Cache public reads in each API process
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Deciders:** FanFan maintainers
 

@@ -1,14 +1,13 @@
 # ADR-0063: Delegate .NET protocol handling to libraries
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-19
 - **Deciders:** FanFan maintainers
 
 ## Context
 
-The [dependency review](../research/dotnet-dependencies.md) found custom
-parsers, protocol code and test doubles in the .NET port. A rolling deployment
-must keep existing CAPTCHA challenges valid and prevent two workers from
+Handwritten parsers, protocol code and test doubles duplicate maintained libraries.
+A release must keep existing CAPTCHA challenges valid and prevent two workers from
 running the same sync. Schedule imports must retain the error locations and
 upload limits that organizers rely on.
 
@@ -40,3 +39,9 @@ The spreadsheet import reads the first sheet twice. Each lock attempt needs a
 query for the key. The [ALTCHA verifier](https://github.com/altcha-org/altcha-lib-dotnet/blob/28fef90a01ed73ea5d234ba24a37560d022253c7/src/Altcha/AltchaPow.cs)
 checks system UTC as well as FanFan's check against its injected clock.
 Tests that issue valid challenges must keep both clocks within the challenge lifetime.
+
+## Alternatives considered
+
+ClosedXML provides a workbook model that a first-sheet import does not need.
+A generated vendor client would still need paging, filtering and
+provider-specific error handling around the few GET requests. Keep those clients small.

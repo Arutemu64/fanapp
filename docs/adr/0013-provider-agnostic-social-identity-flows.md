@@ -1,6 +1,6 @@
 # ADR-0013: Provider-agnostic social identity flows, and a last-sign-in-method unlink rule
 
-- **Status:** Accepted
+- **Status:** Accepted. Keep a usable sign-in method. See [account rules](../backend/accounts.md) for recent authentication and enabled providers.
 - **Date:** 2026-08-05
 - **Deciders:** Backend + frontend
 

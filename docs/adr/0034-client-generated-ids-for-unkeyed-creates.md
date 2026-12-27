@@ -1,6 +1,6 @@
 # ADR-0034: Client-generated IDs for creates without a natural key
 
-- **Status:** Accepted
+- **Status:** Accepted. Keep UUIDv7 and replay semantics. See [current requests](../api.md#client-generated-ids-for-creates-without-a-natural-key) for examples.
 - **Date:** 2026-10-16
 - **Deciders:** Project maintainers
 

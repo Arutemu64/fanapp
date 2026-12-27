@@ -5,13 +5,13 @@ work even without JSON. Put shared deployment policy in tracked JSON and
 supply installation-specific values at deployment. ASP.NET Core supports
 both code and JSON defaults.
 
-| Where                                                       | FanFan example                  | Reason                                                                                                      |
-| ----------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| [Options class](FanFan.Api/Configuration/FanFanOptions.cs)  | `DatabaseOptions.Port = 5432`   | PostgreSQL has a conventional port. An installation can override it.                                        |
-| [Base JSON](FanFan.Api/appsettings.json)                    | `Logging:Console:FormatterName` | Operators can see the shared logging policy alongside its formatter settings.                               |
-| [Development JSON](FanFan.Api/appsettings.Development.json) | `Web:PublicUrl`                 | The local frontend address applies only to development.                                                     |
-| Deployment environment                                      | `Web__PublicUrl`                | Each installation supplies its own public origin.                                                           |
-| Development User Secrets or deployment secret manager       | `Database:Password`             | Keep credentials outside tracked files. See [production setup](README.md#configure-staging-and-production). |
+| Where                                                       | FanFan example                  | Reason                                                                                             |
+| ----------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [Options class](FanFan.Api/Configuration/FanFanOptions.cs)  | `DatabaseOptions.Port = 5432`   | PostgreSQL has a conventional port. An installation can override it.                               |
+| [Base JSON](FanFan.Api/appsettings.json)                    | `Logging:Console:FormatterName` | Operators can see the shared logging policy alongside its formatter settings.                      |
+| [Development JSON](FanFan.Api/appsettings.Development.json) | `Web:PublicUrl`                 | The local frontend address applies only to development.                                            |
+| Deployment environment                                      | `Web__PublicUrl`                | Each installation supplies its own public origin.                                                  |
+| Development User Secrets or deployment secret manager       | `Database:Password`             | Keep credentials outside tracked files. See [production setup](#staging-and-production-checklist). |
 
 Microsoft's .NET 11 Web API template puts logging and allowed hosts in
 [base JSON](https://github.com/dotnet/aspnetcore/blob/v11.0.1/src/ProjectTemplates/Web.ProjectTemplates/content/WebApi-CSharp/appsettings.json)
@@ -20,7 +20,7 @@ The [options guide](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/c
 shows how to bind related values and validate them at startup.
 
 Organizers manage festival dates, voting, quest rules, stage timing and ticket
-role mappings in PostgreSQL. [Set the dates for each edition](README.md#set-dates-for-a-festival-edition)
+role mappings in PostgreSQL. [Set the dates for each edition](../docs/deployment/operations.md#set-dates-for-a-festival-edition)
 through the organizer API. These values have no deployment overrides.
 
 ## Which value wins?
@@ -45,6 +45,8 @@ leaves a simple scalar fallback in place when its key is absent.
 For example, `Database__Port=5433` overrides the fallback of 5432. If a
 deployment must supply a value, validate its presence. A plausible fallback
 can hide an incomplete deployment.
+
+The API never opens a dotenv file. Compose supplies the values to the process.
 
 ## Local Compose overrides
 
@@ -81,8 +83,12 @@ Bootstrap rejects existing files with group or other permissions. Run
 
 ## Staging and production checklist
 
-These are example **process environment** values for a deployment with a
-separate PostgreSQL host and SMTP relay. Replace the example addresses.
+For the [production Compose stack](../docs/deployment.md), the API applies
+migrations on startup. Keep one API instance during startup.
+
+For a **standalone process**, Staging and Production default to separate
+migrations. Apply them before starting the API. Replace the example
+addresses below with your PostgreSQL host, public origin and SMTP relay.
 
 ```dotenv
 DOTNET_ENVIRONMENT=Production
@@ -96,10 +102,11 @@ Mail__Sender=login@example.org
 
 Supply the remaining required values through the deployment secret manager.
 Use `Database__Password`, `Mail__Username`, `Mail__Password`, `Web__SecretKey`
-and `Altcha__HmacKey`. Generate the two authentication keys independently
-as described in the [authentication guide](README.md#authentication-and-accounts).
-Override `Database__User` if the account differs from `fanfan`. Run migrations
-separately. The [EF design factory](FanFan.Api/Data/FanFanDbContextDesignFactory.cs)
+and `Altcha__HmacKey`. Generate each authentication key
+separately with `openssl rand -hex 32`. Rotation invalidates outstanding email
+codes and ALTCHA challenges.
+Override `Database__User` if the account differs from `fanfan`.
+The [EF design factory](FanFan.Api/Data/FanFanDbContextDesignFactory.cs)
 uses a placeholder connection for tooling. Environment overrides for the API
 do not select a live database for that factory.
 
@@ -107,8 +114,7 @@ do not select a live database for that factory.
   Set `AllowedHosts` to accepted host names if the edge does not enforce them.
   [Web registration](FanFan.Api/Bootstrap/WebRegistration.cs) trusts one forwarded hop.
   CORS defaults to the public origin. An explicit list replaces that fallback.
-- For OAuth, set indexed provider names and matching client IDs. Inject
-  client secrets separately. Keep bot tokens, VK group tokens, sync API
+- See [login configuration](#configure-login) for OAuth. Keep bot tokens, VK group tokens, sync API
   credentials and webhook secrets in the secret manager. The shared retention
   schedules live in `appsettings.json`. Set event-specific
   sync schedules and event IDs per deployment. See the [validator](FanFan.Api/Configuration/FanFanOptionsValidator.cs).
@@ -119,6 +125,23 @@ do not select a live database for that factory.
   missing push configuration. Run `dotnet FanFan.Api.dll doctor --production`
   from the published directory with the deployment environment. This checks
   settings and the key file without testing database or SMTP connectivity.
+- Set `Sentry__Dsn` to enable error reporting with webhook token redaction.
+
+## Configure login
+
+Development logs codes when SMTP is absent. Only use synthetic addresses in
+that mode. Development allows an empty
+`Altcha__HmacKey` to disable challenges. Both code flows wait for SMTP
+delivery via MailKit (STARTTLS on port 587 or implicit TLS on port 465) and
+return 502 on delivery failure without a background queue. See
+[ADR-0061](../docs/adr/0061-dotnet-mailkit.md).
+
+For a host process, set `Web__EnabledOAuthProviders__0=telegram` and
+`Web__EnabledOAuthProviders__1=vk` as needed. Supply the corresponding
+`Bot__ClientId`, `Bot__ClientSecret`, `Vk__ClientId` and `Vk__ClientSecret`
+through secure configuration. Register each callback at
+`/api/auth/oauth/{provider}/callback` under the public site URL.
+See [ADR-0059](../docs/adr/0059-dotnet-authentication.md).
 
 ## Validation rules
 

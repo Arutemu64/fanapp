@@ -1,6 +1,6 @@
 # ADR-0005: Ports as `Protocol` with explicit adapter subclassing
 
-- **Status:** Accepted, port scope narrowed by [ADR-0052](0052-selective-ports-and-domain-models.md)
+- **Status:** Superseded by [ADR-0069](0069-backend-features.md) after [ADR-0052](0052-selective-ports-and-domain-models.md) narrowed the port requirement.
 - **Date:** 2026-07-09
 - **Deciders:** Project maintainers
 

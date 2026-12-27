@@ -42,5 +42,5 @@ We will deliver aggregate domain events through a **transactional outbox**.
   Injecting `EventBroker` into an interactor is the signal that an event is a
   service event.
 
-See [`docs/backend.md`](../backend.md#transactional-outbox) for the working
+See [`docs/backend.md`](https://github.com/Arutemu64/fanapp/blob/6bb1d6d2370e571a78903e4d143e8a526cc3816c/docs/backend.md#transactional-outbox) for the working
 rules and naming standard.

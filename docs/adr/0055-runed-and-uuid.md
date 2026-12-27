@@ -1,6 +1,6 @@
 # ADR-0055: Use Runed for timers and uuid for client IDs
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 - **Deciders:** Project maintainers
 

@@ -1,6 +1,6 @@
 # ADR-0021: TanStack Query for server state, persisted to IndexedDB
 
-- **Status:** Accepted; plain-SDK mutations superseded by [ADR-0022](0022-createmutation-for-writes.md); `createAsyncStoragePersister` superseded by [ADR-0033](0033-indexeddb-persister-without-json.md); the build-`version` buster replaced by the hand-bumped `QUERY_CACHE_BUSTER` (see [offline.md](../offline.md#cache-buster))
+- **Status:** Accepted. See [ADR-0022](0022-createmutation-for-writes.md) for mutations, [ADR-0033](0033-indexeddb-persister-without-json.md) for persistence and the [offline guide](../offline/persistence.md#cache-buster) for cache versions.
 - **Date:** 2026-10-13
 - **Deciders:** Project maintainers
 

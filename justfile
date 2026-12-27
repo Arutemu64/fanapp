@@ -97,7 +97,14 @@ renovate-check:
     npm exec --yes --package="node@$renovate_node" -- npm exec --yes --package="renovate@$renovate_version" -- bash .github/renovate/check.sh
 
 [group("checks")]
-root-lint: check-toolchain root-prettier
+root-lint: check-toolchain docs-links root-prettier
+
+# Check local Markdown links and headings, including the project-owned skills.
+[group("checks")]
+docs-links:
+    lychee --offline --include-fragments=anchor-only --no-progress --hidden \
+        '*.md' 'docs/**/*.md' 'backend/*.md' 'frontend/e2e/*.md' '.github/**/*.md' \
+        '.agents/*.md' '.agents/context/*.md' '.agents/skills/fanfan-*/*.md'
 
 [group("checks")]
 root-prettier:

@@ -1,6 +1,6 @@
 # ADR-0053: Transactional PostgreSQL jobs and live updates
 
-- **Status:** Accepted
+- **Status:** Accepted. Keep transactional jobs, inbox publication and live signals. [ADR-0060](0060-dotnet-jobs.md) replaces the worker and queue implementation.
 - **Date:** 2026-12-12
 
 ## Context

@@ -15,7 +15,7 @@ Report any checks you could not run and why.
 | Offline behavior                     | Frontend checks and tests plus [offline browser checks](testing/e2e.md)                               | Test a production build after an online visit. Check offline reads and reconnect behavior.                                                                    |
 | Dockerfile                           | `just dockerfile-lint`                                                                                | Validate affected Compose configurations with disposable settings.                                                                                            |
 | Repository scripts                   | `just test-dependencies`                                                                              | Run the relevant script tests with isolated fixtures.                                                                                                         |
-| Markdown or YAML outside `frontend/` | `just root-lint`                                                                                      | Check changed paths, links, anchors and recipes against the checkout and `just --list`.                                                                       |
+| Markdown or YAML outside `frontend/` | `just root-lint`                                                                                      | Review examples and recipes against the checkout and `just --list`.                                                                                           |
 
 For a bug or behavior with clear inputs and outputs, first reproduce the failure
 in a test. Cover permissions, transitions, ordering, time calculations and parsing.
@@ -26,8 +26,25 @@ the result. Test configuration changes that can break silently.
 The backend job runs the full suite with Docker and checks the EF model. Frontend jobs run
 Vitest with coverage, client regeneration and Playwright. Check which jobs actually ran.
 
+## Documentation checks
+
+`just root-lint` includes `just docs-links`. [Lychee](https://github.com/lycheeverse/lychee)
+checks local Markdown links and headings offline. CI runs it even on code-only
+changes because moving a file can break a guide. Install it with `mise install lychee`.
+For formatting errors, run `frontend/node_modules/.bin/prettier --write <path>`
+on the reported files and rerun `just root-lint`.
+
+## Secret scanning
+
+Gitleaks scans both the PR commit range (including secrets removed by later
+commits) and the combined PR diff (to catch cross-commit matches before
+squash-merge). Main pushes, release tags, and manual runs scan all history
+reachable from the checked commit. The checkout fetches full history for these
+scans. `.gitleaksignore` exempts historical false positives by their exact
+finding fingerprint.
+
 ## Test guides
 
-- [Backend](testing/backend.md) covers the test runner, fixtures and HTTP tests. <a name="rules-at-a-glance"></a> <a name="two-layers"></a> <a name="coverage"></a> <a name="unit-tests--for-core"></a> <a name="drift-guards"></a> <a name="integration-tests--for-interactors"></a> <a name="shared-plumbing-fixtures"></a> <a name="what-is-real-and-what-is-faked"></a> <a name="test-doubles-subclass-what-they-stand-in-for"></a> <a name="test-isolation-rollback-per-test"></a> <a name="container-wiring-testsintegrationconftestpy"></a> <a name="http-tests--for-critical-paths"></a> <a name="fixtures"></a>
-- [Frontend](testing/frontend.md) covers Vitest, rune modules and coverage. <a name="frontend"></a> <a name="what-to-test-here"></a> <a name="frontend-unit-coverage"></a> <a name="conventions"></a>
-- [Frontend E2E](testing/e2e.md) covers browser journeys, accessibility and offline tests. <a name="frontend-e2e-playwright"></a>
+- [Backend](testing/backend.md) covers the test runner, fixtures and HTTP tests.
+- [Frontend](testing/frontend.md) covers Vitest, rune modules and coverage.
+- [Frontend E2E](testing/e2e.md) covers browser journeys, accessibility and offline tests.

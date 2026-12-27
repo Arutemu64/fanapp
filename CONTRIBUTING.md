@@ -8,7 +8,7 @@ the guides under [`docs/`](docs/). **Where this file and `AGENTS.md` disagree,
 ## Getting started
 
 Follow the [README quickstart](README.md#getting-started) to install the tools and
-start the full stack in Docker. To install the optional Git hooks, run
+start the full stack in Docker. To install the optional [prek](https://prek.j178.dev/) Git hooks, run
 `just setup-hooks`. Commit hooks lint staged files and check shared tool versions.
 Review and stage any formatting fixes before retrying.
 Push hooks run `just backend-check` for backend changes and `pnpm check` for frontend
@@ -41,9 +41,14 @@ in sync with [justfile](justfile). Run `just --fmt` after editing recipes.
 
 ## Before you push
 
-Install [prek](https://prek.j178.dev/) for optional hooks and run `just setup-hooks`.
 Use `just backend-format`, `just frontend-format` and `just root-format` for formatting.
 Run the applicable checks in the [verification matrix](docs/testing.md#verification-matrix).
+
+## Documentation
+
+Keep each procedure in one [task guide](docs/README.md). Link to it from
+other entry points. Keep temporary research in the issue or PR and record
+[significant decisions](docs/adr/README.md#when-to-write-an-adr) with the change.
 
 ## Language
 

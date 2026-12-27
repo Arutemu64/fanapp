@@ -1,6 +1,6 @@
 # ADR-0049: Use cosplay2py for Cosplay2 sync
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0064](0064-aspnet-deployment.md)
 - **Date:** 2026-10-30
 
 ## Context

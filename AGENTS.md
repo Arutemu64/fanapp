@@ -73,7 +73,7 @@ Use `codegraph_explore` first in indexed checkouts with CodeGraph available. Run
 Update docs in the same change as the code.
 
 - A new pattern goes in the matching `docs/*.md`. A path or command those docs name gets updated there.
-- An expensive-to-reverse decision (new dependency, deployment change) gets a new ADR in [docs/adr/](docs/adr/README.md).
+- Use the [ADR criteria](docs/adr/README.md#when-to-write-an-adr) for significant decisions. Keep temporary research in an issue or PR. Move lasting findings into the owning guide or decision.
 - A version pinned in several places is bumped everywhere, and `.github/renovate.jsonc` covers it ([docs/dependencies.md](docs/dependencies.md)).
 - Config sits at the layer it governs.
 - **Commit & PR titles.** We squash-merge, so the PR title becomes the commit on `main`. Use Conventional Commits; [`pr-title.yml`](.github/workflows/pr-title.yml) holds the allowed types and scopes. Write a lowercase imperative subject of about 70 characters that names the change and its effect ("feat(voting): make voting honestly offline-only"). The body holds only facts the diff can't show. Fill [`.github/pull_request_template.md`](.github/pull_request_template.md) by hand when you open a PR from the CLI. Refresh the title and description when a PR gains commits.

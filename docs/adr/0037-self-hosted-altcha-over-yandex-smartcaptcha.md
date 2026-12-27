@@ -1,6 +1,6 @@
 # ADR-0037: Self-hosted ALTCHA over Yandex SmartCaptcha
 
-- **Status:** Accepted
+- **Status:** Accepted. Keep self-hosted challenges. [ADR-0059](0059-dotnet-authentication.md) and [ADR-0063](0063-dotnet-library-boundaries.md) replace the replay store and verifier.
 - **Date:** 2026-10-17
 - **Deciders:** Project maintainers
 

@@ -14,7 +14,7 @@ An existing volume retains its contents. This procedure assumes an empty install
    Set `Database__User`, `Database__Name` and a new `Database__Password` before first startup.
    Generate each of the password, `Web__SecretKey` and `Altcha__HmacKey` separately
    with `openssl rand -hex 32`. Set `Web__PublicUrl` to the public HTTPS origin with a trailing slash.
-   Set a real `Push__Subscriber` email. Configure [mail and login](../backend/README.md#configure-staging-and-production).
+   Set a real `Push__Subscriber` email. Configure [mail and login](../backend/CONFIGURATION.md#staging-and-production-checklist).
 3. Set `IMAGE_TAG` to the verified [CI release tag](deployment/images.md) shared by both images.
    Authenticate Docker to GHCR if the packages are private.
 4. Provision the private VAPID key at `secrets/private_key.pem`. For a new installation,
@@ -36,9 +36,9 @@ export COMPOSE_PROFILES=core,ops
 Run `just deploy`. It validates Compose, pulls both images, checks production settings
 and the mounted key with `doctor --production`, starts the stack and probes API health.
 If startup fails, inspect `docker compose logs api db` before allowing traffic.
-Check [public health](deployment/monitoring.md), [create an organizer](deployment/operations.md)
-and [set festival dates](../backend/README.md#set-dates-for-a-festival-edition).
-Verify email login, the event stream and a [backup restore](deployment/backups.md).
+Check [public health](deployment/monitoring.md), [create an organizer](deployment/operations.md#create-an-organizer-and-manage-permissions)
+and [set festival dates](deployment/operations.md#set-dates-for-a-festival-edition).
+Verify email login, the [event stream](backend/jobs.md#live-updates) and a [backup restore](deployment/backups.md).
 For subsequent releases, take a backup before applying schema changes.
 
 ## Reusing this for another event

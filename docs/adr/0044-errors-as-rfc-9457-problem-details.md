@@ -1,6 +1,6 @@
 # ADR-0044: Errors as RFC 9457 problem details
 
-- **Status:** Accepted
+- **Status:** Accepted. Keep the problem details contract. See [API errors](../api.md#russian-localization--error-handling) for current fields.
 - **Date:** 2026-10-22
 - **Deciders:** Project maintainers
 
