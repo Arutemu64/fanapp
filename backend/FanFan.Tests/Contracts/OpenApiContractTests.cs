@@ -114,7 +114,6 @@ public sealed class OpenApiContractTests
         Assert.Equal("/problems/http-error", missingProblem.GetProperty("type").GetString());
         Assert.False(missingProblem.TryGetProperty("traceId", out _));
 
-        // Built-in Minimal API validation and parameter binding return camelCase VALIDATION_ERROR in Production.
         using var badLogin = new HttpRequestMessage(HttpMethod.Post, "/auth/login")
         {
             Content = JsonContent.Create(new { email = "not-an-email", password = "pw" }),
@@ -130,7 +129,7 @@ public sealed class OpenApiContractTests
         );
         Assert.True(validationProblem.GetProperty("errors").TryGetProperty("email", out _));
 
-        // Unhandled 500 exception returns problem+json even with Accept: text/html and never leaks exception details.
+        // Production errors must hide exception details even when the client requests HTML.
         using var crashReq = new HttpRequestMessage(HttpMethod.Get, "/debug/health");
         crashReq.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/html"));
         crashReq.Headers.Add(RequestContextMiddlewareExtensions.RequestIdHeader, "req-prod-500");

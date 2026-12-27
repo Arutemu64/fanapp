@@ -189,24 +189,20 @@ public sealed class FestEngineTests(PostgresFixture database)
 
         using var client = app.CreateClient();
 
-        // Bad signature returns 404.
         using var badContent = new StringContent("{}", Encoding.UTF8, "application/json");
         var bad = await client.PostAsync(WebhookPath, badContent);
         Assert.Equal(HttpStatusCode.NotFound, bad.StatusCode);
 
-        // Malformed payload with valid signature returns 400.
         var malformedBody = Encoding.UTF8.GetBytes("{\"type\":\"row.show\"}");
         var malformed = await SendSignedAsync(client, malformedBody);
         Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
 
-        // Explicit null data with valid signature returns 400 instead of crashing.
         var nullDataBody = Encoding.UTF8.GetBytes(
             $$"""{"type":"row.skip","timestamp":"{{clock.GetUtcNow():O}}","data":null}"""
         );
         var nullData = await SendSignedAsync(client, nullDataBody);
         Assert.Equal(HttpStatusCode.BadRequest, nullData.StatusCode);
 
-        // Stale cue returns stale without changing stage.
         var stale = await SendSignedAsync(
             client,
             BuildBody("row.show", clock.GetUtcNow().AddMinutes(-2), "101", "track")
@@ -219,7 +215,6 @@ public sealed class FestEngineTests(PostgresFixture database)
                 .GetString()
         );
 
-        // Ignored event returns ignored.
         var ignored = await SendSignedAsync(
             client,
             BuildBody("row.updated", clock.GetUtcNow(), "101", "track")
@@ -231,7 +226,6 @@ public sealed class FestEngineTests(PostgresFixture database)
                 .GetString()
         );
 
-        // Signed show sets act 101 current via FestEngine.
         var updated = await SendSignedAsync(
             client,
             BuildBody("row.show", clock.GetUtcNow(), "101", "track")
@@ -244,7 +238,6 @@ public sealed class FestEngineTests(PostgresFixture database)
                 .GetString()
         );
 
-        // Replay returns unchanged.
         var unchanged = await SendSignedAsync(
             client,
             BuildBody("row.play", clock.GetUtcNow(), "101", "track")
@@ -256,14 +249,12 @@ public sealed class FestEngineTests(PostgresFixture database)
                 .GetString()
         );
 
-        // Unknown act returns 404.
         var missing = await SendSignedAsync(
             client,
             BuildBody("row.show", clock.GetUtcNow(), "999", "track")
         );
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
 
-        // Move act 101 after act 102, then unmove restores it.
         clock.Advance(TimeSpan.FromSeconds(1));
         var moved = await SendSignedAsync(
             client,

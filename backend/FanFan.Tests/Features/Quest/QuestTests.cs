@@ -158,7 +158,6 @@ public sealed class QuestTests(PostgresFixture database)
             ErrorCodes.ValidationError
         );
 
-        // Validation guards.
         await ExpectErrorAsync(
             await volunteer.PostAsJsonAsync(
                 "/quest/awards",
@@ -202,7 +201,7 @@ public sealed class QuestTests(PostgresFixture database)
             ErrorCodes.QuestAwardAmountOutOfRange
         );
 
-        // Concurrent identical UUIDv7 replay succeeds idempotently; mismatch returns 409.
+        // Concurrent retries must credit the player only once.
         var awardId = Guid.CreateVersion7();
         var payload = new
         {
@@ -244,7 +243,6 @@ public sealed class QuestTests(PostgresFixture database)
             ErrorCodes.QuestAwardAlreadyExists
         );
 
-        // Player balance and history reflect the single award.
         var quest = await player.GetFromJsonAsync<JsonElement>("/quest");
         Assert.Equal(25, quest.GetProperty("points").GetInt32());
         Assert.Equal(1, quest.GetProperty("rank").GetInt32());
@@ -256,7 +254,6 @@ public sealed class QuestTests(PostgresFixture database)
         Assert.Equal(playerUsername, playerView.GetProperty("username").GetString());
         Assert.Equal(25, playerView.GetProperty("points").GetInt32());
 
-        // Another volunteer cannot see or cancel someone else's award.
         var otherList = await otherVolunteer.GetFromJsonAsync<JsonElement>("/quest/awards");
         Assert.Empty(otherList.GetProperty("awards").EnumerateArray());
         await ExpectErrorAsync(
@@ -265,7 +262,7 @@ public sealed class QuestTests(PostgresFixture database)
             ErrorCodes.AccessDenied
         );
 
-        // Expire cancel window: volunteer is blocked, manager still succeeds.
+        // Only managers can cancel after the volunteer window closes.
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -294,7 +291,6 @@ public sealed class QuestTests(PostgresFixture database)
             ErrorCodes.QuestAwardAlreadyCancelled
         );
 
-        // History keeps cancelled awards while balance drops to zero.
         var history = await player.GetFromJsonAsync<JsonElement>("/quest/history?limit=10");
         Assert.Single(history.GetProperty("awards").EnumerateArray());
         Assert.NotEqual(

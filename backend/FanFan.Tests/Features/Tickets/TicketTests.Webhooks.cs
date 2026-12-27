@@ -81,7 +81,6 @@ public sealed partial class TicketTests
                 .GetInt32()
         );
 
-        // Replaying the webhook is idempotent.
         using var replayWebhook = await anonymous.PostAsJsonAsync(
             $"/webhooks/tcloud/{WebhookSecret}",
             new { data = new { id = "ord-1" } }

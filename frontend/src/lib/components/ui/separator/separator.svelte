@@ -16,11 +16,8 @@
 	data-slot={dataSlot}
 	class={cn(
 		'shrink-0 bg-border data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px',
-		// Deviates from upstream: vertical uses h-full where upstream now uses
-		// self-stretch. Upstream itself used h-full until 2026-09 ("self-stretch breaks
-		// things for us").
-		// TODO: switch to upstream's self-stretch — deferred until each vertical
-		// separator is checked in a non-stretching parent.
+		// Deviates from upstream: vertical separators rely on the parent height.
+		// TODO: switch to self-stretch after checking layouts with non-stretching parents.
 		'data-[orientation=vertical]:h-full',
 		className
 	)}

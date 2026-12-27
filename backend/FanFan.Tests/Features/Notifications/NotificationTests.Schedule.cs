@@ -113,7 +113,6 @@ public sealed partial class NotificationTests
             );
         });
 
-        // Quest award and cancel both notify the player.
         var awardId = Guid.CreateVersion7();
         var awardResp = await editor.PostAsJsonAsync(
             "/quest/awards",

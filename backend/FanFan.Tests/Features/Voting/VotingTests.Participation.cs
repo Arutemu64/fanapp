@@ -97,7 +97,6 @@ public sealed partial class VotingTests
         using var _ov = otherVoter;
         using var _o = organizer;
 
-        // Public browsing shows only votable nominations.
         var list = await anonymous.GetFromJsonAsync<JsonElement>("/voting/nominations");
         Assert.Single(list.GetProperty("nominations").EnumerateArray());
         Assert.Equal(openCode, list.GetProperty("nominations")[0].GetProperty("code").GetString());
@@ -107,7 +106,6 @@ public sealed partial class VotingTests
             ErrorCodes.NominationNotFound
         );
 
-        // Closed window & missing ticket rejections.
         await ExpectErrorAsync(
             await anonymous.PostAsJsonAsync("/voting/votes", new { participantId = pA }),
             HttpStatusCode.Unauthorized,
@@ -124,7 +122,6 @@ public sealed partial class VotingTests
             ErrorCodes.VotingDisabled
         );
 
-        // Open voting window.
         var openResp = await organizer.PutAsJsonAsync(
             "/voting/time-range",
             new
@@ -168,7 +165,6 @@ public sealed partial class VotingTests
         Assert.Equal($"/voting/votes/{voteId}", created.Headers.Location?.ToString());
         created.Dispose();
 
-        // Nomination details reflect vote count and current user's vote.
         var details = await voter.GetFromJsonAsync<JsonElement>($"/voting/nominations/{openCode}");
         Assert.Equal(openNomId, details.GetProperty("id").GetGuid());
         Assert.Equal(voteId, details.GetProperty("userVote").GetProperty("id").GetGuid());
@@ -180,14 +176,12 @@ public sealed partial class VotingTests
                 .Sum(p => p.GetProperty("votesCount").GetInt32())
         );
 
-        // Another user cannot cancel someone else's vote.
         await ExpectErrorAsync(
             await otherVoter.DeleteAsync($"/voting/votes/{voteId}"),
             HttpStatusCode.NotFound,
             ErrorCodes.VoteNotFound
         );
 
-        // Cancel own vote succeeds, repeating fails with 404.
         using var cancelResp = await voter.DeleteAsync($"/voting/votes/{voteId}");
         Assert.Equal(HttpStatusCode.NoContent, cancelResp.StatusCode);
         await ExpectErrorAsync(
@@ -196,7 +190,7 @@ public sealed partial class VotingTests
             ErrorCodes.VoteNotFound
         );
 
-        // Re-vote then unlink user ticket: deletes the user's votes atomically.
+        // Unlinking a ticket must remove its holder's votes in the same transaction.
         using var revoteResp = await voter.PostAsJsonAsync(
             "/voting/votes",
             new { participantId = pA }
@@ -211,7 +205,6 @@ public sealed partial class VotingTests
             Assert.Equal(0, await db.Votes.CountAsync(v => v.UserId == voterId));
         }
 
-        // Non-votable nomination remains visible on organizer dashboard.
         var dash = await organizer.GetFromJsonAsync<JsonElement>("/voting/dashboard");
         Assert.Contains(dash.GetProperty("nominations").EnumerateArray(), n =>
             n.GetProperty("id").GetGuid() == closedNomId

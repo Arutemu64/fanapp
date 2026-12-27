@@ -134,7 +134,6 @@ public sealed partial class NotificationTests
             CancellationToken.None
         );
 
-        // Duplicate delivery run must be a no-op.
         await worker.DeliverBatchAsync(
             new DeliverBatchCommand(batchId, DeliveryChannel.Telegram),
             CancellationToken.None

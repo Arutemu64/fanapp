@@ -23,7 +23,6 @@ public sealed partial class AccountTests
 
         const string email = "otp-budget@example.org";
 
-        // 1. SMTP delivery failure returns 502 EMAIL_DELIVERY_FAILED and releases cooldown immediately.
         host.Mail.FailNext = true;
         using var failedMail = await client.PostAsJsonAsync(
             "/auth/request-login-code",
@@ -33,7 +32,6 @@ public sealed partial class AccountTests
         var failedBody = await failedMail.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(ErrorCodes.EmailDeliveryFailed, failedBody.GetProperty("code").GetString());
 
-        // Immediate retry succeeds because cooldown lease was released on 502.
         using var firstReq = await client.PostAsJsonAsync(
             "/auth/request-login-code",
             new { email }
@@ -42,7 +40,7 @@ public sealed partial class AccountTests
         Assert.Null(host.Mail.LastUsername);
         Assert.False(await db.Users.AnyAsync(u => u.Email == email));
 
-        // 2. Submit 4 wrong guesses (budget is 5 per 15m).
+        // Leave one of the five attempts in the 15-minute window for after the resend.
         for (var i = 0; i < 4; i++)
         {
             using var wrong = await client.PostAsJsonAsync(
@@ -52,12 +50,11 @@ public sealed partial class AccountTests
             Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
         }
 
-        // Simulate waiting out the 60s resend cooldown and request a new code.
+        // Expire only the resend cooldown, keeping the attempt count intact.
         await db.Cooldowns.Where(c => c.Key == $"email_code_request:{email}").ExecuteDeleteAsync();
         using var resend = await client.PostAsJsonAsync("/auth/request-login-code", new { email });
         Assert.Equal(HttpStatusCode.NoContent, resend.StatusCode);
 
-        // 5th wrong guess still returns 400 INVALID_OTP_CODE; 6th wrong guess across the resend hits 429 TOO_MANY_OTP_ATTEMPTS!
         using var fifthWrong = await client.PostAsJsonAsync(
             "/auth/login-with-code",
             new { email, code = "000000" }
@@ -74,7 +71,7 @@ public sealed partial class AccountTests
         Assert.Equal(ErrorCodes.TooManyOtpAttempts, rateProblem.GetProperty("code").GetString());
         Assert.True(rateProblem.GetProperty("retryAfter").GetInt32() > 0);
 
-        // Requesting a fresh code is NOT blocked by OTP consumption lockout.
+        // The lockout blocks verification but still allows delivery.
         await db.Cooldowns.Where(c => c.Key == $"email_code_request:{email}").ExecuteDeleteAsync();
         using var freshReq = await client.PostAsJsonAsync(
             "/auth/request-login-code",
@@ -82,7 +79,7 @@ public sealed partial class AccountTests
         );
         Assert.Equal(HttpStatusCode.NoContent, freshReq.StatusCode);
 
-        // Expire the attempt window and sign in, then verify /me/email cooldown keys on target email (fixing a typo is immediate).
+        // The email change cooldown is per target address, so a typo can be corrected immediately.
         await db
             .RateLimits.Where(r => r.Key == $"email_login:attempts:{email}")
             .ExecuteDeleteAsync();

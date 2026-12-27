@@ -287,7 +287,6 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
             await wait.ExecuteNonQueryAsync();
         }
 
-        // CLI invocation runs cleanly and is idempotent.
         using var output = new StringWriter();
         using var error = new StringWriter();
         var exitCode = await OperatorCli.RunAsync(
@@ -310,7 +309,6 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
             Assert.Equal(1, await db.Tickets.CountAsync(t => t.Barcode == barcode));
         }
 
-        // Active run conflict returns 409.
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();

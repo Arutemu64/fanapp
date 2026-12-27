@@ -84,7 +84,7 @@ public sealed partial class AccountTests
             Assert.Equal(ErrorCodes.UserNotAuthenticated, problem.GetProperty("code").GetString());
         }
 
-        // Sign in a visitor without settings:manage and verify 403 on /settings and X-Expected-User-Id mismatch.
+        // Visitors lack settings:manage.
         using var signedIn = host.App.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -120,7 +120,7 @@ public sealed partial class AccountTests
         await using var host = await CreateTestAppAsync();
         using var client = host.App.CreateClient();
 
-        // Browser 1 behind loopback proxy exhausts its 20-request IP allowance on /auth/request-login-code.
+        // Behind a trusted proxy, the rate limit applies per forwarded IP.
         for (var i = 0; i < 20; i++)
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, "/auth/request-login-code")
@@ -148,7 +148,6 @@ public sealed partial class AccountTests
             Assert.Equal(ErrorCodes.TooManyLoginCodeRequests, body.GetProperty("code").GetString());
         }
 
-        // Browser 2 behind the same loopback proxy has a distinct X-Forwarded-For and is unaffected!
         using (
             var browser2Req = new HttpRequestMessage(HttpMethod.Post, "/auth/request-login-code")
             {
@@ -162,7 +161,7 @@ public sealed partial class AccountTests
             Assert.Equal(HttpStatusCode.NoContent, browser2Res.StatusCode);
         }
 
-        // Untrusted peer (203.0.113.50) rotating spoofed X-Forwarded-For headers still shares its socket IP bucket.
+        // For untrusted peers, only the socket IP counts toward the limit.
         for (var i = 0; i < 20; i++)
         {
             using var spoofReq = new HttpRequestMessage(HttpMethod.Post, "/auth/request-login-code")

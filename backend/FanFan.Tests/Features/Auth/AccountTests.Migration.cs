@@ -33,7 +33,7 @@ public sealed partial class AccountTests
 
         Assert.False(await db.Users.AnyAsync(u => u.Number == 0 || u.Number == 1));
 
-        // Simulate DBeaver table-to-table copy from Python backup (users -> Users, socialIdentities -> SocialIdentities, user_permissions -> UserPermissions).
+        // These rows mirror a direct DBeaver import from the Python backup.
         var importedPasswordUserId = Guid.CreateVersion7();
         var importedSocialOnlyUserId = Guid.CreateVersion7();
         var importedSocialRowId = Guid.CreateVersion7();
@@ -66,7 +66,6 @@ public sealed partial class AccountTests
         );
 
         browser.DefaultRequestHeaders.Add(TestRemoteIpHeader, "203.0.113.91");
-        // 1. Wrong password leaves imported Argon2id hash untouched.
         using var wrongForm = JsonContent.Create(
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -84,7 +83,6 @@ public sealed partial class AccountTests
             .SingleAsync();
         Assert.Equal(SyntheticArgon2IdHash, hashAfterFailure);
 
-        // 2. Correct password authenticates, preserves UUID & Argon2id hash byte-for-byte, and honors transferred permission.
         using var rightForm = JsonContent.Create(
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -119,7 +117,6 @@ public sealed partial class AccountTests
         using var settingsOk = await browser.GetAsync("/settings");
         Assert.Equal(HttpStatusCode.OK, settingsOk.StatusCode);
 
-        // Verify CurrentUserProvider reuses the authenticated entity in DI scope.
         await using (var authScope = host.App.Services.CreateAsyncScope())
         {
             var identity = authScope.ServiceProvider.GetRequiredService<CurrentUserProvider>();
@@ -139,7 +136,6 @@ public sealed partial class AccountTests
             Assert.Throws<AuthenticationAppException>(() => identity.RequireId());
         }
 
-        // Social login resolves the transferred provider subject to the original UUID.
         using var socialClient = host.App.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
         );
@@ -159,7 +155,6 @@ public sealed partial class AccountTests
         Assert.Equal(JsonValueKind.Null, socialProfile.GetProperty("email").ValueKind);
         Assert.False(socialProfile.GetProperty("hasPassword").GetBoolean());
 
-        // ProviderUserId was refreshed to 987654321 during login.
         var refreshedProviderUserId = await db
             .SocialIdentities.AsNoTracking()
             .Where(s => s.Id == importedSocialRowId)

@@ -49,30 +49,25 @@ public sealed partial class AccountTests
         var rawToken = cookiePair.Split('=', 2)[1];
         var tokenHash = SessionService.HashToken(rawToken);
 
-        // Advance clock to within 3 hours of the 30-day expiry (<= 6h touch threshold).
+        // Renewal starts in the last six hours of the session.
         clock.Advance(TimeSpan.FromDays(30) - TimeSpan.FromHours(3));
 
-        // 1. Normal request renews session expiry and writes a single renewed Set-Cookie.
         using var meRes = await client.GetAsync("/me");
         Assert.Equal(HttpStatusCode.OK, meRes.StatusCode);
         Assert.Single(meRes.Headers.GetValues("Set-Cookie"));
 
-        // Advance again to within 2 hours of the renewed 30-day expiry.
         clock.Advance(TimeSpan.FromDays(30) - TimeSpan.FromHours(2));
 
-        // 2. Logout on a near-expiry session emits Clear-Site-Data and a single deletion Set-Cookie (never duplicate renewal + deletion).
         using var logoutRes = await client.PostAsync("/auth/logout", null);
         Assert.Equal(HttpStatusCode.NoContent, logoutRes.StatusCode);
         Assert.Equal("\"cookies\"", logoutRes.Headers.GetValues("Clear-Site-Data").Single());
         Assert.Single(logoutRes.Headers.GetValues("Set-Cookie"));
 
-        // 3. Replaying the revoked cookie returns 401 (never 500).
         using var replayClient = host.App.CreateClient();
         replayClient.DefaultRequestHeaders.Add("Cookie", cookiePair);
         using var replayRes = await replayClient.GetAsync("/me");
         Assert.Equal(HttpStatusCode.Unauthorized, replayRes.StatusCode);
 
-        // Confirm session row was removed.
         await using var scope = host.App.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         Assert.False(await db.AuthSessions.AnyAsync(s => s.TokenHash == tokenHash));

@@ -1,7 +1,5 @@
 <script lang="ts">
-	// Deviates from upstream: the focus ring is solid `ring-ring`, not `ring-ring/50`.
-	// At half alpha it measures ~2.4:1 against the surface, under the 3:1 WCAG 1.4.11
-	// asks of a focus indicator; see `--ring` in app.css.
+	// Deviates from upstream: ring-ring/50 falls short of WCAG 1.4.11 (about 2.4:1 vs 3:1).
 	import { PinInput as InputOTPPrimitive } from 'bits-ui';
 
 	import { cn } from '#lib/utils.js';
@@ -21,8 +19,7 @@
 	bind:ref
 	data-slot="input-otp-slot"
 	class={cn(
-		// Deviates from upstream (vega: size-9 text-sm): signature OTP box, 44px tap
-		// target (h-11) with a large bold digit, sm:h-12 on desktop (DESIGN.md §5 "OTP").
+		// Deviates from upstream: OTP cells need a 44px tap target and large, bold digits.
 		'relative flex h-11 w-11 items-center justify-center border-y border-e border-input text-lg font-bold transition-all outline-none first:rounded-s-md first:border-s last:rounded-e-md aria-invalid:border-destructive sm:h-12 dark:bg-input/30',
 		cell.isActive &&
 			'z-10 border-ring ring-[3px] ring-ring ring-offset-background aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',

@@ -8,9 +8,7 @@
 
 	import { getToggleGroupCtx } from './toggle-group.svelte';
 
-	// Deviates from upstream: upstream imports `ToggleVariants` from the toggle
-	// barrel, but typed ESLint can't resolve a type re-exported from a .svelte
-	// module and fails no-redundant-type-constituents. A local alias avoids that.
+	// Deviates from upstream: typed ESLint cannot resolve ToggleVariants through the .svelte re-export.
 	type ToggleVariants = VariantProps<typeof toggleVariants>;
 
 	let {
