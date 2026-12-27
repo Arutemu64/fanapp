@@ -1,31 +1,20 @@
 # ADR-0057: Validate deployment configuration in the target image
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 
 ## Context
 
-The server runs published images and may have neither Python nor the application
-source installed. Compose could start a production deployment in development
-mode, pass backend credentials to nginx and run migrations before the new API
-found a configuration error. A host-side key check could pass even when the
-container user could not read the private key.
+A host-side validation can pass even when the API container cannot read its
+mounted key. Starting the API before validation risks applying migrations with
+an incomplete configuration.
 
 ## Decision
 
-Force production mode for the API and worker in the production overlay. After
-[validating Compose](https://docs.docker.com/reference/cli/docker/compose/config/)
-and pulling images, run the configuration check as a one-off API container with
-its normal environment, user and mounts. Skip dependencies so a failed check
-leaves migrations and service replacement pending.
-
-Give migrations only database variables. Give the development frontend explicit
-public settings and development options. The published frontend serves static
-files and needs no application environment.
-
-Use two existing transitive packages directly. Cryptography derives the public
-VAPID key from the existing private key. Croniter checks schedules with the
-same parser the worker uses.
+Validate Compose, pull the release and run `doctor --production` as a one-off
+API container with its normal environment, user and mounts. Skip dependencies
+so a failed check leaves migrations and service replacement pending.
+[Deployment](../deployment.md#deploying) starts the API only after this check.
 
 ## Consequences
 

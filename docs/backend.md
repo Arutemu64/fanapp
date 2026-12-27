@@ -1,18 +1,24 @@
 # ASP.NET Core backend
 
 Start with the [request walkthrough](../backend/README.md#follow-a-request-through-the-code)
-and [coding conventions](../backend/AGENTS.md). [Program.cs](../backend/FanFan.Api/Program.cs)
-dispatches operator commands and registers the API, hosted jobs and live events.
+and [coding conventions](../backend/AGENTS.md). See [ADR-0069](adr/0069-backend-features.md)
+for the choice of feature folders and concrete services.
 
-## Common task recipes
+## Add a feature
 
-- Add a route and its service under [Features](../backend/FanFan.Api/Features/).
-  Register both and update the [API contract](api.md).
-- Change [persistence](backend/persistence.md) or [configuration](../backend/CONFIGURATION.md).
-- Check [authentication](../backend/README.md#authentication-and-accounts),
-  [background jobs](../backend/README.md#background-jobs-and-live-events) and
-  [integrations](backend/integrations.md).
-- Run [backend tests](testing/backend.md) and review [deployment](deployment.md).
+1. Put the endpoint, DTOs and service together under [Features](../backend/FanFan.Api/Features/).
+   Register services and map routes in [Program.cs](../backend/FanFan.Api/Program.cs).
+2. Check [authorization and identity](backend/accounts.md), [persistence](backend/persistence.md)
+   and [configuration](../backend/CONFIGURATION.md).
+3. Update the [API contract](api.md#api-contract-and-generation) and run
+   [backend tests](testing/backend.md).
+
+## Feature guides
+
+- [Schedule imports, edits and recall](backend/schedule.md)
+- [Tickets, vendor sync and FestEngine](backend/integrations.md)
+- [Jobs, notifications and live events](backend/jobs.md)
+- [Accounts and permissions](backend/accounts.md)
 
 ## Invalidate public caches after a write
 

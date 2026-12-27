@@ -1,6 +1,6 @@
 # ADR-0052: Selective ports and domain models
 
-- **Status:** Accepted
+- **Status:** Accepted. Keep selective abstractions and domain models. [ADR-0069](0069-backend-features.md) replaces the layer and gateway rules.
 - **Date:** 2026-12-10
 - **Deciders:** Project maintainers
 

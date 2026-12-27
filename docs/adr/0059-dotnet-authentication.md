@@ -1,13 +1,12 @@
-# ADR-0059: Verify transferred credentials in the .NET API
+# ADR-0059: Use server-side sessions and Argon2id
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-17
 - **Deciders:** FanFan maintainers
 
 ## Context
 
-Transferred accounts can have a Python Argon2id password hash, social
-identities or no password. A provider's delivery address can differ from
+Visitors can sign in by email code, password or social account. A provider's delivery address can differ from
 its stable login subject. The browser must lose access after logout, and
 proof-of-work challenges, rate limits and Data Protection keys must survive
 process restarts.
@@ -15,8 +14,7 @@ process restarts.
 ## Decision
 
 Use Sodium.Core for [libsodium verification](https://doc.libsodium.org/password_hashing/default_phf).
-Preserve Python hashes byte for byte on login. Use Argon2id for new and changed
-passwords, including organizer bootstrap. Serialize hashing and verification
+Use Argon2id for new and changed passwords, including organizer bootstrap. Serialize hashing and verification
 within each API process to bound concurrent memory use.
 Store SHA-256 digests of opaque session cookies, rate-limit buckets, cooldowns
 and ASP.NET Core Data Protection keys in PostgreSQL. Issue stateless HMAC-SHA256
@@ -35,3 +33,10 @@ The runtime image needs libsodium for password operations. Session authenticatio
 rate limits and OAuth state cookies survive container restarts without local disk
 volumes. SMTP delivery runs synchronously in the request so the caller receives
 `502 EMAIL_DELIVERY_FAILED` and can retry immediately when the relay fails.
+
+## Alternatives considered
+
+Protected cookie tickets would still need a server check to revoke sessions
+immediately. [ASP.NET Core Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-custom-storage-providers)
+would need custom storage and hashing to keep the account model and Argon2id.
+FanFan would still own passwordless email codes and social linking.

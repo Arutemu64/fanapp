@@ -1,6 +1,6 @@
 # ADR-0040: Commands are a separate message type from domain events
 
-- **Status:** Accepted
+- **Status:** Accepted. Keep the distinction between facts and requests. See [ADR-0060](0060-dotnet-jobs.md) for transport.
 - **Date:** 2026-10-21
 - **Deciders:** maintainer
 

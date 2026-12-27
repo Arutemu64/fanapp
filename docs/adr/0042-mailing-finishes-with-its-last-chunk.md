@@ -1,6 +1,6 @@
 # ADR-0042: A mailing finishes with its fan-out's last chunk
 
-- **Status:** Accepted
+- **Status:** Accepted. Completion still means inbox publication. See [ADR-0053](0053-transactional-postgres-jobs.md) for the transaction and [ADR-0060](0060-dotnet-jobs.md) for job handling.
 - **Date:** 2026-10-21
 - **Deciders:** maintainer
 

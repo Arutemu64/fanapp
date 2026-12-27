@@ -7,7 +7,7 @@
 
 Vitest exercises frontend logic in Node. Playwright covers browser behavior,
 including routing and the installed service worker. Coverage can reveal
-untested branches in the logic that Vitest owns. [Frontend testing guide](../testing.md#frontend)
+untested branches in the logic that Vitest owns. [Frontend testing guide](../testing/frontend.md)
 
 ## Decision
 
@@ -22,7 +22,7 @@ Pin the provider to the Vitest version and update them together.
 Reviewers can use uncovered lines and branches to decide where to improve tests.
 CI uses test results for pass or fail and applies no coverage threshold. The
 report measures the scope of the Vitest suite, including rune modules and route
-helpers. [Coverage commands](../testing.md#frontend-unit-coverage)
+helpers. [Coverage commands](../testing/frontend.md#frontend-unit-coverage)
 
 ## Alternatives considered
 

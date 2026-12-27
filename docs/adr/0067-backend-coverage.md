@@ -1,6 +1,6 @@
 # ADR-0067: Report backend coverage in CI
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Deciders:** FanFan maintainers
 

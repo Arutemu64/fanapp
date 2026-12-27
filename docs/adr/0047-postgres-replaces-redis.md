@@ -1,6 +1,6 @@
 # ADR-0047: PostgreSQL replaces Redis; drop the schedule cache and presence
 
-- **Status:** Accepted
+- **Status:** Accepted. PostgreSQL still holds shared state. See [ADR-0065](0065-public-read-caches.md) for public caches.
 - **Date:** 2026-10-27
 - **Deciders:** Project maintainers
 - **Supersedes:** [ADR-0014](0014-cache-the-schedule-in-redis-with-etag.md) (the Redis cache; its removal of request-time timing stands)

@@ -1,6 +1,6 @@
 # ADR-0026: Schedule blocks as block-start entries
 
-- **Status:** Accepted
+- **Status:** Accepted. Keep block headings in the ordered programme. See the [schedule guide](../backend/schedule.md) for current storage and editing.
 - **Date:** 2026-10-14
 - **Deciders:** FAN FAN maintainers
 

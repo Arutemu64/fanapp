@@ -1,6 +1,6 @@
 # ADR-0018: psycopg 3 as the PostgreSQL driver
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0064](0064-aspnet-deployment.md)
 - **Date:** 2026-10-02
 - **Deciders:** @arutemu64
 

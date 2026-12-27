@@ -1,6 +1,6 @@
 # ADR-0001: Record architecture decisions
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR-0068](0068-significant-decisions.md) narrows the criteria for a record.
 - **Date:** 2026-07-09
 - **Deciders:** Project maintainers
 

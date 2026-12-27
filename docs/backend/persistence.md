@@ -16,6 +16,13 @@ at startup. It applies migrations and ensures festival settings exist.
 Review the [EF deployment considerations](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying#apply-migrations-at-runtime)
 before changing the single API deployment or its database privileges.
 
+[FestivalSettingsEntity](../../backend/FanFan.Api/Data/Entities/FestivalSettingsEntity.cs)
+maps to the existing PostgreSQL `app_settings` row. [SeedData](../../backend/FanFan.Api/Data/SeedData.cs)
+keeps the original March 2027 dates for first installs and recovery of a
+missing row when startup migrations are enabled. Leave that baseline fixed.
+Changing [EF model-managed data](https://learn.microsoft.com/en-us/ef/core/modeling/data-seeding#model-managed-data)
+can generate a migration that overwrites organizer changes.
+
 ## Sync run history
 
 `TrackSyncRuns` adds nullable trigger and ticket count columns. Existing rows

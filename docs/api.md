@@ -10,7 +10,14 @@ ASP.NET Core owns the OpenAPI 3.2 contract. After changing endpoints or DTOs, ru
 at the repository root. This exports [OpenAPI](../shared/openapi/openapi.json) from .NET
 and regenerates the TypeScript client. Review and commit both generated diffs.
 Run `just backend-test` to check the [contract snapshot](../backend/FanFan.Tests/Contracts/).
-CI runs `just frontend-check-api` to detect stale client code.
+CI checks for stale client code with the same generator as `just frontend-check-api`.
+`just backend-generate-openapi` exports only the snapshot. Neither generation
+recipe needs a running API or database.
+
+Use Minimal API binding, DataAnnotations, `TypedResults` and `ProducesProblem`
+to describe endpoints. Use [PATCH validation attributes](../backend/FanFan.Api/Common/Validation/PatchValidation.cs)
+on `PatchField<T>` to check supplied values. The OpenAPI transformer applies
+the constraints to the schema for `T`.
 
 ### Browser authentication
 
@@ -28,7 +35,7 @@ against the configured origins. Provider webhooks have their own authentication.
   Each social identity includes `canUnlink`. The server checks each change again.
   On `REAUTHENTICATION_REQUIRED`, sign in again before retrying.
 
-See the [session and recovery rules](../backend/README.md#authentication-and-accounts).
+See the [session and recovery rules](backend/accounts.md).
 
 ## One configured client, one query cache
 
@@ -124,10 +131,10 @@ Backend C# enums serialized via `JsonStringEnumConverter` (`UserRole`, `Permissi
 
 ### Field conventions
 
-- **An ordered list is ordered by the server.** Clients keep the array's order. Internal sort keys (the schedule's float `order`) stay off the wire, so changing how the server orders rows never breaks a client.
+- **Keep the order returned by the server.** Internal sort keys stay private so the server can change them independently.
 - **A number with a unit names it**: `durationSeconds`, `leadMinutes` on the wire (camelCase, ASP.NET Core default). Timestamps use `DateTimeOffset` with explicit UTC offsets.
 - **A `PATCH` body is a JSON Merge Patch** ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396.html)): a missing field is left alone and `null` clears the value. A field that can't be cleared refuses `null` with a 400, so its type is `x?: T`, never `x?: T | null`. On the backend that is `PatchField<T>` (omitted vs provided). A write that replaces a whole value (the voting window) is a `PUT`.
-- **A value that holds for one row at most is named once at the top**, not flagged on every row: the schedule's `currentEventId`, not a per-event `is_current`. The client derives the per-row flag in its view model (`mergeSubscriptions`).
+- **Name a single selected row once.** The schedule returns `currentEventId`. The client derives each row’s flag in `mergeSubscriptions`.
 
 ### Where we differ from the Zalando guidelines
 
@@ -159,9 +166,8 @@ A `PATCH` that sets a state needs no ID: requesting the state that already holds
 
 ### Long-running actions (202 Accepted)
 
-Both sync sources require `sync:run` for reads and writes. Deploy the API
-before the new client. Apply [TrackSyncRuns](backend/persistence.md#sync-run-history)
-before starting the worker.
+Both sync sources require `sync:run` for reads and writes. See
+[sync run history](backend/persistence.md#sync-run-history) for stored results.
 
 - Send `POST /sync/{source}?requestId={uuid}` with a fresh UUIDv7 per user action.
   Keep the ID if the response gets lost. Repeating the same ID for the same

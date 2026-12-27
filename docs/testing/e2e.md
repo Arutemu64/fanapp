@@ -2,13 +2,12 @@
 
 [Testing guide](../testing.md) · [All tasks](../README.md)
 
-A third frontend tier, run with `just frontend-e2e` (`pnpm --dir frontend e2e`).
-Specs live in `frontend/e2e/`; the how-to for **writing** one is
-[frontend/e2e/README.md](../../frontend/e2e/README.md) — this section is the _why_
-and the boundaries.
+Run `just frontend-e2e` from the repository root. See the
+[spec guide](../../frontend/e2e/README.md) for writing tests, mocks and device selection.
 
-**What it's for.** The surface Vitest can't reach (node-only, ADR-0011): SPA
-routing and guards, the service worker, offline / PWA behaviour, and real DOM
+## Mocked browser tests
+
+Use Playwright for routing, guards, service workers, offline behavior and DOM
 interaction. Playwright serves the adapter's production `build/` output so the
 offline navigation test can install and exercise the worker. Other tests block
 the worker to keep browser requests visible to Playwright's mocks. Abort mocked
@@ -24,10 +23,10 @@ how-to. Full WCAG A/AA is enforced, contrast included — the suite drove the
 muted-text and active-nav token fixes that got it there — and so is contrast axe
 can't decide, which fails until a human checks it.
 
-**Mocked, not full-stack — on purpose.** Each test mocks the backend over
+Each test mocks the backend over
 `**/api/**` (typed off the generated hey-api types, so a drifted mock fails to compile).
 Run `just backend-test` for API integration and OpenAPI compatibility tests.
-For live browser checks, follow the [login and schedule walkthrough](../../backend/README.md#check-the-frontend).
+For live browser checks, follow the [login and schedule walkthrough](#live-browser-checks).
 
 **Same Chromium everywhere.** Each Playwright version needs its own browser
 builds ([docs](https://playwright.dev/docs/browsers)), so every environment runs
@@ -56,9 +55,51 @@ main, release tags and manual runs run the full device matrix. See the
 [device selection guide](../../frontend/e2e/README.md#devices) for tags and
 local commands.
 
-Gitleaks scans both the PR commit range (including secrets removed by later
-commits) and the combined PR diff (to catch cross-commit matches before
-squash-merge). Main pushes, release tags, and manual runs scan all history
-reachable from the checked commit. The checkout fetches full history for these
-scans. `.gitleaksignore` exempts historical false positives by their exact
-finding fingerprint.
+## Live browser checks
+
+These checks use a disposable API and database. They run separately from the mocked suite.
+
+Set `Web__PublicUrl=http://127.0.0.1:15173/` and a non-empty `Altcha__HmacKey`
+in the disposable stack's `.env`. Start `just backend-dev` from the repository
+root. In another terminal, run the following from `frontend/`.
+
+```sh
+PUBLIC_SITE_URL=http://127.0.0.1:15173 \
+VITE_API_PROXY_TARGET=http://127.0.0.1:8000 \
+pnpm dev --host 127.0.0.1 --port 15173 --strictPort
+```
+
+Open the home page in a fresh browser profile. Check that the network response
+for `/api/config` has status 200 and includes `deployment.timezone`.
+
+For an unmocked browser test, capture the isolated Development API log in
+a private temporary file while the test runs. With frontend dependencies and
+Playwright Chromium installed, run the following from `backend`.
+Pass a Chromium executable path as the third argument to use system Chromium.
+
+```sh
+node check-login.mjs http://127.0.0.1:15173 /path/to/development.log
+```
+
+The script uses the latest logged code. Run it alone. It provisions a synthetic
+account, logs in by code, sets a password, signs in from a new browser context
+and checks logout. Discard the temporary log after testing.
+
+### Check live schedule updates
+
+Use a fresh disposable stack with an empty programme and the frontend
+running as above. The check imports the template, skips and restores an
+event and sets the opening as current. A second browser session watches
+the visitor page throughout. The test leaves this programme in the database.
+
+From the repository root in Bash, create a synthetic organizer and run the check.
+Append a Chromium executable path to the Node command for system Chromium.
+
+```sh
+password=$(openssl rand -hex 18)
+printf '%s\n' "$password" | docker compose exec -T api dotnet FanFan.Api.dll users create StageAdmin stageadmin@example.org --role organizer
+docker compose exec -T api dotnet FanFan.Api.dll permissions grant StageAdmin schedule:setup
+docker compose exec -T api dotnet FanFan.Api.dll permissions grant StageAdmin schedule:manage
+printf '%s\n' "$password" | node backend/check-schedule.mjs http://127.0.0.1:15173
+unset password
+```

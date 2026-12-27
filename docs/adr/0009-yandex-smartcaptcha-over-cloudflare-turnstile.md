@@ -1,6 +1,6 @@
 # ADR-0009: Yandex SmartCaptcha over Cloudflare Turnstile
 
-- **Status:** Superseded by ADR-0037
+- **Status:** Superseded by [ADR-0037](0037-self-hosted-altcha-over-yandex-smartcaptcha.md)
 - **Date:** 2026-07-23
 - **Deciders:** Project maintainers
 

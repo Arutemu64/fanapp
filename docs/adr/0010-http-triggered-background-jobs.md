@@ -1,6 +1,6 @@
 # ADR-0010: HTTP-triggered background jobs use a status row, outbox and durable consumer
 
-- **Status:** Accepted; `SyncRequested` as an event superseded by [ADR-0040](0040-commands-separate-from-domain-events.md)
+- **Status:** Accepted. Keep the run status. See [ADR-0040](0040-commands-separate-from-domain-events.md) for commands, [ADR-0060](0060-dotnet-jobs.md) for delivery and [ADR-0066](0066-automation-origin.md) for attribution.
 - **Date:** 2026-07-25
 - **Deciders:** maintainer
 

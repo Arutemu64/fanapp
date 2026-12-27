@@ -1,13 +1,13 @@
 # ADR-0062: Use maintained libraries for .NET API infrastructure
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-19
 - **Deciders:** FanFan maintainers
 
 ## Context
 
-The .NET port reimplemented HTML parsing, retry timing and key storage.
-The frontend depends on the Python OpenAPI contract. Operators also need
+HTML parsing, retry timing and key storage need ongoing maintenance.
+Operators also need
 error reports that omit the TicketsCloud webhook token.
 
 ## Decision

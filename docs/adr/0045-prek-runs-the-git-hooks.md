@@ -1,6 +1,6 @@
 # ADR-0045: prek runs the git hooks
 
-- **Status:** Accepted
+- **Status:** Accepted. Keep prek and the YAML configuration. Install [hooks](../../CONTRIBUTING.md#getting-started) independently of the backend.
 - **Date:** 2026-10-22
 - **Deciders:** Project maintainers
 

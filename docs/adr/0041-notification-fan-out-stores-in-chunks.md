@@ -1,6 +1,6 @@
 # ADR-0041: A notification fan-out stores in chunks and sends in parallel
 
-- **Status:** Accepted; the mailing progress counter superseded by [ADR-0042](0042-mailing-finishes-with-its-last-chunk.md)
+- **Status:** Accepted. Keep batched inserts. See [ADR-0042](0042-mailing-finishes-with-its-last-chunk.md) for completion, [ADR-0053](0053-transactional-postgres-jobs.md) for transactions and [ADR-0060](0060-dotnet-jobs.md) for delivery.
 - **Date:** 2026-10-21
 - **Deciders:** maintainer
 

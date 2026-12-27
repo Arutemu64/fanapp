@@ -48,13 +48,12 @@ edits and `test-authoring` for tests. Use `csharp-expert` to find other C# guida
 
 1. Add a regression test for changed behavior. Cover denied access as well as
    success for protected routes.
-2. Run the [build, analyzer, test, migration and formatting checks](README.md#build-and-test)
-   from `backend/` (`dotnet csharpier check .` and `dotnet build`).
-   Run `dotnet csharpier format .` to format code. Fix warnings at their source.
+2. Run the [build, analyzer, test, migration and formatting checks](../docs/testing/backend.md#build-and-test)
+   from the repository root. Fix warnings at their source.
    Never suppress a warning just to pass the build without explaining why.
-3. After the last Markdown or YAML edit, including batch progress updates,
+3. After the last Markdown or YAML edit,
    run `just root-lint` from the repository root before committing or pushing.
-   Follow the [formatting instructions](README.md#build-and-test) for failures.
+   Follow the [formatting instructions](../docs/testing.md#documentation-checks) for failures.
 4. Review the diff for unnecessary abstractions and unrelated edits. Explain
    where execution starts, how the feature works and any unfamiliar C# construct
    you introduced. Report failed or skipped checks and why.

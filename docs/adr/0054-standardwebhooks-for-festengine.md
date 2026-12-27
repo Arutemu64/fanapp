@@ -1,6 +1,6 @@
 # ADR-0054 — Use standardwebhooks for FestEngine verification
 
-- **Status** Accepted
+- **Status:** Superseded by [ADR-0062](0062-dotnet-infrastructure.md)
 - **Date** 2026-12-12
 
 ## Context

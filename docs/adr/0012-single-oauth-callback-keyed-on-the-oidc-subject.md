@@ -1,6 +1,6 @@
 # ADR-0012: One OAuth callback per provider, with identity keyed on the OIDC subject
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR-0013](0013-provider-agnostic-social-identity-flows.md) replaces the unlink rule. See [ADR-0059](0059-dotnet-authentication.md) for verification.
 - **Date:** 2026-07-31
 - **Deciders:** Backend + frontend
 
