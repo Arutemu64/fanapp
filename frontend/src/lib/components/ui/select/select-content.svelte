@@ -24,8 +24,7 @@
 	} = $props();
 </script>
 
-<!-- Deviates from upstream: overscroll-contain, so scrolling a long list to its end
-	doesn't chain into scrolling the page behind it. -->
+<!-- Deviates from upstream: keep scrolling inside the list when it reaches either end. -->
 
 <SelectPortal {...portalProps}>
 	<SelectPrimitive.Content

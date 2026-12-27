@@ -124,7 +124,6 @@ public sealed class FeedbackTests(PostgresFixture database)
         var createdBody = await created.Content.ReadFromJsonAsync<JsonElement>(Json);
         Assert.Equal(feedbackId, createdBody.GetProperty("feedbackId").GetGuid());
 
-        // Identical retry is idempotent.
         var replay = await authorClient.PostAsJsonAsync(
             "/feedback",
             new { feedbackId = feedbackId, text = "  Great festival!  " },
@@ -134,7 +133,6 @@ public sealed class FeedbackTests(PostgresFixture database)
         var replayBody = await replay.Content.ReadFromJsonAsync<JsonElement>(Json);
         Assert.Equal(feedbackId, replayBody.GetProperty("feedbackId").GetGuid());
 
-        // Different text for the same ID conflicts.
         var changedText = await authorClient.PostAsJsonAsync(
             "/feedback",
             new { feedbackId = feedbackId, text = "Different" },
@@ -148,7 +146,6 @@ public sealed class FeedbackTests(PostgresFixture database)
                 .GetString()
         );
 
-        // Same ID and text from another author conflicts.
         var otherAuthor = await otherClient.PostAsJsonAsync(
             "/feedback",
             new { feedbackId = feedbackId, text = "  Great festival!  " },

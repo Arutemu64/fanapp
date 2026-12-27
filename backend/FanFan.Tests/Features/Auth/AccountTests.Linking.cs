@@ -31,7 +31,6 @@ public sealed partial class AccountTests
         Assert.True(UsernameCatalog.IsValidFormat(suggestedName));
         Assert.DoesNotContain("_", suggestedName, StringComparison.Ordinal);
 
-        // Cannot remove last sign-in method when email is null and only 1 social identity is linked.
         using var lastMethodRes = await client.DeleteAsync("/me/connections/telegram");
         Assert.Equal(HttpStatusCode.Conflict, lastMethodRes.StatusCode);
         var lastMethodProblem = await lastMethodRes.Content.ReadFromJsonAsync<JsonElement>();
@@ -40,11 +39,9 @@ public sealed partial class AccountTests
             lastMethodProblem.GetProperty("code").GetString()
         );
 
-        // Unlinking an unlinked provider (vk) is an idempotent 204 no-op!
         using var idempotentUnlink = await client.DeleteAsync("/me/connections/vk");
         Assert.Equal(HttpStatusCode.NoContent, idempotentUnlink.StatusCode);
 
-        // Messenger notification stub returns 404 when unlinked and 409 when linked.
         using var vkNotifNotLinked = await client.PostAsync(
             "/me/connections/vk/notifications",
             null
@@ -56,7 +53,6 @@ public sealed partial class AccountTests
         );
         Assert.Equal(HttpStatusCode.Conflict, tgNotifBlocked.StatusCode);
 
-        // Structured 400 on PATCH /me/settings when enabling telegram/vk notifications.
         using var enableVkPatch = await client.PatchAsJsonAsync(
             "/me/settings",
             new { receiveVkNotifications = true }
@@ -67,7 +63,7 @@ public sealed partial class AccountTests
             patchProblem.GetProperty("errors").TryGetProperty("receiveVkNotifications", out _)
         );
 
-        // Add email so Telegram can be unlinked, and verify unlinking preserves ReceiveTelegramNotifications flag.
+        // Email gives the user a way to sign in after unlinking Telegram.
         using var addEmail = await client.PostAsJsonAsync(
             "/me/email",
             new { newEmail = "social-linked@example.org" }

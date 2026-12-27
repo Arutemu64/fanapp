@@ -12,20 +12,12 @@
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & {
 		size?: 'default' | 'sm';
-		// Deviates from upstream: opt a card into a semantic container (e.g. `article`
-		// for a self-contained content tile). Stays per-instance and defaults to `div`
-		// because most cards — form panels, the login/error card — are not articles.
-		// Upstream ships Card as a bare div (shadcn issue #10301 open).
+		// Deviates from upstream: content cards can opt into article or section. Form panels stay divs.
 		as?: 'div' | 'article' | 'section';
 	} = $props();
 </script>
 
-<!--
-	Deviates from upstream: `rounded-2xl` (18px), not `rounded-xl`, so a card sits with the
-	pill buttons and the `MenuGroup` lists beside it; between Material 3's Large (16dp)
-	and Large Increased (20dp) container shapes. Content inside the 16–24px padding
-	reads as its own surface, not a concentric inner curve, so it keeps its own radius.
--->
+<!-- Deviates from upstream: 18px corners match MenuGroup. Padded content keeps its own radius. -->
 <svelte:element
 	this={as}
 	bind:this={ref}

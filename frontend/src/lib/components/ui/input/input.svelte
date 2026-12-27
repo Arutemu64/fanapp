@@ -1,7 +1,5 @@
 <script lang="ts">
-	// Deviates from upstream: the focus ring is solid `ring-ring`, not `ring-ring/50`.
-	// At half alpha it measures ~2.4:1 against the surface, under the 3:1 WCAG 1.4.11
-	// asks of a focus indicator; see `--ring` in app.css.
+	// Deviates from upstream: ring-ring/50 falls short of WCAG 1.4.11 (about 2.4:1 vs 3:1).
 	import type { HTMLInputAttributes, HTMLInputTypeAttribute } from 'svelte/elements';
 
 	import { cn, type WithElementRef } from '#lib/utils.js';
@@ -24,8 +22,7 @@
 	}: Props = $props();
 </script>
 
-<!-- Deviates from upstream: h-11 (44px) instead of vega's h-9, the phone-first tap
-	target the Button sizes also meet. -->
+<!-- Deviates from upstream: match the 44px Button tap target. -->
 
 {#if type === 'file'}
 	<input

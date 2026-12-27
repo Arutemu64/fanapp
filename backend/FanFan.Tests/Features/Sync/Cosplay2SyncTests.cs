@@ -198,7 +198,7 @@ public sealed class Cosplay2SyncTests(PostgresFixture database)
             await db.SaveChangesAsync();
         }
 
-        // Remove nomination 1, reuse its code/title on nomination 3 (tests deferrable uniqueness), move participant 1 into nomination 2.
+        // Reusing the removed nomination's code and title requires deferred uniqueness checks.
         fake.Nominations =
         [
             new ExternalNomination(2, "b", "Номинация Б"),

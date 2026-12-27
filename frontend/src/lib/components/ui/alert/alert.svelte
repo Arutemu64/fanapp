@@ -8,11 +8,8 @@
 				default: 'bg-card text-card-foreground',
 				destructive:
 					'bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current',
-				// Deviates from upstream (project variants): signature tinted status notices (DESIGN.md §5 "Notices"): a soft /10 fill,
-				// a /30 border and the status text colour, all mode-aware via the semantic
-				// tokens so no `dark:` is needed. Lives here, not repeated per instance.
-				// The description takes the full token, not the /90 the destructive variant
-				// uses: on the tint, /90 drops light-mode text under AA's 4.5:1 (~3.8:1).
+				// Deviates from upstream: tinted status notices need full-opacity text.
+				// At 90% opacity, light-mode contrast falls to 3.8:1, below the 4.5:1 minimum.
 				success:
 					'border-success/30 bg-success/10 text-success *:data-[slot=alert-description]:text-success',
 				warning:
@@ -43,10 +40,7 @@
 		variant?: AlertVariant;
 	} = $props();
 
-	// Deviates from upstream: only an error interrupts the screen reader (assertive
-	// `alert`); a success, warning or info notice is advisory, so it waits its turn
-	// (polite `status`). A caller's own `role` in restProps still wins, being spread
-	// after this.
+	// Deviates from upstream: only errors should interrupt screen readers by default.
 	// https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/status_role
 	const role = $derived(variant === 'destructive' ? 'alert' : 'status');
 </script>

@@ -13,16 +13,8 @@
 	let { ...restProps }: SonnerProps = $props();
 	const theme = getThemeService();
 
-	// Deviates from upstream: everything below — theme from our theme service (no
-	// mode-watcher), toast lanes and offsets, swipe directions, Russian ARIA labels,
-	// the close badge and the status-tinted icons.
-	//
-	// Two toast lanes share this one Toaster via per-toast `position` (set in
-	// toasts.svelte.ts): action feedback at bottom-center (the default below),
-	// push notifications at top-right. A single object offset covers both — a
-	// top-anchored toast reads top/right, a bottom-anchored one reads bottom — so
-	// each lane clears its own chrome. The insets are CSS vars (app.css) that
-	// trace the top bar and the mobile-only bottom nav.
+	// Deviates from upstream: use the app theme, swipe gestures, close badge and status icons.
+	// toasts.svelte.ts places pushes below the top bar and feedback above the bottom nav.
 	const offset = {
 		top: 'var(--toast-top-offset)',
 		bottom: 'var(--toast-bottom-offset)',

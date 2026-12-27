@@ -125,7 +125,6 @@ public sealed partial class TicketTests
             .ToList();
         Assert.Equal(firstBarcodes, replayBarcodes);
 
-        // Payload mismatch returns 409.
         await ExpectErrorAsync(
             await manager.PostAsJsonAsync(
                 "/ticket-batches",
@@ -140,7 +139,6 @@ public sealed partial class TicketTests
             ErrorCodes.TicketBatchAlreadyExists
         );
 
-        // Different actor returns 409.
         await ExpectErrorAsync(
             await otherManager.PostAsJsonAsync(
                 "/ticket-batches",

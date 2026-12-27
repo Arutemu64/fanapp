@@ -8,7 +8,6 @@ export type NotificationChannels = Pick<
 >;
 type ChannelOwner = Pick<CurrentUserResponse, 'settings' | 'socialIdentities'>;
 
-/** Whether a linked Telegram or VK account has its notifications on. */
 export function hasMessengerNotifications(
 	user: ChannelOwner,
 	channels: NotificationChannels | undefined

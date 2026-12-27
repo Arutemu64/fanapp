@@ -25,7 +25,6 @@ public sealed partial class VotingTests
         using var _pv = partialVoter;
         using var _o = organizer;
 
-        // Access control.
         await ExpectErrorAsync(
             await visitor.GetAsync("/voting/dashboard"),
             HttpStatusCode.Forbidden,
@@ -45,7 +44,6 @@ public sealed partial class VotingTests
             ErrorCodes.AccessDenied
         );
 
-        // Validation rules on time range and empty nomination patch.
         await ExpectErrorAsync(
             await organizer.PutAsJsonAsync(
                 "/voting/time-range",
@@ -92,14 +90,13 @@ public sealed partial class VotingTests
         );
         Assert.Equal(HttpStatusCode.NoContent, openResp.StatusCode);
 
-        // Empty draw pool before any full voter.
         var emptyDraw = await organizer.PostAsync("/voting/contest/draw", null);
         Assert.Equal(HttpStatusCode.OK, emptyDraw.StatusCode);
         var emptyBody = await emptyDraw.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(JsonValueKind.Null, emptyBody.GetProperty("winner").ValueKind);
         Assert.Equal(0, emptyBody.GetProperty("poolSize").GetInt32());
 
-        // Tie in nomA between a1 (votingNumber 1) and a2 (votingNumber 2) -> a1 leads.
+        // The lower voting number breaks a tie, even if that participant received the later vote.
         Assert.Equal(
             HttpStatusCode.Created,
             (

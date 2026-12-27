@@ -1,7 +1,5 @@
 <script lang="ts">
-	// Deviates from upstream: the focus ring is solid `ring-ring`, not `ring-ring/50`.
-	// At half alpha it measures ~2.4:1 against the surface, under the 3:1 WCAG 1.4.11
-	// asks of a focus indicator; see `--ring` in app.css.
+	// Deviates from upstream: ring-ring/50 falls short of WCAG 1.4.11 (about 2.4:1 vs 3:1).
 	import { Switch as SwitchPrimitive } from 'bits-ui';
 
 	import { cn, type WithoutChildrenOrChild } from '#lib/utils.js';
@@ -17,8 +15,7 @@
 	} = $props();
 </script>
 
-<!-- Deviates from upstream: aria-disabled dims like data-disabled but stays
-	toggleable, for offlineWriteGate's explain-on-tap. -->
+<!-- Deviates from upstream: aria-disabled lets offlineWriteGate explain offline limits on tap. -->
 <SwitchPrimitive.Root
 	bind:ref
 	bind:checked

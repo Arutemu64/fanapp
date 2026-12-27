@@ -257,7 +257,6 @@ public sealed class UserAdminTests(PostgresFixture database)
             var ticket = await db.Tickets.SingleAsync(t => t.Barcode == barcode);
             var user = await db.Users.SingleAsync(u => u.Id == targetId);
             Assert.Null(ticket.UsedByUserId);
-            // Role stays unchanged on unlink.
             Assert.Equal("volunteer", user.Role);
         }
     }

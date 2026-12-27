@@ -77,7 +77,7 @@ public sealed partial class NotificationTests
         );
         Assert.Equal(HttpStatusCode.OK, send1.StatusCode);
 
-        // Idempotent replay with reordered roles succeeds without duplicating.
+        // Role order is irrelevant when matching a replay.
         var replay = await staff.PostAsJsonAsync(
             "/notifications/broadcasts",
             new
@@ -89,7 +89,6 @@ public sealed partial class NotificationTests
         );
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
 
-        // Same ID with changed body fails with 409.
         await ExpectErrorAsync(
             await staff.PostAsJsonAsync(
                 "/notifications/broadcasts",
@@ -115,7 +114,6 @@ public sealed partial class NotificationTests
                 && telegram.Sent.Any(s => s.ChatId == 770001);
         });
 
-        // Volunteer received it; visitor did NOT.
         var volunteerFeed = await volunteer.GetFromJsonAsync<JsonElement>("/notifications");
         Assert.Contains(volunteerFeed.GetProperty("notifications").EnumerateArray(), n =>
             n.GetProperty("mailingId").GetGuid() == mailingId
@@ -125,13 +123,11 @@ public sealed partial class NotificationTests
             n.GetProperty("mailingId").GetGuid() == mailingId
         );
 
-        // Broadcast appears in list_broadcasts.
         var list = await staff.GetFromJsonAsync<JsonElement>("/notifications/broadcasts?limit=10");
         Assert.Contains(list.GetProperty("mailings").EnumerateArray(), m =>
             m.GetProperty("id").GetGuid() == mailingId
         );
 
-        // Cancel removes stored notifications and rejects a second cancel.
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         using var reader = new StreamReader(
             await volunteer.GetStreamAsync("/events", timeout.Token)

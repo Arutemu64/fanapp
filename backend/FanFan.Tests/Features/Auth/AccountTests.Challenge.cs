@@ -26,7 +26,7 @@ public sealed partial class AccountTests
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         var cooldownsBefore = await db.Cooldowns.CountAsync();
 
-        // Issuing a challenge is stateless and writes zero DB rows.
+        // Challenge issuance is stateless and must leave cooldowns untouched.
         var dto = await client.GetFromJsonAsync<JsonElement>("/auth/captcha-challenge");
         Assert.Equal(cooldownsBefore, await db.Cooldowns.CountAsync());
 
@@ -60,7 +60,6 @@ public sealed partial class AccountTests
             captcha.VerifyAsync(invalidToken, CancellationToken.None)
         );
 
-        // Missing or tampered token fails with 403 CAPTCHA_VERIFICATION_FAILED.
         using var missingRes = await client.PostAsJsonAsync(
             "/auth/request-login-code",
             new { email = "altcha@example.org", captchaToken = (string?)null }
@@ -72,14 +71,12 @@ public sealed partial class AccountTests
             missingProblem.GetProperty("code").GetString()
         );
 
-        // Solved token succeeds once.
         using var validRes = await client.PostAsJsonAsync(
             "/auth/request-login-code",
             new { email = "altcha@example.org", captchaToken = solvedToken }
         );
         Assert.Equal(HttpStatusCode.NoContent, validRes.StatusCode);
 
-        // Replaying the exact same solved token fails with 403 CAPTCHA_VERIFICATION_FAILED.
         using var replayRes = await client.PostAsJsonAsync(
             "/auth/request-login-code",
             new { email = "altcha-second@example.org", captchaToken = solvedToken }

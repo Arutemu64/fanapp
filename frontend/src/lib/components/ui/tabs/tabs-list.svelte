@@ -1,6 +1,5 @@
 <script lang="ts" module>
-	// Deviates from upstream: h-11 (44px) instead of h-9, so each trigger meets the
-	// phone-first tap target our Button and Input already hold.
+	// Deviates from upstream: each tab needs a 44px tap target.
 	import { tv, type VariantProps } from 'tailwind-variants';
 
 	export const tabsListVariants = tv({

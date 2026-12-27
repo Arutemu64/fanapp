@@ -90,7 +90,6 @@ public sealed partial class NotificationTests
         Assert.Equal(1, page2.GetProperty("notifications").GetArrayLength());
         Assert.Equal(JsonValueKind.Null, page2.GetProperty("nextCursor").ValueKind);
 
-        // Attempt to mark own notification AND Bob's notification read.
         var markResponse = await alice.PostAsJsonAsync(
             "/notifications/mark-read",
             new { notificationIds = new[] { aliceIds[0], bobNotifId } }
