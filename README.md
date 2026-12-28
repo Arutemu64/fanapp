@@ -36,7 +36,7 @@ screenshot to view it at full size.
 
 Install Docker with [Compose Watch](https://docs.docker.com/compose/how-tos/file-watch/).
 Run `docker compose version` to check your installation. The development
-configuration was validated with Compose v2.40.3.
+configuration was validated with Compose v5.8.1.
 
 Install the tools pinned in [`mise.toml`](mise.toml)
 and [`global.json`](global.json). If you use mise, follow its
@@ -49,17 +49,19 @@ Development is supported on Linux, macOS, and WSL. In WSL, clone into the Linux 
 
 ### Run locally
 
-Run these commands from the repository root.
+Run this command from the repository root.
 
 ```sh
-just setup
-just doctor
 just dev
 ```
 
-`just setup` installs locked dependencies and prepares local configuration and
-keys. `just doctor` checks the configuration, VAPID key, Compose file, and Docker
-engine. `just dev` starts the frontend, ASP.NET API and Postgres and applies database migrations.
+On first use, `just dev` runs the .NET bootstrap command to create a private
+`.env` and VAPID key. It starts PostgreSQL, the API and the frontend in Docker.
+The API applies database migrations. If you have an older database volume,
+follow the [upgrade procedure](docs/deployment/backups.md#move-an-older-installation-to-a-restricted-database-owner).
+
+Use `just doctor` to diagnose configuration problems. Run `just setup` to
+install host dependencies for editing and testing.
 
 Once the stack is ready, open a second terminal at the repository root.
 Use the following command only with a local development database. It adds
@@ -101,8 +103,7 @@ the API and frontend outside Docker. The contributor guide also covers
 ## Deployment
 
 See the [deployment guide](docs/deployment.md) for runtime configuration,
-publishing and deploying images, and rolling back. Use `just run-prod` to build
-and try the production configuration locally.
+publishing and deploying images, and rolling back. Use [`just smoke`](docs/deployment/images.md#test-a-production-build) to exercise a disposable production stack locally.
 
 ### Running this for your own event
 

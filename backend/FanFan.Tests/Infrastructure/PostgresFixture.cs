@@ -40,7 +40,7 @@ public sealed class PostgresFixture : IAsyncDisposable
                 services.GetRequiredService<IServiceScopeFactory>(),
                 Options.Create(new DatabaseOptions { MigrateOnStartup = true })
             );
-            await initializer.StartAsync(CancellationToken.None);
+            await initializer.StartingAsync(CancellationToken.None);
             return server;
         }
         catch

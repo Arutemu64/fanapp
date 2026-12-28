@@ -26,6 +26,10 @@ the result. Test configuration changes that can break silently.
 The backend job runs the full suite with Docker and checks the EF model. Frontend jobs run
 Vitest with coverage, client regeneration and Playwright. Check which jobs actually ran.
 
+For deployment changes, run [the production smoke test](deployment/images.md#test-a-production-build)
+with `just smoke`. It uses Docker and Chromium. Run `just test-dependencies`
+with Compose installed to exercise shell overrides in both overlays.
+
 ## Documentation checks
 
 `just root-lint` includes `just docs-links`. [Lychee](https://github.com/lycheeverse/lychee)

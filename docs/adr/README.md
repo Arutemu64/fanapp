@@ -85,6 +85,7 @@ rejected records to history. Keep file paths stable.
 
 ### Deployment, testing and maintenance
 
+- [0070 · Database ownership and administration](0070-database-owner.md)
 - [0064 · Single ASP.NET Core deployment](0064-aspnet-deployment.md)
 - [0057 · Deployment preflight](0057-deployment-preflight.md)
 - [0011 · Vitest](0011-vitest-for-frontend-unit-tests.md)

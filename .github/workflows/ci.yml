@@ -51,7 +51,7 @@ jobs:
               - 'mise.toml'
               - '.env.example'
               - 'compose.yaml'
-              - 'deploy/compose.*.yaml'
+              - 'deploy/**'
               - 'backend/**'
               - 'global.json'
               - 'justfile'
@@ -283,7 +283,10 @@ jobs:
   images:
     name: Images (${{ matrix.name }} build)
     needs: changes
-    if: needs.changes.outputs.images != '[]'
+    if: |
+      needs.changes.outputs.images != '[]' &&
+      (github.event_name == 'pull_request' ||
+       (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -450,13 +453,13 @@ jobs:
           DOTNET_ENVIRONMENT=Development dotnet backend/FanFan.Api/bin/Release/net11.0/FanFan.Api.dll bootstrap "$PWD"
           LOCAL_UID="$(id -u)"
           export LOCAL_UID
-          IMAGE_TAG="test" docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops config --quiet
+          IMAGE_TAG="test" docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile ops config --quiet
           docker compose -f compose.yaml -f deploy/compose.dev.yaml up --build --wait --wait-timeout 120 api
-          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/debug/health
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/debug/ready
           curl --fail http://127.0.0.1:8000/config
       - if: always() && hashFiles('.env') != ''
         working-directory: .
-        run: LOCAL_UID="$(id -u)" docker compose -f compose.yaml -f deploy/compose.dev.yaml --profile core down --volumes
+        run: LOCAL_UID="$(id -u)" docker compose -f compose.yaml -f deploy/compose.dev.yaml down --volumes
 
   ci-ok:
     name: CI success
@@ -575,10 +578,20 @@ jobs:
     name: Verify published image pair
     needs: publish
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
+      contents: read
       packages: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-frontend # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/ syntax.
+
+      - name: Install Chromium
+        run: pnpm --dir frontend exec playwright install --with-deps chromium
+
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -586,9 +599,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Record the deployment tag after both images are available
+      - name: Exercise the published images through HTTPS and verify a backup
+        run: bash scripts/smoke.sh "ghcr.io/${GITHUB_REPOSITORY,,}" "$RELEASE_TAG"
+
+      - name: Record the verified deployment tag
         run: |
-          for service in frontend backend; do
-            docker buildx imagetools inspect "ghcr.io/${GITHUB_REPOSITORY,,}-$service:$RELEASE_TAG" >/dev/null
-          done
           printf "## Production images\n\n\`IMAGE_TAG=%s\`\n" "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"

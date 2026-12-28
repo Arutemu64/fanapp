@@ -1,10 +1,7 @@
 set default-list
 
-dev_compose := 'LOCAL_UID="$(id -u)" docker compose --env-file "${ENV_FILE:-.env}" -f compose.yaml -f deploy/compose.dev.yaml --profile core'
-
-# Compatibility names; use dev and backend-check in new documentation.
-alias run-dev := dev
-alias backend-lint := backend-check
+dev_compose := 'LOCAL_UID="$(id -u)" docker compose --env-file .env -f compose.yaml -f deploy/compose.dev.yaml'
+prod_compose := 'docker compose --env-file .env -f compose.yaml -f deploy/compose.prod.yaml --profile ops'
 
 # Install project dependencies and create local configuration without replacing it.
 [group("development")]
@@ -14,6 +11,7 @@ setup: backend-install frontend-install bootstrap
 [arg("build", long, value="true")]
 [group("development")]
 dev build="false":
+    test -f .env || just bootstrap
     {{ dev_compose }} up {{ if build == "true" { "--build" } else { "" } }} --watch
 
 # Run after `just dev` starts, in another terminal. Seeds an empty local database.
@@ -197,21 +195,21 @@ backend-sync target:
 frontend-build:
     cd frontend && pnpm build
 
-# Build and run production images locally, including backups.
-[arg("no_build", long="no-build", value="true")]
-[group("operations")]
-run-prod no_build="false": _backups-dir
-    APP_VERSION="$(dotnet msbuild backend/FanFan.Api -getProperty:Version)" docker compose -f compose.yaml --profile core --profile ops up {{ if no_build == "true" { "--no-build" } else { "--build" } }}
+# Exercise local production builds or an already published image pair.
+[group("tests")]
+smoke:
+    bash scripts/smoke.sh
 
 # Pull published images and restart the deployed stack.
 [group("operations")]
 deploy: _backups-dir
-    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops config --quiet
+    {{ prod_compose }} config --quiet
     docker network inspect proxy >/dev/null
-    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops pull
-    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops run --rm --no-deps -T api doctor --production
-    docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile core --profile ops up -d --wait --wait-timeout 300 --remove-orphans
-    curl --fail --retry 30 --retry-all-errors --retry-delay 2 "http://$(docker compose port api 8080)/debug/health"
+    {{ prod_compose }} pull
+    {{ prod_compose }} run --rm --no-deps -T api doctor --production
+    {{ prod_compose }} up -d --wait --wait-timeout 300 --remove-orphans api frontend
+    curl --fail --max-time 5 --retry 30 --retry-all-errors --retry-delay 2 "http://$({{ prod_compose }} port api 8080)/debug/ready"
+    {{ prod_compose }} up -d --wait --wait-timeout 300 --no-deps pgbackup
 
 _backups-dir:
     mkdir -p backups

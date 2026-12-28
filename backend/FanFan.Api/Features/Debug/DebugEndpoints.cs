@@ -20,7 +20,7 @@ public static class DebugEndpoints
                     CancellationToken ct
                 ) =>
                 {
-                    var report = await healthChecks.CheckHealthAsync(ct);
+                    var report = await healthChecks.CheckHealthAsync(_ => false, ct);
                     return report.Status == HealthStatus.Healthy
                         ? TypedResults.Ok(new HealthCheckResponse("healthy"))
                         : TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
@@ -28,6 +28,25 @@ public static class DebugEndpoints
             )
             .WithName("HealthCheck")
             .WithSummary("Health Check")
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .AllowAnonymous();
+
+        group
+            .MapGet(
+                "/ready",
+                async Task<Results<Ok<HealthCheckResponse>, ProblemHttpResult>> (
+                    HealthCheckService checks,
+                    CancellationToken ct
+                ) =>
+                {
+                    var report = await checks.CheckHealthAsync(ct);
+                    return report.Status == HealthStatus.Healthy
+                        ? TypedResults.Ok(new HealthCheckResponse("ready"))
+                        : TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
+                }
+            )
+            .WithName("ReadinessCheck")
+            .WithSummary("Check database and festival settings availability")
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .AllowAnonymous();
 

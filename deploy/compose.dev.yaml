@@ -2,11 +2,9 @@ services:
   frontend:
     build:
       target: dev
-      secrets: !reset []
-    image: fanapp-frontend-dev
     deploy:
       resources:
-        limits:
+        limits: !override
           memory: 1G
     environment:
       NODE_ENV: development
@@ -39,6 +37,8 @@ services:
           path: ./frontend/pnpm-lock.yaml
 
   api:
+    command: []
+    restart: unless-stopped
     user: "${LOCAL_UID:?Run just dev}"
     environment:
       DOTNET_ENVIRONMENT: Development

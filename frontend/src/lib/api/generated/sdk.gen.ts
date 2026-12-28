@@ -185,6 +185,9 @@ import type {
 	ProcessTcloudOrderData,
 	ProcessTcloudOrderErrors,
 	ProcessTcloudOrderResponses,
+	ReadinessCheckData,
+	ReadinessCheckErrors,
+	ReadinessCheckResponses,
 	RequestLoginCodeData,
 	RequestLoginCodeErrors,
 	RequestLoginCodeResponses,
@@ -400,6 +403,17 @@ export const healthCheck = <ThrowOnError extends boolean = false>(
 ): RequestResult<HealthCheckResponses, HealthCheckErrors, ThrowOnError> =>
 	(options?.client ?? client).get<HealthCheckResponses, HealthCheckErrors, ThrowOnError>({
 		url: '/debug/health',
+		...options
+	});
+
+/**
+ * Check database and festival settings availability
+ */
+export const readinessCheck = <ThrowOnError extends boolean = false>(
+	options?: Options<ReadinessCheckData, ThrowOnError>
+): RequestResult<ReadinessCheckResponses, ReadinessCheckErrors, ThrowOnError> =>
+	(options?.client ?? client).get<ReadinessCheckResponses, ReadinessCheckErrors, ThrowOnError>({
+		url: '/debug/ready',
 		...options
 	});
 

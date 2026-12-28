@@ -26,7 +26,8 @@ Use `just backend-dev` to run the API and PostgreSQL in Compose and
 
 ### Local configuration
 
-Run `just bootstrap` once before starting PostgreSQL. [Local credentials](backend/CONFIGURATION.md#local-credentials)
+Run `just setup` for host dependencies and configuration.
+For Docker development, `just dev` handles first-run setup. [Local credentials](backend/CONFIGURATION.md#local-credentials)
 explains how to restore an existing configuration. Run `just doctor` to validate it.
 
 ## Editor setup

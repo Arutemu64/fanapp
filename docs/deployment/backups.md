@@ -17,8 +17,8 @@ restored with `pg_restore`, which can load the whole database or pick single
 tables out of it
 ([pg_dump docs](https://www.postgresql.org/docs/19/app-pgdump.html)).
 
-The dumps land in `backups/` next to `compose.yaml` on the host (a bind
-mount; `just deploy` and `just run-prod` keep it owner-only):
+Docker bind-mounts the host directory `backups/` next to `compose.yaml`.
+`just deploy` restricts access to the directory owner.
 
 | Folder             | Holds                                                     |
 | ------------------ | --------------------------------------------------------- |
@@ -96,6 +96,8 @@ sh scripts/restore.sh verify backups/daily/fanfan-latest.dump
 The script checks the archive list, creates a separate database from
 `template0`, then restores the entire dump in one transaction. Check the latest EF migration in `__EFMigrationsHistory`
 and compare the counts from `Users` and `ScheduleEntries` with the expected values.
+Append `--expect-user EMAIL` to fail verification if the restored `Users` table
+has no row with that exact email address.
 This procedure requires a dump from the ASP.NET deployment.
 Verification removes only its own temporary database after successful queries.
 A failed restore or check leaves the named staging database for inspection.
@@ -137,3 +139,30 @@ database under the same access and retention controls as other production data.
 
 See PostgreSQL's [restore options](https://www.postgresql.org/docs/current/app-pgrestore.html)
 and [database rename requirements](https://www.postgresql.org/docs/current/sql-alterdatabase.html).
+
+## Move an older installation to a restricted database owner
+
+The [PostgreSQL image](https://hub.docker.com/_/postgres) runs initialization
+scripts only on empty storage. An older volume where `Database__User` is a
+superuser will fail the new database health check. Changing the password in
+`.env` does not update a role in an existing volume.
+
+1. With the previous release and its Compose settings, block writes, stop the API
+   and take a fresh custom-format dump. Keep a verified off-host copy and the
+   original volume. Stop the old project without removing its volumes.
+2. Use a separate deployment directory with a distinct Compose project name and
+   an empty volume. Keep the application role name from the dump. It must differ
+   from `postgres`. If it was `postgres`, have a database administrator remap
+   ownership to a dedicated role before proceeding. Preserve the deployment keys.
+3. Apply the [new production settings](../deployment.md#one-time-setup) and run
+   `docker compose up -d --wait db`. Confirm the project and volume before restoring.
+   The [initialization script](../../deploy/init-db.sql) creates the application
+   role and assigns it ownership of the database.
+4. [Verify the dump](#verify-a-backup-periodically), then follow the
+   [restore procedure](#restore-for-real) in the new project. The local
+   `postgres` account creates the staging database for the application owner.
+   Verification reads the tables as that owner. Check the restored data and
+   permissions before reopening traffic. Keep the previous project stopped.
+
+For throwaway development data, use a fresh checkout with a distinct project
+name and run `just dev`. Keep the old volume until you know its data is dispensable.

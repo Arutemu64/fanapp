@@ -1245,6 +1245,35 @@ export type HealthCheckResponses = {
 
 export type HealthCheckResponse2 = HealthCheckResponses[keyof HealthCheckResponses];
 
+export type ReadinessCheckData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: '/debug/ready';
+};
+
+export type ReadinessCheckErrors = {
+	/**
+	 * Service Unavailable
+	 */
+	503: ProblemDetails;
+	/**
+	 * Unexpected error.
+	 */
+	default: ProblemDetails;
+};
+
+export type ReadinessCheckError = ReadinessCheckErrors[keyof ReadinessCheckErrors];
+
+export type ReadinessCheckResponses = {
+	/**
+	 * OK
+	 */
+	200: HealthCheckResponse;
+};
+
+export type ReadinessCheckResponse = ReadinessCheckResponses[keyof ReadinessCheckResponses];
+
 export type GetSettingsData = {
 	body?: never;
 	path?: never;
