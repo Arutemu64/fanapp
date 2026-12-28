@@ -38,7 +38,8 @@ Only the loopback HTTPS port is published. The script runs production preflight,
 waits for readiness and creates a visitor. Chromium checks the shell, a compiled
 script, public configuration and password login over HTTPS. The browser blocks
 third-party requests and accepts the proxy's local certificate. The script
-then takes a dump and runs [restore verification](backups.md#verify-a-backup-periodically).
+then takes a dump and [verifies the restore](backups.md#verify-a-backup-periodically).
+The check fails if the restored database lacks the visitor's email.
 It removes the temporary project and its volumes on exit.
 
 Check actual email delivery, public TLS, event streaming and scheduled backup

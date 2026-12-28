@@ -96,6 +96,8 @@ sh scripts/restore.sh verify backups/daily/fanfan-latest.dump
 The script checks the archive list, creates a separate database from
 `template0`, then restores the entire dump in one transaction. Check the latest EF migration in `__EFMigrationsHistory`
 and compare the counts from `Users` and `ScheduleEntries` with the expected values.
+Append `--expect-user EMAIL` to fail verification if the restored `Users` table
+has no row with that exact email address.
 This procedure requires a dump from the ASP.NET deployment.
 Verification removes only its own temporary database after successful queries.
 A failed restore or check leaves the named staging database for inspection.

@@ -7,11 +7,12 @@ fail() {
     exit 1
 }
 
-case "${1:-}" in
-    verify|restore) ;;
-    *) fail "Usage: sh scripts/restore.sh verify|restore DUMP" ;;
+case "${1:-}:$#" in
+    verify:2|restore:2) ;;
+    verify:4) [ "$3" = --expect-user ] && [ -n "$4" ] || fail "Supply --expect-user EMAIL." ;;
+    *) fail "Usage: sh scripts/restore.sh verify DUMP [--expect-user EMAIL] | restore DUMP" ;;
 esac
-[ "$#" = 2 ] && [ -f "$2" ] && [ -r "$2" ] && [ -s "$2" ] ||
+[ -f "$2" ] && [ -r "$2" ] && [ -s "$2" ] ||
     fail "Supply a readable, nonempty dump file."
 
 db() {
@@ -32,14 +33,21 @@ db createdb --template=template0 --owner="$owner" "$stage" < /dev/null
 echo "Restoring into $stage. If verification fails, inspect this database manually."
 db pg_restore --single-transaction --exit-on-error --dbname="$stage" < "$2"
 inspect_stage() {
-    db psql -X -v ON_ERROR_STOP=1 --username="$owner" --dbname="$stage" "$@" < /dev/null
+    db psql -X -v ON_ERROR_STOP=1 --username="$owner" --dbname="$stage" "$@"
 }
 
-inspect_stage -c 'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId" DESC LIMIT 1;'
+inspect_stage -c 'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId" DESC LIMIT 1;' < /dev/null
 inspect_stage -c 'SELECT (SELECT count(*) FROM public."Users") AS users,
-                         (SELECT count(*) FROM public."ScheduleEntries") AS schedule;'
+                         (SELECT count(*) FROM public."ScheduleEntries") AS schedule;' < /dev/null
 
 if [ "$1" = verify ]; then
+    if [ "$#" = 4 ]; then
+        found=$(inspect_stage -At -v expected_email="$4" <<'SQL'
+SELECT EXISTS (SELECT 1 FROM public."Users" WHERE "Email" = :'expected_email');
+SQL
+        )
+        [ "$found" = t ] || fail "Expected user missing from restored database $stage."
+    fi
     db dropdb "$stage"
     exit 0
 fi

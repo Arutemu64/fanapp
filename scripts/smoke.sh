@@ -73,8 +73,9 @@ if compose logs api | grep -F '42P01'; then
     echo "The API queried a missing table during startup." >&2
     exit 1
 fi
+email=smoke@example.org
 password=$(openssl rand -hex 20)
-printf '%s\n' "$password" | compose exec -T api dotnet FanFan.Api.dll users create SmokeUser smoke@example.org --role visitor
+printf '%s\n' "$password" | compose exec -T api dotnet FanFan.Api.dll users create SmokeUser "$email" --role visitor
 (cd "$root" && printf '%s' "$password" | node scripts/smoke.mjs "$site")
 compose run --rm --no-deps -T --user "$(id -u):$(id -g)" pgbackup /backup.sh
-"${isolated[@]}" sh "$root/scripts/restore.sh" verify backups/daily/smoke-latest.dump
+"${isolated[@]}" sh "$root/scripts/restore.sh" verify backups/daily/smoke-latest.dump --expect-user "$email"
