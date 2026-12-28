@@ -2,6 +2,38 @@
 
 How the agent setup in this repo works. `AGENTS.md` holds the rules; this file holds the mechanics. Read it when you change the tooling itself.
 
+## T3 Code on Windows with WSL 2
+
+In the Windows desktop app, select the distro that owns Fanapp under **Settings → Sharing & access → WSL backend**. Add the repository root on that environment. [T3 manages the server inside WSL](https://github.com/pingdotgg/t3code/blob/v0.1.18/docs/user/install.md#windows-subsystem-for-linux). Install and sign in to Codex in the same distro. Choose **WSL only** if all your projects live there. [Switching to WSL only restarts T3 and hides Windows projects](https://github.com/pingdotgg/t3code/blob/v0.1.18/apps/web/src/components/settings/ConnectionsSettings.tsx#L1387-L1410).
+
+Keep the clone and worktrees on the [Linux filesystem](https://learn.microsoft.com/en-us/windows/wsl/filesystems#file-storage-and-performance-across-file-systems), for example `~/fanapp` and `~/.t3/worktrees`. Follow the [quickstart](../../README.md#prerequisites) in that distro. Use one Docker engine. If Docker Engine already runs in Ubuntu, [adding Docker Desktop integration can cause conflicts](https://docs.docker.com/desktop/features/wsl/).
+
+In a new T3 worktree, check that `pwd` points inside the Linux home directory, `mise ls --current` resolves the project pins, and `docker info` and `docker compose version` succeed.
+
+### Project actions
+
+Open **Settings → Projects → Actions** for Fanapp. Choose **Import from t3.json** and select each [project action](../../t3.json) you want to use.
+
+| Action              | Command                 | When to run                                                                                           |
+| ------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| Prepare worktree    | `just frontend-install` | Automatically before the agent starts in a new worktree                                               |
+| Restore backend     | `just backend-install`  | Before backend checks                                                                                 |
+| Full setup          | `just setup`            | When you need both installs and [local credentials](../../backend/CONFIGURATION.md#local-credentials) |
+| Start development   | `just dev`              | On demand in the worktree you want to open at [localhost](http://localhost:3000/schedule)             |
+| Check documentation | `just root-lint`        | After editing Markdown or YAML outside the frontend                                                   |
+
+[T3 skips automatic setup](https://t3.codes/docs/t3-json#project-actions-scripts) for agent-created worktrees below Full access. Run **Prepare worktree** manually there. Documentation checks use the frontend's Prettier.
+
+### Parallel worktrees
+
+Fanapp defaults to a new worktree for each independent change. Continue related work in the same thread to keep uncommitted edits together. If new threads start in the main checkout, check the [project and environment overrides](https://t3.codes/docs/t3-json#inheritance-order).
+
+Prefer one running dev stack. For a second stack, run `just bootstrap` in the second worktree, then edit its [local overrides](../../backend/CONFIGURATION.md#local-compose-overrides) in `.env` before starting it. For example, set `FRONTEND_PORT=3001`, `APP_PORT=8001`, `DB_PORT=5433` and `Web__PublicUrl=http://localhost:3001/`. Keep [Compose project names](https://docs.docker.com/compose/how-tos/project-name/) distinct so each stack gets its own database volume. The default uses the directory name.
+
+- Open the frontend from Windows via [localhost](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost). Use separate [browser profiles](https://github.com/pingdotgg/t3code/blob/v0.1.18/docs/user/browser.md) for simultaneous sign-ins. [Cookies share a host across ports](https://www.rfc-editor.org/rfc/rfc6265.html#section-8.5).
+- Run `just frontend-e2e` in one worktree at a time. The [Playwright config](../../frontend/playwright.config.ts) uses port 4173 and can [reuse another worktree's preview](https://playwright.dev/docs/test-webserver) outside CI.
+- Before enabling [automatic cleanup](https://github.com/pingdotgg/t3code/blob/v0.1.18/docs/user/project-settings.md#storage-cleanup), choose **Keep worktrees with local changes → Any local files** if you need to preserve ignored credentials. Losing `.env` can leave you without the password for a retained database volume.
+
 ## Svelte AI tooling
 
 Codex loads the Svelte MCP server from [`.codex/config.toml`](../../.codex/config.toml) in a trusted checkout. Renovate updates the Svelte MCP pin in `.mcp.json`, `.codex/config.toml` and `.vscode/mcp.json` together. Run `just check-toolchain` after manual changes. The Svelte skills are shared under `.agents/skills/`. [Svelte AI tooling](https://svelte.dev/docs/ai/overview)

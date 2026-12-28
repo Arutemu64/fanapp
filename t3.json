@@ -1,0 +1,33 @@
+{
+	"$schema": "https://t3.codes/schema/t3.json",
+	"defaultThreadEnvMode": "worktree",
+	"scripts": [
+		{
+			"name": "Prepare worktree",
+			"command": "just frontend-install",
+			"icon": "configure",
+			"runOnWorktreeCreate": true,
+			"async": false
+		},
+		{
+			"name": "Restore backend",
+			"command": "just backend-install",
+			"icon": "build"
+		},
+		{
+			"name": "Full setup",
+			"command": "just setup",
+			"icon": "configure"
+		},
+		{
+			"name": "Start development",
+			"command": "just dev",
+			"icon": "play"
+		},
+		{
+			"name": "Check documentation",
+			"command": "just root-lint",
+			"icon": "lint"
+		}
+	]
+}
