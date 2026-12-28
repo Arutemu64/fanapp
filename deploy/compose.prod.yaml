@@ -1,13 +1,15 @@
 services:
   frontend:
-    image: ghcr.io/arutemu64/fanapp-frontend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
+    image: ${IMAGE_PREFIX:-ghcr.io/arutemu64/fanapp}-frontend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
     build: !reset null
     networks:
       proxy:
         aliases: [fanapp-frontend]
 
   api:
-    image: ghcr.io/arutemu64/fanapp-backend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
+    command: []
+    restart: unless-stopped
+    image: ${IMAGE_PREFIX:-ghcr.io/arutemu64/fanapp}-backend:${IMAGE_TAG:?Set IMAGE_TAG from a verified CI run}
     build: !reset null
     networks:
       proxy:

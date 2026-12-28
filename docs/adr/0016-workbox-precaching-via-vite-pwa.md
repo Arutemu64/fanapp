@@ -49,7 +49,7 @@ so the worker stays inert in `vite dev` exactly as before.
   `workbox-routing`, `workbox-strategies`, `workbox-core`. The core plugin
   tracks Vite (Vite 8 supported) and precaching is Google-maintained.
 - The worker still can't be exercised by `just frontend-dev` (inert in dev);
-  verify SW changes against a production build (`just run-prod`, or serving
+  verify SW changes against a production build (`just frontend-e2e`, or serving
   `build/` and driving it headless).
 - Generic Workbox `generateSW` guidance still does **not** apply — we use
   `injectManifest` and keep our own handlers. Reverting to a fully hand-written

@@ -12,7 +12,9 @@ before requiring new fields. Test against a populated disposable database.
 Run `just backend-check-migrations` and `just backend-test`.
 
 Compose enables [DatabaseInitializer](../../backend/FanFan.Api/Data/DatabaseInitializer.cs)
-at startup. It applies migrations and ensures festival settings exist.
+during [host startup](https://learn.microsoft.com/en-us/dotnet/core/extensions/generic-host#host-lifetime).
+Its `StartingAsync` method applies migrations and ensures festival settings exist
+after options validation and before Data Protection reads its key ring.
 Review the [EF deployment considerations](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying#apply-migrations-at-runtime)
 before changing the single API deployment or its database privileges.
 

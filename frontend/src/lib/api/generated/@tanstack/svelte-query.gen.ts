@@ -68,6 +68,7 @@ import {
 	type Options,
 	processFestengineEvent,
 	processTcloudOrder,
+	readinessCheck,
 	requestLoginCode,
 	requestSync,
 	revokeUserPermission,
@@ -266,6 +267,9 @@ import type {
 	ProcessTcloudOrderData,
 	ProcessTcloudOrderError,
 	ProcessTcloudOrderResponse,
+	ReadinessCheckData,
+	ReadinessCheckError,
+	ReadinessCheckResponse,
 	RequestLoginCodeData,
 	RequestLoginCodeError,
 	RequestLoginCodeResponse,
@@ -535,6 +539,31 @@ export const healthCheckOptions = (options?: Options<HealthCheckData>) =>
 			return data;
 		},
 		queryKey: healthCheckQueryKey(options)
+	});
+
+export const readinessCheckQueryKey = (options?: Options<ReadinessCheckData>) =>
+	createQueryKey('readinessCheck', options);
+
+/**
+ * Check database and festival settings availability
+ */
+export const readinessCheckOptions = (options?: Options<ReadinessCheckData>) =>
+	queryOptions<
+		ReadinessCheckResponse,
+		ReadinessCheckError,
+		ReadinessCheckResponse,
+		ReturnType<typeof readinessCheckQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await readinessCheck({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true
+			});
+			return data;
+		},
+		queryKey: readinessCheckQueryKey(options)
 	});
 
 export const getSettingsQueryKey = (options?: Options<GetSettingsData>) =>

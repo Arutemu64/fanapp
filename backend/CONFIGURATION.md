@@ -50,19 +50,23 @@ The API never opens a dotenv file. Compose supplies the values to the process.
 
 ## Local Compose overrides
 
-[Compose](../compose.yaml) passes the root `.env` to the API.
-The service overrides the database host and port, enables migrations on startup
-and mounts the VAPID key read-only. The [development overlay](../deploy/compose.dev.yaml)
+[Compose](../compose.yaml) uses the root `.env` for interpolation and the API environment.
+The API, database initializer and backup service all take the database name, user and
+password from the same [interpolated values](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/).
+Exported shell values take precedence. Clear stale overrides before deploying.
+The API connects to `db:5432` and mounts the VAPID key read-only.
+`DB_PORT` changes the host port only. For parallel checkouts, choose distinct
+`DB_PORT`, `API_PORT` and `FRONTEND_PORT` values and update both frontend origins
+(`Web__PublicUrl` and `PUBLIC_SITE_URL`). The [development overlay](../deploy/compose.dev.yaml)
 selects Development and runs the API under your user ID.
 
 ## Local credentials
 
-From the repository root, run `just bootstrap` before the first database start.
+When `.env` is absent, `just dev` calls `just bootstrap`. Run `just bootstrap` directly to prepare a host setup or recheck file permissions.
 It runs the standalone CLI in Development. The equivalent command is
 `DOTNET_ENVIRONMENT=Development dotnet run --project backend/FanFan.Api -- bootstrap "$PWD"`.
 Use the simple, unquoted `KEY=value` format in [.env.example](../.env.example).
-Bootstrap validates the file independently of shell overrides. Compose resolves
-those overrides when you run `just doctor`.
+Bootstrap validates the file independently of shell overrides. Run `just doctor` to check the resolved API settings and key mount.
 
 On first use the CLI generates three independent 64-character hexadecimal
 values with [RandomNumberGenerator](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.randomnumbergenerator.gethexstring)

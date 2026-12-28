@@ -7,11 +7,20 @@ namespace FanFan.Api.Data;
 public sealed class DatabaseInitializer(
     IServiceScopeFactory scopes,
     IOptions<DatabaseOptions> database
-) : IHostedService
+) : IHostedLifecycleService
 {
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public async Task StartAsync(CancellationToken cancellationToken)
+    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    // Run after options validation but before Data Protection reads its EF key ring in StartAsync.
+    public async Task StartingAsync(CancellationToken cancellationToken)
     {
         if (!database.Value.MigrateOnStartup)
         {

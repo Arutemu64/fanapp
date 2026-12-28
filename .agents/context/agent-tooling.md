@@ -20,7 +20,7 @@ For a host dev server, the project Codex config starts `svelte-devtools` with th
 
 ```sh
 codex mcp add svelte-devtools-docker -- env LOCAL_UID="$(id -u)" docker compose \
-  -f compose.yaml -f deploy/compose.dev.yaml --profile core \
+  -f compose.yaml -f deploy/compose.dev.yaml \
   exec -T frontend pnpm exec vite-devtools-svelte mcp
 ```
 

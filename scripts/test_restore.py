@@ -17,6 +17,7 @@ class RestoreTest(unittest.TestCase):
         docker.write_text("""#!/bin/sh
 echo "$*" >> calls
 case "$*" in
+    *APP_USER*) echo festival_owner ;;
     *POSTGRES_DB*) cat > /dev/null; echo fanfan ;;
     *'psql '*postgres*) cat >> calls ;;
 esac
@@ -65,6 +66,7 @@ fi
     def test_check_only(self):
         result, calls = self.invoke("verify")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--owner=festival_owner", calls)
         self.assertIn("dropdb", calls)
         self.assertNotIn("compose stop", calls)
         self.assertNotIn("ALTER DATABASE", calls)

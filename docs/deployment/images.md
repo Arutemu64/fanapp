@@ -4,14 +4,42 @@
 
 ## CI image publishing
 
-[`ci.yml`](../../.github/workflows/ci.yml) builds images for affected applications on PRs.
-The backend job validates the production overlay and starts the development API and database with disposable credentials.
-Main pushes, `v*` tags and manual runs run the full application suites. A manual
-run on another branch only validates it. Only the publish job has
-`packages: write`. It requires `CI success` and a main or `v*` ref.
-Version tags also produce SemVer aliases. Use the verified build tag for
-production because the two aliases can update independently.
+[CI](../../.github/workflows/ci.yml) builds affected images on pull requests.
+The backend job starts the development API and database with temporary credentials.
+Main pushes, `v*` tags and manual runs run both application suites. A manual run on
+another branch only validates it.
 
-Both image jobs lowercase their registry cache references so CI reads the cache
-written by publishing. The images are rebuilt for publishing with production
-build arguments and the Sentry upload secret.
+After `CI success`, the publish job builds the release images with production
+build arguments and the Sentry upload secret. Only this job has `packages: write`.
+The release job pulls both images tagged with the commit, run ID and attempt. It
+runs the [smoke test](#test-a-production-build) before recording `IMAGE_TAG` in
+the job summary. Use this verified pair for deployment. SemVer aliases can
+update independently. If one publish job fails, rerun the entire workflow to
+give both images the same attempt number.
+
+## Test a production build
+
+Use a local Docker engine with Compose, Bash, curl, OpenSSL and the pinned
+.NET and frontend tools. From the repository root, run the following.
+
+```sh
+just frontend-install
+pnpm --dir frontend exec playwright install chromium
+just smoke
+```
+
+[The smoke script](../../scripts/smoke.sh) builds local production images.
+To exercise published images instead, authenticate to GHCR and run
+`bash scripts/smoke.sh ghcr.io/arutemu64/fanapp "$IMAGE_TAG"` with the desired tag.
+
+Each run creates a private temporary directory, synthetic credentials, a fresh
+database and a project-local [Caddy proxy](../../deploy/compose.smoke.yaml).
+Only the loopback HTTPS port is published. The script runs production preflight,
+waits for readiness and creates a visitor. Chromium checks the shell, a compiled
+script, public configuration and password login over HTTPS. The browser blocks
+third-party requests and accepts the proxy's local certificate. The script
+then takes a dump and runs [restore verification](backups.md#verify-a-backup-periodically).
+It removes the temporary project and its volumes on exit.
+
+Check actual email delivery, public TLS, event streaming and scheduled backup
+freshness separately on the deployment.

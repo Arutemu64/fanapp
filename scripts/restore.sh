@@ -27,11 +27,12 @@ stage=fanapp_check_$suffix
 original=fanapp_previous_$suffix
 
 db pg_restore --list < "$2" > /dev/null
-db createdb --template=template0 "$stage" < /dev/null
+owner=$(db printenv APP_USER < /dev/null)
+db createdb --template=template0 --owner="$owner" "$stage" < /dev/null
 echo "Restoring into $stage. If verification fails, inspect this database manually."
 db pg_restore --single-transaction --exit-on-error --dbname="$stage" < "$2"
 inspect_stage() {
-    db psql -X -v ON_ERROR_STOP=1 --dbname="$stage" "$@" < /dev/null
+    db psql -X -v ON_ERROR_STOP=1 --username="$owner" --dbname="$stage" "$@" < /dev/null
 }
 
 inspect_stage -c 'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId" DESC LIMIT 1;'

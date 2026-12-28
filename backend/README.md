@@ -6,7 +6,7 @@ operator commands. PostgreSQL stores application data and queued work.
 ## Run locally with Docker
 
 Follow the [quickstart](../README.md#getting-started) from the repository root.
-Compose publishes the API on port 8000. Check [health](http://127.0.0.1:8000/debug/health)
+Compose publishes the API on port 8000. Check [readiness](http://127.0.0.1:8000/debug/ready)
 and the [development OpenAPI document](http://127.0.0.1:8000/openapi/v1.json).
 Run `docker compose logs api db` to investigate startup problems.
 
@@ -42,6 +42,10 @@ User Secrets live outside the checkout and are unencrypted.
 dotnet user-secrets set "Database:Password" "local-only" --project FanFan.Api
 DOTNET_ENVIRONMENT=Development dotnet run --project FanFan.Api -- --urls http://127.0.0.1:8000
 ```
+
+For [hot reload](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-watch)
+during C# edits, use `DOTNET_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:8000 dotnet watch --project FanFan.Api`
+in the same directory. The Docker workflow rebuilds the API image on backend changes.
 
 Development uses `127.0.0.1:5432`, user `fanfan` and database `fanfan`.
 It applies migrations on startup, serves OpenAPI and allows HTTP cookies.

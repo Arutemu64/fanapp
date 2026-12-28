@@ -40,7 +40,7 @@ outage has physical consequences for people standing in a queue. Reports based
 on testing against production will be handled as incidents rather than as
 research.
 
-Reproduce locally instead. `just bootstrap && just run-dev` brings up the whole
+Reproduce locally instead. `just dev` brings up the whole
 stack — API, frontend, bot, Postgres — with generated local
 secrets and no real third-party credentials, so you can test freely against
 your own instance. See the README for setup.

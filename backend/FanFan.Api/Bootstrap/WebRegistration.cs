@@ -1,6 +1,7 @@
 using System.Net;
 using FanFan.Api.Common;
 using FanFan.Api.Configuration;
+using FanFan.Api.Features.Debug;
 using FanFan.Api.Features.Settings;
 using FanFan.Api.Middleware;
 using Microsoft.AspNetCore.Cors.Infrastructure;
@@ -13,7 +14,9 @@ internal static class WebRegistration
 {
     public static void AddFanFanWeb(this IServiceCollection services)
     {
-        services.AddHealthChecks();
+        services
+            .AddHealthChecks()
+            .AddCheck<DatabaseReadiness>("festival-settings", timeout: TimeSpan.FromSeconds(3));
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         services.AddValidation();
         services.AddExceptionHandler<ApiExceptionHandler>();

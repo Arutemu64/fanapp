@@ -1,22 +1,9 @@
 services:
   frontend:
-    image: fanapp-frontend-prod
     build:
       context: ./frontend
-      target: prod
       args:
         PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
-        PUBLIC_SENTRY_DSN: ${PUBLIC_SENTRY_DSN:-}
-        PUBLIC_SENTRY_ENVIRONMENT: ${PUBLIC_SENTRY_ENVIRONMENT:-}
-        PUBLIC_SENTRY_TRACES_SAMPLE_RATE: ${PUBLIC_SENTRY_TRACES_SAMPLE_RATE:-}
-        PUBLIC_UMAMI_SCRIPT_URL: ${PUBLIC_UMAMI_SCRIPT_URL:-}
-        PUBLIC_UMAMI_WEBSITE_ID: ${PUBLIC_UMAMI_WEBSITE_ID:-}
-        APP_VERSION: ${APP_VERSION:-}
-        SENTRY_URL: ${SENTRY_URL:-}
-        SENTRY_ORG: ${SENTRY_ORG:-}
-        SENTRY_PROJECT: ${SENTRY_PROJECT:-}
-      secrets:
-        - sentry_auth_token
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
     restart: unless-stopped
@@ -26,19 +13,23 @@ services:
         limits:
           cpus: "0.5"
           memory: 64M
-    profiles: ["core"]
     networks:
       - frontend-network
 
   api:
     build: ./backend
+    # Bare Compose must never start migrations. Select the dev or production overlay.
+    command: ["doctor", "--production"]
     depends_on:
       db:
         condition: service_healthy
-    env_file: ["${ENV_FILE:-.env}"]
+    env_file: [".env"]
     environment:
       DOTNET_ENVIRONMENT: Production
       SENTRY_AUTH_TOKEN: ""
+      Database__User: "${Database__User:?Set Database__User}"
+      Database__Password: "${Database__Password:?Set Database__Password}"
+      Database__Name: "${Database__Name:?Set Database__Name}"
       Database__Host: db
       Database__Port: "5432"
       Database__MigrateOnStartup: "true"
@@ -52,10 +43,8 @@ services:
           create_host_path: false
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8080"
-    restart: unless-stopped
     init: true
     stop_grace_period: 30s
-    profiles: ["core"]
     networks:
       - frontend-network
       - backend-network
@@ -64,12 +53,16 @@ services:
     image: postgres:19.0-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
     volumes:
       - db-data:/var/lib/postgresql
+      - ./deploy/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
     environment:
-      POSTGRES_USER: "${Database__User:?Set Database__User}"
-      POSTGRES_PASSWORD: "${Database__Password:?Set Database__Password}"
+      POSTGRES_USER: postgres
+      # initdb requires a password. The init script disables it before TCP opens.
+      POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+      APP_USER: "${Database__User:?Set Database__User}"
+      APP_PASSWORD: "${Database__Password:?Set Database__Password}"
       POSTGRES_DB: "${Database__Name:?Set Database__Name}"
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     shm_size: 128mb
     command:
       - postgres
@@ -92,12 +85,15 @@ services:
           memory: 512M
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$APP_PASSWORD" psql -h db -U "$$APP_USER" -d "$$POSTGRES_DB" -Atw
+          -c 'SELECT NOT rolsuper FROM pg_roles WHERE rolname = current_user' | grep -qx t
       interval: 2s
       timeout: 60s
       retries: 10
       start_period: 5s
-    profiles: ["core"]
     networks:
       - backend-network
 
@@ -136,10 +132,6 @@ services:
     profiles: ["ops"]
     networks:
       - backend-network
-
-secrets:
-  sentry_auth_token:
-    environment: SENTRY_AUTH_TOKEN
 
 volumes:
   db-data: {}
