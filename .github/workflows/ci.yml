@@ -17,12 +17,6 @@ permissions:
 
 env:
   RELEASE_TAG: sha-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-  PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
-  PUBLIC_SENTRY_DSN: ${{ vars.PUBLIC_SENTRY_DSN }}
-  PUBLIC_SENTRY_ENVIRONMENT: ${{ vars.PUBLIC_SENTRY_ENVIRONMENT }}
-  PUBLIC_SENTRY_TRACES_SAMPLE_RATE: ${{ vars.PUBLIC_SENTRY_TRACES_SAMPLE_RATE }}
-  PUBLIC_UMAMI_SCRIPT_URL: ${{ vars.PUBLIC_UMAMI_SCRIPT_URL }}
-  PUBLIC_UMAMI_WEBSITE_ID: ${{ vars.PUBLIC_UMAMI_WEBSITE_ID }}
 
 jobs:
   changes:
@@ -30,7 +24,6 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
-      images: ${{ steps.images.outputs.names }}
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       root: ${{ steps.filter.outputs.root }}
@@ -47,6 +40,8 @@ jobs:
         with:
           filters: |
             backend:
+              - 'Dockerfile'
+              - '.dockerignore'
               - '.pre-commit-config.yaml'
               - 'mise.toml'
               - '.env.example'
@@ -79,7 +74,8 @@ jobs:
               - 'justfile'
               - 'mise.toml'
             dockerfiles:
-              - '**/Dockerfile'
+              - 'Dockerfile'
+              - '.dockerignore'
               - '.hadolint.yaml'
               - 'mise.toml'
               - '.github/workflows/ci.yml'
@@ -94,17 +90,6 @@ jobs:
               - '.github/actions/**'
               - '.github/workflows/**'
               - '.pre-commit-config.yaml'
-
-      - name: Select images
-        id: images
-        env:
-          CHANGES: ${{ steps.filter.outputs.changes }}
-        run: |
-          names='["backend","frontend"]'
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            names=$(jq -c '[.[] | select(. == "backend" or . == "frontend")]' <<< "$CHANGES")
-          fi
-          echo "names=$names" >> "$GITHUB_OUTPUT"
 
   dependencies:
     name: Dependency configuration
@@ -172,10 +157,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm test:coverage
 
-      - name: Build with fresh local defaults
-        run: |
-          unset PUBLIC_SITE_URL PUBLIC_SENTRY_DSN PUBLIC_SENTRY_ENVIRONMENT PUBLIC_SENTRY_TRACES_SAMPLE_RATE PUBLIC_UMAMI_SCRIPT_URL PUBLIC_UMAMI_WEBSITE_ID
-          PUBLIC_SITE_URL=http://localhost:3000 pnpm build
+      - name: Build without deployment settings
+        run: pnpm build
 
       - name: Frontend unit coverage summary
         if: ${{ !cancelled() && steps.unit-tests.outcome == 'success' }}
@@ -262,7 +245,7 @@ jobs:
         run: just root-prettier
 
   dockerfiles:
-    name: Dockerfiles (hadolint)
+    name: Dockerfile (hadolint)
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.dockerfiles == 'true'
     runs-on: ubuntu-26.04
@@ -277,14 +260,15 @@ jobs:
           install_args: hadolint
           cache: false
 
-      - name: Lint Dockerfiles
-        run: hadolint backend/Dockerfile frontend/Dockerfile
+      - name: Lint Dockerfile
+        run: hadolint Dockerfile
 
   images:
-    name: Images (${{ matrix.name }} build)
+    name: Application image
     needs: changes
     if: |
-      needs.changes.outputs.images != '[]' &&
+      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' ||
+       needs.changes.outputs.dockerfiles == 'true' || github.event_name != 'pull_request') &&
       (github.event_name == 'pull_request' ||
        (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-26.04
@@ -292,10 +276,6 @@ jobs:
     permissions:
       contents: read
       packages: read
-    strategy:
-      fail-fast: false
-      matrix:
-        name: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -315,14 +295,13 @@ jobs:
       - name: Lowercase cache ref
         id: cache
         env:
-          IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.name }}
+          IMAGE: ghcr.io/${{ github.repository }}
         run: echo "ref=${IMAGE,,}:buildcache" >> "$GITHUB_OUTPUT"
 
-      - name: Build ${{ matrix.name }} image
+      - name: Build application image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ./${{ matrix.name }}
-          target: ${{ matrix.name == 'frontend' && 'prod' || '' }}
+          context: .
           platforms: linux/amd64
           push: false
           cache-from: type=registry,ref=${{ steps.cache.outputs.ref }}
@@ -454,7 +433,7 @@ jobs:
           LOCAL_UID="$(id -u)"
           export LOCAL_UID
           IMAGE_TAG="test" docker compose -f compose.yaml -f deploy/compose.prod.yaml --profile ops config --quiet
-          docker compose -f compose.yaml -f deploy/compose.dev.yaml up --build --wait --wait-timeout 120 api
+          docker compose -f compose.yaml -f deploy/compose.dev.yaml up --build --wait --wait-timeout 120 app
           curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/debug/ready
           curl --fail http://127.0.0.1:8000/config
       - if: always() && hashFiles('.env') != ''
@@ -489,7 +468,7 @@ jobs:
     if: |
       github.event_name != 'pull_request' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    name: Build and push (${{ matrix.name }})
+    name: Build and push application image
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
@@ -497,18 +476,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: backend
-            context: ./backend
-            image: ${{ github.repository }}-backend
-            target: ""
-          - name: frontend
-            context: ./frontend
-            image: ${{ github.repository }}-frontend
-            target: prod
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -527,14 +494,14 @@ jobs:
       - name: Lowercase image ref
         id: image
         env:
-          IMAGE: ${{ env.REGISTRY }}/${{ matrix.image }}
+          IMAGE: ${{ env.REGISTRY }}/${{ github.repository }}
         run: echo "ref=${IMAGE,,}" >> "$GITHUB_OUTPUT"
 
       - name: Image metadata
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ${{ env.REGISTRY }}/${{ matrix.image }}
+          images: ${{ env.REGISTRY }}/${{ github.repository }}
           tags: |
             type=raw,value=${{ env.RELEASE_TAG }}
             type=semver,pattern={{version}}
@@ -551,31 +518,24 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ${{ matrix.context }}
-          target: ${{ matrix.target }}
+          context: .
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            ${{ matrix.name == 'frontend' && format('PUBLIC_SITE_URL={0}', vars.PUBLIC_SITE_URL) || '' }}
-            ${{ matrix.name == 'frontend' && format('PUBLIC_SENTRY_DSN={0}', vars.PUBLIC_SENTRY_DSN) || '' }}
-            ${{ matrix.name == 'frontend' && format('PUBLIC_SENTRY_ENVIRONMENT={0}', vars.PUBLIC_SENTRY_ENVIRONMENT) || '' }}
-            ${{ matrix.name == 'frontend' && format('PUBLIC_SENTRY_TRACES_SAMPLE_RATE={0}', vars.PUBLIC_SENTRY_TRACES_SAMPLE_RATE) || '' }}
-            ${{ matrix.name == 'frontend' && format('PUBLIC_UMAMI_SCRIPT_URL={0}', vars.PUBLIC_UMAMI_SCRIPT_URL) || '' }}
-            ${{ matrix.name == 'frontend' && format('PUBLIC_UMAMI_WEBSITE_ID={0}', vars.PUBLIC_UMAMI_WEBSITE_ID) || '' }}
-            ${{ matrix.name == 'frontend' && format('SENTRY_URL={0}', vars.SENTRY_URL) || '' }}
-            ${{ matrix.name == 'frontend' && format('SENTRY_ORG={0}', vars.SENTRY_ORG) || '' }}
-            ${{ matrix.name == 'frontend' && format('SENTRY_PROJECT={0}', vars.SENTRY_PROJECT) || '' }}
-            ${{ matrix.name == 'frontend' && format('APP_VERSION={0}', steps.version.outputs.version) || '' }}
+            SENTRY_URL=${{ vars.SENTRY_URL }}
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_PROJECT=${{ vars.SENTRY_PROJECT }}
+            APP_VERSION=${{ steps.version.outputs.version }}
             APP_BUILD=${{ github.sha }}
           secrets: |
-            ${{ matrix.name == 'frontend' && format('sentry_auth_token={0}', secrets.SENTRY_AUTH_TOKEN) || '' }}
+            ${{ secrets.SENTRY_AUTH_TOKEN && format('sentry_auth_token={0}', secrets.SENTRY_AUTH_TOKEN) || '' }}
           cache-from: type=registry,ref=${{ steps.image.outputs.ref }}:buildcache
           cache-to: type=registry,ref=${{ steps.image.outputs.ref }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
 
   release:
-    name: Verify published image pair
+    name: Verify published image
     needs: publish
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -599,9 +559,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Exercise the published images through HTTPS and verify a backup
+      - name: Exercise the published image through HTTPS and verify a backup
         run: bash scripts/smoke.sh "ghcr.io/${GITHUB_REPOSITORY,,}" "$RELEASE_TAG"
 
       - name: Record the verified deployment tag
         run: |
-          printf "## Production images\n\n\`IMAGE_TAG=%s\`\n" "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+          printf "## Production image\n\n\`IMAGE_TAG=%s\`\n" "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"

@@ -1,13 +1,5 @@
 import type { HandleClientError } from '@sveltejs/kit/hooks';
 
-import {
-	PUBLIC_SENTRY_DSN,
-	PUBLIC_SENTRY_ENVIRONMENT,
-	PUBLIC_SENTRY_TRACES_SAMPLE_RATE,
-	PUBLIC_SITE_URL,
-	PUBLIC_UMAMI_SCRIPT_URL,
-	PUBLIC_UMAMI_WEBSITE_ID
-} from '$app/env/public';
 import * as Sentry from '@sentry/sveltekit';
 
 import { m } from '#lib/paraglide/messages.js';
@@ -44,18 +36,21 @@ function scrubHeaders(headers: Record<string, string>): Record<string, string> {
 	return scrubbed;
 }
 
-const DEFAULT_TRACES_SAMPLE_RATE = 0.1;
-const configuredTracesSampleRate = Number(PUBLIC_SENTRY_TRACES_SAMPLE_RATE);
-const tracesSampleRate =
-	PUBLIC_SENTRY_TRACES_SAMPLE_RATE && Number.isFinite(configuredTracesSampleRate)
-		? configuredTracesSampleRate
-		: DEFAULT_TRACES_SAMPLE_RATE;
+interface ClientSettings {
+	siteUrl: string;
+	sentry: { dsn: string; environment: string; tracesSampleRate: number };
+	umami: { scriptUrl: string; websiteId: string };
+}
 
-if (PUBLIC_SENTRY_DSN) {
+// Vite and static previews have no deployment settings.
+const content = document.querySelector<HTMLMetaElement>('meta[name="fanapp-client"]')?.content;
+const client = content?.startsWith('{') ? (JSON.parse(content) as ClientSettings) : undefined;
+
+if (client?.sentry.dsn) {
 	Sentry.init({
-		dsn: PUBLIC_SENTRY_DSN,
-		environment: PUBLIC_SENTRY_ENVIRONMENT || 'production',
-		tracesSampleRate,
+		dsn: client.sentry.dsn,
+		environment: client.sentry.environment,
+		tracesSampleRate: client.sentry.tracesSampleRate,
 		beforeSend(event, hint) {
 			if (isServerSideHttpError(hint.originalException)) {
 				return null;
@@ -76,11 +71,7 @@ if (PUBLIC_SENTRY_DSN) {
 	});
 }
 
-startAnalytics({
-	scriptUrl: PUBLIC_UMAMI_SCRIPT_URL,
-	websiteId: PUBLIC_UMAMI_WEBSITE_ID,
-	siteUrl: PUBLIC_SITE_URL
-});
+if (client) startAnalytics({ ...client.umami, siteUrl: client.siteUrl });
 
 const PRELOAD_RELOAD_MARKER = 'preload-error-reloaded-at';
 const PRELOAD_RELOAD_WINDOW_MS = 30_000;
@@ -131,7 +122,7 @@ export const handleError: HandleClientError = ({ kind, error }) => {
 
 	if (
 		kind === 'framework' ||
-		!PUBLIC_SENTRY_DSN ||
+		!client?.sentry.dsn ||
 		isStaleChunkError(error) ||
 		isServerSideHttpError(error)
 	) {

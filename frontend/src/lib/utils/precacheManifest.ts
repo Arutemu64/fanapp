@@ -28,7 +28,8 @@ export function buildPrecacheManifest(output: BuildOutput): PrecacheEntry[] {
 		}
 	}
 
-	entries.push({ url: output.fallbackPage, revision: output.version });
+	// ASP.NET replaces the marker with a digest of the deployment-specific HTML.
+	entries.push({ url: output.fallbackPage, revision: `${output.version}-__FANFAN_SHELL__` });
 
 	return entries;
 }

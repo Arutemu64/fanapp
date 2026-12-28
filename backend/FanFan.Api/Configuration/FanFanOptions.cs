@@ -6,6 +6,8 @@ public sealed class FanFanOptions
 {
     public string Timezone { get; set; } = string.Empty;
 
+    public ClientOptions Client { get; set; } = new();
+
     public WebOptions Web { get; set; } = new();
 
     public AltchaOptions Altcha { get; set; } = new();
@@ -247,4 +249,27 @@ public sealed class Cosplay2Options
 public sealed class FestEngineOptions
 {
     public string WebhookSecret { get; set; } = string.Empty;
+}
+
+public sealed class ClientOptions
+{
+    public ClientSentryOptions Sentry { get; set; } = new();
+
+    public ClientUmamiOptions Umami { get; set; } = new();
+}
+
+public sealed class ClientSentryOptions
+{
+    public string Dsn { get; set; } = string.Empty;
+
+    public string Environment { get; set; } = "production";
+
+    public double TracesSampleRate { get; set; } = 0.1;
+}
+
+public sealed class ClientUmamiOptions
+{
+    public string ScriptUrl { get; set; } = string.Empty;
+
+    public string WebsiteId { get; set; } = string.Empty;
 }

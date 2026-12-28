@@ -22,7 +22,7 @@ to choose checks for each change. Agents should read [project instructions](../A
 ## Delivery and maintenance
 
 - [Choose tests](testing.md) for the [backend](testing/backend.md), [frontend](testing/frontend.md) or [browser](testing/e2e.md).
-- [Update dependencies and release versions](dependencies.md) or [publish images](deployment/images.md).
+- [Update dependencies and release versions](dependencies.md) or [publish the application image](deployment/images.md).
 - [Deploy a release](deployment.md#deploying), [check health](deployment/monitoring.md) or [roll back](deployment/operations.md#pinning-a-build-and-rolling-back).
 - [Create an organizer](deployment/operations.md#create-an-organizer-and-manage-permissions) or [set festival dates](deployment/operations.md#set-dates-for-a-festival-edition).
 - [Verify backups or recover a database](deployment/backups.md).

@@ -5,26 +5,20 @@
 }
 
 :80 {
-    header {
-        X-Content-Type-Options nosniff
-        X-Frame-Options DENY
-        Content-Security-Policy "frame-ancestors 'none'"
-        Referrer-Policy strict-origin-when-cross-origin
-    }
+	header {
+		?X-Content-Type-Options nosniff
+		?X-Frame-Options DENY
+		?Content-Security-Policy "frame-ancestors 'none'"
+		?Referrer-Policy strict-origin-when-cross-origin
+	}
 
 	@compressible {
 		not path /api/events*
 	}
 	encode @compressible zstd gzip
 
-	handle_path /api* {
-		request_body {
-			max_size 10MB
-		}
-		reverse_proxy http://127.0.0.1:8000
+	request_body /api/* {
+		max_size 10MB
 	}
-
-	handle {
-		reverse_proxy http://127.0.0.1:3000
-	}
+	reverse_proxy http://127.0.0.1:8000
 }

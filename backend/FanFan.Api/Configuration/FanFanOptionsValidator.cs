@@ -23,6 +23,7 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment)
         }
 
         ValidateWeb(options, failures);
+        ValidateClient(options.Client, failures);
         ValidateIntegrations(options, failures);
         ValidateCrons(options.Scheduler, timeZone, failures);
         if (!environment.IsDevelopment())
@@ -91,6 +92,48 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment)
         }
     }
 
+    private static void ValidateClient(ClientOptions client, List<string> failures)
+    {
+        var sentry = client.Sentry;
+        if (!double.IsFinite(sentry.TracesSampleRate) || sentry.TracesSampleRate is < 0 or > 1)
+        {
+            failures.Add("Client:Sentry:TracesSampleRate must be between 0 and 1.");
+        }
+        if (
+            sentry.Dsn.Length > 0
+            && (
+                !Uri.TryCreate(sentry.Dsn, UriKind.Absolute, out var dsn)
+                || dsn.Scheme != Uri.UriSchemeHttps
+                || dsn.UserInfo.Length == 0
+                || dsn.UserInfo.Contains(':')
+                || dsn.AbsolutePath == "/"
+            )
+        )
+        {
+            failures.Add("Client:Sentry:Dsn must be a public HTTPS DSN.");
+        }
+
+        var umami = client.Umami;
+        if (
+            string.IsNullOrWhiteSpace(umami.ScriptUrl) != string.IsNullOrWhiteSpace(umami.WebsiteId)
+        )
+        {
+            failures.Add("Configure Client:Umami:ScriptUrl and Client:Umami:WebsiteId together.");
+        }
+        if (
+            umami.ScriptUrl.Length > 0
+            && (
+                !Uri.TryCreate(umami.ScriptUrl, UriKind.Absolute, out var script)
+                || script.Scheme != Uri.UriSchemeHttps
+                || script.UserInfo.Length != 0
+                || umami.ScriptUrl.Contains('\\')
+            )
+        )
+        {
+            failures.Add("Client:Umami:ScriptUrl must be an HTTPS URL without credentials.");
+        }
+    }
+
     private void ValidateWeb(FanFanOptions options, List<string> failures)
     {
         if (
@@ -103,6 +146,16 @@ public sealed class FanFanOptionsValidator(IHostEnvironment environment)
         else if (!environment.IsDevelopment() && publicUri.Scheme != Uri.UriSchemeHttps)
         {
             failures.Add("Web:PublicUrl must use HTTPS outside Development.");
+        }
+        else if (
+            publicUri.UserInfo.Length != 0
+            || publicUri.PathAndQuery != "/"
+            || publicUri.Fragment.Length != 0
+        )
+        {
+            failures.Add(
+                "Web:PublicUrl must be an origin without credentials, path, query or fragment."
+            );
         }
 
         if (options.Web.SessionTtlSeconds <= 0)

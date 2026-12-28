@@ -1,23 +1,21 @@
 services:
   frontend:
     build:
+      context: .
       target: dev
+    networks: [frontend-network]
+    restart: unless-stopped
+    init: true
     deploy:
       resources:
-        limits: !override
+        limits:
           memory: 1G
     environment:
       NODE_ENV: development
-      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
-      PUBLIC_SENTRY_DSN: ${PUBLIC_SENTRY_DSN:-}
-      PUBLIC_SENTRY_ENVIRONMENT: ${PUBLIC_SENTRY_ENVIRONMENT:-}
-      PUBLIC_SENTRY_TRACES_SAMPLE_RATE: ${PUBLIC_SENTRY_TRACES_SAMPLE_RATE:-}
-      PUBLIC_UMAMI_SCRIPT_URL: ${PUBLIC_UMAMI_SCRIPT_URL:-}
-      PUBLIC_UMAMI_WEBSITE_ID: ${PUBLIC_UMAMI_WEBSITE_ID:-}
-      VITE_API_PROXY_TARGET: "http://api:8080"
+      VITE_API_PROXY_TARGET: "http://app:8080"
       FRONTEND_PORT: "${FRONTEND_PORT:-3000}"
       SVELTE_DEVTOOLS: "${SVELTE_DEVTOOLS:-0}"
-    ports: !override
+    ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:${FRONTEND_PORT:-3000}"
     volumes:
       - frontend-vite-cache:/app/node_modules/.vite
@@ -36,7 +34,8 @@ services:
         - action: rebuild
           path: ./frontend/pnpm-lock.yaml
 
-  api:
+  app:
+    networks: [frontend-network]
     command: []
     restart: unless-stopped
     user: "${LOCAL_UID:?Run just dev}"
@@ -52,3 +51,7 @@ services:
 
 volumes:
   frontend-vite-cache: {}
+
+networks:
+  frontend-network:
+    driver: bridge

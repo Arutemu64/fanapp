@@ -57,7 +57,7 @@ printf 'Type the current database name to stop services and switch databases: '
 read -r answer
 [ "$answer" = "$target" ] || fail "Cancelled. Staging database retained as $stage."
 echo "Keep traffic blocked and services stopped until you verify the active database."
-docker compose stop api frontend pgbackup
+docker compose stop app pgbackup
 db psql -X -v ON_ERROR_STOP=1 --dbname=postgres \
     -v live="$target" -v old="$original" -v stage="$stage" <<'SQL'
 BEGIN;

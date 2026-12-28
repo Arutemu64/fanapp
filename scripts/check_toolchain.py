@@ -37,7 +37,7 @@ SITES = (
     PinSite("@sveltejs/mcp", ".vscode/mcp.json", MCP_PATTERN),
     PinSite(
         "node",
-        "frontend/Dockerfile",
+        "Dockerfile",
         r"(?mi)^FROM\s+(?:--platform=\S+\s+)?node:([^\s]+)",
     ),
     PinSite(

@@ -103,7 +103,7 @@ fi
     def test_cutover_preserves_original(self):
         result, calls = self.invoke()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertLess(calls.index('public."Users"'), calls.index("compose stop"))
+        self.assertLess(calls.index('public."Users"'), calls.index("compose stop app pgbackup"))
         self.assertEqual(calls.count("ALTER DATABASE"), 2)
         self.assertIn("BEGIN;", calls)
         self.assertIn("COMMIT;", calls)

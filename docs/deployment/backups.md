@@ -117,7 +117,7 @@ Resolve the error before retrying. Each attempt creates a new database.
    sh scripts/restore.sh restore backups/daily/fanfan-latest.dump
    ```
 
-3. After confirmation the script stops app services and backups. It swaps
+3. After confirmation the script stops `app` and `pgbackup`. It swaps
    database names in one transaction and leaves services stopped. Active
    database connections can block the switch. On any failure keep traffic
    blocked, inspect service state and list databases before taking further action.

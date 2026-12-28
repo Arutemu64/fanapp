@@ -81,7 +81,7 @@ describe('buildPrecacheManifest', () => {
 		expect(entries).toEqual([
 			...hashedFiles.map((url) => ({ url, revision: null })),
 			{ url: 'manifest.json', revision: VERSION },
-			{ url: '200.html', revision: VERSION }
+			{ url: '200.html', revision: `${VERSION}-__FANFAN_SHELL__` }
 		]);
 	});
 });

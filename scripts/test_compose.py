@@ -13,11 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which("docker"), "Docker Compose is required")
 class ComposeTest(unittest.TestCase):
-    def test_database_consumers_agree_with_shell_overrides(self):
+    def test_app_routing_and_database_overrides(self):
         with tempfile.TemporaryDirectory() as directory:
             project = Path(directory)
             shutil.copyfile(ROOT / ".env.example", project / ".env")
             overrides = {
+                "APP_PORT": "18080",
                 "Database__Name": "custom_db",
                 "Database__User": "custom_owner",
                 "Database__Password": "synthetic",
@@ -40,8 +41,21 @@ class ComposeTest(unittest.TestCase):
                             **overrides,
                         },
                     )
-                    services = json.loads(output)["services"]
-                    api = services["api"]["environment"]
+                    config = json.loads(output)
+                    services = config["services"]
+                    self.assertEqual(services["app"]["ports"][0]["published"], overrides["APP_PORT"])
+                    networks = services["app"]["networks"]
+                    self.assertIn("backend-network", networks)
+                    if overlay == "dev":
+                        self.assertIn("frontend-network", networks)
+                        frontend = services["frontend"]["environment"]
+                        self.assertEqual(frontend["VITE_API_PROXY_TARGET"], "http://app:8080")
+                    else:
+                        self.assertNotIn("frontend", services)
+                        self.assertNotIn("frontend-network", config["networks"])
+                        self.assertIn("fanapp-app", networks["proxy"]["aliases"])
+
+                    app = services["app"]["environment"]
                     db = services["db"]["environment"]
                     backup = services["pgbackup"]["environment"]
                     for key, init, dump in (
@@ -49,7 +63,7 @@ class ComposeTest(unittest.TestCase):
                         ("Database__User", "APP_USER", "POSTGRES_USER"),
                         ("Database__Password", "APP_PASSWORD", "POSTGRES_PASSWORD"),
                     ):
-                        self.assertEqual(api[key], overrides[key])
+                        self.assertEqual(app[key], overrides[key])
                         self.assertEqual(db[init], overrides[key])
                         self.assertEqual(backup[dump], overrides[key])
-                    self.assertNotEqual(db["POSTGRES_USER"], api["Database__User"])
+                    self.assertNotEqual(db["POSTGRES_USER"], app["Database__User"])

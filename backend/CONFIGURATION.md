@@ -56,9 +56,20 @@ password from the same [interpolated values](https://docs.docker.com/compose/how
 Exported shell values take precedence. Clear stale overrides before deploying.
 The API connects to `db:5432` and mounts the VAPID key read-only.
 `DB_PORT` changes the host port only. For parallel checkouts, choose distinct
-`DB_PORT`, `API_PORT` and `FRONTEND_PORT` values and update both frontend origins
-(`Web__PublicUrl` and `PUBLIC_SITE_URL`). The [development overlay](../deploy/compose.dev.yaml)
+`DB_PORT`, `APP_PORT` and `FRONTEND_PORT` values and set `Web__PublicUrl` to the Vite origin. The [development overlay](../deploy/compose.dev.yaml)
 selects Development and runs the API under your user ID.
+
+## Browser configuration
+
+The [production shell](FanFan.Api/Bootstrap/SpaHosting.cs) includes only the
+public origin and selected `Client` fields. Everyone can read them. Use
+`Web__PublicUrl` for the HTTPS origin, with no path, query or credentials.
+Set `Client__Sentry__Dsn` to a public HTTPS DSN. Its environment defaults to
+`production` and `Client__Sentry__TracesSampleRate` accepts 0 through 1.
+Set `Client__Umami__ScriptUrl` and `Client__Umami__WebsiteId` together.
+Only use a trusted HTTPS script because it runs with the visitor's access.
+Leave each integration unset to disable it. See [deployment](../docs/deployment.md)
+for changing settings and [monitoring](../docs/deployment/monitoring.md) for checks.
 
 ## Local credentials
 

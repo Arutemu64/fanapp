@@ -1,2 +1,2 @@
-// Vite and Caddy both proxy this prefix to ASP.NET Core.
+// Vite strips this prefix in development. ASP.NET handles it in production.
 export const API_BASE_URL = '/api';
