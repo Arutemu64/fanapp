@@ -11,6 +11,7 @@ internal static class HttpPipelineRegistration
         app.UseForwardedHeaders();
         app.UseMiddleware<RequestContextMiddleware>();
         app.UseMiddleware<ResponseHardeningMiddleware>();
+        app.UseBundledSpa();
         app.UseCors();
         app.UseExceptionHandler();
         app.UseStatusCodePages();

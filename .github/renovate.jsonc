@@ -199,7 +199,6 @@
         "postgres",
         "prodrigestivill/postgres-backup-local",
         "node",
-        "nginx",
         "debian"
       ],
       "automerge": false,

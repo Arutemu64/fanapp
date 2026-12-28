@@ -3,7 +3,7 @@
 ## Shared pins
 
 [global.json](../global.json) links to the backend SDK and test runner selection.
-Keep the SDK image in [Dockerfile](../backend/Dockerfile) aligned. Manage NuGet
+Keep the SDK image in [Dockerfile](../Dockerfile) aligned. Manage NuGet
 versions in [Directory.Packages.props](../backend/Directory.Packages.props)
 and local tools in [the tool manifest](../backend/.config/dotnet-tools.json).
 Run `just backend-install` after changes.
@@ -27,5 +27,4 @@ Set the release version in [FanFan.Api.csproj](../backend/FanFan.Api/FanFan.Api.
 and the [shared OpenAPI contract](../shared/openapi/openapi.json) together.
 The local production build reads the project version. CI checks both values
 and uses the contract version for the frontend. The Git SHA identifies
-a build. Deploy both [published images](deployment/images.md) with the same
-verified run tag so a rebuild cannot mix releases.
+a build. Deploy the [application image](deployment/images.md) with the verified run tag.

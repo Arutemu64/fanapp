@@ -29,7 +29,7 @@ app code, or the tests run against the stale build. Playwright applies
 overrides; without them the diagnostics test fails:
 
 ```sh
-cd frontend && PUBLIC_SENTRY_DSN= \
+cd frontend && \
 	APP_VERSION=1.0.0 APP_BUILD=0123456789abcdef0123456789abcdef01234567 \
 	pnpm build && pnpm preview --config e2e/preview.config.ts --host 127.0.0.1 --port 4173 --strictPort
 ```

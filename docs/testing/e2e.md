@@ -64,7 +64,6 @@ in the disposable stack's `.env`. Start `just backend-dev` from the repository
 root. In another terminal, run the following from `frontend/`.
 
 ```sh
-PUBLIC_SITE_URL=http://127.0.0.1:15173 \
 VITE_API_PROXY_TARGET=http://127.0.0.1:8000 \
 pnpm dev --host 127.0.0.1 --port 15173 --strictPort
 ```
@@ -97,9 +96,9 @@ Append a Chromium executable path to the Node command for system Chromium.
 
 ```sh
 password=$(openssl rand -hex 18)
-printf '%s\n' "$password" | docker compose exec -T api dotnet FanFan.Api.dll users create StageAdmin stageadmin@example.org --role organizer
-docker compose exec -T api dotnet FanFan.Api.dll permissions grant StageAdmin schedule:setup
-docker compose exec -T api dotnet FanFan.Api.dll permissions grant StageAdmin schedule:manage
+printf '%s\n' "$password" | docker compose exec -T app dotnet FanFan.Api.dll users create StageAdmin stageadmin@example.org --role organizer
+docker compose exec -T app dotnet FanFan.Api.dll permissions grant StageAdmin schedule:setup
+docker compose exec -T app dotnet FanFan.Api.dll permissions grant StageAdmin schedule:manage
 printf '%s\n' "$password" | node backend/check-schedule.mjs http://127.0.0.1:15173
 unset password
 ```

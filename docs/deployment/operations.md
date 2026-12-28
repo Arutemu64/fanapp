@@ -2,8 +2,8 @@
 
 Use the [production Compose settings](../deployment.md#one-time-setup).
 The API runs [Wolverine jobs](../backend/jobs.md).
-Inspect `docker compose logs api` for retries. Trigger a configured import with
-`docker compose exec api dotnet FanFan.Api.dll sync tcloud` or substitute `cosplay2`.
+Inspect `docker compose logs app` for retries. Trigger a configured import with
+`docker compose exec app dotnet FanFan.Api.dll sync tcloud` or substitute `cosplay2`.
 
 ## Create an organizer and manage permissions
 
@@ -16,10 +16,10 @@ sign-in address.
 
 ```sh
 read -rs password
-printf '%s\n' "$password" | docker compose exec -T api dotnet FanFan.Api.dll users create Organizer organizer@example.org --role organizer
+printf '%s\n' "$password" | docker compose exec -T app dotnet FanFan.Api.dll users create Organizer organizer@example.org --role organizer
 unset password
-docker compose exec -T api dotnet FanFan.Api.dll permissions grant Organizer "*"
-docker compose exec -T api dotnet FanFan.Api.dll permissions list Organizer
+docker compose exec -T app dotnet FanFan.Api.dll permissions grant Organizer "*"
+docker compose exec -T app dotnet FanFan.Api.dll permissions list Organizer
 ```
 
 Use `permissions revoke <username> <permission>` to remove a grant. Access

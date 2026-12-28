@@ -17,7 +17,7 @@ dev build="false":
 # Run after `just dev` starts, in another terminal. Seeds an empty local database.
 [group("development")]
 demo:
-    {{ dev_compose }} exec api dotnet FanFan.Api.dll demo seed
+    {{ dev_compose }} exec app dotnet FanFan.Api.dll demo seed
 
 [group("development")]
 bootstrap:
@@ -26,7 +26,7 @@ bootstrap:
 # Check configuration without changing files or starting services.
 [group("development")]
 doctor: check-toolchain
-    {{ dev_compose }} run --build --rm --no-deps api doctor
+    {{ dev_compose }} run --build --rm --no-deps app doctor
     {{ dev_compose }} config --quiet
     docker info --format 'Docker engine available'
 
@@ -48,7 +48,7 @@ frontend-install:
 
 [group("development")]
 backend-dev:
-    {{ dev_compose }} up --build api
+    {{ dev_compose }} up --build app
 
 [group("development")]
 frontend-dev:
@@ -110,7 +110,7 @@ root-prettier:
 
 [group("checks")]
 dockerfile-lint:
-    hadolint backend/Dockerfile frontend/Dockerfile
+    hadolint Dockerfile
 
 [group("checks")]
 frontend-deadcode:
@@ -189,13 +189,13 @@ readme-gallery:
 
 [group("operations")]
 backend-sync target:
-    {{ dev_compose }} exec api dotnet FanFan.Api.dll sync {{ quote(target) }}
+    {{ dev_compose }} exec app dotnet FanFan.Api.dll sync {{ quote(target) }}
 
 [group("operations")]
 frontend-build:
     cd frontend && pnpm build
 
-# Exercise local production builds or an already published image pair.
+# Exercise the production image over HTTPS.
 [group("tests")]
 smoke:
     bash scripts/smoke.sh
@@ -206,9 +206,9 @@ deploy: _backups-dir
     {{ prod_compose }} config --quiet
     docker network inspect proxy >/dev/null
     {{ prod_compose }} pull
-    {{ prod_compose }} run --rm --no-deps -T api doctor --production
-    {{ prod_compose }} up -d --wait --wait-timeout 300 --remove-orphans api frontend
-    curl --fail --max-time 5 --retry 30 --retry-all-errors --retry-delay 2 "http://$({{ prod_compose }} port api 8080)/debug/ready"
+    {{ prod_compose }} run --rm --no-deps -T app doctor --production
+    {{ prod_compose }} up -d --wait --wait-timeout 300 --remove-orphans app
+    curl --fail --max-time 5 --retry 30 --retry-all-errors --retry-delay 2 "http://$({{ prod_compose }} port app 8080)/api/debug/ready"
     {{ prod_compose }} up -d --wait --wait-timeout 300 --no-deps pgbackup
 
 _backups-dir:

@@ -103,14 +103,13 @@ the API and frontend outside Docker. The contributor guide also covers
 ## Deployment
 
 See the [deployment guide](docs/deployment.md) for runtime configuration,
-publishing and deploying images, and rolling back. Use [`just smoke`](docs/deployment/images.md#test-a-production-build) to exercise a disposable production stack locally.
+publishing and deploying the application image, and rolling back. Use [`just smoke`](docs/deployment/images.md#test-a-production-build) to exercise a disposable production stack locally.
 
 ### Running this for your own event
 
 Fork the repository, replace the [festival assets](NOTICE.md#festival-branding-and-artwork), and publish your own
-images. The published FAN FAN images include this festival's branding and
-frontend configuration, including its error-reporting
-DSN. Follow the [deployment steps for a fork](docs/deployment.md#reusing-this-for-another-event).
+image. The application bundles festival branding. Configure the public origin,
+error reporting and analytics when deploying. Follow the [deployment steps for a fork](docs/deployment.md#reusing-this-for-another-event).
 
 ## Contributing
 

@@ -21,7 +21,7 @@ PIN_FILES = (
     ".github/renovate/mise.toml",
     "backend/FanFan.Tests/Infrastructure/PostgresFixture.cs",
     "frontend/package.json",
-    "frontend/Dockerfile",
+    "Dockerfile",
     "compose.yaml",
     ".pre-commit-config.yaml",
     ".github/workflows/ci.yml",
@@ -90,7 +90,7 @@ class ToolchainTests(unittest.TestCase):
         self.assertTrue(any("mise.toml" in error for error in check(self.root)))
 
     def test_second_docker_stage_cannot_use_another_node_version(self) -> None:
-        path = self.root / "frontend/Dockerfile"
+        path = self.root / "Dockerfile"
         path.write_text(
             path.read_text()
             + "\nFROM node:22.1.0-alpine@sha256:"
@@ -100,7 +100,7 @@ class ToolchainTests(unittest.TestCase):
         self.assertTrue(any("22.1.0" in error for error in check(self.root)))
 
     def test_platform_specific_docker_stage_cannot_drift(self) -> None:
-        path = self.root / "frontend/Dockerfile"
+        path = self.root / "Dockerfile"
         path.write_text(
             path.read_text()
             + "\nFROM --platform=$BUILDPLATFORM node:22.1.0-alpine@sha256:"
@@ -124,12 +124,12 @@ class ToolchainTests(unittest.TestCase):
         )
 
     def test_a_docker_runtime_cannot_drop_its_digest(self) -> None:
-        path = self.root / "frontend/Dockerfile"
+        path = self.root / "Dockerfile"
         original = path.read_text()
         start = original.index("@sha256:", original.index("FROM node:"))
         path.write_text(original[:start] + original[start + len("@sha256:") + 64 :])
         self.assertTrue(
-            any("frontend/Dockerfile" in error for error in check(self.root))
+            any("Dockerfile" in error for error in check(self.root))
         )
 
     def test_backup_image_must_follow_the_postgres_major(self) -> None:

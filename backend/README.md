@@ -8,7 +8,7 @@ operator commands. PostgreSQL stores application data and queued work.
 Follow the [quickstart](../README.md#getting-started) from the repository root.
 Compose publishes the API on port 8000. Check [readiness](http://127.0.0.1:8000/debug/ready)
 and the [development OpenAPI document](http://127.0.0.1:8000/openapi/v1.json).
-Run `docker compose logs api db` to investigate startup problems.
+Run `docker compose logs app db` to investigate startup problems.
 
 ## Follow a request through the code
 
