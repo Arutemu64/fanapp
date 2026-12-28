@@ -4,7 +4,7 @@
 	"scripts": [
 		{
 			"name": "Prepare worktree",
-			"command": "just frontend-install",
+			"command": "just backend-install frontend-install",
 			"icon": "configure",
 			"runOnWorktreeCreate": true,
 			"async": false

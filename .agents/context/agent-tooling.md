@@ -14,15 +14,15 @@ In a new T3 worktree, check that `pwd` points inside the Linux home directory, `
 
 Open **Settings → Projects → Actions** for Fanapp. Choose **Import from t3.json** and select each [project action](../../t3.json) you want to use.
 
-| Action              | Command                 | When to run                                                                                           |
-| ------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------- |
-| Prepare worktree    | `just frontend-install` | Automatically before the agent starts in a new worktree                                               |
-| Restore backend     | `just backend-install`  | Before backend checks                                                                                 |
-| Full setup          | `just setup`            | When you need both installs and [local credentials](../../backend/CONFIGURATION.md#local-credentials) |
-| Start development   | `just dev`              | On demand in the worktree you want to open at [localhost](http://localhost:3000/schedule)             |
-| Check documentation | `just root-lint`        | After editing Markdown or YAML outside the frontend                                                   |
+| Action              | Command                                 | When to run                                                                                           |
+| ------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Prepare worktree    | `just backend-install frontend-install` | Automatically before the agent starts in a new worktree                                               |
+| Restore backend     | `just backend-install`                  | After changing .NET tools or package references                                                       |
+| Full setup          | `just setup`                            | When you need both installs and [local credentials](../../backend/CONFIGURATION.md#local-credentials) |
+| Start development   | `just dev`                              | On demand in the worktree you want to open at [localhost](http://localhost:3000/schedule)             |
+| Check documentation | `just root-lint`                        | After editing Markdown or YAML outside the frontend                                                   |
 
-[T3 skips automatic setup](https://t3.codes/docs/t3-json#project-actions-scripts) for agent-created worktrees below Full access. Run **Prepare worktree** manually there. Documentation checks use the frontend's Prettier.
+**Prepare worktree** restores .NET tools and packages, then installs frontend dependencies. It leaves local credentials and Docker services untouched. [T3 skips automatic setup](https://t3.codes/docs/t3-json#project-actions-scripts) for agent-created worktrees below Full access. Run **Prepare worktree** manually there.
 
 ### Parallel worktrees
 
