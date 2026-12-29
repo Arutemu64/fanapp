@@ -1,5 +1,5 @@
 import { useMutationState } from '@tanstack/svelte-query';
-import { untrack } from 'svelte';
+import { watch } from 'runed';
 
 import type {
 	CreateSubscriptionData,
@@ -14,11 +14,14 @@ export function handOffWhenQueued(
 	mutation: { readonly isPaused: boolean; reset: () => void },
 	onQueued: () => void
 ): void {
-	$effect(() => {
-		if (!mutation.isPaused) return;
-		untrack(onQueued);
-		mutation.reset();
-	});
+	watch(
+		() => mutation.isPaused,
+		(paused) => {
+			if (!paused) return;
+			onQueued();
+			mutation.reset();
+		}
+	);
 }
 
 export function useQueuedSubscriptionChanges(): QueuedSubscriptionChanges {

@@ -146,8 +146,8 @@
 <form onsubmit={handleSubmit} class="flex flex-col gap-4">
 	<FormError message={formError} />
 
-	<Alert.Root variant="success">
-		<Alert.Description>
+	<Alert.Root variant="success" class="max-[20rem]:px-2">
+		<Alert.Description class="wrap-anywhere">
 			<ParaglideMessage message={m.login_code_sent_to} inputs={{ email }}>
 				{#snippet address({ children }: MessageTagProps)}<span class="font-medium">
 						{@render children?.()}
@@ -157,7 +157,6 @@
 	</Alert.Root>
 
 	<VerificationCodeInput
-		id="login-code"
 		bind:value={loginCode}
 		hint={m.login_code_hint_with_spam()}
 		error={loginCodeError}

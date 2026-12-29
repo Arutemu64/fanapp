@@ -4,7 +4,7 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 
 	interface Props {
-		id: string;
+		id?: string;
 		title: string;
 		description: string;
 		checked: boolean;
@@ -14,8 +14,9 @@
 		children?: Snippet;
 	}
 
+	const uid = $props.id();
 	let {
-		id,
+		id = uid,
 		title,
 		description,
 		checked,

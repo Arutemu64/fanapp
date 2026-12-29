@@ -1,3 +1,7 @@
+import { useEventListener } from 'runed';
+import { createContext } from 'svelte';
+import { MediaQuery } from 'svelte/reactivity';
+
 import { readStorage, removeStorage, writeStorage } from '#lib/utils/safeStorage.js';
 
 import { trackEvent } from './analytics';
@@ -13,8 +17,7 @@ function readThemeMode(): ThemeMode {
 	return stored === 'light' || stored === 'dark' ? stored : 'system';
 }
 
-function applyTheme(mode: ThemeMode, prefersDark: boolean): void {
-	const isDark = mode === 'dark' || (mode === 'system' && prefersDark);
+function applyTheme(mode: ThemeMode, isDark: boolean): void {
 	document.documentElement.classList.toggle('dark', isDark);
 
 	document
@@ -26,7 +29,6 @@ function applyTheme(mode: ThemeMode, prefersDark: boolean): void {
 }
 
 class ThemeService {
-	readonly #prefersDark: MediaQueryList;
 	#mode = $state(readThemeMode());
 
 	get mode(): ThemeMode {
@@ -34,18 +36,13 @@ class ThemeService {
 	}
 
 	constructor() {
-		this.#prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
-		applyTheme(this.#mode, this.#prefersDark.matches);
-
-		this.#prefersDark.addEventListener('change', ({ matches }) => {
-			if (this.#mode === 'system') applyTheme(this.#mode, matches);
+		const prefersDark = new MediaQuery('(prefers-color-scheme: dark)');
+		$effect(() => {
+			const mode = this.#mode;
+			applyTheme(mode, mode === 'system' ? prefersDark.current : mode === 'dark');
 		});
-		window.addEventListener('storage', ({ key }) => {
-			if (key !== THEME_MODE_KEY && key !== null) return;
-			const stored = readThemeMode();
-			if (stored === this.#mode) return;
-			this.#mode = stored;
-			applyTheme(stored, this.#prefersDark.matches);
+		useEventListener(window, 'storage', ({ key }) => {
+			if (key === THEME_MODE_KEY || key === null) this.#mode = readThemeMode();
 		});
 	}
 
@@ -56,14 +53,14 @@ class ThemeService {
 		} else {
 			writeStorage('local', THEME_MODE_KEY, mode);
 		}
-		applyTheme(mode, this.#prefersDark.matches);
 		trackEvent('theme-change', { mode });
 	}
 }
 
-let instance: ThemeService | null = null;
+const [getThemeService, setTheme] = createContext<ThemeService>();
 
-export function getThemeService(): ThemeService {
-	instance ??= new ThemeService();
-	return instance;
+export { getThemeService };
+
+export function setThemeService() {
+	setTheme(new ThemeService());
 }

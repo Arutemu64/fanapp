@@ -2,7 +2,7 @@
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import { useIsFetching, useMutationState } from '@tanstack/svelte-query';
-	import { untrack } from 'svelte';
+	import { watch } from 'runed';
 	import { slide } from 'svelte/transition';
 
 	import { isWaitingWrite } from '#lib/api/writeQueue.js';
@@ -45,24 +45,25 @@
 		return '';
 	});
 
-	$effect(() => {
-		const message = offlineMessage;
+	watch(
+		() => offlineMessage,
+		(message) => {
+			if (message) {
+				lastOfflineMessage = message;
+				phase = 'offline';
+				offlineHoldUntil = Date.now() + MIN_DISPLAY_MS;
+				return;
+			}
 
-		if (message) {
-			lastOfflineMessage = message;
-			phase = 'offline';
-			offlineHoldUntil = Date.now() + MIN_DISPLAY_MS;
-			return;
+			if (phase !== 'offline') return;
+
+			const holdTimeoutId = setTimeout(
+				() => (phase = 'catching-up'),
+				Math.max(0, offlineHoldUntil - Date.now())
+			);
+			return () => clearTimeout(holdTimeoutId);
 		}
-
-		if (untrack(() => phase) !== 'offline') return;
-
-		const holdTimeoutId = setTimeout(
-			() => (phase = 'catching-up'),
-			Math.max(0, offlineHoldUntil - Date.now())
-		);
-		return () => clearTimeout(holdTimeoutId);
-	});
+	);
 
 	$effect(() => {
 		if (phase === 'catching-up' && fetchingOnScreen.current === 0) phase = 'restored';

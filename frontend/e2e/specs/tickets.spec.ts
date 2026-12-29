@@ -173,3 +173,56 @@ test('retries a failed sync and refreshes the result without a live event', asyn
 		true
 	);
 });
+
+test('shows elapsed time as soon as a queued sync starts running', async ({ page, api }) => {
+	const now = Date.now();
+	const pending: SyncRunResponse = {
+		source: 'cosplay2',
+		id: HOLDER_ID,
+		trigger: 'scheduled',
+		status: 'pending',
+		createdAt: new Date(now).toISOString(),
+		startedAt: null,
+		finishedAt: null,
+		result: null,
+		error: null,
+		newTickets: null,
+		revokedTickets: null
+	};
+	const running = Promise.withResolvers<SyncRunResponse>();
+	api.use({
+		...organizer(),
+		'GET /sync/sources': json<ListSyncSourcesResponse>({
+			sources: [
+				{
+					source: pending.source,
+					available: true,
+					lastSuccessAt: null,
+					lastRun: pending,
+					recentRuns: [pending]
+				}
+			]
+		}),
+		[`GET /sync/runs/${pending.id}`]: async () => json(await running.promise)
+	});
+
+	await page.clock.install({ time: now });
+	await page.goto('/tools/sync');
+	await expect(page.getByText(/В очереди с/u)).toBeVisible();
+	await page.clock.pauseAt(now + 10_000);
+	running.resolve({
+		...pending,
+		status: 'running',
+		startedAt: new Date(now + 5_000).toISOString()
+	});
+	// Let the query publish its response without reaching the clock's first tick.
+	await expect
+		.poll(async () => {
+			await page.clock.runFor(10);
+			return page.getByText('Выполняется', { exact: true }).isVisible();
+		})
+		.toBe(true);
+	await expect(page.getByText('Время работы — 5 секунд')).toBeVisible();
+	await page.clock.runFor(1000);
+	await expect(page.getByText('Время работы — 6 секунд')).toBeVisible();
+});

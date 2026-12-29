@@ -56,7 +56,6 @@
 
 		<MenuGroup>
 			<SwitchRow
-				id="all-announcements"
 				title={m.push_all_announcements_title()}
 				description={m.push_all_announcements_description()}
 				checked={receiveAll}

@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import Bell from '@lucide/svelte/icons/bell';
 	import { createQuery } from '@tanstack/svelte-query';
+	import { IsMounted } from 'runed';
 	import { onMount } from 'svelte';
 
 	import type { NotificationResponse } from '#lib/api/generated/index.js';
@@ -30,12 +31,12 @@
 		setAppBadgeCount(unreadCount);
 	});
 
-	let sessionEnded = false;
+	const mounted = new IsMounted();
 
 	function handleNewNotification(notification: NotificationResponse) {
 		if (page.route.id === '/(app)/(protected)/notifications') return;
 		void pushShowsOverOpenApp().then((osShowsIt) => {
-			if (!osShowsIt && !sessionEnded) {
+			if (!osShowsIt && mounted.current) {
 				toastService.push(notification);
 			}
 		});
@@ -45,7 +46,6 @@
 		eventsClient.on('notification_created', handleNewNotification);
 
 		return () => {
-			sessionEnded = true;
 			eventsClient.off('notification_created', handleNewNotification);
 			setAppBadgeCount(0);
 		};

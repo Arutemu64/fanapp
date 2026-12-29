@@ -5,7 +5,7 @@ import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 import { checkPushSubscription } from '#lib/api/generated/index.js';
 import { browserPush } from '#lib/services/pushBrowser.js';
 import { reachability } from '#lib/services/reachability.js';
-import { FIRST_PAINT_TIMEOUT_MS, timeoutSignal } from '#lib/utils/fetchTimeout.js';
+import { anySignal, FIRST_PAINT_TIMEOUT_MS, timeoutSignal } from '#lib/utils/fetchTimeout.js';
 import { getRoleLabel } from '#lib/utils/users.js';
 
 import {
@@ -23,6 +23,7 @@ interface DiagnosticsInput {
 	build: string;
 	installed: boolean;
 	queryClient: QueryClient;
+	signal: AbortSignal;
 }
 
 export async function collectDiagnostics({
@@ -30,11 +31,12 @@ export async function collectDiagnostics({
 	version,
 	build,
 	installed,
-	queryClient
+	queryClient,
+	signal
 }: DiagnosticsInput): Promise<DiagnosticsSnapshot> {
 	const [serviceWorker, push, storage] = await Promise.all([
 		readServiceWorker(),
-		readPush(user !== null),
+		readPush(user !== null, signal),
 		readStorage()
 	]);
 	return {
@@ -61,7 +63,7 @@ async function readServiceWorker(): Promise<ServiceWorkerStatus> {
 	return 'installing';
 }
 
-async function readPush(signedIn: boolean): Promise<PushDiagnostics> {
+async function readPush(signedIn: boolean, signal: AbortSignal): Promise<PushDiagnostics> {
 	if (!browserPush.isSupported()) {
 		return {
 			permission: 'unsupported',
@@ -72,10 +74,10 @@ async function readPush(signedIn: boolean): Promise<PushDiagnostics> {
 	}
 	const subscription = await browserPush.getSubscription().catch(() => null);
 	let serverRegistered: boolean | null = null;
-	if (subscription && signedIn && reachability.current) {
+	if (subscription && signedIn && !signal.aborted && reachability.current) {
 		const { data } = await checkPushSubscription({
 			body: { endpoint: subscription.endpoint },
-			signal: timeoutSignal(FIRST_PAINT_TIMEOUT_MS)
+			signal: anySignal([signal, timeoutSignal(FIRST_PAINT_TIMEOUT_MS)])
 		});
 		serverRegistered = data?.subscribed ?? null;
 	}

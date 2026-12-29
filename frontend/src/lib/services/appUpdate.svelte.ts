@@ -1,10 +1,12 @@
-import { createContext } from 'svelte';
+import { useInterval } from 'runed';
+import { createContext, getAbortSignal } from 'svelte';
+import { on } from 'svelte/events';
 
 const UPDATE_POLL_MS = 15 * 60 * 1000;
 
 const ACTIVATION_TIMEOUT_MS = 3000;
 
-class AppUpdateService {
+export class AppUpdateService {
 	#waitingWorker = $state<ServiceWorker | null>(null);
 	#registration: ServiceWorkerRegistration | null = null;
 	#targetUrl: string | null = null;
@@ -15,43 +17,32 @@ class AppUpdateService {
 		return this.#waitingWorker !== null;
 	}
 
-	start(): () => void {
-		if (!('serviceWorker' in navigator)) return () => undefined;
+	start(signal: AbortSignal) {
+		const container = navigator.serviceWorker;
+		const hadController = !!container.controller;
 
-		const hadController = !!navigator.serviceWorker.controller;
-
-		void navigator.serviceWorker.ready.then((reg) => {
+		void container.ready.then((reg) => {
+			if (signal.aborted) return;
 			this.#registration = reg;
-
 			this.#adoptWaiting(reg);
 
-			if (reg.installing) {
-				this.#watchInstalling(reg, reg.installing);
-			}
-
-			reg.addEventListener('updatefound', () => {
-				if (reg.installing) {
-					this.#watchInstalling(reg, reg.installing);
-				}
-			});
-
-			this.#check();
+			const watchInstalling = () => {
+				if (reg.installing) this.#watchInstalling(reg, reg.installing, signal);
+			};
+			watchInstalling();
+			on(reg, 'updatefound', watchInstalling, { signal });
+			this.check();
 		});
 
-		const onControllerChange = () => {
-			if (!hadController) return;
-			this.#load();
-		};
-		navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
-
-		document.addEventListener('visibilitychange', this.#check);
-		const pollId = setInterval(this.#check, UPDATE_POLL_MS);
-
-		return () => {
-			navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
-			document.removeEventListener('visibilitychange', this.#check);
-			clearInterval(pollId);
-		};
+		on(
+			container,
+			'controllerchange',
+			() => {
+				if (hadController) this.#load();
+			},
+			{ signal }
+		);
+		on(document, 'visibilitychange', this.check, { signal });
 	}
 
 	apply(targetUrl?: string) {
@@ -78,15 +69,20 @@ class AppUpdateService {
 		}
 	}
 
-	#watchInstalling(reg: ServiceWorkerRegistration, worker: ServiceWorker) {
-		worker.addEventListener('statechange', () => {
-			if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-				this.#adoptWaiting(reg);
-			}
-		});
+	#watchInstalling(reg: ServiceWorkerRegistration, worker: ServiceWorker, signal: AbortSignal) {
+		on(
+			worker,
+			'statechange',
+			() => {
+				if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+					this.#adoptWaiting(reg);
+				}
+			},
+			{ signal }
+		);
 	}
 
-	readonly #check = () => {
+	readonly check = () => {
 		if (document.visibilityState !== 'visible') return;
 		if (!navigator.onLine) return;
 		if (this.#registration?.installing) return;
@@ -98,6 +94,10 @@ const [getAppUpdate, setAppUpdate] = createContext<AppUpdateService>();
 
 export function setAppUpdateService() {
 	const service = new AppUpdateService();
+	if ('serviceWorker' in navigator) {
+		$effect(() => service.start(getAbortSignal()));
+		useInterval(UPDATE_POLL_MS, { callback: service.check });
+	}
 	setAppUpdate(service);
 	return service;
 }

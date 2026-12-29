@@ -6,6 +6,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { trackEvent } from '#lib/services/analytics.js';
 	import { documentVisibility } from '#lib/services/documentVisibility.js';
+	import { useSecondClock } from '#lib/services/secondClock.svelte.js';
 	import {
 		formatEventNumber,
 		formatFestivalDate,
@@ -32,11 +33,11 @@
 
 	const yandexMapsUrl = `https://yandex.ru/maps/?text=${encodeURIComponent('Нижний Новгород, ДК ГАЗ')}`;
 
-	let now = $state(Date.now());
+	const clock = useSecondClock(() => phase === 'before' && documentVisibility.current);
 
 	let imageFailed = $state(false);
 
-	let remaining = $derived(Math.max(0, startMs - now));
+	let remaining = $derived(Math.max(0, startMs - clock.now));
 
 	const SECOND = 1000;
 	const MINUTE = 60 * SECOND;
@@ -58,13 +59,6 @@
 	function pad(value: number): string {
 		return value.toString().padStart(2, '0');
 	}
-
-	$effect(() => {
-		if (phase !== 'before' || !documentVisibility.current) return;
-		now = Date.now();
-		const id = setInterval(() => (now = Date.now()), SECOND);
-		return () => clearInterval(id);
-	});
 </script>
 
 <section

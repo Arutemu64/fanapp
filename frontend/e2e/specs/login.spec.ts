@@ -110,7 +110,7 @@ test.describe('email login', { tag: ['@critical', '@webkit'] }, () => {
 		await expect(page.getByRole('heading', { name: 'Уведомления' })).toBeVisible();
 	});
 
-	test('fits all code digits at a larger browser font size', async ({
+	test('fits the email address and all code digits at a larger browser font size', async ({
 		page,
 		context,
 		api,
@@ -128,6 +128,19 @@ test.describe('email login', { tag: ['@critical', '@webkit'] }, () => {
 		await email.press('Enter');
 		await expect(page.getByLabel('Код подтверждения')).toBeFocused();
 		await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+
+		const notice = page.getByRole('status').filter({ hasText: 'Код отправлен' });
+		await expect(notice).toContainText('ann@example.com');
+		const textFits = await notice.evaluate(async (element) => {
+			await document.fonts.ready;
+			const bounds = element.getBoundingClientRect();
+			const range = document.createRange();
+			range.selectNodeContents(element);
+			const { left, right } = range.getBoundingClientRect();
+			return left >= bounds.left && right <= bounds.right;
+		});
+		expect(textFits).toBe(true);
+
 		await expect(page.locator('[data-slot="input-otp-slot"]')).toHaveCount(6);
 		const cellsFit = await page.locator('[data-slot="input-otp-slot"]').evaluateAll((cells) =>
 			cells.every((cell) => {

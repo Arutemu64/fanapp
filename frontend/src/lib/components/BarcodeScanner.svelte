@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Images from '@lucide/svelte/icons/images';
-	import { onDestroy } from 'svelte';
+	import { IsMounted } from 'runed';
 
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
@@ -62,10 +62,8 @@
 			}
 		);
 	}
-	let destroyed = false;
-	onDestroy(() => {
-		destroyed = true;
-	});
+
+	const mounted = new IsMounted();
 
 	async function handleImagePicked(event: Event & { currentTarget: HTMLInputElement }) {
 		const input = event.currentTarget;
@@ -78,10 +76,10 @@
 		try {
 			text = await readBarcodeFromImage(file, formats);
 		} catch {
-			imageStatus = 'unreadable';
+			if (mounted.current) imageStatus = 'unreadable';
 			return;
 		}
-		if (destroyed) return;
+		if (!mounted.current) return;
 		if (text === null || text === '') {
 			imageStatus = 'no-code';
 			return;

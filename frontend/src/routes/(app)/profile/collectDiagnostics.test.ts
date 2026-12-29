@@ -20,7 +20,8 @@ it('collects a report without optional browser APIs and shows the latest cache e
 		installed: false,
 		version: '1',
 		build: 'test',
-		queryClient
+		queryClient,
+		signal: new AbortController().signal
 	});
 	expect(report).toMatchObject({
 		account: null,
