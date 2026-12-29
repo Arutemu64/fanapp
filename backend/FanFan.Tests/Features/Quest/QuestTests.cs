@@ -118,8 +118,10 @@ public sealed class QuestTests(PostgresFixture database)
         );
     }
 
-    [Fact]
-    public async Task AwardReplayValidationAndCancelWindowWorkEndToEnd()
+    [Theory]
+    [InlineData(Permissions.QuestManage)]
+    [InlineData(Permissions.Wildcard)]
+    public async Task AwardReplayValidationAndCancelWindowWorkEndToEnd(string managerPermission)
     {
         await using var app = await database.CreateAppAsync();
         await ConfigureQuestAsync(app, enabled: true, maxAward: 50, cancelWindowMinutes: 15);
@@ -131,7 +133,7 @@ public sealed class QuestTests(PostgresFixture database)
             Permissions.QuestAward
         );
         var (otherVolunteer, _, _, _) = await SignInAsync(app, "VolB_", Permissions.QuestAward);
-        var (manager, _, _, _) = await SignInAsync(app, "Mgr_", Permissions.QuestManage);
+        var (manager, _, _, _) = await SignInAsync(app, "Mgr_", managerPermission);
         using var _p = player;
         using var _v = volunteer;
         using var _ov = otherVolunteer;

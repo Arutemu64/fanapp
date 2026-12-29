@@ -9,8 +9,10 @@ namespace FanFan.Tests;
 
 public sealed partial class NotificationTests
 {
-    [Fact]
-    public async Task DelayedScheduleChangeKeepsOriginalDeadline()
+    [Theory]
+    [InlineData(9)]
+    [InlineData(11)]
+    public async Task DelayedScheduleChangeKeepsOriginalDeadline(int ageMinutes)
     {
         await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
@@ -18,7 +20,7 @@ public sealed partial class NotificationTests
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         var now = DateTimeOffset.UtcNow;
-        var started = now.AddMinutes(-9);
+        var started = now.AddMinutes(-ageMinutes);
         var entry = new ScheduleEntryEntity
         {
             Type = ScheduleEntryType.Event,
@@ -50,6 +52,16 @@ public sealed partial class NotificationTests
         await scope
             .ServiceProvider.GetRequiredService<ScheduleChangeNotifications>()
             .SendAsync(change.Id, started, CancellationToken.None);
+        if (ageMinutes == 11)
+        {
+            var mailing = await db
+                .Mailings.AsNoTracking()
+                .SingleAsync(m => m.Id == change.MailingId);
+            Assert.Equal(MailingStatus.Failed, mailing.Status);
+            Assert.False(await db.Notifications.AnyAsync(n => n.MailingId == change.MailingId));
+            Assert.False(await db.NotificationDeliveries.AnyAsync());
+            return;
+        }
         var row = await db.Notifications.SingleAsync(n =>
             n.MailingId == change.MailingId && n.UserId == userId
         );

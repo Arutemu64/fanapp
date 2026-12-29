@@ -137,7 +137,6 @@ public static partial class BackgroundJobs
                 return;
             }
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-            var notifications = scope.ServiceProvider.GetRequiredService<BroadcastService>();
 
             Guid? mailingId = message switch
             {
@@ -152,7 +151,8 @@ public static partial class BackgroundJobs
 
             if (mailingId is { } id)
             {
-                await notifications.MarkMailingFailedAsync(id, CancellationToken.None);
+                var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+                await BroadcastService.MarkMailingFailedAsync(db, id, now, CancellationToken.None);
             }
         }
         catch (Exception cleanupError)

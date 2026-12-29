@@ -38,11 +38,10 @@ public sealed partial class SyncExecutor(
     public async Task<SyncOutcome> ExecuteAsync(
         SyncSource source,
         Guid? runId,
-        Guid? actorId,
         CancellationToken ct
     )
     {
-        await using var active = await tracker.StartAsync(source, runId, actorId, ct);
+        await using var active = await tracker.StartAsync(source, runId, ct);
         if (active is null)
         {
             return SyncOutcome.Skipped;

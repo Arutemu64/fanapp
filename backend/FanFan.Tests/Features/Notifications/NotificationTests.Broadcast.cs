@@ -162,15 +162,19 @@ public sealed partial class NotificationTests
         });
     }
 
-    [Fact]
-    public async Task AbandonedBroadcastAndScheduleMailingsAreMarkedFailed()
+    [Theory]
+    [InlineData(MailingStatus.Finished)]
+    [InlineData(MailingStatus.Cancelled)]
+    [InlineData(MailingStatus.Failed)]
+    public async Task AbandonedJobsFailOnlyPendingMailings(MailingStatus terminalStatus)
     {
         await using var root = await database.CreateAppAsync();
         await using var app = CreateApp(root);
 
         var (_, userId, _, _) = await SignInAsync(app);
         var pendingBroadcastId = Guid.CreateVersion7();
-        var cancelledBroadcastId = Guid.CreateVersion7();
+        var originalTime = DateTimeOffset.UnixEpoch;
+        var terminalBroadcastId = Guid.CreateVersion7();
         var scheduleMailingId = Guid.CreateVersion7();
         Guid scheduleChangeId;
 
@@ -198,13 +202,13 @@ public sealed partial class NotificationTests
                 },
                 new MailingEntity
                 {
-                    Id = cancelledBroadcastId,
-                    Status = MailingStatus.Cancelled,
+                    Id = terminalBroadcastId,
+                    Status = terminalStatus,
                     ByUserId = userId,
                     Body = "Bye",
                     RolesJson = "[\"visitor\"]",
-                    CreatedAt = now,
-                    UpdatedAt = now,
+                    CreatedAt = originalTime,
+                    UpdatedAt = originalTime,
                 },
                 new MailingEntity
                 {
@@ -226,7 +230,7 @@ public sealed partial class NotificationTests
             NullLogger.Instance
         );
         await BackgroundJobs.MarkAbandonedMessageAsync(
-            new ProcessBroadcastCommand(cancelledBroadcastId, "Bye", [UserRole.Visitor]),
+            new ProcessBroadcastCommand(terminalBroadcastId, "Bye", [UserRole.Visitor]),
             app.Services,
             NullLogger.Instance
         );
@@ -243,10 +247,9 @@ public sealed partial class NotificationTests
                 MailingStatus.Failed,
                 (await db.Mailings.FindAsync(pendingBroadcastId))!.Status
             );
-            Assert.Equal(
-                MailingStatus.Cancelled,
-                (await db.Mailings.FindAsync(cancelledBroadcastId))!.Status
-            );
+            var terminal = await db.Mailings.FindAsync(terminalBroadcastId);
+            Assert.Equal(terminalStatus, terminal!.Status);
+            Assert.Equal(originalTime, terminal.UpdatedAt);
             Assert.Equal(
                 MailingStatus.Failed,
                 (await db.Mailings.FindAsync(scheduleMailingId))!.Status

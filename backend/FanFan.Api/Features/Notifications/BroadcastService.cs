@@ -217,9 +217,13 @@ public sealed partial class BroadcastService(
         LogMailingCancelRequested(logger, mailingId, actorId);
     }
 
-    public async Task MarkMailingFailedAsync(Guid mailingId, CancellationToken ct)
+    internal static async Task MarkMailingFailedAsync(
+        FanFanDbContext db,
+        Guid mailingId,
+        DateTimeOffset now,
+        CancellationToken ct
+    )
     {
-        var now = clock.GetUtcNow();
         await db
             .Mailings.Where(m => m.Id == mailingId && m.Status == MailingStatus.Pending)
             .ExecuteUpdateAsync(

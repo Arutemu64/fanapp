@@ -1,15 +1,11 @@
-using System.Text.Json;
 using FanFan.Api.Common;
 using FanFan.Api.Data;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 
 namespace FanFan.Api.Features.Schedule;
 
 public sealed class ScheduleChanges(FanFanDbContext db)
 {
-    private sealed record Cursor(DateTimeOffset T, Guid Id);
-
     public async Task<ListScheduleChangesResponse> ListAsync(
         int limit,
         string? cursor,
@@ -25,7 +21,7 @@ public sealed class ScheduleChanges(FanFanDbContext db)
         var query = db.ScheduleChanges.AsNoTracking();
         if (cursor != null)
         {
-            var after = DecodeCursor(cursor);
+            var after = KeysetCursor.Decode(cursor);
             query = query.Where(c =>
                 EF.Functions.LessThan(
                     ValueTuple.Create(c.CreatedAt, c.Id),
@@ -69,36 +65,9 @@ public sealed class ScheduleChanges(FanFanDbContext db)
         {
             changes.RemoveAt(limit);
             var last = changes[^1];
-            next = WebEncoders.Base64UrlEncode(
-                JsonSerializer.SerializeToUtf8Bytes(
-                    new Cursor(last.CreatedAt, last.Id),
-                    FanFanJson.DefaultOptions
-                )
-            );
+            next = KeysetCursor.Encode(last.CreatedAt, last.Id);
         }
 
         return new ListScheduleChangesResponse(changes, next);
-    }
-
-    private static Cursor DecodeCursor(string token)
-    {
-        try
-        {
-            var data = WebEncoders.Base64UrlDecode(token);
-            var cursor = JsonSerializer.Deserialize<Cursor>(data, FanFanJson.DefaultOptions);
-            if (cursor is null || cursor.T == default || cursor.Id == Guid.Empty)
-            {
-                throw new ConstraintViolationException(ErrorCodes.InvalidPageCursor);
-            }
-
-            return cursor with
-            {
-                T = cursor.T.ToUniversalTime(),
-            };
-        }
-        catch (Exception ex) when (ex is FormatException or JsonException)
-        {
-            throw new ConstraintViolationException(ErrorCodes.InvalidPageCursor);
-        }
     }
 }

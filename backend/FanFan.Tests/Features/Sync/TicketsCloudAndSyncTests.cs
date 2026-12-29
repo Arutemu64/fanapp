@@ -119,14 +119,11 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         acquire.CommandText =
             "SELECT pg_try_advisory_xact_lock(hashtextextended('sync:tcloud', 0))";
         Assert.Equal(true, await acquire.ExecuteScalarAsync());
-        Assert.Null(
-            await tracker.StartAsync(SyncSource.Tcloud, null, null, CancellationToken.None)
-        );
+        Assert.Null(await tracker.StartAsync(SyncSource.Tcloud, null, CancellationToken.None));
         await transaction.RollbackAsync();
 
         await using var run = await tracker.StartAsync(
             SyncSource.Tcloud,
-            null,
             null,
             CancellationToken.None
         );
@@ -516,12 +513,14 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-        var ok = await executor.ExecuteAsync(SyncSource.Tcloud, null, null, CancellationToken.None);
+        var ok = await executor.ExecuteAsync(SyncSource.Tcloud, null, CancellationToken.None);
         Assert.Equal(2, interceptor.Count);
         Assert.Equal(SyncOutcome.Finished, ok);
         Assert.True(await db.Tickets.AnyAsync(t => t.Barcode == "TEST-BAR"));
         var run = await db.SyncRuns.AsNoTracking().SingleAsync();
         Assert.Equal(SyncRunStatus.Finished, run.Status);
+        Assert.Equal(SyncTrigger.Cli, run.Trigger);
+        Assert.Null(run.ByUserId);
         Assert.NotNull(run.Result);
         Assert.Null(run.Error);
     }
@@ -566,7 +565,6 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         await using var run = await tracker.StartAsync(
             SyncSource.Tcloud,
             null,
-            null,
             CancellationToken.None
         );
         Assert.NotNull(run);
@@ -597,7 +595,7 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
         var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-        await executor.ExecuteAsync(SyncSource.Tcloud, null, null, CancellationToken.None);
+        await executor.ExecuteAsync(SyncSource.Tcloud, null, CancellationToken.None);
         Assert.Equal(200, await db.Tickets.CountAsync());
         Assert.Equal(200, (await db.SyncRuns.SingleAsync()).NewTickets);
         Assert.Equal(SyncRunStatus.Failed, (await db.SyncRuns.SingleAsync()).Status);
@@ -698,7 +696,6 @@ public sealed class TicketsCloudAndSyncTests(PostgresFixture database)
         var tracker = app.Services.GetRequiredService<SyncRunTracker>();
         await using var active = await tracker.StartAsync(
             SyncSource.Tcloud,
-            null,
             null,
             CancellationToken.None
         );

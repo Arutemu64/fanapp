@@ -86,20 +86,7 @@ public static class QuestEndpoints
                     CancellationToken ct = default
                 ) =>
                 {
-                    var canManage = ProblemAuthorizationResultHandler.HasPermission(
-                        httpContext.User,
-                        Permissions.QuestManage
-                    );
-                    if (
-                        !canManage
-                        && !ProblemAuthorizationResultHandler.HasPermission(
-                            httpContext.User,
-                            Permissions.QuestAward
-                        )
-                    )
-                    {
-                        throw new AccessDeniedException();
-                    }
+                    var canManage = RequireAwardAccess(httpContext);
 
                     return TypedResults.Ok(
                         await quest.ListAwardsAsync(limit, cursor, canManage, ct)
@@ -119,20 +106,7 @@ public static class QuestEndpoints
                     CancellationToken ct
                 ) =>
                 {
-                    var canManage = ProblemAuthorizationResultHandler.HasPermission(
-                        httpContext.User,
-                        Permissions.QuestManage
-                    );
-                    if (
-                        !canManage
-                        && !ProblemAuthorizationResultHandler.HasPermission(
-                            httpContext.User,
-                            Permissions.QuestAward
-                        )
-                    )
-                    {
-                        throw new AccessDeniedException();
-                    }
+                    var canManage = RequireAwardAccess(httpContext);
 
                     await quest.CancelAwardAsync(awardId, canManage, ct);
                     return TypedResults.NoContent();
@@ -144,5 +118,25 @@ public static class QuestEndpoints
             .WithSummary("Cancel a quest award");
 
         return group;
+    }
+
+    private static bool RequireAwardAccess(HttpContext httpContext)
+    {
+        var canManage = ProblemAuthorizationResultHandler.HasPermission(
+            httpContext.User,
+            Permissions.QuestManage
+        );
+        if (
+            !canManage
+            && !ProblemAuthorizationResultHandler.HasPermission(
+                httpContext.User,
+                Permissions.QuestAward
+            )
+        )
+        {
+            throw new AccessDeniedException();
+        }
+
+        return canManage;
     }
 }

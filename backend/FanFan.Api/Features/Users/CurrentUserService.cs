@@ -186,43 +186,12 @@ public sealed partial class CurrentUserService(
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.SocialAccountNotLinked);
 
-        var lease = await expiringState.ClaimCooldownAsync(
+        var allowed = await CheckMessengerAsync(
             $"vk_messages_check:{userId}",
-            NotificationsCheckCooldownSeconds,
-            ErrorCodes.NotificationsCheckTooFast,
+            ErrorCodes.VkMessagesNotAllowed,
+            () => vkClient.IsMessagesFromGroupAllowedAsync(providerUserId, ct),
             ct
         );
-
-        bool allowed;
-        try
-        {
-            allowed = await vkClient.IsMessagesFromGroupAllowedAsync(providerUserId, ct);
-        }
-        catch (NotificationRetryAfterException ex)
-        {
-            throw new RateLimitedException(
-                ErrorCodes.NotificationsCheckTooFast,
-                ex.RetryAfterSeconds
-            );
-        }
-        catch (NotificationChannelUnavailableException)
-        {
-            throw new ConflictException(ErrorCodes.VkMessagesNotAllowed);
-        }
-        catch (UserNotReachableException)
-        {
-            throw new ConflictException(ErrorCodes.VkMessagesNotAllowed);
-        }
-        catch (UserRevokedChannelException)
-        {
-            throw new ConflictException(ErrorCodes.VkMessagesNotAllowed);
-        }
-        catch
-        {
-            await lease.ReleaseAsync(CancellationToken.None);
-            throw;
-        }
-
         if (!allowed)
         {
             throw new ConflictException(ErrorCodes.VkMessagesNotAllowed);
@@ -256,41 +225,16 @@ public sealed partial class CurrentUserService(
             throw new NotFoundException(ErrorCodes.SocialAccountNotLinked);
         }
 
-        var lease = await expiringState.ClaimCooldownAsync(
+        await CheckMessengerAsync(
             $"telegram_messages_check:{userId}",
-            NotificationsCheckCooldownSeconds,
-            ErrorCodes.NotificationsCheckTooFast,
+            ErrorCodes.TelegramBotBlocked,
+            async () =>
+            {
+                await telegramSender.SendTelegramConfirmationAsync(userId, ct);
+                return true;
+            },
             ct
         );
-
-        try
-        {
-            await telegramSender.SendTelegramConfirmationAsync(userId, ct);
-        }
-        catch (NotificationRetryAfterException ex)
-        {
-            throw new RateLimitedException(
-                ErrorCodes.NotificationsCheckTooFast,
-                ex.RetryAfterSeconds
-            );
-        }
-        catch (NotificationChannelUnavailableException)
-        {
-            throw new ConflictException(ErrorCodes.TelegramBotBlocked);
-        }
-        catch (UserNotReachableException)
-        {
-            throw new ConflictException(ErrorCodes.TelegramBotBlocked);
-        }
-        catch (UserRevokedChannelException)
-        {
-            throw new ConflictException(ErrorCodes.TelegramBotBlocked);
-        }
-        catch
-        {
-            await lease.ReleaseAsync(CancellationToken.None);
-            throw;
-        }
 
         var now = clock.GetUtcNow();
         var updated = await db
@@ -307,5 +251,46 @@ public sealed partial class CurrentUserService(
         }
 
         LogMessengerEnabled(logger, userId, "telegram");
+    }
+
+    private async Task<bool> CheckMessengerAsync(
+        string cooldownKey,
+        string unavailableCode,
+        Func<Task<bool>> check,
+        CancellationToken ct
+    )
+    {
+        var lease = await expiringState.ClaimCooldownAsync(
+            cooldownKey,
+            NotificationsCheckCooldownSeconds,
+            ErrorCodes.NotificationsCheckTooFast,
+            ct
+        );
+
+        try
+        {
+            return await check();
+        }
+        catch (NotificationRetryAfterException ex)
+        {
+            throw new RateLimitedException(
+                ErrorCodes.NotificationsCheckTooFast,
+                ex.RetryAfterSeconds
+            );
+        }
+        catch (Exception ex)
+            when (ex
+                    is NotificationChannelUnavailableException
+                        or UserNotReachableException
+                        or UserRevokedChannelException
+            )
+        {
+            throw new ConflictException(unavailableCode);
+        }
+        catch
+        {
+            await lease.ReleaseAsync(CancellationToken.None);
+            throw;
+        }
     }
 }

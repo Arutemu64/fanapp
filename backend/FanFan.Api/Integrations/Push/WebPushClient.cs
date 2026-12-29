@@ -266,14 +266,8 @@ public sealed partial class WebPushClient(
             try
             {
                 var push = options.Value.Push;
-                var baseDir = environment.ContentRootPath;
-                var privatePath = ResolvePath(push.PrivateKeyPath, baseDir);
-                var privatePem = File.ReadAllText(privatePath);
-                var derivedPublicKey = VapidKeyReader.DeriveApplicationServerKeyFromPrivatePem(
-                    privatePem
-                );
-
-                _vapid = BuildVapidAuthentication(privatePem, derivedPublicKey, push.Subscriber);
+                var parameters = VapidKeyReader.LoadPrivateKey(push, environment.ContentRootPath);
+                _vapid = BuildVapidAuthentication(parameters, push.Subscriber);
                 return _vapid;
             }
             catch (Exception ex)
@@ -294,27 +288,19 @@ public sealed partial class WebPushClient(
         }
     }
 
-    public static VapidAuthentication BuildVapidAuthentication(
-        string privateKeyPem,
-        string publicKeyBase64Url,
+    private static VapidAuthentication BuildVapidAuthentication(
+        ECParameters parameters,
         string subscriber
     )
     {
-        using var ecdsa = ECDsa.Create();
-        ecdsa.ImportFromPem(privateKeyPem);
-        var parameters = ecdsa.ExportParameters(includePrivateParameters: true);
-        if (parameters.D is not { Length: > 0 } privateScalar)
-        {
-            throw new CryptographicException("Invalid P-256 VAPID private key.");
-        }
-
+        var publicKey = VapidKeyReader.EncodeUncompressedPublicPoint(parameters);
         var subject =
             subscriber.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
             || subscriber.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
                 ? subscriber
                 : $"mailto:{subscriber}";
 
-        return new VapidAuthentication(publicKeyBase64Url, Base64Url.EncodeToString(privateScalar))
+        return new VapidAuthentication(publicKey, Base64Url.EncodeToString(parameters.D!))
         {
             Subject = subject,
         };
@@ -364,7 +350,4 @@ public sealed partial class WebPushClient(
 
         return DefaultRetryAfterSeconds;
     }
-
-    private static string ResolvePath(string path, string baseDirectory) =>
-        Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(baseDirectory, path));
 }

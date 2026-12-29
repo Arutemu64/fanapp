@@ -162,4 +162,49 @@ public sealed partial class NotificationTests
         Assert.False((await db.Users.FindAsync(tgBlockedId))!.ReceiveTelegramNotifications);
         Assert.True((await db.Users.FindAsync(tgOkId))!.ReceiveTelegramNotifications);
     }
+
+    [Fact]
+    public async Task UnexpectedTelegramFailureAllowsImmediateActivationRetry()
+    {
+        await using var root = await database.CreateAppAsync();
+        var telegram = new FakeTelegramClient
+        {
+            Fault = _ => new InvalidOperationException("Provider failure"),
+        };
+        await using var app = CreateApp(root, telegram: telegram);
+        var (client, _, _, _) = await SignInAsync(app, telegramId: 880005, receiveTelegram: false);
+        const string path = "/me/connections/telegram/notifications";
+        Assert.Equal(
+            HttpStatusCode.InternalServerError,
+            (await client.PostAsync(path, null)).StatusCode
+        );
+        telegram.Fault = null;
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(path, null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task TelegramThrottlingReturnsProviderDelayAndRetainsCooldown()
+    {
+        await using var root = await database.CreateAppAsync();
+        var telegram = new FakeTelegramClient
+        {
+            Fault = _ => new NotificationRetryAfterException(75),
+        };
+        await using var app = CreateApp(root, telegram: telegram);
+        var (client, _, _, _) = await SignInAsync(app, telegramId: 880006, receiveTelegram: false);
+        const string path = "/me/connections/telegram/notifications";
+        using var response = await client.PostAsync(path, null);
+        Assert.Equal(TimeSpan.FromSeconds(75), response.Headers.RetryAfter?.Delta);
+        await ExpectErrorAsync(
+            response,
+            HttpStatusCode.TooManyRequests,
+            ErrorCodes.NotificationsCheckTooFast
+        );
+        telegram.Fault = null;
+        await ExpectErrorAsync(
+            await client.PostAsync(path, null),
+            HttpStatusCode.TooManyRequests,
+            ErrorCodes.NotificationsCheckTooFast
+        );
+    }
 }
