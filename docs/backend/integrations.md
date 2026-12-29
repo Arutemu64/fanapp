@@ -10,6 +10,10 @@ self-service barcode linking (`POST /me/ticket`), ticket listing, idempotent
 UUIDv7 batch generation (`POST /ticket-batches`), event-to-role mapping and the
 secret-path TicketsCloud webhook (`POST /webhooks/tcloud/{token}`).
 
+- Save each batch and its tickets in one [atomic EF Core save](https://learn.microsoft.com/en-us/ef/core/saving/transactions#default-transaction-behavior).
+  A barcode collision retries the whole batch, up to five attempts. A repeated
+  batch ID returns the stored barcodes in ordinal order only when the issuer,
+  role and amount match. Otherwise the request returns `409`.
 - `FAN-` barcodes fold lowercase and `I`/`L`/`O` confusables after trying an
   exact lookup. Linking locks the user and ticket rows so concurrent claims
   pick one winner. `GET /me` returns the linked ticket summary.

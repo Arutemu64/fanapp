@@ -31,46 +31,46 @@ public enum SocialProvider
 
 public enum PermissionGrant
 {
-    [JsonStringEnumMemberName("*")]
+    [JsonStringEnumMemberName(Permissions.Wildcard)]
     Wildcard,
 
-    [JsonStringEnumMemberName("schedule:manage")]
+    [JsonStringEnumMemberName(Permissions.ScheduleManage)]
     ScheduleManage,
 
-    [JsonStringEnumMemberName("schedule:setup")]
+    [JsonStringEnumMemberName(Permissions.ScheduleSetup)]
     ScheduleSetup,
 
-    [JsonStringEnumMemberName("notifications:send")]
+    [JsonStringEnumMemberName(Permissions.NotificationsSend)]
     NotificationsSend,
 
-    [JsonStringEnumMemberName("settings:manage")]
+    [JsonStringEnumMemberName(Permissions.SettingsManage)]
     SettingsManage,
 
-    [JsonStringEnumMemberName("tickets:manage")]
+    [JsonStringEnumMemberName(Permissions.TicketsManage)]
     TicketsManage,
 
-    [JsonStringEnumMemberName("sync:run")]
+    [JsonStringEnumMemberName(Permissions.SyncRun)]
     SyncRun,
 
-    [JsonStringEnumMemberName("demo:seed")]
+    [JsonStringEnumMemberName(Permissions.DemoSeed)]
     DemoSeed,
 
-    [JsonStringEnumMemberName("feedback:read")]
+    [JsonStringEnumMemberName(Permissions.FeedbackRead)]
     FeedbackRead,
 
-    [JsonStringEnumMemberName("voting:manage")]
+    [JsonStringEnumMemberName(Permissions.VotingManage)]
     VotingManage,
 
-    [JsonStringEnumMemberName("users:read")]
+    [JsonStringEnumMemberName(Permissions.UsersRead)]
     UsersRead,
 
-    [JsonStringEnumMemberName("users:manage")]
+    [JsonStringEnumMemberName(Permissions.UsersManage)]
     UsersManage,
 
-    [JsonStringEnumMemberName("quest:award")]
+    [JsonStringEnumMemberName(Permissions.QuestAward)]
     QuestAward,
 
-    [JsonStringEnumMemberName("quest:manage")]
+    [JsonStringEnumMemberName(Permissions.QuestManage)]
     QuestManage,
 }
 
@@ -96,20 +96,20 @@ public static class Permissions
         StringComparer.Ordinal
     )
     {
-        ["*"] = PermissionGrant.Wildcard,
-        ["schedule:manage"] = PermissionGrant.ScheduleManage,
-        ["schedule:setup"] = PermissionGrant.ScheduleSetup,
-        ["notifications:send"] = PermissionGrant.NotificationsSend,
-        ["settings:manage"] = PermissionGrant.SettingsManage,
-        ["tickets:manage"] = PermissionGrant.TicketsManage,
-        ["sync:run"] = PermissionGrant.SyncRun,
-        ["demo:seed"] = PermissionGrant.DemoSeed,
-        ["feedback:read"] = PermissionGrant.FeedbackRead,
-        ["voting:manage"] = PermissionGrant.VotingManage,
-        ["users:read"] = PermissionGrant.UsersRead,
-        ["users:manage"] = PermissionGrant.UsersManage,
-        ["quest:award"] = PermissionGrant.QuestAward,
-        ["quest:manage"] = PermissionGrant.QuestManage,
+        [Wildcard] = PermissionGrant.Wildcard,
+        [ScheduleManage] = PermissionGrant.ScheduleManage,
+        [ScheduleSetup] = PermissionGrant.ScheduleSetup,
+        [NotificationsSend] = PermissionGrant.NotificationsSend,
+        [SettingsManage] = PermissionGrant.SettingsManage,
+        [TicketsManage] = PermissionGrant.TicketsManage,
+        [SyncRun] = PermissionGrant.SyncRun,
+        [DemoSeed] = PermissionGrant.DemoSeed,
+        [FeedbackRead] = PermissionGrant.FeedbackRead,
+        [VotingManage] = PermissionGrant.VotingManage,
+        [UsersRead] = PermissionGrant.UsersRead,
+        [UsersManage] = PermissionGrant.UsersManage,
+        [QuestAward] = PermissionGrant.QuestAward,
+        [QuestManage] = PermissionGrant.QuestManage,
     };
 
     private static readonly Dictionary<PermissionGrant, string> ToWireMap =

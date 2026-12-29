@@ -3,7 +3,9 @@ using System.Text.Json;
 using FanFan.Api.Common;
 using FanFan.Api.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -62,6 +64,102 @@ public sealed partial class TicketTests
             HttpStatusCode.Forbidden,
             ErrorCodes.AccessDenied
         );
+    }
+
+    [Theory]
+    [InlineData(1, false, 2, HttpStatusCode.Created)]
+    [InlineData(5, false, 5, HttpStatusCode.InternalServerError)]
+    [InlineData(1, true, 1, HttpStatusCode.InternalServerError)]
+    public async Task BatchRetriesOnlyBarcodeCollisionsAndRollsBackFailedAttempts(
+        int failures,
+        bool duplicateVendorId,
+        int expectedAttempts,
+        HttpStatusCode expectedStatus
+    )
+    {
+        await using var root = await database.CreateAppAsync();
+        var collision = new TicketCollisionInterceptor(failures, duplicateVendorId);
+        await using var app = root.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.ConfigureDbContext<FanFanDbContext>(o => o.AddInterceptors(collision))
+            )
+        );
+        var (manager, _) = await SignInAsync(app, "organizer", Permissions.TicketsManage);
+        using var _manager = manager;
+        var batchId = Guid.CreateVersion7();
+        using var response = await manager.PostAsJsonAsync(
+            "/ticket-batches",
+            new
+            {
+                batchId,
+                role = "participant",
+                amount = 2,
+            }
+        );
+        Assert.Equal(expectedStatus, response.StatusCode);
+        Assert.Equal(expectedAttempts, collision.Attempts);
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        if (expectedStatus != HttpStatusCode.Created)
+        {
+            Assert.False(await db.TicketBatches.AnyAsync());
+            Assert.False(await db.Tickets.AnyAsync());
+            return;
+        }
+
+        Assert.Equal(batchId, (await db.TicketBatches.SingleAsync()).Id);
+        var tickets = await db.Tickets.ToListAsync();
+        Assert.Equal(2, tickets.Count);
+        Assert.All(tickets, ticket => Assert.Equal(batchId, ticket.BatchId));
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(
+            tickets.Select(t => t.Barcode).Order(StringComparer.Ordinal),
+            body.GetProperty("barcodes").EnumerateArray().Select(b => b.GetString()!),
+            StringComparer.Ordinal
+        );
+    }
+
+    private sealed class TicketCollisionInterceptor(int failures, bool duplicateVendorId)
+        : SaveChangesInterceptor
+    {
+        public int Attempts { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var tickets = eventData
+                .Context!.ChangeTracker.Entries<TicketEntity>()
+                .Where(e => e.State == EntityState.Added)
+                .Select(e => e.Entity)
+                .ToList();
+            if (tickets.Count == 0)
+            {
+                return ValueTask.FromResult(result);
+            }
+
+            Attempts++;
+            if (Attempts <= failures)
+            {
+                if (duplicateVendorId)
+                {
+                    foreach (var ticket in tickets)
+                    {
+                        ticket.TicketscloudOrderId = "order";
+                        ticket.TicketscloudTicketId = "ticket";
+                    }
+                }
+                else
+                {
+                    tickets[1].Barcode = tickets[0].Barcode;
+                }
+            }
+
+            return ValueTask.FromResult(result);
+        }
     }
 
     [Fact]
