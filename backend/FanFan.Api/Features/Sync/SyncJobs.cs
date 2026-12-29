@@ -26,7 +26,7 @@ public static class RunSyncCommandHandler
     {
         await using var scope = scopes.CreateAsyncScope();
         var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-        await executor.ExecuteAsync(command.Source, command.SyncRunId, actorId: null, ct);
+        await executor.ExecuteAsync(command.Source, command.SyncRunId, ct);
     }
 
     public static Task Handle(

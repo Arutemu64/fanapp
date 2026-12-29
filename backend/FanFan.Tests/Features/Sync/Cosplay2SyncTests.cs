@@ -155,12 +155,7 @@ public sealed class Cosplay2SyncTests(PostgresFixture database)
             var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
             Assert.Equal(
                 SyncOutcome.Finished,
-                await executor.ExecuteAsync(
-                    SyncSource.Cosplay2,
-                    null,
-                    userId,
-                    CancellationToken.None
-                )
+                await executor.ExecuteAsync(SyncSource.Cosplay2, null, CancellationToken.None)
             );
 
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -213,12 +208,7 @@ public sealed class Cosplay2SyncTests(PostgresFixture database)
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-            var ok = await executor.ExecuteAsync(
-                SyncSource.Cosplay2,
-                null,
-                userId,
-                CancellationToken.None
-            );
+            var ok = await executor.ExecuteAsync(SyncSource.Cosplay2, null, CancellationToken.None);
             Assert.Equal(conflict ? SyncOutcome.Failed : SyncOutcome.Finished, ok);
 
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -330,12 +320,7 @@ public sealed class Cosplay2SyncTests(PostgresFixture database)
             var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
             Assert.Equal(
                 SyncOutcome.Finished,
-                await executor.ExecuteAsync(
-                    SyncSource.Cosplay2,
-                    null,
-                    userId,
-                    CancellationToken.None
-                )
+                await executor.ExecuteAsync(SyncSource.Cosplay2, null, CancellationToken.None)
             );
 
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
@@ -379,12 +364,7 @@ public sealed class Cosplay2SyncTests(PostgresFixture database)
             var executor = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
             Assert.Equal(
                 SyncOutcome.Finished,
-                await executor.ExecuteAsync(
-                    SyncSource.Cosplay2,
-                    null,
-                    userId,
-                    CancellationToken.None
-                )
+                await executor.ExecuteAsync(SyncSource.Cosplay2, null, CancellationToken.None)
             );
 
             var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();

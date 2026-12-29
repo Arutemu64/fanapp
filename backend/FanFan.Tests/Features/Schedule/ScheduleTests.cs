@@ -446,4 +446,42 @@ public sealed class ScheduleTests(PostgresFixture database)
             "SUBSCRIPTION_NOT_FOUND"
         );
     }
+
+    [Fact]
+    public async Task LegacyOffsetCursorBreaksTimestampTiesById()
+    {
+        await using var app = await database.CreateAppAsync();
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var timestamp = new DateTimeOffset(2026, 3, 1, 9, 0, 0, TimeSpan.Zero);
+        var first = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var second = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        db.ScheduleChanges.AddRange(
+            new ScheduleChangeEntity { Id = first, CreatedAt = timestamp },
+            new ScheduleChangeEntity { Id = second, CreatedAt = timestamp }
+        );
+        await db.SaveChangesAsync();
+
+        // The previous codec stored the second row at noon with a +03:00 offset.
+        const string cursor =
+            "eyJ0IjoiMjAyNi0wMy0wMVQxMjowMDowMCswMzowMCIsImlkIjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAyIn0";
+        using var editor = await SignInAsync(app, Permissions.ScheduleManage);
+        var page = await GetAsync(editor, $"/schedule/changes?limit=1&cursor={cursor}");
+        Assert.Equal(first, page.GetProperty("scheduleChanges")[0].GetProperty("id").GetGuid());
+        Assert.Equal(JsonValueKind.Null, page.GetProperty("nextCursor").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(201, "cursor")]
+    [InlineData(3, "limit")]
+    public async Task InvalidSchedulePagePreservesFieldPrecedence(int length, string field)
+    {
+        await using var app = await database.CreateAppAsync();
+        await using var scope = app.Services.CreateAsyncScope();
+        var changes = scope.ServiceProvider.GetRequiredService<ScheduleChanges>();
+        var error = await Assert.ThrowsAsync<InputValidationException>(() =>
+            changes.ListAsync(0, new string('x', length), CancellationToken.None)
+        );
+        Assert.Equal("Invalid value.", Assert.Single(error.Errors[field]));
+    }
 }

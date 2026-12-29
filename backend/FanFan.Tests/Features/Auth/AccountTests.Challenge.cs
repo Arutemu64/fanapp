@@ -133,4 +133,59 @@ public sealed partial class AccountTests
             "Failed to solve test ALTCHA challenge within expected counter range."
         );
     }
+
+    [Fact]
+    public async Task RateLimitAttemptsSurviveRequestRollback()
+    {
+        await using var host = await CreateTestAppAsync();
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var store = scope.ServiceProvider.GetRequiredService<ExpiringStateStore>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await store.HitRateLimitAsync(
+            "attempt",
+            1,
+            60,
+            ErrorCodes.TooManyOtpAttempts,
+            CancellationToken.None
+        );
+        await transaction.RollbackAsync();
+        await Assert.ThrowsAsync<RateLimitedException>(() =>
+            store.HitRateLimitAsync(
+                "attempt",
+                1,
+                60,
+                ErrorCodes.TooManyOtpAttempts,
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
+    public async Task OnlyOneCallerCanReplaceAnExpiredCooldownAndReleaseIt()
+    {
+        await using var host = await CreateTestAppAsync();
+        await using var scope = host.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
+        var store = scope.ServiceProvider.GetRequiredService<ExpiringStateStore>();
+        Task<ExpiringStateStore.CooldownLease> ClaimAsync() =>
+            store.ClaimCooldownAsync(
+                "claim",
+                60,
+                ErrorCodes.NotificationsCheckTooFast,
+                CancellationToken.None
+            );
+
+        var expired = await ClaimAsync();
+        await db
+            .Cooldowns.Where(c => c.Key == "claim")
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.ExpiresAt, DateTimeOffset.UnixEpoch));
+        var claims = new[] { ClaimAsync(), ClaimAsync() };
+        await Assert.ThrowsAsync<RateLimitedException>(() => Task.WhenAll(claims));
+        var winner = await Assert.Single(claims, task => task.IsCompletedSuccessfully);
+        await expired.ReleaseAsync();
+        await Assert.ThrowsAsync<RateLimitedException>(ClaimAsync);
+        await winner.ReleaseAsync();
+        await ClaimAsync();
+    }
 }

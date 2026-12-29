@@ -16,7 +16,7 @@ namespace FanFan.Api.Features.Auth;
 
 public sealed class EmailCodeService(
     FanFanDbContext db,
-    IServiceScopeFactory scopes,
+    NpgsqlDataSource dataSource,
     TimeProvider clock,
     UserRegistrationService registration,
     SessionService sessions,
@@ -272,19 +272,16 @@ public sealed class EmailCodeService(
         var expiresAt = clock.GetUtcNow().AddSeconds(ttlSeconds);
         var now = clock.GetUtcNow();
 
-        await using var scope = scopes.CreateAsyncScope();
-        var codeDb = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await codeDb.Database.OpenConnectionAsync(cancellationToken);
-
-        await using var cmd = codeDb.Database.GetDbConnection().CreateCommand();
-        cmd.CommandText = """
+        await using var cmd = dataSource.CreateCommand(
+            """
             INSERT INTO "AuthCodes" ("Purpose", "Subject", "CodeHash", "Value", "ExpiresAt", "CreatedAt")
             VALUES (@purpose, @subject, @codeHash, @value, @expiresAt, @createdAt)
             ON CONFLICT ("Purpose", "Subject") DO UPDATE SET
                 "CodeHash" = EXCLUDED."CodeHash",
                 "Value" = EXCLUDED."Value",
                 "ExpiresAt" = EXCLUDED."ExpiresAt"
-            """;
+            """
+        );
         AddParameter(cmd, "purpose", purpose);
         AddParameter(cmd, "subject", subject);
         AddParameter(cmd, "codeHash", codeHash);

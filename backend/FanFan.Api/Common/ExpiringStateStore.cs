@@ -1,18 +1,15 @@
 using System.Data;
-using System.Data.Common;
 using System.Globalization;
 using System.Security.Cryptography;
-using FanFan.Api.Data;
-using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace FanFan.Api.Common;
 
 /// <summary>
-/// Durable PostgreSQL fixed-window rate limits and single-owner cooldowns running in isolated
-/// short-lived scopes so attempts persist even when the outer request fails or rolls back.
+/// Durable PostgreSQL fixed-window rate limits and single-owner cooldowns using independent
+/// commands so attempts persist even when the outer request fails or rolls back.
 /// </summary>
-public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
+public sealed class ExpiringStateStore(NpgsqlDataSource dataSource)
 {
     public sealed class CooldownLease(ExpiringStateStore store, string key, string token)
     {
@@ -28,21 +25,18 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         CancellationToken cancellationToken
     )
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db.Database.OpenConnectionAsync(cancellationToken);
-
-        await using var cmd = db.Database.GetDbConnection().CreateCommand();
-        cmd.CommandText = """
+        await using var cmd = dataSource.CreateCommand(
+            """
             INSERT INTO "RateLimits" AS r ("Key", "Hits", "ExpiresAt")
             VALUES (@key, 1, now() + make_interval(secs => @window))
             ON CONFLICT ("Key") DO UPDATE SET
                 "Hits" = CASE WHEN r."ExpiresAt" <= now() THEN 1 ELSE r."Hits" + 1 END,
                 "ExpiresAt" = CASE WHEN r."ExpiresAt" <= now() THEN EXCLUDED."ExpiresAt" ELSE r."ExpiresAt" END
             RETURNING "Hits", EXTRACT(EPOCH FROM ("ExpiresAt" - now()))::double precision
-            """;
-        AddParameter(cmd, "key", key);
-        AddParameter(cmd, "window", windowSeconds);
+            """
+        );
+        cmd.Parameters.AddWithValue("key", key);
+        cmd.Parameters.AddWithValue("window", windowSeconds);
 
         await using var reader = await cmd.ExecuteReaderAsync(
             CommandBehavior.SingleRow,
@@ -93,12 +87,8 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         CancellationToken cancellationToken
     )
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db.Database.OpenConnectionAsync(cancellationToken);
-
-        await using var cmd = db.Database.GetDbConnection().CreateCommand();
-        cmd.CommandText = """
+        await using var cmd = dataSource.CreateCommand(
+            """
             INSERT INTO "Cooldowns" AS c ("Key", "Token", "ExpiresAt")
             VALUES (@key, @token, now() + make_interval(secs => @seconds))
             ON CONFLICT ("Key") DO UPDATE SET
@@ -106,10 +96,11 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
                 "ExpiresAt" = EXCLUDED."ExpiresAt"
             WHERE c."ExpiresAt" <= now()
             RETURNING c."Key"
-            """;
-        AddParameter(cmd, "key", key);
-        AddParameter(cmd, "token", token);
-        AddParameter(cmd, "seconds", seconds);
+            """
+        );
+        cmd.Parameters.AddWithValue("key", key);
+        cmd.Parameters.AddWithValue("token", token);
+        cmd.Parameters.AddWithValue("seconds", seconds);
 
         var claimed = await cmd.ExecuteScalarAsync(cancellationToken);
         return claimed is not null and not DBNull;
@@ -120,17 +111,14 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         CancellationToken cancellationToken
     )
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db.Database.OpenConnectionAsync(cancellationToken);
-
-        await using var cmd = db.Database.GetDbConnection().CreateCommand();
-        cmd.CommandText = """
+        await using var cmd = dataSource.CreateCommand(
+            """
             SELECT EXTRACT(EPOCH FROM ("ExpiresAt" - now()))::double precision
             FROM "Cooldowns"
             WHERE "Key" = @key
-            """;
-        AddParameter(cmd, "key", key);
+            """
+        );
+        cmd.Parameters.AddWithValue("key", key);
 
         var raw = await cmd.ExecuteScalarAsync(cancellationToken);
         var secondsLeft = raw is null or DBNull
@@ -145,16 +133,11 @@ public sealed class ExpiringStateStore(IServiceScopeFactory scopes)
         CancellationToken cancellationToken
     )
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<FanFanDbContext>();
-        await db
-            .Cooldowns.Where(c => c.Key == key && c.Token == token)
-            .ExecuteDeleteAsync(cancellationToken);
-    }
-
-    private static void AddParameter(DbCommand command, string name, object value)
-    {
-        var parameter = new NpgsqlParameter(name, value);
-        command.Parameters.Add(parameter);
+        await using var cmd = dataSource.CreateCommand(
+            """DELETE FROM "Cooldowns" WHERE "Key" = @key AND "Token" = @token"""
+        );
+        cmd.Parameters.AddWithValue("key", key);
+        cmd.Parameters.AddWithValue("token", token);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 }

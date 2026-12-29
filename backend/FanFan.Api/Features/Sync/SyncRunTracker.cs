@@ -83,7 +83,6 @@ public sealed partial class SyncRunTracker(
     public async Task<ActiveSyncRun?> StartAsync(
         SyncSource source,
         Guid? runId,
-        Guid? byUserId,
         CancellationToken ct
     )
     {
@@ -106,7 +105,7 @@ public sealed partial class SyncRunTracker(
             {
                 await ReapStaleHoldingLockAsync(source, ct);
             }
-            var activeId = await CreateOrClaimRunAsync(source, runId, byUserId, ct);
+            var activeId = await CreateOrClaimRunAsync(source, runId, ct);
             if (activeId is null)
             {
                 return null;
@@ -156,7 +155,6 @@ public sealed partial class SyncRunTracker(
     private async Task<Guid?> CreateOrClaimRunAsync(
         SyncSource source,
         Guid? runId,
-        Guid? byUserId,
         CancellationToken ct
     )
     {
@@ -174,8 +172,7 @@ public sealed partial class SyncRunTracker(
                     Id = targetId,
                     Source = source,
                     Status = SyncRunStatus.Running,
-                    ByUserId = byUserId,
-                    Trigger = byUserId.HasValue ? SyncTrigger.Manual : SyncTrigger.Cli,
+                    Trigger = SyncTrigger.Cli,
                     StartedAt = now,
                     CreatedAt = now,
                     UpdatedAt = now,

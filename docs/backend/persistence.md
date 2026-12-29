@@ -5,6 +5,11 @@ Keep mappings with the corresponding data types. Use the request cancellation to
 for queries and saves. Use a transaction for changes that must commit together,
 including durable Wolverine messages.
 
+Use the registered [NpgsqlDataSource](https://www.npgsql.org/doc/basic-usage.html)
+for rate limits, cooldown leases and email code issuance. These commands commit
+independently so a failed request still counts toward the attempt limit. Consume
+the code in the request transaction so a rollback leaves it usable.
+
 Run `just backend-generate AddExample` from the root after a model change.
 Review the generated migration, including rollback, and the snapshot in
 [Data/Migrations](../../backend/FanFan.Api/Data/Migrations/). Backfill existing rows

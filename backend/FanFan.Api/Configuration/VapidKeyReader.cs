@@ -20,11 +20,9 @@ public static partial class VapidKeyReader
         ILogger? logger = null
     )
     {
-        var privatePath = ResolvePath(pushOptions.PrivateKeyPath, baseDirectory);
-
         try
         {
-            return DeriveApplicationServerKeyFromPrivatePem(File.ReadAllText(privatePath));
+            return EncodeUncompressedPublicPoint(LoadPrivateKey(pushOptions, baseDirectory));
         }
         catch (Exception ex)
             when (ex
@@ -43,11 +41,23 @@ public static partial class VapidKeyReader
         }
     }
 
-    public static string DeriveApplicationServerKeyFromPrivatePem(string privatePem)
+    public static string DeriveApplicationServerKeyFromPrivatePem(string privatePem) =>
+        EncodeUncompressedPublicPoint(ImportPrivateKey(privatePem));
+
+    internal static ECParameters LoadPrivateKey(PushOptions options, string baseDirectory)
+    {
+        var path = options.PrivateKeyPath;
+        if (!Path.IsPathRooted(path))
+        {
+            path = Path.GetFullPath(Path.Combine(baseDirectory, path));
+        }
+        return ImportPrivateKey(File.ReadAllText(path));
+    }
+
+    private static ECParameters ImportPrivateKey(string privatePem)
     {
         using var ecdsa = ECDsa.Create();
         ecdsa.ImportFromPem(privatePem);
-        EnsureP256(ecdsa);
         // Require private parameters so a public-only PEM fails validation before push delivery runs.
         var parameters = ecdsa.ExportParameters(includePrivateParameters: true);
         if (parameters.D is not { Length: > 0 })
@@ -55,12 +65,12 @@ public static partial class VapidKeyReader
             throw new CryptographicException("Expected a P-256 VAPID private key.");
         }
 
-        return EncodeUncompressedPublicPoint(parameters);
+        EnsureP256(parameters);
+        return parameters;
     }
 
-    private static void EnsureP256(ECDsa ecdsa)
+    private static void EnsureP256(ECParameters parameters)
     {
-        var parameters = ecdsa.ExportParameters(includePrivateParameters: false);
         var oid = parameters.Curve.Oid?.Value;
         var friendly = parameters.Curve.Oid?.FriendlyName;
         var isP256 =
@@ -69,11 +79,11 @@ public static partial class VapidKeyReader
             || string.Equals(friendly, "ECDSA_P256", StringComparison.OrdinalIgnoreCase);
         if (!isP256)
         {
-            throw new ArgumentException("Expected a P-256 VAPID key.", nameof(ecdsa));
+            throw new ArgumentException("Expected a P-256 VAPID key.", nameof(parameters));
         }
     }
 
-    private static string EncodeUncompressedPublicPoint(ECParameters parameters)
+    internal static string EncodeUncompressedPublicPoint(ECParameters parameters)
     {
         if (
             parameters.Q.X is not { Length: CoordinateSize } x
@@ -89,7 +99,4 @@ public static partial class VapidKeyReader
         y.CopyTo(point[(1 + CoordinateSize)..]);
         return Base64Url.EncodeToString(point);
     }
-
-    private static string ResolvePath(string path, string baseDirectory) =>
-        Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(baseDirectory, path));
 }

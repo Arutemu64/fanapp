@@ -7,9 +7,12 @@ using System.Text.Json;
 using FanFan.Api.Configuration;
 using FanFan.Api.Data;
 using FanFan.Api.Features.Notifications;
+using FanFan.Api.Features.Settings;
 using FanFan.Api.Integrations.Messaging;
 using FanFan.Api.Integrations.Push;
-using Lib.Net.Http.WebPush;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace FanFan.Tests;
@@ -159,7 +162,7 @@ public sealed class NotificationUnitTests
     }
 
     [Fact]
-    public async Task LibNetHttpWebPushSendsAes128GcmWithValidVapidHeaders()
+    public async Task WebPushClientSendsAes128GcmWithValidVapidHeaders()
     {
         using var ua = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
         var uaParams = ua.ExportParameters(includePrivateParameters: false);
@@ -170,31 +173,51 @@ public sealed class NotificationUnitTests
         var auth = RandomNumberGenerator.GetBytes(16);
 
         using var vapidKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var privatePem = vapidKey.ExportPkcs8PrivateKeyPem();
-        var publicKey = VapidKeyReader.DeriveApplicationServerKeyFromPrivatePem(privatePem);
-        var vapid = WebPushClient.BuildVapidAuthentication(
-            privatePem,
-            publicKey,
-            "ops@example.org"
-        );
-
+        var directory = Directory.CreateTempSubdirectory();
         using var handler = new CapturingHandler();
         using var http = new HttpClient(handler);
-        var pushClient = new PushServiceClient(http) { DefaultAuthentication = vapid };
-        var subscription = new PushSubscription
+        string? publicKey;
+        try
         {
-            Endpoint = "https://fcm.googleapis.com/fcm/send/test-endpoint",
-        };
-        subscription.SetKey(PushEncryptionKeyName.P256DH, Base64Url.EncodeToString(uaPoint));
-        subscription.SetKey(PushEncryptionKeyName.Auth, Base64Url.EncodeToString(auth));
-        var message = new PushMessage("""{"web_push":8030,"notification":{"title":"Тест"}}""")
+            var environment = Host.CreateEmptyApplicationBuilder(
+                new HostApplicationBuilderSettings { ContentRootPath = directory.FullName }
+            ).Environment;
+            var options = new FanFanOptions();
+            options.Push.PrivateKeyPath = "vapid.pem";
+            options.Push.Subscriber = "ops@example.org";
+            await File.WriteAllTextAsync(
+                Path.Combine(directory.FullName, options.Push.PrivateKeyPath),
+                vapidKey.ExportPkcs8PrivateKeyPem()
+            );
+            publicKey = PublicDeploymentBuilder
+                .Build(options, directory.FullName)
+                .Notifications.VapidPublicKey;
+            Assert.NotNull(publicKey);
+            var pushClient = new WebPushClient(
+                http,
+                Options.Create(options),
+                environment,
+                NullLogger<WebPushClient>.Instance
+            );
+            var subscription = new WebPushSubscriptionData(
+                "https://fcm.googleapis.com/fcm/send/test-endpoint",
+                Base64Url.EncodeToString(uaPoint),
+                Base64Url.EncodeToString(auth)
+            );
+            var result = await pushClient.SendAsync(
+                subscription,
+                new { web_push = 8030, notification = new { title = "Тест" } },
+                600,
+                "high",
+                "schedule",
+                CancellationToken.None
+            );
+            Assert.Equal(201, result.StatusCode);
+        }
+        finally
         {
-            TimeToLive = 600,
-            Urgency = PushMessageUrgency.High,
-            Topic = "schedule",
-        };
-
-        await pushClient.RequestPushMessageDeliveryAsync(subscription, message);
+            directory.Delete(recursive: true);
+        }
 
         Assert.NotNull(handler.LastRequest);
         Assert.NotEmpty(handler.LastBody);
@@ -209,6 +232,7 @@ public sealed class NotificationUnitTests
 
         var authHeader = handler.LastRequest.Headers.Authorization!;
         Assert.Equal("vapid", authHeader.Scheme);
+        Assert.Contains("k=" + publicKey, authHeader.Parameter, StringComparison.Ordinal);
         var token = authHeader
             .Parameter!.Split(',')
             .Select(p => p.Trim())

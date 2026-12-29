@@ -14,12 +14,7 @@ public static partial class OperatorCli
     {
         await using var scope = services.CreateAsyncScope();
         var sync = scope.ServiceProvider.GetRequiredService<SyncExecutor>();
-        var outcome = await sync.ExecuteAsync(
-            source,
-            runId: null,
-            actorId: null,
-            cancellationToken
-        );
+        var outcome = await sync.ExecuteAsync(source, runId: null, cancellationToken);
         var name = source == SyncSource.Tcloud ? "TicketsCloud" : "Cosplay2";
         if (outcome == SyncOutcome.Skipped)
         {

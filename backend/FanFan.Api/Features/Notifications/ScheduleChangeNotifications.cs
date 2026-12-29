@@ -45,10 +45,11 @@ public sealed partial class ScheduleChangeNotifications(
         }
 
         var referenceTime = occurredAt ?? change.CreatedAt;
-        if (clock.GetUtcNow() - referenceTime >= NotificationTypeRules.ScheduleLifetime)
+        var now = clock.GetUtcNow();
+        if (now - referenceTime >= NotificationTypeRules.ScheduleLifetime)
         {
             LogStaleChange(logger, change.Id);
-            await MarkMailingFailedAsync(change.MailingId, ct);
+            await BroadcastService.MarkMailingFailedAsync(db, change.MailingId, now, ct);
             return;
         }
 
@@ -291,18 +292,5 @@ public sealed partial class ScheduleChangeNotifications(
                 )
             );
         }
-    }
-
-    private async Task MarkMailingFailedAsync(Guid mailingId, CancellationToken ct)
-    {
-        var now = clock.GetUtcNow();
-        await db
-            .Mailings.Where(m => m.Id == mailingId && m.Status == MailingStatus.Pending)
-            .ExecuteUpdateAsync(
-                s =>
-                    s.SetProperty(m => m.Status, MailingStatus.Failed)
-                        .SetProperty(m => m.UpdatedAt, now),
-                ct
-            );
     }
 }
