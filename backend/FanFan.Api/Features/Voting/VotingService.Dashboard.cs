@@ -113,25 +113,29 @@ public sealed partial class VotingService
         );
     }
 
+    private const string ContestPoolSql = """
+        WITH votable AS (
+            SELECT COUNT(*)::int AS "Count"
+            FROM "Nominations"
+            WHERE "IsVotable" = true
+        ),
+        pool AS (
+            SELECT v."UserId"
+            FROM "Votes" v
+            INNER JOIN "Participants" p ON v."ParticipantId" = p."Id"
+            INNER JOIN "Nominations" n ON p."NominationId" = n."Id"
+            WHERE n."IsVotable" = true
+            GROUP BY v."UserId"
+            HAVING COUNT(DISTINCT p."NominationId") >= (SELECT "Count" FROM votable)
+        )
+        """;
+
     public async Task<DrawVotingContestWinnerResponse> DrawContestWinnerAsync(CancellationToken ct)
     {
         var row = await db
-            .Database.SqlQuery<ContestWinnerRow>(
+            .Database.SqlQueryRaw<ContestWinnerRow>(
                 $"""
-                WITH votable AS (
-                    SELECT COUNT(*)::int AS "Count"
-                    FROM "Nominations"
-                    WHERE "IsVotable" = true
-                ),
-                pool AS (
-                    SELECT v."UserId"
-                    FROM "Votes" v
-                    INNER JOIN "Participants" p ON v."ParticipantId" = p."Id"
-                    INNER JOIN "Nominations" n ON p."NominationId" = n."Id"
-                    WHERE n."IsVotable" = true
-                    GROUP BY v."UserId"
-                    HAVING COUNT(DISTINCT p."NominationId") >= (SELECT "Count" FROM votable)
-                )
+                {ContestPoolSql}
                 SELECT
                     u."Id",
                     u."Username",
@@ -159,22 +163,9 @@ public sealed partial class VotingService
 
     private async Task<int> CountContestPoolAsync(CancellationToken ct) =>
         await db
-            .Database.SqlQuery<int>(
+            .Database.SqlQueryRaw<int>(
                 $"""
-                WITH votable AS (
-                    SELECT COUNT(*)::int AS "Count"
-                    FROM "Nominations"
-                    WHERE "IsVotable" = true
-                ),
-                pool AS (
-                    SELECT v."UserId"
-                    FROM "Votes" v
-                    INNER JOIN "Participants" p ON v."ParticipantId" = p."Id"
-                    INNER JOIN "Nominations" n ON p."NominationId" = n."Id"
-                    WHERE n."IsVotable" = true
-                    GROUP BY v."UserId"
-                    HAVING COUNT(DISTINCT p."NominationId") >= (SELECT "Count" FROM votable)
-                )
+                {ContestPoolSql}
                 SELECT COUNT(*)::int AS "Value" FROM pool
                 """
             )

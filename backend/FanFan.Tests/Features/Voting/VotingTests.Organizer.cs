@@ -18,7 +18,7 @@ public sealed partial class VotingTests
 
         var (visitor, _, _) = await SignInAsync(app, withTicket: true);
         var (fullVoter, fullVoterId, _) = await SignInAsync(app, withTicket: true);
-        var (partialVoter, _, _) = await SignInAsync(app, withTicket: true);
+        var (partialVoter, partialVoterId, _) = await SignInAsync(app, withTicket: true);
         var (organizer, _, _) = await SignInAsync(app, withTicket: false, Permissions.VotingManage);
         using var _vis = visitor;
         using var _fv = fullVoter;
@@ -90,11 +90,7 @@ public sealed partial class VotingTests
         );
         Assert.Equal(HttpStatusCode.NoContent, openResp.StatusCode);
 
-        var emptyDraw = await organizer.PostAsync("/voting/contest/draw", null);
-        Assert.Equal(HttpStatusCode.OK, emptyDraw.StatusCode);
-        var emptyBody = await emptyDraw.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(JsonValueKind.Null, emptyBody.GetProperty("winner").ValueKind);
-        Assert.Equal(0, emptyBody.GetProperty("poolSize").GetInt32());
+        await AssertContestPoolAsync(organizer, []);
 
         // The lower voting number breaks a tie, even if that participant received the later vote.
         Assert.Equal(
@@ -116,8 +112,7 @@ public sealed partial class VotingTests
             ).StatusCode
         );
 
-        var dashboard = await organizer.GetFromJsonAsync<JsonElement>("/voting/dashboard");
-        Assert.Equal(1, dashboard.GetProperty("contestPoolSize").GetInt32());
+        var dashboard = await AssertContestPoolAsync(organizer, [fullVoterId]);
         var nomADash = dashboard
             .GetProperty("nominations")
             .EnumerateArray()
@@ -125,25 +120,50 @@ public sealed partial class VotingTests
         Assert.Equal(2, nomADash.GetProperty("totalVotes").GetInt32());
         Assert.Equal(a1, nomADash.GetProperty("leader").GetProperty("participantId").GetGuid());
 
-        var draw = await organizer.PostAsync("/voting/contest/draw", null);
-        Assert.Equal(HttpStatusCode.OK, draw.StatusCode);
-        var drawBody = await draw.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(1, drawBody.GetProperty("poolSize").GetInt32());
-        Assert.Equal(fullVoterId, drawBody.GetProperty("winner").GetProperty("id").GetGuid());
-
         // Taking nomB out of voting keeps existing votes and drops nomB requirement.
         using var patchResp = await organizer.PatchAsJsonAsync(
             $"/voting/nominations/{nomB}",
             new { isVotable = false }
         );
         Assert.Equal(HttpStatusCode.NoContent, patchResp.StatusCode);
-        var afterPatchDash = await organizer.GetFromJsonAsync<JsonElement>("/voting/dashboard");
-        Assert.Equal(2, afterPatchDash.GetProperty("contestPoolSize").GetInt32());
+        var afterPatchDash = await AssertContestPoolAsync(organizer, [fullVoterId, partialVoterId]);
         var nomBDash = afterPatchDash
             .GetProperty("nominations")
             .EnumerateArray()
             .Single(n => n.GetProperty("id").GetGuid() == nomB);
         Assert.False(nomBDash.GetProperty("isVotable").GetBoolean());
         Assert.Equal(1, nomBDash.GetProperty("totalVotes").GetInt32());
+
+        using var disableLast = await organizer.PatchAsJsonAsync(
+            $"/voting/nominations/{nomA}",
+            new { isVotable = false }
+        );
+        Assert.Equal(HttpStatusCode.NoContent, disableLast.StatusCode);
+        await AssertContestPoolAsync(organizer, []);
+    }
+
+    private static async Task<JsonElement> AssertContestPoolAsync(
+        HttpClient organizer,
+        Guid[] eligible
+    )
+    {
+        var dashboard = await organizer.GetFromJsonAsync<JsonElement>("/voting/dashboard");
+        Assert.Equal(eligible.Length, dashboard.GetProperty("contestPoolSize").GetInt32());
+
+        using var draw = await organizer.PostAsync("/voting/contest/draw", null);
+        Assert.Equal(HttpStatusCode.OK, draw.StatusCode);
+        var body = await draw.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(eligible.Length, body.GetProperty("poolSize").GetInt32());
+        var winner = body.GetProperty("winner");
+        if (eligible.Length == 0)
+        {
+            Assert.Equal(JsonValueKind.Null, winner.ValueKind);
+        }
+        else
+        {
+            Assert.Contains(winner.GetProperty("id").GetGuid(), eligible);
+        }
+
+        return dashboard;
     }
 }

@@ -133,14 +133,10 @@ public sealed partial class TicketService(
         }
 
         var now = clock.GetUtcNow();
-        var barcodes = GenerateUniqueBarcodes(input.Amount);
-        barcodes.Sort(StringComparer.Ordinal);
-
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
         for (var attempt = 1; attempt <= MaxBarcodeAttempts; attempt++)
         {
-            var savepoint = $"ticket_batch_{attempt}";
-            await tx.CreateSavepointAsync(savepoint, ct);
+            var barcodes = GenerateUniqueBarcodes(input.Amount);
+            barcodes.Sort(StringComparer.Ordinal);
 
             var batch = new TicketBatchEntity
             {
@@ -168,8 +164,6 @@ public sealed partial class TicketService(
             try
             {
                 await db.SaveChangesAsync(ct);
-                await tx.ReleaseSavepointAsync(savepoint, ct);
-                await tx.CommitAsync(ct);
                 LogBatchCreated(logger, batch.Id, userId, roleWire, input.Amount);
                 return new GenerateTicketsResponse(barcodes);
             }
@@ -178,11 +172,9 @@ public sealed partial class TicketService(
                         is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
                 )
             {
+                db.ChangeTracker.Clear();
                 if (string.Equals(pg.ConstraintName, "PK_TicketBatches", StringComparison.Ordinal))
                 {
-                    await tx.RollbackAsync(ct);
-                    db.ChangeTracker.Clear();
-
                     var raced = await LoadBatchAsync(input.BatchId, ct);
                     if (raced is not null)
                     {
@@ -192,20 +184,10 @@ public sealed partial class TicketService(
                     throw new ConflictException(ErrorCodes.TicketBatchAlreadyExists);
                 }
 
-                await tx.RollbackToSavepointAsync(savepoint, ct);
-                db.ChangeTracker.Clear();
-
-                if (
-                    pg.ConstraintName?.Contains("Barcode", StringComparison.OrdinalIgnoreCase)
-                        != true
-                    || attempt == MaxBarcodeAttempts
-                )
+                if (pg.ConstraintName != "IX_Tickets_Barcode" || attempt == MaxBarcodeAttempts)
                 {
                     throw;
                 }
-
-                barcodes = GenerateUniqueBarcodes(input.Amount);
-                barcodes.Sort(StringComparer.Ordinal);
             }
         }
 
