@@ -7,7 +7,7 @@
 
 	interface Props {
 		value: string;
-		id: string;
+		id?: string;
 		hint: string;
 		error?: string;
 		busy?: boolean;
@@ -15,9 +15,10 @@
 		onComplete?: () => void;
 	}
 
+	const uid = $props.id();
 	let {
 		value = $bindable(''),
-		id,
+		id = uid,
 		hint,
 		error = '',
 		busy = false,

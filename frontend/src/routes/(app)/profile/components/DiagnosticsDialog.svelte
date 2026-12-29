@@ -4,7 +4,7 @@
 	import Stethoscope from '@lucide/svelte/icons/stethoscope';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { del } from 'idb-keyval';
-	import { untrack } from 'svelte';
+	import { getAbortSignal, untrack } from 'svelte';
 
 	import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
@@ -42,17 +42,23 @@
 	$effect(() => {
 		if (!open) return;
 		const account = user;
-		let cancelled = false;
+		const signal = getAbortSignal();
 		const result = untrack(() =>
-			collectDiagnostics({ user: account, version, build, installed: pwa.isInstalled, queryClient })
+			collectDiagnostics({
+				user: account,
+				version,
+				build,
+				installed: pwa.isInstalled,
+				queryClient,
+				signal
+			})
 		);
 		void result.then((report) => {
-			if (cancelled) return;
+			if (signal.aborted) return;
 			capturedAt = Date.now();
 			snapshot = report;
 		});
 		return () => {
-			cancelled = true;
 			snapshot = null;
 		};
 	});

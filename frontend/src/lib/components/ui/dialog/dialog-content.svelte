@@ -4,6 +4,7 @@
 
 	import XIcon from '@lucide/svelte/icons/x';
 	import { Dialog as DialogPrimitive } from 'bits-ui';
+	import { useEventListener } from 'runed';
 
 	import { Button } from '#lib/components/ui/button/index.js';
 	// Deviates from upstream: Paraglide supplies the Russian close button label.
@@ -41,11 +42,8 @@
 			visibleHeight = viewport.height;
 		};
 		update();
-		viewport.addEventListener('resize', update);
-		viewport.addEventListener('scroll', update);
+		useEventListener(viewport, ['resize', 'scroll'], update);
 		return () => {
-			viewport.removeEventListener('resize', update);
-			viewport.removeEventListener('scroll', update);
 			coveredByKeyboard = 0;
 		};
 	});

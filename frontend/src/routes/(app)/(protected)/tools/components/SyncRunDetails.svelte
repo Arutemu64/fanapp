@@ -2,6 +2,7 @@
 	import type { SyncRunResponse, SyncTrigger } from '#lib/api/generated/index.js';
 
 	import { m } from '#lib/paraglide/messages.js';
+	import { useSecondClock } from '#lib/services/secondClock.svelte.js';
 	import { formatDuration, formatFestivalDateTime } from '#lib/utils/formatters.js';
 
 	let { run }: { run: SyncRunResponse } = $props();
@@ -12,13 +13,8 @@
 		cli: m.sync_cli()
 	};
 
-	let now = $state(Date.now());
-	$effect(() => {
-		if (run.status !== 'running') return;
-		const timer = setInterval(() => (now = Date.now()), 1000);
-		return () => clearInterval(timer);
-	});
-	let end = $derived(run.finishedAt ? Date.parse(run.finishedAt) : now);
+	const clock = useSecondClock(() => run.status === 'running');
+	let end = $derived(run.finishedAt ? Date.parse(run.finishedAt) : clock.now);
 </script>
 
 <p>

@@ -95,7 +95,6 @@
 </script>
 
 <SwitchRow
-	id="push-this-device"
 	title={m.push_this_device_title()}
 	description={m.push_this_device_description()}
 	checked={pushDevice.state === 'on'}

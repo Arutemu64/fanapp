@@ -208,7 +208,6 @@
 		</Field.Field>
 
 		<VerificationCodeInput
-			id="email-change-code"
 			bind:value={verificationCode}
 			hint={m.verification_code_hint()}
 			error={verificationCodeError}

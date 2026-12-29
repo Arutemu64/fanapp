@@ -38,7 +38,7 @@
 	import { startReachabilityMonitor } from '#lib/services/reachabilityMonitor.js';
 	import { setSession } from '#lib/services/session.js';
 	import { browserSessionRouter } from '#lib/services/sessionRouter.js';
-	import { getThemeService } from '#lib/services/theme.svelte.js';
+	import { setThemeService } from '#lib/services/theme.svelte.js';
 	import { setToastService } from '#lib/services/toasts.svelte.js';
 	import { setEventTimeZone } from '#lib/utils/eventZone.svelte.js';
 	import { registerServiceWorker } from '#lib/utils/serviceWorker.js';
@@ -63,7 +63,7 @@
 	});
 	const toastService = setToastService();
 	const pwa = setPwaService();
-	getThemeService();
+	setThemeService();
 	const appUpdate = setAppUpdateService();
 
 	beforeNavigate((navigation) => {
@@ -104,7 +104,6 @@
 		const stopWarmingOnFocus = focusManager.subscribe((focused) => {
 			if (focused) void warmOfflineCache(queryClient);
 		});
-		const stopUpdates = appUpdate.start();
 		const stopWatching = watchApiResponses(queryClient, () => void session.expired());
 		const stopWatchingRefetches = watchBackgroundRefetchErrors(queryClient, () =>
 			toastService.add(m.refetch_failed(), 'error')
@@ -120,7 +119,6 @@
 			stopMonitor();
 			stopWarmingOnFocus();
 			stopWatchingQueue();
-			stopUpdates();
 			stopWatching();
 			stopWatchingRefetches();
 			eventsClient.off('schedule_updated', handleScheduleUpdated);

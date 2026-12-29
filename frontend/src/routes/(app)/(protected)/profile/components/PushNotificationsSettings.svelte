@@ -128,7 +128,6 @@
 
 			{#if hasTelegramAccount && channels?.telegramEnabled}
 				<SwitchRow
-					id="telegram-notifications"
 					title={getSocialProviderLabel('telegram')}
 					description={m.telegram_notifications_on_description()}
 					checked={receiveTelegram}
@@ -140,7 +139,6 @@
 
 			{#if channels?.vkEnabled}
 				<SwitchRow
-					id="vk-notifications"
 					title={m.social_vk()}
 					description={vkDescription}
 					checked={receiveVk}

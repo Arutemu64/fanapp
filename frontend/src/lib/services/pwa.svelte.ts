@@ -1,6 +1,6 @@
 import type { PWAInstallElement } from '@khmyznikov/pwa-install';
 
-import { createContext } from 'svelte';
+import { createContext, getAbortSignal } from 'svelte';
 
 import { trackEvent } from './analytics';
 
@@ -17,26 +17,21 @@ class PwaService {
 	}
 
 	attach(element: Element) {
-		let attached = true;
-		element.addEventListener('pwa-install-available-event', this.#syncState);
-		element.addEventListener('pwa-install-success-event', this.#syncState);
-		element.addEventListener('pwa-install-success-event', this.#trackInstalled);
-		element.addEventListener('pwa-user-choice-result-event', this.#syncState);
+		const signal = getAbortSignal();
+		element.addEventListener('pwa-install-available-event', this.#syncState, { signal });
+		element.addEventListener('pwa-install-success-event', this.#syncState, { signal });
+		element.addEventListener('pwa-install-success-event', this.#trackInstalled, { signal });
+		element.addEventListener('pwa-user-choice-result-event', this.#syncState, { signal });
 
 		// The attachment can run before the lazy import upgrades the element.
 		void this.#installer.then((installer) => {
-			if (attached && installer && element instanceof installer.PWAInstallElement) {
+			if (!signal.aborted && installer && element instanceof installer.PWAInstallElement) {
 				this.#element = element;
 				this.#syncState();
 			}
 		});
 
 		return () => {
-			attached = false;
-			element.removeEventListener('pwa-install-available-event', this.#syncState);
-			element.removeEventListener('pwa-install-success-event', this.#syncState);
-			element.removeEventListener('pwa-install-success-event', this.#trackInstalled);
-			element.removeEventListener('pwa-user-choice-result-event', this.#syncState);
 			if (this.#element === element) this.#element = null;
 		};
 	}

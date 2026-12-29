@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import type { VariantProps } from 'tailwind-variants';
 
-	import { getContext, setContext } from 'svelte';
+	import { createContext } from 'svelte';
 
 	import type { toggleVariants } from '#lib/components/ui/toggle/index.js';
 
@@ -12,13 +12,9 @@
 		orientation?: 'horizontal' | 'vertical';
 	}
 
-	export function setToggleGroupCtx(props: ToggleGroupContext) {
-		setContext('toggleGroup', props);
-	}
-
-	export function getToggleGroupCtx() {
-		return getContext<Required<ToggleGroupContext>>('toggleGroup');
-	}
+	// Deviates from upstream: share a typed key between the group and its items.
+	export const [getToggleGroupCtx, setToggleGroupCtx] =
+		createContext<Required<ToggleGroupContext>>();
 </script>
 
 <script lang="ts">
