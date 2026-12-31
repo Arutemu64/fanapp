@@ -11,7 +11,7 @@ namespace FanFan.Tests;
 public sealed class PostgresFixture : IAsyncDisposable
 {
     private const string DatabaseImage =
-        "postgres:19.0-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89";
+        "postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8";
     private const string Template = "fanfan_template";
 
     private readonly Lazy<Task<PostgreSqlContainer>> _server = new(StartAsync);
