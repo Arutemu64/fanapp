@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
-import { computed, proxyRefs } from 'vue';
+import { computed } from 'vue';
 
 import type {
 	ScheduleEntryWithSubscription,
@@ -17,13 +17,15 @@ import { EMPTY_SCHEDULE, mergeSubscriptions, scheduleEvents } from '#lib/utils/s
 
 export function useProgramme() {
 	const { user, reachable } = storeToRefs(useSessionStore());
-	const scheduleQuery = proxyRefs(
-		useQuery({ ...getScheduleOptions(), enabled: reachable, networkMode: 'always' })
-	);
-	const subscriptionsQuery = useQuery({
+	const scheduleQuery = useQuery(() => ({
+		...getScheduleOptions(),
+		enabled: reachable.value,
+		networkMode: 'always' as const
+	}));
+	const subscriptionsQuery = useQuery(() => ({
 		...listSubscriptionsOptions(),
-		enabled: computed(() => !!user.value)
-	});
+		enabled: !!user.value
+	}));
 
 	const queuedSubscriptions = useQueuedSubscriptionChanges();
 	const subscriptions = computed(() =>
@@ -31,7 +33,7 @@ export function useProgramme() {
 	);
 	const entries = computed<ScheduleEntryWithSubscription[]>(() =>
 		mergeSubscriptions(
-			scheduleQuery.data?.entries ? scheduleQuery.data : EMPTY_SCHEDULE,
+			scheduleQuery.data.value?.entries ? scheduleQuery.data.value : EMPTY_SCHEDULE,
 			subscriptions.value,
 			queuedSubscriptions.value
 		)

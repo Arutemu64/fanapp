@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useInfiniteQuery } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
-import { computed, proxyRefs, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 
 import { questHistoryFeedOptions } from '#lib/api/offlineQueries.js';
 import { useMinuteClock } from '#lib/composables/useMinuteClock.js';
@@ -13,13 +13,16 @@ import { formatRelativeTime } from '#lib/utils/formatters.js';
 import EmptyState from '../components/EmptyState.vue';
 import LoadMoreButton from '../components/LoadMoreButton.vue';
 import QueryState from '../components/QueryState.vue';
+
 const { reachable } = storeToRefs(useSessionStore());
-const query = proxyRefs(useInfiniteQuery(questHistoryFeedOptions()));
+const query = useInfiniteQuery(questHistoryFeedOptions());
+const { data, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = query;
 const view = useQueryView(query, m.quest_history_failed(), 'cached');
-const awards = computed(() => query.data?.pages.flatMap((page) => page.awards) ?? []);
+const awards = computed(() => data.value?.pages.flatMap((page) => page.awards) ?? []);
 const now = useMinuteClock();
 const list = useTemplateRef('list');
 </script>
+
 <template>
 	<QueryState :view="view">
 		<template #offline
@@ -43,10 +46,10 @@ const list = useTemplateRef('list');
 		<LoadMoreButton
 			v-if="reachable"
 			:list="list"
-			:has-next-page="!!query.hasNextPage"
-			:is-fetching="query.isFetching"
-			:is-fetching-next-page="query.isFetchingNextPage"
-			:fetch-next-page="() => query.fetchNextPage()"
+			:has-next-page="hasNextPage"
+			:is-fetching="isFetching"
+			:is-fetching-next-page="isFetchingNextPage"
+			:fetch-next-page="() => fetchNextPage()"
 			:error-message="m.quest_history_failed()"
 		/>
 	</QueryState>

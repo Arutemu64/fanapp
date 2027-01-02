@@ -5,7 +5,7 @@ import type { maps } from '#lib/data/maps.js';
 
 import { WALL_WIDTH } from '#lib/data/maps.js';
 
-const props = defineProps<{
+const { map, selectedId } = defineProps<{
 	map: (typeof maps)[number];
 	selectedId: string | null;
 }>();
@@ -14,7 +14,7 @@ const emit = defineEmits<{
 	select: [id: string];
 }>();
 
-const plan = computed(() => props.map.plan);
+const plan = computed(() => map.plan);
 </script>
 
 <template>

@@ -55,18 +55,16 @@ const latest = computed(() => {
 		return accepted.value;
 	return last;
 });
-const { data: polled } = useQuery(
-	computed(() => ({
-		...getSyncRunOptions({ path: { id: latest.value?.id ?? '' } }),
-		enabled: active(latest.value),
-		refetchInterval: (query: {
-			state: { data: SyncRunResponse | undefined; dataUpdateCount: number };
-		}) =>
-			query.state.data && !active(query.state.data)
-				? false
-				: Math.min(5000 * 2 ** Math.max(0, query.state.dataUpdateCount - 1), 30000)
-	}))
-);
+const { data: polled } = useQuery(() => ({
+	...getSyncRunOptions({ path: { id: latest.value?.id ?? '' } }),
+	enabled: active(latest.value),
+	refetchInterval: (query: {
+		state: { data: SyncRunResponse | undefined; dataUpdateCount: number };
+	}) =>
+		query.state.data && !active(query.state.data)
+			? false
+			: Math.min(5000 * 2 ** Math.max(0, query.state.dataUpdateCount - 1), 30000)
+}));
 const run = computed(() =>
 	active(latest.value) && polled.value?.id === latest.value?.id ? polled.value : latest.value
 );
@@ -79,6 +77,7 @@ whenever(
 	}
 );
 </script>
+
 <template>
 	<section class="panel form-stack p-4">
 		<h2 class="text-section">

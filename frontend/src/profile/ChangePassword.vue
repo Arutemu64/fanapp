@@ -1,45 +1,52 @@
 <script setup lang="ts">
+import { useMutation } from '@tanstack/vue-query';
 import { DialogClose } from 'reka-ui';
 import { computed, shallowRef } from 'vue';
 
-import { getApiErrorCode } from '#lib/api/errors.js';
-import { changeCurrentUserPassword, type CurrentUserResponse } from '#lib/api/generated/index.js';
-import { useAction } from '#lib/composables/useAction.js';
+import type { CurrentUserResponse } from '#lib/api/generated/index.js';
+
+import { getApiErrorCode, getApiErrorDetail } from '#lib/api/errors.js';
+import { changeCurrentUserPasswordMutation } from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { m } from '#lib/paraglide/messages.js';
 import { useSessionStore } from '#lib/stores/session.js';
 
 import PasswordField from '../auth/PasswordField.vue';
+
 const { user } = defineProps<{ user: CurrentUserResponse }>();
 const emit = defineEmits<{ saved: [message: string] }>();
 const { refresh } = useSessionStore();
-const { run, busy, error } = useAction();
+const { mutate, isPending: busy } = useMutation(changeCurrentUserPasswordMutation());
+const error = shallowRef('');
 const oldPassword = shallowRef('');
 const password = shallowRef('');
 const needsOld = computed(() => user.hasPassword && !user.canRecoverPassword);
 function save() {
+	if (busy.value) return;
 	if (Array.from(password.value.trim()).length < 15 || password.value.length > 128) {
 		error.value = m.password_length_range({ min: 15, max: 128 });
 		return;
 	}
-	return run(async (signal) => {
-		try {
-			await changeCurrentUserPassword({
-				body: {
-					oldPassword: needsOld.value ? oldPassword.value : undefined,
-					newPassword: password.value
-				},
-				throwOnError: true,
-				signal
-			});
-			emit('saved', user.hasPassword ? m.password_changed() : m.password_set_done());
-		} catch (reason) {
-			if (user.canRecoverPassword && getApiErrorCode(reason) === 'INCORRECT_PASSWORD')
-				await refresh();
-			throw reason;
+	error.value = '';
+	mutate(
+		{
+			body: {
+				oldPassword: needsOld.value ? oldPassword.value : undefined,
+				newPassword: password.value
+			}
+		},
+		{
+			onSuccess: () =>
+				emit('saved', user.hasPassword ? m.password_changed() : m.password_set_done()),
+			onError: (err) => {
+				if (user.canRecoverPassword && getApiErrorCode(err) === 'INCORRECT_PASSWORD')
+					void refresh().catch(() => {});
+				error.value = getApiErrorDetail(err) ?? m.password_change_failed();
+			}
 		}
-	}, m.password_change_failed());
+	);
 }
 </script>
+
 <template>
 	<form class="form-stack" novalidate @submit.prevent="save" @input="error = ''">
 		<input v-if="user.email" type="hidden" autocomplete="username" :value="user.email" />

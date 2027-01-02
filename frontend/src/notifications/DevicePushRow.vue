@@ -4,42 +4,26 @@ import { storeToRefs } from 'pinia';
 import { computed, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
-import {
-	checkPushSubscription,
-	createPushSubscription,
-	deletePushSubscription
-} from '#lib/api/generated/index.js';
 import { useOfflineWriteGate } from '#lib/composables/useOfflineWriteGate.js';
 import { m } from '#lib/paraglide/messages.js';
-import { trackEvent } from '#lib/services/analytics.js';
 import { useInstall } from '#lib/services/install.js';
-import { PushDevice, type PushToggleOutcome } from '#lib/services/pushDevice.js';
+import {
+	createApiPushBackend,
+	type PushToggleOutcome,
+	usePushDevice
+} from '#lib/services/pushDevice.js';
 import { useSessionStore } from '#lib/stores/session.js';
 
 import SwitchRow from '../components/ui/SwitchRow.vue';
 
-const props = defineProps<{ vapidKey?: string | null }>();
+const { vapidKey = null } = defineProps<{ vapidKey?: string | null }>();
 const { user } = storeToRefs(useSessionStore());
 const owner = user.value?.id;
 const { blocked, guard } = useOfflineWriteGate();
 const { available, installed, install } = useInstall();
-const device = new PushDevice({
-	vapidKey: () => props.vapidKey,
-	backend: {
-		async isRegistered(endpoint) {
-			const { data } = await checkPushSubscription({ body: { endpoint }, throwOnError: true });
-			return data.subscribed;
-		},
-		async register(body) {
-			if (user.value?.id !== owner) throw new Error('Account changed');
-			await createPushSubscription({ body, throwOnError: true });
-			trackEvent('push-enable');
-		},
-		async unregister(endpoint) {
-			await deletePushSubscription({ body: { endpoint }, throwOnError: true });
-			trackEvent('push-disable');
-		}
-	}
+const device = usePushDevice({
+	vapidKey: () => vapidKey,
+	backend: createApiPushBackend(() => user.value?.id === owner)
 });
 const { state, isBusy } = device;
 const visible = useDocumentVisibility();
@@ -69,10 +53,11 @@ const hint = computed(() => {
 	if (state.value === 'unsupported') return failures.unsupported;
 	if (state.value === 'blocked')
 		return installed.value ? m.push_off_device() : m.push_blocked_browser();
-	if (!props.vapidKey && state.value !== 'on') return failures.unavailable;
+	if (!vapidKey && state.value !== 'on') return failures.unavailable;
 	return m.push_this_device_description();
 });
 </script>
+
 <template>
 	<div>
 		<SwitchRow

@@ -8,7 +8,7 @@ import type { ScheduleEventWithSubscription } from '#lib/types/schedule.js';
 import { m } from '#lib/paraglide/messages.js';
 import { formatEventNumber } from '#lib/utils/formatters.js';
 
-const props = defineProps<{
+const { event } = defineProps<{
 	event: ScheduleEventWithSubscription;
 }>();
 
@@ -16,9 +16,9 @@ const emit = defineEmits<{
 	jump: [];
 }>();
 
-const eventNumber = computed(() => formatEventNumber(props.event.number));
+const eventNumber = computed(() => formatEventNumber(event.number));
 const title = computed(() =>
-	eventNumber.value === null ? props.event.title : `${eventNumber.value} · ${props.event.title}`
+	eventNumber.value === null ? event.title : `${eventNumber.value} · ${event.title}`
 );
 
 const bar = useTemplateRef('bar');

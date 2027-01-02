@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useInfiniteQuery } from '@tanstack/vue-query';
-import { computed, proxyRefs } from 'vue';
+import { computed } from 'vue';
 
 import type { ListFeedbackResponse } from '#lib/api/generated/index.js';
 
@@ -13,16 +13,16 @@ import { formatRelativeTime } from '#lib/utils/formatters.js';
 
 import QueryState from '../components/QueryState.vue';
 import PagedList from './PagedList.vue';
-const query = proxyRefs(
-	useInfiniteQuery({
-		...listFeedbackInfiniteOptions({ query: { limit: 20 } }),
-		...pagination<ListFeedbackResponse>()
-	})
-);
+
+const query = useInfiniteQuery({
+	...listFeedbackInfiniteOptions({ query: { limit: 20 } }),
+	...pagination<ListFeedbackResponse>()
+});
 const view = useQueryView(query, m.feedback_load_failed());
-const items = computed(() => query.data?.pages.flatMap((page) => page.feedback) ?? []);
+const items = computed(() => query.data.value?.pages.flatMap((page) => page.feedback) ?? []);
 const now = useMinuteClock();
 </script>
+
 <template>
 	<p>{{ m.tool_feedback_page_description() }}</p>
 	<QueryState :view="view">

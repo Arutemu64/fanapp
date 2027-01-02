@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
-import { computed, proxyRefs, shallowRef } from 'vue';
+import { computed, shallowRef } from 'vue';
 import { toast } from 'vue-sonner';
 
 import type { ListQuestAwardsResponse, QuestAwardItemResponse } from '#lib/api/generated/index.js';
@@ -21,17 +21,16 @@ import { formatRelativeTime } from '#lib/utils/formatters.js';
 import QueryState from '../../components/QueryState.vue';
 import AlertDialogModal from '../../components/ui/AlertDialogModal.vue';
 import PagedList from '../PagedList.vue';
+
 defineProps<{ showAwarder: boolean }>();
 const { blocked, guard } = useOfflineWriteGate();
 const client = useQueryClient();
-const query = proxyRefs(
-	useInfiniteQuery({
-		...listQuestAwardsInfiniteOptions({ query: { limit: 20 } }),
-		...pagination<ListQuestAwardsResponse>()
-	})
-);
+const query = useInfiniteQuery({
+	...listQuestAwardsInfiniteOptions({ query: { limit: 20 } }),
+	...pagination<ListQuestAwardsResponse>()
+});
 const view = useQueryView(query, m.quest_tool_history_failed(), 'cached');
-const awards = computed(() => query.data?.pages.flatMap((page) => page.awards) ?? []);
+const awards = computed(() => query.data.value?.pages.flatMap((page) => page.awards) ?? []);
 const now = useMinuteClock();
 const selected = shallowRef<QuestAwardItemResponse>();
 const { mutate, isPending } = useMutation({
@@ -50,6 +49,7 @@ const cancel = guard(() => {
 	if (selected.value) mutate({ path: { awardId: selected.value.id } });
 });
 </script>
+
 <template>
 	<QueryState :view="view">
 		<p v-if="!awards.length" class="hint">{{ m.quest_tool_history_empty() }}</p>

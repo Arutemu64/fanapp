@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useTitle } from '@vueuse/core';
 import { computed } from 'vue';
 
 import { useHeaderTitle } from '#lib/composables/useHeaderTitle.js';
@@ -9,11 +8,14 @@ import { articles } from '../guide/articles';
 import GuidePicker from '../guide/GuidePicker.vue';
 import MissingPage from './MissingPage.vue';
 
-const props = defineProps<{ slug: string }>();
-const article = computed(() => articles.find((item) => item.slug === props.slug));
-useHeaderTitle(() => article.value?.title);
-useTitle(() => m.document_title({ title: article.value?.title ?? m.error_title_not_found() }));
+const { slug } = defineProps<{ slug: string }>();
+const article = computed(() => articles.find((item) => item.slug === slug));
+useHeaderTitle(
+	() => article.value?.title,
+	() => article.value?.title ?? m.error_title_not_found()
+);
 </script>
+
 <template>
 	<div v-if="article" class="mx-auto max-w-2xl">
 		<article

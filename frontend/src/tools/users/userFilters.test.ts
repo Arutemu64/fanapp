@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildUserFiltersQuery, parseUserFilters } from './userFilters';
+import { parseUserFilters, toUserFiltersQuery } from './userFilters';
 
 describe('parseUserFilters', () => {
-	it('reads every filter from the URL', () => {
+	it('reads every filter from URLSearchParams and route query objects', () => {
 		const params = new URLSearchParams('q=%20anna%20&role=volunteer&ticket=no');
 		expect(parseUserFilters(params)).toEqual({
+			search: 'anna',
+			role: 'volunteer',
+			hasTicket: false
+		});
+		expect(parseUserFilters({ q: ' anna ', role: 'volunteer', ticket: 'no' })).toEqual({
 			search: 'anna',
 			role: 'volunteer',
 			hasTicket: false
@@ -18,14 +23,14 @@ describe('parseUserFilters', () => {
 	});
 });
 
-describe('buildUserFiltersQuery', () => {
+describe('toUserFiltersQuery', () => {
 	it('round-trips through parseUserFilters', () => {
 		const filters = { search: 'FAN-12', role: 'organizer' as const, hasTicket: true };
-		const query = buildUserFiltersQuery(filters);
-		expect(parseUserFilters(new URLSearchParams(query))).toEqual(filters);
+		const query = toUserFiltersQuery(filters);
+		expect(parseUserFilters(query)).toEqual(filters);
 	});
 
-	it('returns an empty string when nothing is filtered', () => {
-		expect(buildUserFiltersQuery({ search: '  ', role: null, hasTicket: null })).toBe('');
+	it('returns an empty object when nothing is filtered', () => {
+		expect(toUserFiltersQuery({ search: '  ', role: null, hasTicket: null })).toEqual({});
 	});
 });

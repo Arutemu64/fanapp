@@ -37,6 +37,7 @@ function toggle(isVotable: boolean) {
 	mutate({ path: { nominationId: nomination.id }, body: { isVotable } });
 }
 </script>
+
 <template>
 	<SwitchRow
 		:title="nomination.title"

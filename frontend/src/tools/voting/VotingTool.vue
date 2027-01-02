@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query';
-import { proxyRefs } from 'vue';
 
 import { getVotingDashboardOptions } from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { useQueryView } from '#lib/composables/useQueryView.js';
@@ -11,9 +10,11 @@ import EventTimeEditor from '../EventTimeEditor.vue';
 import NominationSwitch from './NominationSwitch.vue';
 import PrizeDraw from './PrizeDraw.vue';
 import VotingPeriod from './VotingPeriod.vue';
-const query = proxyRefs(useQuery({ ...getVotingDashboardOptions(), staleTime: 0, gcTime: 0 }));
+
+const query = useQuery({ ...getVotingDashboardOptions(), staleTime: 0, gcTime: 0 });
 const view = useQueryView(query, m.voting_dashboard_load_failed(), 'cached');
 </script>
+
 <template>
 	<p>{{ m.voting_admin_description() }}</p>
 	<QueryState v-slot="{ data }" :view="view">

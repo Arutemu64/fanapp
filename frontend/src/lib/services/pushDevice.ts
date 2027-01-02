@@ -1,8 +1,14 @@
 import * as Sentry from '@sentry/vue';
-import { shallowRef } from 'vue';
+import { type MaybeRefOrGetter, readonly, type Ref, shallowRef, toValue } from 'vue';
 
 import { getApiErrorCode } from '#lib/api/errors.js';
+import {
+	checkPushSubscription,
+	createPushSubscription,
+	deletePushSubscription
+} from '#lib/api/generated/index.js';
 
+import { trackEvent } from './analytics.js';
 import { browserPush, type PushBrowser } from './pushBrowser.js';
 
 export type PushDeviceState = 'on' | 'off' | 'unknown' | 'blocked' | 'unsupported';
@@ -31,6 +37,24 @@ export interface PushBackend {
 	isRegistered: (endpoint: string) => Promise<boolean>;
 	register: (registration: PushRegistration) => Promise<void>;
 	unregister: (endpoint: string) => Promise<void>;
+}
+
+export function createApiPushBackend(isCurrentOwner: () => boolean): PushBackend {
+	return {
+		async isRegistered(endpoint) {
+			const { data } = await checkPushSubscription({ body: { endpoint }, throwOnError: true });
+			return data.subscribed;
+		},
+		async register(body) {
+			if (!isCurrentOwner()) throw new Error('Account changed');
+			await createPushSubscription({ body, throwOnError: true });
+			trackEvent('push-enable');
+		},
+		async unregister(endpoint) {
+			await deletePushSubscription({ body: { endpoint }, throwOnError: true });
+			trackEvent('push-disable');
+		}
+	};
 }
 
 async function inspectBrowser(
@@ -78,156 +102,168 @@ export async function unsubscribeDevicePush(browser: PushBrowser = browserPush):
 	}
 }
 
-interface PushDeviceOptions {
+async function discardSubscription(subscription: PushSubscription) {
+	try {
+		await subscription.unsubscribe();
+	} catch (error) {
+		console.error('Failed to roll back push subscription:', error);
+	}
+}
+
+async function ensurePermission(
+	browser: PushBrowser,
+	state: Ref<PushDeviceState>
+): Promise<PushToggleOutcome | null> {
+	const current = browser.permission();
+	if (current === 'denied') {
+		state.value = 'blocked';
+		return 'blocked';
+	}
+	if (current !== 'default') return null;
+
+	const permission = await browser.requestPermission();
+	if (permission === 'granted') return null;
+	if (permission === 'denied') {
+		state.value = 'blocked';
+	}
+	Sentry.addBreadcrumb({
+		category: 'push',
+		level: 'info',
+		message: 'Push permission not granted',
+		data: { permission }
+	});
+	return 'not-granted';
+}
+
+async function registerSubscription(
+	backend: PushBackend,
+	subscription: PushSubscription,
+	state: Ref<PushDeviceState>
+): Promise<PushToggleOutcome> {
+	const { endpoint, keys } = subscription.toJSON();
+	if (!endpoint || !keys?.p256dh || !keys.auth) {
+		Sentry.captureMessage('Push subscribe returned an incomplete subscription', {
+			level: 'warning',
+			tags: { push_outcome: 'invalid_subscription' }
+		});
+		await discardSubscription(subscription);
+		return 'incomplete';
+	}
+
+	try {
+		await backend.register({ endpoint, p256dh: keys.p256dh, auth: keys.auth });
+	} catch (error: unknown) {
+		console.error('API Error:', error);
+		Sentry.captureMessage('Push subscribe rejected by backend', {
+			level: 'warning',
+			tags: { push_outcome: 'backend_rejected' },
+			extra: { code: getApiErrorCode(error) }
+		});
+		await discardSubscription(subscription);
+		return 'rejected';
+	}
+
+	state.value = 'on';
+	return 'enabled';
+}
+
+async function disablePush(
+	browser: PushBrowser,
+	backend: PushBackend,
+	state: Ref<PushDeviceState>
+): Promise<PushToggleOutcome> {
+	try {
+		const subscription = await browser.getSubscription();
+		if (subscription) {
+			await backend.unregister(subscription.endpoint).catch((error: unknown) => {
+				console.error('Failed to remove subscription from server:', error);
+			});
+			await subscription.unsubscribe();
+		}
+		state.value = 'off';
+		return 'disabled';
+	} catch (error) {
+		console.error('Failed to unsubscribe', error);
+		return 'disable-failed';
+	}
+}
+
+async function enablePush(
+	browser: PushBrowser,
+	backend: PushBackend,
+	vapidKey: string | null | undefined,
+	state: Ref<PushDeviceState>
+): Promise<PushToggleOutcome> {
+	let browserSubscribed = false;
+	try {
+		if (!vapidKey) {
+			Sentry.captureMessage('Push subscribe blocked: missing VAPID key', {
+				level: 'warning',
+				tags: { push_outcome: 'no_vapid_key' }
+			});
+			return 'unavailable';
+		}
+
+		const refusal = await ensurePermission(browser, state);
+		if (refusal) return refusal;
+
+		const subscription = await browser.subscribe(vapidKey);
+		browserSubscribed = true;
+		return await registerSubscription(backend, subscription, state);
+	} catch (error: unknown) {
+		console.error('Failed to subscribe:', error);
+		Sentry.captureException(error, {
+			tags: { push_outcome: browserSubscribed ? 'backend_request_threw' : 'subscribe_threw' }
+		});
+		return 'failed';
+	}
+}
+
+export interface UsePushDeviceOptions {
 	backend: PushBackend;
-	vapidKey: () => string | null | undefined;
+	vapidKey: MaybeRefOrGetter<string | null | undefined>;
 	browser?: PushBrowser;
 }
 
-export class PushDevice {
-	state = shallowRef<PushDeviceState>('unknown');
-	isBusy = shallowRef(true);
+export function usePushDevice({ backend, vapidKey, browser = browserPush }: UsePushDeviceOptions) {
+	const state = shallowRef<PushDeviceState>('unknown');
+	const isBusy = shallowRef(true);
 
-	readonly #backend: PushBackend;
-	readonly #vapidKey: () => string | null | undefined;
-	readonly #browser: PushBrowser;
-
-	constructor({ backend, vapidKey, browser = browserPush }: PushDeviceOptions) {
-		this.#backend = backend;
-		this.#vapidKey = vapidKey;
-		this.#browser = browser;
-	}
-
-	async refresh() {
-		this.isBusy.value = true;
+	async function refresh() {
+		isBusy.value = true;
 		try {
-			const found = await inspectBrowser(this.#browser);
+			const found = await inspectBrowser(browser);
 			if (typeof found === 'string') {
-				this.state.value = found;
+				state.value = found;
 				return;
 			}
-			this.state.value = (await this.#backend.isRegistered(found.endpoint)) ? 'on' : 'off';
+			state.value = (await backend.isRegistered(found.endpoint)) ? 'on' : 'off';
 		} catch (error) {
 			console.error('Error checking push subscription:', error);
-			this.state.value = 'unknown';
+			state.value = 'unknown';
 		} finally {
-			this.isBusy.value = false;
+			isBusy.value = false;
 		}
 	}
 
-	toggle(): Promise<PushToggleOutcome> {
-		return this.state.value === 'on' ? this.#disable() : this.#enable();
-	}
-
-	async #disable(): Promise<PushToggleOutcome> {
-		this.isBusy.value = true;
-		try {
-			const subscription = await this.#browser.getSubscription();
-			if (subscription) {
-				await this.#backend.unregister(subscription.endpoint).catch((error: unknown) => {
-					console.error('Failed to remove subscription from server:', error);
-				});
-				await subscription.unsubscribe();
-			}
-			this.state.value = 'off';
-			return 'disabled';
-		} catch (error) {
-			console.error('Failed to unsubscribe', error);
-			return 'disable-failed';
-		} finally {
-			this.isBusy.value = false;
-		}
-	}
-
-	async #enable(): Promise<PushToggleOutcome> {
-		if (this.state.value === 'unsupported' || !this.#browser.isSupported()) {
+	async function toggle(): Promise<PushToggleOutcome> {
+		if (state.value !== 'on' && (state.value === 'unsupported' || !browser.isSupported())) {
 			return 'unsupported';
 		}
-
-		this.isBusy.value = true;
-		let browserSubscribed = false;
+		isBusy.value = true;
 		try {
-			const key = this.#vapidKey();
-			if (!key) {
-				Sentry.captureMessage('Push subscribe blocked: missing VAPID key', {
-					level: 'warning',
-					tags: { push_outcome: 'no_vapid_key' }
-				});
-				return 'unavailable';
-			}
-
-			const refusal = await this.#ensurePermission();
-			if (refusal) return refusal;
-
-			const subscription = await this.#browser.subscribe(key);
-			browserSubscribed = true;
-			return await this.#register(subscription);
-		} catch (error: unknown) {
-			console.error('Failed to subscribe:', error);
-			Sentry.captureException(error, {
-				tags: { push_outcome: browserSubscribed ? 'backend_request_threw' : 'subscribe_threw' }
-			});
-			return 'failed';
+			return state.value === 'on'
+				? await disablePush(browser, backend, state)
+				: await enablePush(browser, backend, toValue(vapidKey), state);
 		} finally {
-			this.isBusy.value = false;
+			isBusy.value = false;
 		}
 	}
 
-	async #ensurePermission(): Promise<PushToggleOutcome | null> {
-		const current = this.#browser.permission();
-		if (current === 'denied') {
-			this.state.value = 'blocked';
-			return 'blocked';
-		}
-		if (current !== 'default') return null;
-
-		const permission = await this.#browser.requestPermission();
-		if (permission === 'granted') return null;
-		if (permission === 'denied') {
-			this.state.value = 'blocked';
-		}
-		Sentry.addBreadcrumb({
-			category: 'push',
-			level: 'info',
-			message: 'Push permission not granted',
-			data: { permission }
-		});
-		return 'not-granted';
-	}
-
-	async #register(subscription: PushSubscription): Promise<PushToggleOutcome> {
-		const { endpoint, keys } = subscription.toJSON();
-		if (!endpoint || !keys?.p256dh || !keys.auth) {
-			Sentry.captureMessage('Push subscribe returned an incomplete subscription', {
-				level: 'warning',
-				tags: { push_outcome: 'invalid_subscription' }
-			});
-			await this.#discard(subscription);
-			return 'incomplete';
-		}
-
-		try {
-			await this.#backend.register({ endpoint, p256dh: keys.p256dh, auth: keys.auth });
-		} catch (error: unknown) {
-			console.error('API Error:', error);
-			Sentry.captureMessage('Push subscribe rejected by backend', {
-				level: 'warning',
-				tags: { push_outcome: 'backend_rejected' },
-				extra: { code: getApiErrorCode(error) }
-			});
-			await this.#discard(subscription);
-			return 'rejected';
-		}
-
-		this.state.value = 'on';
-		return 'enabled';
-	}
-
-	async #discard(subscription: PushSubscription) {
-		try {
-			await subscription.unsubscribe();
-		} catch (error) {
-			console.error('Failed to roll back push subscription:', error);
-		}
-	}
+	return {
+		state: readonly(state),
+		isBusy: readonly(isBusy),
+		refresh,
+		toggle
+	};
 }

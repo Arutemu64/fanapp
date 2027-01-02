@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/vue-query';
 import {
 	useDocumentVisibility,
-	useEventListener,
 	useIntervalFn,
+	useLocalStorage,
 	useOnline,
 	whenever
 } from '@vueuse/core';
@@ -55,9 +55,9 @@ export function useConnectionMonitor() {
 			void warmOfflineCache(queries);
 		}
 	);
-	useEventListener('storage', (event) => {
-		if (event.key !== pendingKey) return;
-		if (event.newValue) clear();
+	const pendingLogout = useLocalStorage(pendingKey, '', { writeDefaults: false });
+	watch(pendingLogout, (pending) => {
+		if (pending) clear();
 		else void reconnect();
 	});
 }

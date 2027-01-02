@@ -1,5 +1,5 @@
-import { useIntervalFn, useTimestamp } from '@vueuse/core';
+import { createSharedComposable, useIntervalFn, useTimestamp } from '@vueuse/core';
 
-export function useMinuteClock() {
-	return useTimestamp({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
-}
+export const useMinuteClock = createSharedComposable(() =>
+	useTimestamp({ scheduler: (cb) => useIntervalFn(cb, 60_000) })
+);

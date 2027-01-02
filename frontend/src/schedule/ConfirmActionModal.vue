@@ -6,6 +6,8 @@ import { m } from '#lib/paraglide/messages.js';
 
 import AlertDialogModal from '../components/ui/AlertDialogModal.vue';
 
+const open = defineModel<boolean>('open', { default: false });
+
 const {
 	title,
 	message,
@@ -23,8 +25,6 @@ const {
 const emit = defineEmits<{
 	confirm: [];
 }>();
-
-const open = defineModel<boolean>('open', { default: false });
 
 const notifyMessage = computed(() =>
 	notifyTone === 'warning' ? m.confirm_notify_push_warning() : m.confirm_notify_subscribers()

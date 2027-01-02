@@ -11,9 +11,9 @@ import type { PushBrowser } from './pushBrowser.js';
 import {
 	getDevicePushState,
 	type PushBackend,
-	PushDevice,
 	pushShowsOverOpenApp,
-	unsubscribeDevicePush
+	unsubscribeDevicePush,
+	usePushDevice
 } from './pushDevice';
 
 function fakeSubscription(complete = true) {
@@ -49,7 +49,7 @@ function fakeBackend(overrides: Partial<PushBackend> = {}): PushBackend {
 }
 
 function device(browser: PushBrowser, backend = fakeBackend(), vapidKey = 'key') {
-	return new PushDevice({ browser, backend, vapidKey: () => vapidKey });
+	return usePushDevice({ browser, backend, vapidKey: () => vapidKey });
 }
 
 beforeEach(() => {
@@ -117,7 +117,7 @@ describe('unsubscribeDevicePush', () => {
 	});
 });
 
-describe('PushDevice.refresh', () => {
+describe('usePushDevice.refresh', () => {
 	it('reports unsupported and blocked without asking the server', async () => {
 		const backend = fakeBackend();
 		const unsupported = device(fakeBrowser({ isSupported: () => false }), backend);
@@ -149,7 +149,7 @@ describe('PushDevice.refresh', () => {
 	});
 });
 
-describe('PushDevice.toggle (enable)', () => {
+describe('usePushDevice.toggle (enable)', () => {
 	it('subscribes and registers with the backend', async () => {
 		const backend = fakeBackend();
 		const push = device(fakeBrowser(), backend);
@@ -213,7 +213,7 @@ describe('PushDevice.toggle (enable)', () => {
 	});
 });
 
-describe('PushDevice.toggle (disable)', () => {
+describe('usePushDevice.toggle (disable)', () => {
 	async function enabledDevice(backend: PushBackend, sub = fakeSubscription()) {
 		const push = device(fakeBrowser({ getSubscription: vi.fn().mockResolvedValue(sub) }), backend);
 		await push.refresh();
@@ -245,7 +245,7 @@ describe('PushDevice.toggle (disable)', () => {
 it('uses the key loaded after the device was constructed', async () => {
 	let key: string | null = null;
 	const browser = fakeBrowser();
-	const push = new PushDevice({ browser, backend: fakeBackend(), vapidKey: () => key });
+	const push = usePushDevice({ browser, backend: fakeBackend(), vapidKey: () => key });
 	expect(await push.toggle()).toBe('unavailable');
 	key = 'current';
 	expect(await push.toggle()).toBe('enabled');

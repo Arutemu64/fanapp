@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ScanLine } from '@lucide/vue';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
-import { useFocus } from '@vueuse/core';
+import { refDebounced, useFocus } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
-import { DialogRoot } from 'reka-ui';
 import { computed, defineAsyncComponent, shallowRef, useTemplateRef } from 'vue';
 import { toast } from 'vue-sonner';
 
@@ -12,7 +11,6 @@ import {
 	findQuestPlayersOptions,
 	getQuestPlayerOptions
 } from '#lib/api/generated/@tanstack/vue-query.gen.js';
-import { useSearchInput } from '#lib/composables/useSearchInput.js';
 import { m } from '#lib/paraglide/messages.js';
 import { useSessionStore } from '#lib/stores/session.js';
 import { parseQuestCode } from '#lib/utils/questCode.js';
@@ -20,26 +18,23 @@ import { parseQuestCode } from '#lib/utils/questCode.js';
 import type { AwardTarget } from './awardTarget.js';
 
 import SearchInput from '../../components/SearchInput.vue';
-import DialogContent from '../../components/ui/DialogContent.vue';
-const props = defineProps<{ returned: boolean }>();
+import DialogModal from '../../components/ui/DialogModal.vue';
+
+const { returned } = defineProps<{ returned: boolean }>();
 const emit = defineEmits<{ pick: [player: AwardTarget] }>();
 const BarcodeScanner = defineAsyncComponent(() => import('../../components/BarcodeScanner.vue'));
 const { reachable } = storeToRefs(useSessionStore());
 const client = useQueryClient();
 const scanner = shallowRef(false);
 const busy = shallowRef(false);
-useFocus(useTemplateRef('scan'), { initialValue: props.returned });
-const q = shallowRef('');
-const { search } = useSearchInput(
-	() => q.value,
-	(term) => (q.value = term.trim())
-);
-const { data, isError, isPending } = useQuery(
-	computed(() => ({
-		...findQuestPlayersOptions({ query: { q: q.value } }),
-		enabled: reachable.value && !!q.value
-	}))
-);
+useFocus(useTemplateRef('scan'), { initialValue: returned });
+const search = shallowRef('');
+const debounced = refDebounced(search, 300);
+const q = computed(() => (search.value.trim() ? debounced.value.trim() : ''));
+const { data, isError, isPending } = useQuery(() => ({
+	...findQuestPlayersOptions({ query: { q: q.value } }),
+	enabled: reachable.value && !!q.value
+}));
 async function detect(text: string) {
 	scanner.value = false;
 	const number = parseQuestCode(text);
@@ -74,18 +69,18 @@ async function detect(text: string) {
 	}
 }
 </script>
+
 <template>
 	<button ref="scan" type="button" class="action" :disabled="busy" @click="scanner = true">
 		<ScanLine aria-hidden="true" />{{ m.quest_tool_scan() }}
 	</button>
-	<DialogRoot v-model:open="scanner">
-		<DialogContent
-			:title="m.quest_tool_scan_title()"
-			:description="m.quest_tool_scan_description()"
-		>
-			<BarcodeScanner v-if="scanner" :formats="['QRCode']" @detect="detect" />
-		</DialogContent>
-	</DialogRoot>
+	<DialogModal
+		v-model:open="scanner"
+		:title="m.quest_tool_scan_title()"
+		:description="m.quest_tool_scan_description()"
+	>
+		<BarcodeScanner v-if="scanner" :formats="['QRCode']" @detect="detect" />
+	</DialogModal>
 	<template v-if="reachable">
 		<p>{{ m.quest_tool_search_label() }}</p>
 		<SearchInput

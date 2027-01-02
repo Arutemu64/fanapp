@@ -1,5 +1,3 @@
-import { anySignal, timeoutSignal } from '#lib/utils/fetchTimeout.js';
-
 const connectionFailures = new WeakSet<object>();
 
 function recordConnectionFailure(error: unknown): never {
@@ -45,8 +43,8 @@ export function fetchRecordingConnectionFailures(
 	init?: RequestInit
 ): Promise<Response> {
 	const callerSignal = input instanceof Request ? input.signal : init?.signal;
-	const deadline = timeoutSignal(REQUEST_TIMEOUT_MS);
-	const signal = callerSignal ? anySignal([callerSignal, deadline]) : deadline;
+	const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+	const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
 	return globalThis
 		.fetch(input, writeOptions(input, init, signal))
 		.then(recordBodyReadFailures, recordConnectionFailure);

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useDocumentVisibility, useFileDialog } from '@vueuse/core';
-import { shallowRef, useTemplateRef, watchEffect } from 'vue';
+import { onWatcherCleanup, shallowRef, useTemplateRef, watchEffect } from 'vue';
 
 import { m } from '#lib/paraglide/messages.js';
 import { type CameraStatus, scanFromCamera } from '#lib/utils/barcodeCamera.js';
 import { type BarcodeFormat, readBarcodeFromImage } from '#lib/utils/barcodeReader.js';
 
-const props = defineProps<{ formats: readonly BarcodeFormat[] }>();
+const { formats } = defineProps<{ formats: readonly BarcodeFormat[] }>();
 const emit = defineEmits<{ detect: [text: string] }>();
 const video = useTemplateRef<HTMLVideoElement>('video');
 const { open, onChange } = useFileDialog({ accept: 'image/*', multiple: false, reset: true });
@@ -21,13 +21,13 @@ const messages = {
 	denied: m.scanner_camera_denied(),
 	failed: m.scanner_failed()
 };
-watchEffect((cleanup) => {
+watchEffect(() => {
 	if (!video.value || visible.value !== 'visible' || reading.value) return;
 	camera.value = 'starting';
-	cleanup(
+	onWatcherCleanup(
 		scanFromCamera(
 			video.value,
-			() => props.formats,
+			() => formats,
 			(text) => emit('detect', text),
 			(status) => (camera.value = status)
 		)
@@ -42,7 +42,7 @@ async function readImage(files: FileList | null) {
 	reading.value = true;
 	error.value = '';
 	try {
-		const text = await readBarcodeFromImage(image, props.formats);
+		const text = await readBarcodeFromImage(image, formats);
 		if (text) emit('detect', text);
 		else error.value = m.scanner_image_no_code();
 	} catch {
@@ -52,6 +52,7 @@ async function readImage(files: FileList | null) {
 	}
 }
 </script>
+
 <template>
 	<div class="form-stack">
 		<video

@@ -1,26 +1,25 @@
+import { type QueryInput, readQueryParam } from '#lib/utils/queryParams.js';
+
 export interface ScheduleFilters {
 	search: string;
 	onlySubscribed: boolean;
 }
 
-export function parseScheduleFilters(params: {
-	get: (name: string) => string | null;
-}): ScheduleFilters {
+export function parseScheduleFilters(query: QueryInput): ScheduleFilters {
 	return {
-		search: params.get('q')?.trim() ?? '',
-		onlySubscribed: params.get('scope') === 'mine'
+		search: readQueryParam(query, 'q')?.trim() ?? '',
+		onlySubscribed: readQueryParam(query, 'scope') === 'mine'
 	};
 }
 
-export function buildScheduleFiltersQuery(filters: ScheduleFilters): '' | `?${string}` {
-	const params = new URLSearchParams();
+export function toScheduleFiltersQuery(filters: ScheduleFilters): Record<string, string> {
+	const query: Record<string, string> = {};
 	const search = filters.search.trim();
 	if (search) {
-		params.set('q', search);
+		query.q = search;
 	}
 	if (filters.onlySubscribed) {
-		params.set('scope', 'mine');
+		query.scope = 'mine';
 	}
-	const query = params.toString();
-	return query ? `?${query}` : '';
+	return query;
 }

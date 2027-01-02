@@ -5,9 +5,9 @@ import type { GetVotingStatusResponse } from '#lib/api/generated/index.js';
 
 import { m } from '#lib/paraglide/messages.js';
 import { isVotingOpenNow } from '#lib/utils/votingStatus.js';
-const props = defineProps<{ now: number; status: GetVotingStatusResponse | undefined }>();
+const { now, status } = defineProps<{ now: number; status: GetVotingStatusResponse | undefined }>();
 const action = computed(() => {
-	switch (props.status?.status) {
+	switch (status?.status) {
 		case 'not_authenticated':
 			return {
 				to: '/login?next=/voting',
@@ -25,6 +25,7 @@ const action = computed(() => {
 	}
 });
 </script>
+
 <template>
 	<section v-if="isVotingOpenNow(status, now)" class="panel space-y-3 p-4">
 		<h2 class="text-section">{{ m.voting_open_title() }}</h2>

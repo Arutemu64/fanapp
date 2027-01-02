@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
-import { computed, proxyRefs, shallowRef } from 'vue';
+import { computed, shallowRef } from 'vue';
 import { toast } from 'vue-sonner';
 
 import { getApiErrorDetail } from '#lib/api/errors.js';
@@ -22,15 +22,14 @@ import QueryState from '../../components/QueryState.vue';
 import AlertDialogModal from '../../components/ui/AlertDialogModal.vue';
 import { refreshUser } from './refreshUser.js';
 import UserAccess from './UserAccess.vue';
+
 const { id } = defineProps<{ id: string }>();
 const { user } = storeToRefs(useSessionStore());
 const client = useQueryClient();
-const query = proxyRefs(
-	useQuery(() => ({ ...getUserOptions({ path: { userId: id } }), staleTime: 0 }))
-);
+const query = useQuery(() => ({ ...getUserOptions({ path: { userId: id } }), staleTime: 0 }));
 const view = useQueryView(query, m.user_load_failed());
 const socialLinks = computed(() =>
-	(query.data?.socialLinks ?? []).map((link) => ({
+	(query.data.value?.socialLinks ?? []).map((link) => ({
 		...link,
 		label: getSocialProviderLabel(link.provider),
 		href: buildSocialProfileUrl(link.provider, link.id)
@@ -51,6 +50,7 @@ const unlink = useMutation({
 	onError: (err) => toast.error(getApiErrorDetail(err) ?? m.ticket_unlink_failed())
 });
 </script>
+
 <template>
 	<QueryState v-slot="{ data: profile }" :view="view">
 		<section class="form-stack panel p-4">

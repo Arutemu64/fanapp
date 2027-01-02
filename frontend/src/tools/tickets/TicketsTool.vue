@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
-import { computed, proxyRefs } from 'vue';
+import { computed } from 'vue';
 
 import { getTcloudEventRolesOptions } from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { useQueryView } from '#lib/composables/useQueryView.js';
@@ -15,11 +15,14 @@ import SyncSources from '../sync/SyncSources.vue';
 import EventRoles from './EventRoles.vue';
 import IssueTickets from './IssueTickets.vue';
 import TicketList from './TicketList.vue';
+
 const { user } = storeToRefs(useSessionStore());
 const manage = computed(() => hasPermission(user.value, 'tickets:manage'));
-const query = proxyRefs(
-	useQuery({ ...getTcloudEventRolesOptions(), enabled: manage, staleTime: 0 })
-);
+const query = useQuery(() => ({
+	...getTcloudEventRolesOptions(),
+	enabled: manage.value,
+	staleTime: 0
+}));
 const view = useQueryView(query, m.tcloud_roles_load_failed(), 'cached');
 const tabs = computed(() =>
 	manage.value
@@ -31,6 +34,7 @@ const tabs = computed(() =>
 		: { tcloud: m.tickets_source_tcloud() }
 );
 </script>
+
 <template>
 	<p>{{ m.tool_tickets_intro() }}</p>
 	<TabsRoot :key="String(manage)" :default-value="manage ? 'list' : 'tcloud'" class="space-y-4">

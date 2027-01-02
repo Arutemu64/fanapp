@@ -2,13 +2,13 @@
 import DOMPurify from 'dompurify';
 import { useTemplateRef, watchPostEffect } from 'vue';
 
-const props = defineProps<{ body: string }>();
+const { body } = defineProps<{ body: string }>();
 const content = useTemplateRef<HTMLDivElement>('content');
 
 watchPostEffect(() => {
 	if (!content.value) return;
 	// Match NotificationHtml.cs even when the feed comes from the offline cache.
-	const fragment = DOMPurify.sanitize(props.body, {
+	const fragment = DOMPurify.sanitize(body, {
 		RETURN_DOM_FRAGMENT: true,
 		ALLOWED_TAGS: ['b', 'strong', 'i', 'em', 'u', 's', 'a', 'code', 'pre', 'blockquote'],
 		ALLOWED_ATTR: ['href'],
@@ -16,7 +16,7 @@ watchPostEffect(() => {
 		ALLOW_DATA_ATTR: false,
 		ALLOWED_URI_REGEXP: /^(?:https?:\/\/|mailto:|tg:|\/(?![/\\]))/i
 	});
-	content.value.replaceChildren(fragment ?? props.body);
+	content.value.replaceChildren(fragment ?? body);
 });
 </script>
 

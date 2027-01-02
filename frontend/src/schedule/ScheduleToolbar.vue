@@ -7,7 +7,14 @@ import { m } from '#lib/paraglide/messages.js';
 
 import SearchInput from '../components/SearchInput.vue';
 
-const props = defineProps<{
+const search = defineModel<string>('search', { required: true });
+
+const {
+	showOnlySubscribed,
+	resultsSummary,
+	hasActiveFilters,
+	showNotifications = false
+} = defineProps<{
 	showOnlySubscribed: boolean;
 	resultsSummary: string;
 	hasActiveFilters: boolean;
@@ -19,9 +26,7 @@ const emit = defineEmits<{
 	notifications: [];
 }>();
 
-const search = defineModel<string>('search', { required: true });
-
-const scope = computed(() => (props.showOnlySubscribed ? 'subscribed' : 'all'));
+const scope = computed(() => (showOnlySubscribed ? 'subscribed' : 'all'));
 
 function handleScope(value: unknown) {
 	if (typeof value === 'string') emit('scopeChange', value);

@@ -14,29 +14,29 @@ import { m } from '#lib/paraglide/messages.js';
 import RichMessage from '../components/RichMessage.vue';
 import AlertDialogModal from '../components/ui/AlertDialogModal.vue';
 
-const props = defineProps<{
+const open = defineModel<boolean>('open', { default: false });
+
+const { event } = defineProps<{
 	event: ScheduleEventWithSubscription;
 }>();
-
-const open = defineModel<boolean>('open', { default: false });
 
 const queryClient = useQueryClient();
 const formError = shallowRef('');
 
-const unsubscribeMutation = useMutation(queuedUnsubscribeOptions(props.event.id));
+const unsubscribeMutation = useMutation(() => queuedUnsubscribeOptions(event.id));
 handOffWhenQueued(unsubscribeMutation, () => {
 	toast.info(m.unsubscribe_queued());
 	open.value = false;
 });
 
 function handleUnsubscribe() {
-	if (!props.event.user_subscription) {
+	if (!event.user_subscription) {
 		open.value = false;
 		return;
 	}
 
-	if (props.event.user_subscription.id === null) {
-		if (cancelQueuedSubscribe(queryClient, props.event.id)) {
+	if (event.user_subscription.id === null) {
+		if (cancelQueuedSubscribe(queryClient, event.id)) {
 			toast.success(m.unsubscribe_done());
 			open.value = false;
 		} else {
@@ -47,7 +47,7 @@ function handleUnsubscribe() {
 
 	formError.value = '';
 	unsubscribeMutation.mutate(
-		{ path: { subscriptionId: props.event.user_subscription.id } },
+		{ path: { subscriptionId: event.user_subscription.id } },
 		{
 			onSuccess: () => {
 				toast.success(m.unsubscribe_done());

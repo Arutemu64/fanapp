@@ -3,7 +3,6 @@ import { promiseTimeout } from '@vueuse/core';
 import { shallowRef } from 'vue';
 
 import { warmOfflineCache } from '#lib/api/offlineQueries.js';
-import { timeoutSignal } from '#lib/utils/fetchTimeout.js';
 
 import { isLogoutPending } from './identity';
 
@@ -15,7 +14,7 @@ async function ping() {
 	try {
 		const response = await fetch('/api/debug/health', {
 			cache: 'no-store',
-			signal: timeoutSignal(PROBE_TIMEOUT)
+			signal: AbortSignal.timeout(PROBE_TIMEOUT)
 		});
 		if (!response.ok) return false;
 		const body: unknown = await response.json();

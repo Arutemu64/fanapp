@@ -47,6 +47,7 @@ function submit() {
 	);
 }
 </script>
+
 <template>
 	<form class="form-stack mx-auto max-w-lg" @submit.prevent="submit">
 		<p>{{ m.feedback_description() }}</p>

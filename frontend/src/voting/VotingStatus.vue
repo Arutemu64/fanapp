@@ -7,6 +7,7 @@ import { m } from '#lib/paraglide/messages.js';
 defineProps<{ state?: GetVotingStatusResponse }>();
 const route = useRoute();
 </script>
+
 <template>
 	<div v-if="state && state.status !== 'open'" role="status" class="rounded-xl border bg-muted p-4">
 		<template v-if="state.status === 'no_ticket'"

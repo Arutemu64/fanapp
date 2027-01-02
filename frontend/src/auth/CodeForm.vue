@@ -3,7 +3,12 @@ import { useCountdown, useFocus, whenever } from '@vueuse/core';
 import { shallowRef, useId, useTemplateRef } from 'vue';
 
 import { m } from '#lib/paraglide/messages.js';
-const props = defineProps<{ email: string; busy: boolean; error: string; login?: boolean }>();
+const {
+	email,
+	busy,
+	error,
+	login = false
+} = defineProps<{ email: string; busy: boolean; error: string; login?: boolean }>();
 const emit = defineEmits<{ submit: [code: string]; resend: []; edit: [] }>();
 const hintId = useId();
 const code = shallowRef('');
@@ -12,7 +17,7 @@ const { focused } = useFocus(input, { initialValue: true });
 const { remaining, start: startCountdown } = useCountdown(60);
 startCountdown();
 whenever(
-	() => props.error,
+	() => error,
 	() => {
 		code.value = '';
 		focused.value = true;
@@ -22,7 +27,7 @@ whenever(
 function edit() {
 	emit('edit');
 	code.value = code.value.replace(/\D/g, '').slice(0, 6);
-	if (code.value.length === 6 && !props.busy) emit('submit', code.value);
+	if (code.value.length === 6 && !busy) emit('submit', code.value);
 }
 function reset() {
 	code.value = '';
@@ -31,6 +36,7 @@ function reset() {
 }
 defineExpose({ reset });
 </script>
+
 <template>
 	<form class="form-stack" @submit.prevent="emit('submit', code)">
 		<p class="wrap-anywhere">{{ login ? m.login_code_sent_to({ email }) : email }}</p>

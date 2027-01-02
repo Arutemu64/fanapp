@@ -117,11 +117,12 @@ export default defineConfig(
 			'vue/define-macros-order': [
 				'error',
 				{
-					order: ['defineOptions', 'defineProps', 'defineEmits', 'defineSlots'],
+					order: ['defineOptions', 'defineModel', 'defineProps', 'defineEmits', 'defineSlots'],
 					defineExposeLast: true
 				}
 			],
 			'vue/define-props-declaration': ['error', 'type-based'],
+			'vue/define-props-destructuring': 'error',
 			'vue/enforce-style-attribute': ['error', { allow: ['scoped'] }],
 			'vue/html-button-has-type': 'error',
 			'vue/no-empty-component-block': 'error',
@@ -136,11 +137,38 @@ export default defineConfig(
 			'vue/no-useless-mustaches': 'error',
 			'vue/no-useless-v-bind': 'error',
 			'vue/no-v-text': 'error',
+			'vue/padding-line-between-blocks': ['error', 'always'],
 			'vue/prefer-define-options': 'error',
 			'vue/prefer-separate-static-class': 'error',
 			'vue/prefer-true-attribute-shorthand': 'error',
 			'vue/prefer-use-template-ref': 'error',
 			'vue/require-typed-ref': 'error',
+			'vue/v-on-event-hyphenation': ['error', 'always', { autofix: true }],
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [
+						{
+							name: '#lib/api/generated/index.js',
+							allowTypeImports: true,
+							message:
+								'Use TanStack Query helpers from #lib/api/generated/@tanstack/vue-query.gen.js in components.'
+						},
+						{
+							name: '#lib/api/generated/sdk.gen.js',
+							allowTypeImports: true,
+							message:
+								'Use TanStack Query helpers from #lib/api/generated/@tanstack/vue-query.gen.js in components.'
+						},
+						{
+							name: 'vue',
+							importNames: ['proxyRefs'],
+							message:
+								'Pass useQuery and useInfiniteQuery results directly to useQueryView and PagedList.'
+						}
+					]
+				}
+			],
 			'vuejs-accessibility/anchor-has-content': ['error', { accessibleChildren: ['GuideCard'] }],
 			'vuejs-accessibility/label-has-for': ['error', { required: { some: ['nesting', 'id'] } }]
 		}
@@ -152,6 +180,19 @@ export default defineConfig(
 		rules: {
 			// Generated mutation helpers return plain options, but UseMutationOptions also allows getters.
 			'@typescript-eslint/no-misused-spread': 'off',
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [
+						{
+							name: 'vue',
+							importNames: ['proxyRefs'],
+							message:
+								'Pass useQuery and useInfiniteQuery results directly to useQueryView and PagedList.'
+						}
+					]
+				}
+			],
 			complexity: ['error', 10],
 			'max-depth': ['error', 3],
 			'max-params': ['error', 4],

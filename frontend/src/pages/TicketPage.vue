@@ -2,7 +2,6 @@
 import { CircleCheck, ScanLine } from '@lucide/vue';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
-import { DialogRoot } from 'reka-ui';
 import { defineAsyncComponent, shallowRef, useId } from 'vue';
 import { toast } from 'vue-sonner';
 
@@ -16,8 +15,9 @@ import { m } from '#lib/paraglide/messages.js';
 import { trackEvent } from '#lib/services/analytics.js';
 import { useSessionStore } from '#lib/stores/session.js';
 
-import DialogContent from '../components/ui/DialogContent.vue';
+import DialogModal from '../components/ui/DialogModal.vue';
 import TicketNumberIllustration from '../profile/TicketNumberIllustration.vue';
+
 const BarcodeScanner = defineAsyncComponent(() => import('../components/BarcodeScanner.vue'));
 const session = useSessionStore();
 const { user } = storeToRefs(session);
@@ -65,6 +65,7 @@ function scanned(text: string) {
 	link();
 }
 </script>
+
 <template>
 	<div class="mx-auto max-w-md space-y-4">
 		<p>{{ m.ticket_link_description() }}</p>
@@ -113,11 +114,13 @@ function scanned(text: string) {
 				<ScanLine aria-hidden="true" />{{ m.ticket_scan_action() }}
 			</button>
 		</form>
-		<DialogRoot v-model:open="scanner">
-			<DialogContent :title="m.ticket_scan_title()" :description="m.ticket_scan_description()">
-				<p class="hint mb-3">{{ m.ticket_scan_description() }}</p>
-				<BarcodeScanner :formats="['QRCode', 'Code128']" @detect="scanned" />
-			</DialogContent>
-		</DialogRoot>
+		<DialogModal
+			v-model:open="scanner"
+			:title="m.ticket_scan_title()"
+			:description="m.ticket_scan_description()"
+		>
+			<p class="hint mb-3">{{ m.ticket_scan_description() }}</p>
+			<BarcodeScanner :formats="['QRCode', 'Code128']" @detect="scanned" />
+		</DialogModal>
 	</div>
 </template>

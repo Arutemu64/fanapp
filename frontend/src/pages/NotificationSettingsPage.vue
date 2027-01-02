@@ -28,6 +28,7 @@ const send = guard(() =>
 	)
 );
 </script>
+
 <template>
 	<div class="mx-auto max-w-lg space-y-4">
 		<p class="hint">{{ m.push_settings_intro() }}</p>

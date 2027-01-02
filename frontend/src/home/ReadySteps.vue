@@ -44,6 +44,7 @@ const choices = {
 };
 const rows = computed(() => steps.map((key) => choices[key]));
 </script>
+
 <template>
 	<section aria-labelledby="ready-title" class="space-y-3">
 		<h2 id="ready-title" class="text-section">{{ heading }}</h2>

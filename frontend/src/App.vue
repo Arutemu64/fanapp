@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { ArrowLeft, RotateCcwClock } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';
-import { useColorMode, useEventListener, useResizeObserver, useWindowScroll } from '@vueuse/core';
+import {
+	useColorMode,
+	useEventListener,
+	useResizeObserver,
+	useTitle,
+	useWindowScroll
+} from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { computed, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
@@ -80,7 +86,7 @@ watch(
 const pageTitle = provideHeaderTitle();
 const headerTitle = computed(() => {
 	const { headerTitle: source, tool } = route.meta;
-	if (source === 'dynamic') return pageTitle.value?.();
+	if (source === 'dynamic') return pageTitle.value?.header();
 	return source?.() ?? toolFor(tool)?.title();
 });
 const heading = useTemplateRef<HTMLElement>('heading');
@@ -90,10 +96,14 @@ useResizeObserver(heading, ([entry]) => {
 	const lineHeight = Number.parseFloat(getComputedStyle(entry.target).lineHeight);
 	tallTitle.value = Math.round(entry.contentRect.height / lineHeight) > 2;
 });
-watchEffect(() => {
-	if (route.meta.headerTitle === 'dynamic') return;
-	const title = headerTitle.value;
-	if (title) document.title = route.name === 'home' ? title : m.document_title({ title });
+useTitle(() => {
+	if (route.meta.titlePlacement === 'content') return undefined;
+	const raw =
+		route.meta.headerTitle === 'dynamic'
+			? (pageTitle.value?.document?.() ?? pageTitle.value?.header())
+			: headerTitle.value;
+	if (!raw) return undefined;
+	return route.name === 'home' ? raw : m.document_title({ title: raw });
 });
 </script>
 

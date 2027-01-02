@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
-import { useTemplateRef } from 'vue';
+import { type MaybeRef, toValue, useTemplateRef } from 'vue';
 
 import { useSessionStore } from '#lib/stores/session.js';
 
 import LoadMoreButton from '../components/LoadMoreButton.vue';
-defineProps<{
+
+const { query, errorMessage } = defineProps<{
 	query: {
-		hasNextPage: boolean;
-		isFetching: boolean;
-		isFetchingNextPage: boolean;
+		hasNextPage: MaybeRef<boolean>;
+		isFetching: MaybeRef<boolean>;
+		isFetchingNextPage: MaybeRef<boolean>;
 		fetchNextPage: () => Promise<{ isFetchNextPageError: boolean; hasNextPage: boolean }>;
 	};
 	errorMessage: string;
@@ -17,6 +18,7 @@ defineProps<{
 const { reachable } = storeToRefs(useSessionStore());
 const list = useTemplateRef('list');
 </script>
+
 <template>
 	<ul ref="list" class="panel divide-y">
 		<slot />
@@ -24,9 +26,9 @@ const list = useTemplateRef('list');
 	<LoadMoreButton
 		v-if="reachable"
 		:list="list"
-		:has-next-page="query.hasNextPage"
-		:is-fetching="query.isFetching"
-		:is-fetching-next-page="query.isFetchingNextPage"
+		:has-next-page="toValue(query.hasNextPage)"
+		:is-fetching="toValue(query.isFetching)"
+		:is-fetching-next-page="toValue(query.isFetchingNextPage)"
 		:fetch-next-page="() => query.fetchNextPage()"
 		:error-message="errorMessage"
 	/>

@@ -40,7 +40,7 @@ export async function restoreOffline(queryClient: QueryClient, persister = creat
 	onlineManager.setOnline(false);
 	for (const queryKey of OFFLINE_QUERY_KEYS)
 		queryClient.setQueryDefaults(queryKey, { gcTime: CACHE_MAX_AGE_MS });
-	registerQueuedWrites(queryClient);
+	const stopOwnerWatch = registerQueuedWrites(queryClient);
 	const [stop, restored] = persistQueryClient({
 		queryClient,
 		persister,
@@ -63,6 +63,7 @@ export async function restoreOffline(queryClient: QueryClient, persister = creat
 		flush: persister.flush,
 		dispose() {
 			stop();
+			stopOwnerWatch();
 			unsubscribe();
 			persister.flush();
 		}

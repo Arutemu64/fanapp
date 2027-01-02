@@ -19,7 +19,7 @@ import {
 import { useOfflineWriteGate } from '#lib/composables/useOfflineWriteGate.js';
 import { m } from '#lib/paraglide/messages.js';
 
-const props = defineProps<{
+const { change } = defineProps<{
 	change: ScheduleChangeFullResponse;
 }>();
 
@@ -37,7 +37,7 @@ const undoMutation = useMutation({
 
 const handleUndo = offlineGate.guard(() => {
 	undoMutation.mutate(
-		{ path: { scheduleChangeId: props.change.id } },
+		{ path: { scheduleChangeId: change.id } },
 		{
 			onError: (error) => {
 				toast.error(getApiErrorDetail(error) ?? m.schedule_change_revert_failed());
@@ -61,8 +61,8 @@ const changeTypeBadgeClasses: Record<ScheduleChangeType, string> = {
 };
 
 const relatedLabel = computed(() => {
-	if (props.change.type !== 'moved') return m.change_related_event();
-	if (props.change.relatedEntry?.type === 'block_start') return m.change_was_block_start();
+	if (change.type !== 'moved') return m.change_related_event();
+	if (change.relatedEntry?.type === 'block_start') return m.change_was_block_start();
 	return m.change_was_after();
 });
 

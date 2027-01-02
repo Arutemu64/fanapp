@@ -15,9 +15,13 @@ import {
 	isEventLocalTime,
 	toEventDateTimeLocal
 } from '#lib/utils/formatters.js';
-const props = defineProps<{ zone: string; start: string | null; end: string | null }>();
-const start = shallowRef(props.start ? toEventDateTimeLocal(props.start) : '');
-const end = shallowRef(props.end ? toEventDateTimeLocal(props.end) : '');
+const {
+	zone,
+	start: initialStart,
+	end: initialEnd
+} = defineProps<{ zone: string; start: string | null; end: string | null }>();
+const start = shallowRef(initialStart ? toEventDateTimeLocal(initialStart) : '');
+const end = shallowRef(initialEnd ? toEventDateTimeLocal(initialEnd) : '');
 const error = shallowRef('');
 const client = useQueryClient();
 const { mutate, isPending } = useMutation({
@@ -45,6 +49,7 @@ function save(reset = false) {
 	});
 }
 </script>
+
 <template>
 	<form class="form-stack panel p-4" @submit.prevent="save()">
 		<h2 class="text-section">{{ m.voting_period_title() }}</h2>

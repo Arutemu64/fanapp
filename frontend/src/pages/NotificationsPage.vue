@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useInfiniteQuery } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
-import { computed, proxyRefs, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 
 import { notificationsFeedOptions } from '#lib/api/offlineQueries.js';
 import { useMinuteClock } from '#lib/composables/useMinuteClock.js';
@@ -17,10 +17,12 @@ import QueryState from '../components/QueryState.vue';
 import { groupByDay } from '../notifications/groupByDay';
 import NotificationBody from '../notifications/NotificationBody.vue';
 import { useReadTracking } from '../notifications/useReadTracking';
+
 const { reachable } = storeToRefs(useSessionStore());
-const query = proxyRefs(useInfiniteQuery(notificationsFeedOptions()));
+const query = useInfiniteQuery(notificationsFeedOptions());
+const { data, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = query;
 const view = useQueryView(query, m.notifications_load_failed(), 'cached');
-const loadedItems = computed(() => query.data?.pages.flatMap((page) => page.notifications));
+const loadedItems = computed(() => data.value?.pages.flatMap((page) => page.notifications));
 const { isNew, showMarkAll, unread, isPending, markAll } = useReadTracking(loadedItems);
 function destination(path: string | null) {
 	const to = sanitizeNextPath(path);
@@ -39,6 +41,7 @@ const now = useMinuteClock();
 const groups = computed(() => groupByDay(entries.value, now.value));
 const list = useTemplateRef('list');
 </script>
+
 <template>
 	<div class="mx-auto max-w-2xl space-y-4">
 		<QueryState :view="view">
@@ -100,10 +103,10 @@ const list = useTemplateRef('list');
 					v-if="reachable"
 					:list="list"
 					item-selector="article"
-					:has-next-page="!!query.hasNextPage"
-					:is-fetching="query.isFetching"
-					:is-fetching-next-page="query.isFetchingNextPage"
-					:fetch-next-page="() => query.fetchNextPage()"
+					:has-next-page="hasNextPage"
+					:is-fetching="isFetching"
+					:is-fetching-next-page="isFetchingNextPage"
+					:fetch-next-page="() => fetchNextPage()"
 					:error-message="m.notifications_load_failed()"
 				/>
 			</template>

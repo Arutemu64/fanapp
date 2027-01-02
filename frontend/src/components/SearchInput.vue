@@ -4,13 +4,13 @@ import { useTemplateRef } from 'vue';
 
 import { m } from '#lib/paraglide/messages.js';
 
+const model = defineModel<string>({ default: '' });
+
 defineProps<{
 	label: string;
 	placeholder: string;
 	name?: string;
 }>();
-
-const model = defineModel<string>({ default: '' });
 const inputEl = useTemplateRef<HTMLInputElement>('input');
 
 function clear() {

@@ -41,7 +41,7 @@ See the [session and recovery rules](backend/accounts.md).
 
 [clientConfig.ts](../frontend/src/lib/api/clientConfig.ts) configures the generated SDK for cookie-authenticated requests to `/api`. Import the transport interceptors once in [main.ts](../frontend/src/main.ts). Each app creates its own QueryClient, restores [saved data](offline/persistence.md) and installs VueQueryPlugin before the router starts.
 
-Use the generated options with `useQuery` and `useMutation`. Wrap options in `computed` when their keys or enabled state depend on props, route parameters or identity. Keep [access control](frontend/state.md#access-control-dont-duplicate-guards) in the router. Share the same options between screens and offline warm-up.
+Use the generated options with `useQuery` and `useMutation`. Pass a getter (`useQuery(() => options)`) when keys or `enabled` state depend on props, route parameters or identity. Components use these TanStack Query helpers rather than importing raw SDK operations directly. Keep [access control](frontend/state.md#access-control-dont-duplicate-guards) in the router. Share the same options between screens and offline warm-up.
 
 ```ts
 import { useQuery } from '@tanstack/vue-query';

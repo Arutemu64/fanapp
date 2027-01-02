@@ -22,16 +22,16 @@ import {
 	checkQuestCancelWindow,
 	checkQuestMaxAward
 } from './settingsValidation.js';
-const props = defineProps<{ initial: AppSettingsResponse; zone: string }>();
+const { initial, zone } = defineProps<{ initial: AppSettingsResponse; zone: string }>();
 const client = useQueryClient();
 const draft = reactive<SettingsDraft>({
-	festivalStart: toEventDateTimeLocal(props.initial.festivalStartsAt),
-	festivalEnd: toEventDateTimeLocal(props.initial.festivalEndsAt),
-	festEngineEnabled: props.initial.festEngineEnabled,
+	festivalStart: toEventDateTimeLocal(initial.festivalStartsAt),
+	festivalEnd: toEventDateTimeLocal(initial.festivalEndsAt),
+	festEngineEnabled: initial.festEngineEnabled,
 	quest: {
-		enabled: props.initial.questEnabled,
-		max_award: props.initial.questMaxAward,
-		cancel_window_minutes: props.initial.questCancelWindowMinutes
+		enabled: initial.questEnabled,
+		max_award: initial.questMaxAward,
+		cancel_window_minutes: initial.questCancelWindowMinutes
 	}
 });
 const saved = shallowRef(JSON.stringify(draft));
@@ -74,6 +74,7 @@ function submit() {
 	mutate({ body: buildSettingsPayload(draft, draft.festEngineEnabled !== engine.value) });
 }
 </script>
+
 <template>
 	<form class="form-stack" novalidate @submit.prevent="submit" @input="error = ''">
 		<fieldset :disabled="isPending" class="panel form-stack min-w-0 p-4">

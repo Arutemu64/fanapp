@@ -23,6 +23,7 @@ function go(next: 'email' | 'password' | 'code') {
 }
 useOAuthError('oauthLoginError', { cancelled: m.login_cancelled, failed: m.login_failed });
 </script>
+
 <template>
 	<div class="mx-auto max-w-sm sm:mt-12">
 		<section class="panel form-stack p-5">
