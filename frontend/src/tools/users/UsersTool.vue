@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/vue-query';
-import { computed, proxyRefs } from 'vue';
+import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import type { ListUsersResponse } from '#lib/api/generated/index.js';
@@ -12,19 +12,21 @@ import { useSearchInput } from '#lib/composables/useSearchInput.js';
 import { USER_ROLES, USERS_PAGE_SIZE } from '#lib/constants/users.js';
 import { m } from '#lib/paraglide/messages.js';
 import { getAvatarDataUri } from '#lib/utils/avatar.js';
-import { queryGetter } from '#lib/utils/queryParams.js';
 import { getRoleLabel } from '#lib/utils/users.js';
 
 import QueryState from '../../components/QueryState.vue';
 import SearchInput from '../../components/SearchInput.vue';
 import PagedList from '../PagedList.vue';
-import { buildUserFiltersQuery, parseUserFilters, type UserFilters } from './userFilters.js';
+import { parseUserFilters, toUserFiltersQuery, type UserFilters } from './userFilters.js';
+
 const route = useRoute();
 const router = useRouter();
-const filters = computed(() => parseUserFilters(queryGetter(route.query)));
-const hasFilters = computed(() => Boolean(buildUserFiltersQuery(filters.value)));
+const filters = computed(() => parseUserFilters(route.query));
+const hasFilters = computed(() =>
+	Boolean(filters.value.search || filters.value.role || filters.value.hasTicket !== null)
+);
 function apply(changes: Partial<UserFilters>) {
-	void router.replace('/tools/users' + buildUserFiltersQuery({ ...filters.value, ...changes }));
+	void router.replace({ query: toUserFiltersQuery({ ...filters.value, ...changes }) });
 }
 const { search: draft, reset: resetSearch } = useSearchInput(
 	() => filters.value.search,
@@ -40,30 +42,28 @@ const ticket = computed({
 });
 function reset() {
 	resetSearch();
-	void router.replace('/tools/users');
+	void router.replace({ query: {} });
 }
-const query = proxyRefs(
-	useInfiniteQuery(
-		computed(() => {
-			const { search, role: selectedRole, hasTicket } = filters.value;
-			return {
-				...listUsersInfiniteOptions({
-					query: {
-						limit: USERS_PAGE_SIZE,
-						q: search || undefined,
-						role: selectedRole ?? undefined,
-						hasTicket: hasTicket ?? undefined
-					}
-				}),
-				...pagination<ListUsersResponse>(),
-				placeholderData: keepPreviousData
-			};
-		})
-	)
-);
+const query = useInfiniteQuery(() => {
+	const { search, role: selectedRole, hasTicket } = filters.value;
+	return {
+		...listUsersInfiniteOptions({
+			query: {
+				limit: USERS_PAGE_SIZE,
+				q: search || undefined,
+				role: selectedRole ?? undefined,
+				hasTicket: hasTicket ?? undefined
+			}
+		}),
+		...pagination<ListUsersResponse>(),
+		placeholderData: keepPreviousData
+	};
+});
 const view = useQueryView(query, m.users_load_failed());
-const users = computed(() => query.data?.pages.flatMap((page) => page.users) ?? []);
+const users = computed(() => query.data.value?.pages.flatMap((page) => page.users) ?? []);
+const total = computed(() => query.data.value?.pages[0]?.total ?? 0);
 </script>
+
 <template>
 	<p>{{ m.users_description() }}</p>
 	<SearchInput
@@ -85,7 +85,7 @@ const users = computed(() => query.data?.pages.flatMap((page) => page.users) ?? 
 	<QueryState :view="view">
 		<div class="flex items-center justify-between">
 			<p class="hint" role="status">
-				{{ m.users_count({ count: query.data?.pages[0]?.total ?? 0 }) }}
+				{{ m.users_count({ count: total }) }}
 			</p>
 			<button v-if="hasFilters" type="button" class="quiet" @click="reset">
 				{{ m.common_reset() }}

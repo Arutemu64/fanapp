@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildScheduleFiltersQuery, parseScheduleFilters } from './scheduleFilters';
+import { parseScheduleFilters, toScheduleFiltersQuery } from './scheduleFilters';
 
 describe('parseScheduleFilters', () => {
-	it('reads every filter from the URL', () => {
+	it('reads every filter from URLSearchParams and route query objects', () => {
 		const params = new URLSearchParams('q=%20косплей%20&scope=mine');
 		expect(parseScheduleFilters(params)).toEqual({ search: 'косплей', onlySubscribed: true });
+		expect(parseScheduleFilters({ q: ' косплей ', scope: 'mine' })).toEqual({
+			search: 'косплей',
+			onlySubscribed: true
+		});
 	});
 
 	it('treats missing or unknown values as no filter', () => {
@@ -14,14 +18,14 @@ describe('parseScheduleFilters', () => {
 	});
 });
 
-describe('buildScheduleFiltersQuery', () => {
+describe('toScheduleFiltersQuery', () => {
 	it('round-trips through parseScheduleFilters', () => {
 		const filters = { search: 'Дефиле 12', onlySubscribed: true };
-		const query = buildScheduleFiltersQuery(filters);
-		expect(parseScheduleFilters(new URLSearchParams(query))).toEqual(filters);
+		const query = toScheduleFiltersQuery(filters);
+		expect(parseScheduleFilters(query)).toEqual(filters);
 	});
 
-	it('returns an empty string when nothing is filtered', () => {
-		expect(buildScheduleFiltersQuery({ search: '  ', onlySubscribed: false })).toBe('');
+	it('returns an empty object when nothing is filtered', () => {
+		expect(toScheduleFiltersQuery({ search: '  ', onlySubscribed: false })).toEqual({});
 	});
 });

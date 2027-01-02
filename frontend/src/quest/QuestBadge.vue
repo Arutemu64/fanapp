@@ -8,13 +8,18 @@ import { getAvatarDataUri } from '#lib/utils/avatar.js';
 import { formatSyncedAt } from '#lib/utils/formatters.js';
 import { qrPath } from '#lib/utils/qrPath.js';
 import { questCodeFor } from '#lib/utils/questCode.js';
-const props = defineProps<{
+const {
+	user,
+	quest = undefined,
+	syncedAt = undefined
+} = defineProps<{
 	user: CurrentUserResponse;
 	quest?: GetQuestResponse;
 	syncedAt?: number;
 }>();
-const qr = computed(() => qrPath(questCodeFor(props.user.number)));
+const qr = computed(() => qrPath(questCodeFor(user.number)));
 </script>
+
 <template>
 	<div class="panel mx-auto max-w-sm overflow-hidden text-center">
 		<div class="flex items-center justify-between bg-primary px-4 py-3 text-primary-foreground">

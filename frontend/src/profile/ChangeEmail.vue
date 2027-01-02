@@ -1,38 +1,63 @@
 <script setup lang="ts">
+import { useMutation } from '@tanstack/vue-query';
 import { DialogClose } from 'reka-ui';
-import { shallowRef, useTemplateRef } from 'vue';
+import { computed, shallowRef, useTemplateRef } from 'vue';
 
-import { changeCurrentUserEmail, confirmEmailCode } from '#lib/api/generated/index.js';
-import { useAction } from '#lib/composables/useAction.js';
+import { getApiErrorDetail } from '#lib/api/errors.js';
+import {
+	changeCurrentUserEmailMutation,
+	confirmEmailCodeMutation
+} from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { m } from '#lib/paraglide/messages.js';
 import { isValidEmail, normalizeEmail } from '#lib/utils/validation.js';
 
 import CodeForm from '../auth/CodeForm.vue';
+
 defineProps<{ current: string | null }>();
 const emit = defineEmits<{ saved: [message: string] }>();
-const { run, busy, error } = useAction();
+const sendMutation = useMutation(changeCurrentUserEmailMutation());
+const confirmMutation = useMutation(confirmEmailCodeMutation());
+const busy = computed(() => sendMutation.isPending.value || confirmMutation.isPending.value);
+const error = shallowRef('');
 const email = shallowRef('');
 const sent = shallowRef(false);
 const verify = useTemplateRef<{ reset: () => void }>('verify');
 function send() {
+	if (busy.value) return;
 	email.value = normalizeEmail(email.value);
 	if (!isValidEmail(email.value)) {
 		error.value = m.validation_email_format();
 		return;
 	}
-	return run(async (signal) => {
-		await changeCurrentUserEmail({ body: { newEmail: email.value }, throwOnError: true, signal });
-		sent.value = true;
-		verify.value?.reset();
-	}, m.email_change_send_code_failed());
+	error.value = '';
+	sendMutation.mutate(
+		{ body: { newEmail: email.value } },
+		{
+			onSuccess: () => {
+				sent.value = true;
+				verify.value?.reset();
+			},
+			onError: (err) => {
+				error.value = getApiErrorDetail(err) ?? m.email_change_send_code_failed();
+			}
+		}
+	);
 }
 function confirm(code: string) {
-	return run(async (signal) => {
-		await confirmEmailCode({ body: { code }, throwOnError: true, signal });
-		emit('saved', m.email_confirmed());
-	}, m.email_change_verify_failed());
+	if (busy.value) return;
+	error.value = '';
+	confirmMutation.mutate(
+		{ body: { code } },
+		{
+			onSuccess: () => emit('saved', m.email_confirmed()),
+			onError: (err) => {
+				error.value = getApiErrorDetail(err) ?? m.email_change_verify_failed();
+			}
+		}
+	);
 }
 </script>
+
 <template>
 	<CodeForm
 		v-if="sent"

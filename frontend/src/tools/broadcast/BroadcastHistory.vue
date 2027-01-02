@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
-import { computed, proxyRefs, shallowRef } from 'vue';
+import { computed, shallowRef } from 'vue';
 import { toast } from 'vue-sonner';
 
 import type { ListBroadcastsResponse } from '#lib/api/generated/index.js';
@@ -21,18 +21,17 @@ import QueryState from '../../components/QueryState.vue';
 import AlertDialogModal from '../../components/ui/AlertDialogModal.vue';
 import PagedList from '../PagedList.vue';
 import { audience } from './audience.js';
-const query = proxyRefs(
-	useInfiniteQuery({
-		...listBroadcastsInfiniteOptions({ query: { limit: BROADCAST_PAGE_SIZE } }),
-		...pagination<ListBroadcastsResponse>(),
-		refetchInterval: (q) =>
-			q.state.data?.pages.some((page) => page.mailings.some((item) => item.status === 'pending'))
-				? 3000
-				: false
-	})
-);
+
+const query = useInfiniteQuery({
+	...listBroadcastsInfiniteOptions({ query: { limit: BROADCAST_PAGE_SIZE } }),
+	...pagination<ListBroadcastsResponse>(),
+	refetchInterval: (q) =>
+		q.state.data?.pages.some((page) => page.mailings.some((item) => item.status === 'pending'))
+			? 3000
+			: false
+});
 const view = useQueryView(query, m.broadcast_history_load_failed());
-const items = computed(() => query.data?.pages.flatMap((page) => page.mailings) ?? []);
+const items = computed(() => query.data.value?.pages.flatMap((page) => page.mailings) ?? []);
 const statuses = {
 	pending: m.status_queued(),
 	finished: m.mailing_status_finished(),
@@ -51,6 +50,7 @@ const { mutate, isPending } = useMutation({
 	}
 });
 </script>
+
 <template>
 	<h2 class="text-section">{{ m.broadcast_history_title() }}</h2>
 	<QueryState :view="view">

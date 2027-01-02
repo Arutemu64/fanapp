@@ -2,7 +2,6 @@ import { queryOptions } from '@tanstack/vue-query';
 
 import { getCurrentUserQueryKey } from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { getCurrentUser, logout } from '#lib/api/generated/index.js';
-import { anySignal, timeoutSignal } from '#lib/utils/fetchTimeout.js';
 import { readStorage, removeStorage, writeStorage } from '#lib/utils/safeStorage.js';
 
 export const pendingKey = 'fanfan-vue:pending-logout';
@@ -14,7 +13,7 @@ export function isLogoutPending() {
 export function createLogout() {
 	let pending: Promise<boolean> | undefined;
 	async function revoke() {
-		const { response } = await logout({ signal: timeoutSignal(8000) });
+		const { response } = await logout({ signal: AbortSignal.timeout(8000) });
 		if (!response?.ok && response?.status !== 401 && response?.status !== 403) return false;
 		removeStorage('local', pendingKey);
 		return !isLogoutPending();
@@ -46,7 +45,7 @@ export function currentUserOptions() {
 		queryFn: async ({ signal }) => {
 			if (isLogoutPending()) return null;
 			const { data, error, response } = await getCurrentUser({
-				signal: anySignal([signal, timeoutSignal(IDENTITY_TIMEOUT_MS)])
+				signal: AbortSignal.any([signal, AbortSignal.timeout(IDENTITY_TIMEOUT_MS)])
 			});
 			if (response?.status === 401 || response?.status === 403) return null;
 			// eslint-disable-next-line @typescript-eslint/only-throw-error -- SDK problem-details body is classified by query error handlers

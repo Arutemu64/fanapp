@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query';
-import { useTitle } from '@vueuse/core';
-import { proxyRefs } from 'vue';
 
 import { getVotingNominationOptions } from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { useHeaderTitle } from '#lib/composables/useHeaderTitle.js';
@@ -12,20 +10,18 @@ import QueryState from '../components/QueryState.vue';
 import BallotList from '../voting/BallotList.vue';
 import { useVotingStatus } from '../voting/useVotingStatus';
 import VotingStatus from '../voting/VotingStatus.vue';
-const props = defineProps<{ nominationCode: string }>();
+
+const { nominationCode } = defineProps<{ nominationCode: string }>();
 const { status, canVote } = useVotingStatus();
-const query = proxyRefs(
-	useQuery(() => getVotingNominationOptions({ path: { nominationCode: props.nominationCode } }))
-);
+const query = useQuery(() => getVotingNominationOptions({ path: { nominationCode } }));
 const view = useQueryView(query, m.voting_nomination_load_failed(), 'live');
-useHeaderTitle(() => (view.value.kind === 'ready' ? view.value.data.title : m.nav_voting()));
-useTitle(() =>
-	m.document_title({
-		title:
-			view.value.kind === 'ready' ? view.value.data.title + ' · ' + m.nav_voting() : m.nav_voting()
-	})
+useHeaderTitle(
+	() => (view.value.kind === 'ready' ? view.value.data.title : m.nav_voting()),
+	() =>
+		view.value.kind === 'ready' ? `${view.value.data.title} · ${m.nav_voting()}` : m.nav_voting()
 );
 </script>
+
 <template>
 	<QueryState v-slot="{ data }" :view="view">
 		<div class="mx-auto max-w-2xl space-y-4">

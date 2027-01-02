@@ -14,9 +14,9 @@ import {
 import { m } from '#lib/paraglide/messages.js';
 
 import { checkAnnouncementCooldown, checkChangeover } from './timingsValidation.js';
-const props = defineProps<{ initial: ScheduleSettingsResponse }>();
-const saved = shallowRef(props.initial);
-const values = reactive({ ...props.initial });
+const { initial } = defineProps<{ initial: ScheduleSettingsResponse }>();
+const saved = shallowRef(initial);
+const values = reactive({ ...initial });
 const error = shallowRef('');
 const client = useQueryClient();
 const { mutate, isPending } = useMutation({
@@ -36,6 +36,7 @@ function submit() {
 	if (!error.value) mutate({ body: { ...values } });
 }
 </script>
+
 <template>
 	<form class="form-stack" novalidate @submit.prevent="submit" @input="error = ''">
 		<label

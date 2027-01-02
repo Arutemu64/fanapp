@@ -48,6 +48,7 @@ function send() {
 	}
 }
 </script>
+
 <template>
 	<p>{{ m.broadcast_description() }}</p>
 	<form class="form-stack" @submit.prevent="send">

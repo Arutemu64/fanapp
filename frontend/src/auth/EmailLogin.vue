@@ -1,29 +1,49 @@
 <script setup lang="ts">
+import { useMutation } from '@tanstack/vue-query';
 import { useFocus } from '@vueuse/core';
 import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
-import { login, loginWithCode, requestLoginCode } from '#lib/api/generated/index.js';
-import { useAction } from '#lib/composables/useAction.js';
+import { getApiErrorDetail } from '#lib/api/errors.js';
+import {
+	loginMutation,
+	loginWithCodeMutation,
+	requestLoginCodeMutation
+} from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { m } from '#lib/paraglide/messages.js';
 import { trackEvent } from '#lib/services/analytics.js';
 import { useSessionStore } from '#lib/stores/session.js';
 import { isValidEmail, normalizeEmail } from '#lib/utils/validation.js';
 
-import { Captcha } from './captcha';
 import CodeForm from './CodeForm.vue';
 import PasswordField from './PasswordField.vue';
+import { useCaptcha } from './useCaptcha';
+
+const email = defineModel<string>({ required: true });
 const { step } = defineProps<{ step: 'email' | 'password' | 'code' }>();
 const emit = defineEmits<{ step: [step: 'email' | 'password' | 'code']; back: [] }>();
-const email = defineModel<string>({ required: true });
 const { loggedIn, settleLogout } = useSessionStore();
-const captcha = new Captcha();
+const captcha = useCaptcha();
 const password = shallowRef('');
+const error = shallowRef('');
+const preparing = shallowRef(false);
 const verify = useTemplateRef<{ reset: () => void }>('verify');
 const address = useTemplateRef('address');
-const { busy, error, run } = useAction();
+const sendCode = useMutation(requestLoginCodeMutation());
+const codeLogin = useMutation(loginWithCodeMutation());
+const passwordLogin = useMutation(loginMutation());
+const busy = computed(
+	() =>
+		preparing.value ||
+		sendCode.isPending.value ||
+		codeLogin.isPending.value ||
+		passwordLogin.isPending.value
+);
 const focusPassword = computed(() => step === 'password' && !!email.value);
 const { focused: addressFocused } = useFocus(address);
+const scope = new AbortController();
+const isDisposed = () => scope.signal.aborted;
+onScopeDispose(() => scope.abort());
 watch(
 	() => step,
 	(current) => {
@@ -34,35 +54,53 @@ watch(
 	},
 	{ immediate: true, flush: 'post' }
 );
-onScopeDispose(() => captcha.dispose());
-function request() {
-	return run(async (signal) => {
+function signIn(code?: string) {
+	return code
+		? codeLogin.mutateAsync({ body: { email: email.value, code } })
+		: passwordLogin.mutateAsync({ body: { email: email.value, password: password.value } });
+}
+async function request() {
+	if (busy.value) return;
+	error.value = '';
+	preparing.value = true;
+	try {
 		const captchaToken = await captcha.take();
-		await requestLoginCode({
-			body: { email: email.value, captchaToken },
-			throwOnError: true,
-			signal
-		});
-		if (signal.aborted) return;
+		if (isDisposed()) return;
+		preparing.value = false;
+		await sendCode.mutateAsync({ body: { email: email.value, captchaToken } });
+		if (isDisposed()) return;
 		if (verify.value) {
 			verify.value.reset();
 			toast.success(m.login_code_resent());
 		} else emit('step', 'code');
-	}, m.login_code_send_failed());
+	} catch (err) {
+		if (!isDisposed()) error.value = getApiErrorDetail(err) ?? m.login_code_send_failed();
+	} finally {
+		preparing.value = false;
+	}
 }
-function authenticate(code?: string) {
-	return run(async (signal) => {
+async function authenticate(code?: string) {
+	if (busy.value) return;
+	error.value = '';
+	preparing.value = true;
+	try {
 		if (!(await settleLogout())) {
-			error.value = m.login_previous_logout_failed();
+			if (!isDisposed()) error.value = m.login_previous_logout_failed();
 			return;
 		}
-		const options = { signal, throwOnError: true } as const;
-		if (code) await loginWithCode({ ...options, body: { email: email.value, code } });
-		else await login({ ...options, body: { email: email.value, password: password.value } });
+		if (isDisposed()) return;
+		preparing.value = false;
+		await signIn(code);
+		if (isDisposed()) return;
+		preparing.value = true;
 		await loggedIn();
 		trackEvent('login', { method: code ? 'code' : 'password' });
 		toast.success(m.login_success());
-	}, m.login_failed_generic());
+	} catch (err) {
+		if (!isDisposed()) error.value = getApiErrorDetail(err) ?? m.login_failed_generic();
+	} finally {
+		preparing.value = false;
+	}
 }
 function submit() {
 	email.value = normalizeEmail(email.value);
@@ -73,6 +111,7 @@ function submit() {
 	else void authenticate();
 }
 </script>
+
 <template>
 	<CodeForm
 		v-if="step === 'code'"

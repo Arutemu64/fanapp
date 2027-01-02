@@ -55,6 +55,7 @@ function upload() {
 	mutate({ body: { file: file.value } });
 }
 </script>
+
 <template>
 	<form class="form-stack" @submit.prevent="upload">
 		<details class="panel space-y-3 px-4 pb-2">

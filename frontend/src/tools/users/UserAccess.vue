@@ -50,6 +50,7 @@ function change(permission: Permission, checked: boolean) {
 	);
 }
 </script>
+
 <template>
 	<section class="panel space-y-3 p-4">
 		<h2 class="text-section">{{ m.access_title() }}</h2>

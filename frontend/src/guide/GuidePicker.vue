@@ -8,6 +8,7 @@ import { m } from '#lib/paraglide/messages.js';
 import DialogContent from '../components/ui/DialogContent.vue';
 import { articles } from './articles';
 </script>
+
 <template>
 	<Dialog>
 		<DialogTrigger

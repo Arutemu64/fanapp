@@ -125,10 +125,10 @@ export function queuedFeedbackOptions() {
 	};
 }
 
-export function registerQueuedWrites(queryClient: QueryClient): void {
+export function registerQueuedWrites(queryClient: QueryClient): () => void {
 	const identityHash = hashKey(currentUserOptions().queryKey);
 	let previousOwner = owner(queryClient);
-	queryClient.getQueryCache().subscribe(({ query }) => {
+	const stopOwnerWatch = queryClient.getQueryCache().subscribe(({ query }) => {
 		if (query.queryHash !== identityHash) return;
 		const nextOwner = owner(queryClient);
 		if (previousOwner && previousOwner !== nextOwner) dropQueuedWrites(queryClient);
@@ -168,6 +168,7 @@ export function registerQueuedWrites(queryClient: QueryClient): void {
 		...queuedFeedbackOptions(),
 		onSuccess: () => trackEvent('feedback-send')
 	});
+	return stopOwnerWatch;
 }
 
 export function shouldPersistMutation(mutation: Mutation): boolean {

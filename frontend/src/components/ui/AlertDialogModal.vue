@@ -13,12 +13,12 @@ import {
 
 import { m } from '#lib/paraglide/messages.js';
 
+const open = defineModel<boolean>('open', { default: false });
+
 defineProps<{
 	title: string;
 	icon?: Component;
 }>();
-
-const open = defineModel<boolean>('open', { default: false });
 </script>
 
 <template>

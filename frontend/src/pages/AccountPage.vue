@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { LockKeyhole, Mail } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { DialogRoot } from 'reka-ui';
 import { computed, shallowRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
@@ -11,7 +10,7 @@ import { getAvatarDataUri } from '#lib/utils/avatar.js';
 import { getRoleLabel } from '#lib/utils/users.js';
 
 import { useOAuthError } from '../auth/useOAuthError';
-import DialogContent from '../components/ui/DialogContent.vue';
+import DialogModal from '../components/ui/DialogModal.vue';
 import ChangeEmail from '../profile/ChangeEmail.vue';
 import ChangePassword from '../profile/ChangePassword.vue';
 import EditProfile from '../profile/EditProfile.vue';
@@ -42,6 +41,7 @@ useOAuthError('oauthLinkError', {
 	session_changed: m.account_link_initiator_mismatch
 });
 </script>
+
 <template>
 	<div v-if="user" class="mx-auto max-w-2xl space-y-4">
 		<div class="flex flex-wrap items-center gap-3">
@@ -96,12 +96,15 @@ useOAuthError('oauthLinkError', {
 				{{ m.signin_again() }}
 			</button></template
 		>
-		<DialogRoot :open="!!modal && reachable" @update:open="modal = undefined">
-			<DialogContent :title :description="title">
-				<EditProfile v-if="modal === 'edit'" :user @saved="saved" />
-				<ChangeEmail v-if="modal === 'email'" :current="user.email" @saved="saved" />
-				<ChangePassword v-if="modal === 'password'" :user @saved="saved" />
-			</DialogContent>
-		</DialogRoot>
+		<DialogModal
+			:open="!!modal && reachable"
+			:title
+			:description="title"
+			@update:open="modal = undefined"
+		>
+			<EditProfile v-if="modal === 'edit'" :user @saved="saved" />
+			<ChangeEmail v-if="modal === 'email'" :current="user.email" @saved="saved" />
+			<ChangePassword v-if="modal === 'password'" :user @saved="saved" />
+		</DialogModal>
 	</div>
 </template>

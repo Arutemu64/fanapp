@@ -54,6 +54,7 @@ async function copyCodes() {
 	}
 }
 </script>
+
 <template>
 	<form class="form-stack" novalidate @submit.prevent="issue">
 		<p>{{ m.tickets_description() }}</p>

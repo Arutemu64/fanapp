@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { CircleX, Ellipsis, Eye, EyeOff, Play, Shuffle } from '@lucide/vue';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
-import { DialogRoot } from 'reka-ui';
 import { computed, shallowRef } from 'vue';
 import { toast } from 'vue-sonner';
 
@@ -17,25 +16,25 @@ import {
 import { useOfflineWriteGate } from '#lib/composables/useOfflineWriteGate.js';
 import { m } from '#lib/paraglide/messages.js';
 
-import DialogContent from '../components/ui/DialogContent.vue';
+import DialogModal from '../components/ui/DialogModal.vue';
 import ConfirmActionModal from './ConfirmActionModal.vue';
 import MoveEventModal from './MoveEventModal.vue';
 
-const props = defineProps<{
+const optimisticSkipped = defineModel<boolean | null>('optimisticSkipped', { default: null });
+
+const { event, isSkipped } = defineProps<{
 	event: ScheduleEventWithSubscription;
 	isSkipped: boolean;
 }>();
-
-const optimisticSkipped = defineModel<boolean | null>('optimisticSkipped', { default: null });
 
 const queryClient = useQueryClient();
 const offlineGate = useOfflineWriteGate();
 
 const currentActionLabel = computed(() =>
-	props.event.is_current ? m.event_staff_unmark() : m.event_staff_mark_current()
+	event.is_current ? m.event_staff_unmark() : m.event_staff_mark_current()
 );
 const skipActionLabel = computed(() =>
-	props.isSkipped ? m.event_staff_restore() : m.event_staff_skip()
+	isSkipped ? m.event_staff_restore() : m.event_staff_skip()
 );
 
 const actionsOpen = shallowRef(false);
@@ -79,7 +78,7 @@ function showError(error: unknown) {
 
 function handleMarkCurrent() {
 	markCurrentMutation.mutate(
-		{ body: { eventId: props.event.id } },
+		{ body: { eventId: event.id } },
 		{
 			onSuccess: () => toast.success(m.event_marked_current_toast()),
 			onError: showError
@@ -100,7 +99,7 @@ function handleUnmarkCurrent() {
 function handleSkip(skip: boolean) {
 	optimisticSkipped.value = skip;
 	skipMutation.mutate(
-		{ path: { eventId: props.event.id }, body: { isSkipped: skip } },
+		{ path: { eventId: event.id }, body: { isSkipped: skip } },
 		{
 			onSuccess: () => {
 				toast.success(skip ? m.event_skipped_toast() : m.event_restored_toast());
@@ -114,7 +113,7 @@ function handleSkip(skip: boolean) {
 }
 
 function askToggleCurrent() {
-	confirmConfig.value = props.event.is_current
+	confirmConfig.value = event.is_current
 		? {
 				title: m.event_staff_unmark(),
 				message: m.event_unmark_confirm(),
@@ -125,7 +124,7 @@ function askToggleCurrent() {
 			}
 		: {
 				title: m.event_staff_mark_current(),
-				message: m.event_mark_current_confirm({ title: props.event.title }),
+				message: m.event_mark_current_confirm({ title: event.title }),
 				confirmLabel: m.event_mark_current_confirm_action(),
 				color: 'primary',
 				notifyTone: 'warning',
@@ -135,10 +134,10 @@ function askToggleCurrent() {
 }
 
 function askToggleSkip() {
-	confirmConfig.value = props.isSkipped
+	confirmConfig.value = isSkipped
 		? {
 				title: m.event_restore_title(),
-				message: m.event_restore_confirm({ title: props.event.title }),
+				message: m.event_restore_confirm({ title: event.title }),
 				confirmLabel: m.event_staff_restore(),
 				color: 'primary',
 				notifyTone: 'muted',
@@ -146,7 +145,7 @@ function askToggleSkip() {
 			}
 		: {
 				title: m.event_skip_title(),
-				message: m.event_skip_confirm({ title: props.event.title }),
+				message: m.event_skip_confirm({ title: event.title }),
 				confirmLabel: m.event_staff_skip(),
 				color: 'red',
 				notifyTone: 'warning',
@@ -184,48 +183,51 @@ const onToggleSkip = offlineGate.guard(() => runFromSheet(askToggleSkip));
 		<Ellipsis class="size-5" aria-hidden="true" />
 	</button>
 
-	<DialogRoot v-if="actionsOpen" v-model:open="actionsOpen">
-		<DialogContent :title="event.title" :description="m.event_manage_hint()">
-			<p class="hint mb-2">{{ m.event_manage_hint() }}</p>
-			<div class="flex flex-col gap-1">
-				<button
-					v-if="event.is_current || !isSkipped"
-					type="button"
-					class="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-left font-medium hover:bg-accent disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
-					:disabled="isCurrentTogglePending"
-					:aria-disabled="offlineGate.blocked.value || undefined"
-					@click="onToggleCurrent"
-				>
-					<CircleX v-if="event.is_current" class="size-5 shrink-0" aria-hidden="true" />
-					<Play v-else class="size-5 shrink-0" aria-hidden="true" />
-					{{ currentActionLabel }}
-				</button>
+	<DialogModal
+		v-if="actionsOpen"
+		v-model:open="actionsOpen"
+		:title="event.title"
+		:description="m.event_manage_hint()"
+	>
+		<p class="hint mb-2">{{ m.event_manage_hint() }}</p>
+		<div class="flex flex-col gap-1">
+			<button
+				v-if="event.is_current || !isSkipped"
+				type="button"
+				class="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-left font-medium hover:bg-accent disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
+				:disabled="isCurrentTogglePending"
+				:aria-disabled="offlineGate.blocked.value || undefined"
+				@click="onToggleCurrent"
+			>
+				<CircleX v-if="event.is_current" class="size-5 shrink-0" aria-hidden="true" />
+				<Play v-else class="size-5 shrink-0" aria-hidden="true" />
+				{{ currentActionLabel }}
+			</button>
 
-				<button
-					type="button"
-					class="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-left font-medium hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
-					:aria-disabled="offlineGate.blocked.value || undefined"
-					@click="onOpenMove"
-				>
-					<Shuffle class="size-5 shrink-0" aria-hidden="true" />
-					{{ m.event_move_action() }}
-				</button>
+			<button
+				type="button"
+				class="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-left font-medium hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
+				:aria-disabled="offlineGate.blocked.value || undefined"
+				@click="onOpenMove"
+			>
+				<Shuffle class="size-5 shrink-0" aria-hidden="true" />
+				{{ m.event_move_action() }}
+			</button>
 
-				<button
-					type="button"
-					class="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-left font-medium hover:bg-accent disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
-					:class="{ 'text-destructive hover:text-destructive': !isSkipped }"
-					:disabled="skipMutation.isPending.value"
-					:aria-disabled="offlineGate.blocked.value || undefined"
-					@click="onToggleSkip"
-				>
-					<Eye v-if="isSkipped" class="size-5 shrink-0" aria-hidden="true" />
-					<EyeOff v-else class="size-5 shrink-0" aria-hidden="true" />
-					{{ skipActionLabel }}
-				</button>
-			</div>
-		</DialogContent>
-	</DialogRoot>
+			<button
+				type="button"
+				class="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-left font-medium hover:bg-accent disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
+				:class="{ 'text-destructive hover:text-destructive': !isSkipped }"
+				:disabled="skipMutation.isPending.value"
+				:aria-disabled="offlineGate.blocked.value || undefined"
+				@click="onToggleSkip"
+			>
+				<Eye v-if="isSkipped" class="size-5 shrink-0" aria-hidden="true" />
+				<EyeOff v-else class="size-5 shrink-0" aria-hidden="true" />
+				{{ skipActionLabel }}
+			</button>
+		</div>
+	</DialogModal>
 
 	<MoveEventModal v-if="moveModal" v-model:open="moveModal" :event="event" />
 

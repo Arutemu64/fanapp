@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
-import { computed, proxyRefs } from 'vue';
+import { computed } from 'vue';
 
 import { getQuestOptions } from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { useQueryView } from '#lib/composables/useQueryView.js';
@@ -14,8 +14,10 @@ import QueryState from '../components/QueryState.vue';
 import StaleDataNotice from '../components/StaleDataNotice.vue';
 import QuestBadge from '../quest/QuestBadge.vue';
 import QuestHistory from '../quest/QuestHistory.vue';
+
 const { user } = storeToRefs(useSessionStore());
-const query = proxyRefs(useQuery({ ...getQuestOptions(), refetchInterval: 30_000 }));
+const query = useQuery({ ...getQuestOptions(), refetchInterval: 30_000 });
+const { data: quest } = query;
 const view = useQueryView(query, m.quest_load_failed(), 'cached');
 const tabs = {
 	badge: m.quest_tab_badge(),
@@ -23,11 +25,12 @@ const tabs = {
 	history: m.quest_tab_history()
 };
 const entries = computed(() => {
-	const data = query.data;
+	const data = quest.value;
 	if (!data) return [];
 	return data.ownEntry ? [...data.leaderboardEntries, data.ownEntry] : data.leaderboardEntries;
 });
 </script>
+
 <template>
 	<div class="mx-auto max-w-lg space-y-4">
 		<TabsRoot default-value="badge" class="space-y-4">
@@ -44,7 +47,7 @@ const entries = computed(() => {
 				<QuestBadge
 					v-if="user"
 					:user="user"
-					:quest="query.data"
+					:quest="quest"
 					:synced-at="view.kind === 'ready' && view.stale ? view.cachedAt : undefined"
 				/>
 				<QueryState v-if="view.kind === 'error'" :view="view" />

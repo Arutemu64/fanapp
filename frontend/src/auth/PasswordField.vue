@@ -4,17 +4,24 @@ import { useFocus } from '@vueuse/core';
 import { shallowRef, useTemplateRef } from 'vue';
 
 import { m } from '#lib/paraglide/messages.js';
-const props = defineProps<{
+const value = defineModel<string>({ required: true });
+const {
+	focusOnMount = false,
+	label,
+	revealLabel,
+	autocomplete,
+	disabled
+} = defineProps<{
 	focusOnMount?: boolean;
 	label: string;
 	revealLabel: string;
 	autocomplete: 'new-password' | 'current-password';
 	disabled: boolean;
 }>();
-const value = defineModel<string>({ required: true });
 const visible = shallowRef(false);
-useFocus(useTemplateRef('input'), { initialValue: props.focusOnMount });
+useFocus(useTemplateRef('input'), { initialValue: focusOnMount });
 </script>
+
 <template>
 	<div class="relative">
 		<label

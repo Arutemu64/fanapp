@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/vue-query';
 import { useDocumentVisibility, useIntervalFn, useTimestamp } from '@vueuse/core';
-import { computed, proxyRefs, readonly, watch, watchEffect } from 'vue';
+import { computed, readonly, watch, watchEffect } from 'vue';
 
 import { validateFestivalDates } from '#lib/api/festivalDates.js';
 import { getPublicConfigOptions } from '#lib/api/generated/@tanstack/vue-query.gen.js';
@@ -10,13 +10,11 @@ import { m } from '#lib/paraglide/messages.js';
 import { getFestivalPhase } from './festivalPhase';
 
 export function useFestival() {
-	const query = proxyRefs(
-		useQuery({
-			...getPublicConfigOptions({ responseValidator: validateFestivalDates }),
-			retryOnMount: false,
-			retry: false
-		})
-	);
+	const query = useQuery({
+		...getPublicConfigOptions({ responseValidator: validateFestivalDates }),
+		retryOnMount: false,
+		retry: false
+	});
 	const view = useQueryView(query, m.home_config_error(), 'cached');
 	const {
 		timestamp: now,
@@ -27,7 +25,7 @@ export function useFestival() {
 		scheduler: (cb) => useIntervalFn(cb, 1000, { immediate: false, immediateCallback: true })
 	});
 	const phase = computed(() => {
-		const config = query.data;
+		const config = query.data.value;
 		if (!config) return undefined;
 		return getFestivalPhase(
 			now.value,

@@ -18,6 +18,7 @@ const contacts = [
 	{ href: 'mailto:' + m.guide_email(), target: 'email', label: m.guide_email, icon: Mail }
 ] as const;
 </script>
+
 <template>
 	<section aria-labelledby="contacts" class="flex flex-col gap-3">
 		<h2 id="contacts" class="px-1 text-section">{{ m.guide_contacts_heading() }}</h2>

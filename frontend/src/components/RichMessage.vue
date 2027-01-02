@@ -3,7 +3,7 @@ import { computed } from 'vue';
 
 import type { MessagePart } from '#lib/paraglide/runtime.js';
 
-const props = defineProps<{ parts: readonly MessagePart[] }>();
+const { parts } = defineProps<{ parts: readonly MessagePart[] }>();
 
 interface Segment {
 	tag: string | null;
@@ -13,7 +13,7 @@ interface Segment {
 const segments = computed<Segment[]>(() => {
 	const result: Segment[] = [];
 	let currentTag: string | null = null;
-	for (const part of props.parts) {
+	for (const part of parts) {
 		if (part.type === 'markup-start') {
 			currentTag = part.name;
 		} else if (part.type === 'markup-end') {

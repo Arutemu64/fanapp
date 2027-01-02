@@ -25,6 +25,7 @@ const allowed = computed(
 		isStaff(user.value) && (!tool.value || toolsFor(user.value, config.value).includes(tool.value))
 );
 </script>
+
 <template>
 	<div class="mx-auto max-w-2xl space-y-4 wrap-anywhere">
 		<p v-if="tool?.requiresQuest && !config && isFetching" role="status">

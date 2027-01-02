@@ -3,16 +3,21 @@ import { onScopeDispose, shallowRef } from 'vue';
 
 type TitleGetter = () => string | undefined;
 
+interface DynamicTitle {
+	header: TitleGetter;
+	document?: TitleGetter;
+}
+
 const [provideHeaderTitle, injectHeaderTitle] = createInjectionState(() =>
-	shallowRef<TitleGetter>()
+	shallowRef<DynamicTitle>()
 );
 
 export { provideHeaderTitle };
 
-export function useHeaderTitle(getTitle: TitleGetter) {
+export function useHeaderTitle(header: TitleGetter, document?: TitleGetter) {
 	const current = injectHeaderTitle();
 	if (!current) throw new Error('Missing header title provider');
-	current.value = getTitle;
+	current.value = { header, document };
 	onScopeDispose(() => {
 		current.value = undefined;
 	});

@@ -10,6 +10,7 @@ const pending = computed(() => ['/voting', '/feedback'].includes(route.path));
 const title = computed(() => (pending.value ? m.section_unavailable() : m.error_title_not_found()));
 if (manageTitle) useTitle(() => m.document_title({ title: title.value }));
 </script>
+
 <template>
 	<div class="mx-auto max-w-md rounded-2xl border bg-card p-6 text-center">
 		<h1 class="text-section">{{ title }}</h1>

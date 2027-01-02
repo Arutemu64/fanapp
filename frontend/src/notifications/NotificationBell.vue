@@ -18,6 +18,7 @@ watch(
 	{ immediate: true }
 );
 </script>
+
 <template>
 	<RouterLink
 		to="/notifications"

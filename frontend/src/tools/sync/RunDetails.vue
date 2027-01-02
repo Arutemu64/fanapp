@@ -36,6 +36,7 @@ const labels = {
 };
 const triggers = { scheduled: m.sync_scheduled(), manual: m.sync_manual(), cli: m.sync_cli() };
 </script>
+
 <template>
 	<div class="space-y-1 py-2">
 		<strong role="status">{{ labels[run.status] }}</strong>

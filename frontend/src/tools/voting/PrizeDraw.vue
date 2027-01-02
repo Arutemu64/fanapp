@@ -7,6 +7,7 @@ import { m } from '#lib/paraglide/messages.js';
 defineProps<{ size: number }>();
 const { data, error, mutate, isPending } = useMutation(drawVotingContestWinnerMutation());
 </script>
+
 <template>
 	<section class="panel form-stack p-4">
 		<h2 class="text-section">{{ m.voting_draw_title() }}</h2>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useInfiniteQuery } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
-import { computed, proxyRefs, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { RouterLink } from 'vue-router';
 
 import type { ListScheduleChangesResponse } from '#lib/api/generated/index.js';
@@ -23,18 +23,16 @@ const SCHEDULE_CHANGES_PAGE_SIZE = 20;
 const { user } = storeToRefs(useSessionStore());
 const authorized = computed(() => canManageSchedule(user.value));
 
-const rawQuery = useInfiniteQuery({
+const changesQuery = useInfiniteQuery(() => ({
 	...listScheduleChangesInfiniteOptions({
 		query: { limit: SCHEDULE_CHANGES_PAGE_SIZE }
 	}),
-	enabled: authorized,
+	enabled: authorized.value,
 	...pagination<ListScheduleChangesResponse>()
-});
-const changesQuery = proxyRefs(rawQuery);
+}));
+const { data, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = changesQuery;
 
-const changes = computed(
-	() => changesQuery.data?.pages.flatMap((page) => page.scheduleChanges) ?? []
-);
+const changes = computed(() => data.value?.pages.flatMap((page) => page.scheduleChanges) ?? []);
 const changesView = useQueryView(changesQuery, m.schedule_changes_load_failed(), 'cached');
 
 const listEl = useTemplateRef('list');
@@ -65,10 +63,10 @@ const listEl = useTemplateRef('list');
 				</div>
 
 				<LoadMoreButton
-					:has-next-page="!!rawQuery.hasNextPage.value"
-					:is-fetching="rawQuery.isFetching.value"
-					:is-fetching-next-page="rawQuery.isFetchingNextPage.value"
-					:fetch-next-page="() => rawQuery.fetchNextPage()"
+					:has-next-page="hasNextPage"
+					:is-fetching="isFetching"
+					:is-fetching-next-page="isFetchingNextPage"
+					:fetch-next-page="() => fetchNextPage()"
 					:list="listEl"
 					:error-message="m.schedule_changes_load_failed()"
 				/>

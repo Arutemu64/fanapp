@@ -1,46 +1,70 @@
 <script setup lang="ts">
 import { Dices, RefreshCw } from '@lucide/vue';
+import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { DialogClose } from 'reka-ui';
 import { computed, shallowRef, useId } from 'vue';
 
+import type { CurrentUserResponse } from '#lib/api/generated/index.js';
+
+import { getApiErrorDetail } from '#lib/api/errors.js';
 import {
-	type CurrentUserResponse,
-	suggestUsername,
-	updateCurrentUser
-} from '#lib/api/generated/index.js';
-import { useAction } from '#lib/composables/useAction.js';
+	suggestUsernameOptions,
+	updateCurrentUserMutation
+} from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { m } from '#lib/paraglide/messages.js';
 import { createAvatarSeed, getAvatarDataUri } from '#lib/utils/avatar.js';
+
 const { user } = defineProps<{ user: CurrentUserResponse }>();
 const emit = defineEmits<{ saved: [message: string] }>();
+const client = useQueryClient();
 const usernameId = useId();
 const username = shallowRef(user.username);
 const seed = shallowRef(user.avatarSeed);
+const error = shallowRef('');
 const avatar = computed(() => getAvatarDataUri(seed.value));
-const { run, busy, error } = useAction();
+const suggestMutation = useMutation({
+	mutationFn: () =>
+		client.query({ ...suggestUsernameOptions(), staleTime: 0, gcTime: 0, retry: false })
+});
+const saveMutation = useMutation(updateCurrentUserMutation());
+const busy = computed(() => suggestMutation.isPending.value || saveMutation.isPending.value);
 function suggest() {
+	if (busy.value) return;
 	const before = username.value;
-	return run(async (signal) => {
-		const { data } = await suggestUsername({ throwOnError: true, signal });
-		if (username.value === before) username.value = data.username;
-	}, m.username_suggestion_failed());
+	error.value = '';
+	suggestMutation.mutate(undefined, {
+		onSuccess: (data) => {
+			if (username.value === before) username.value = data.username;
+		},
+		onError: (err) => {
+			error.value = getApiErrorDetail(err) ?? m.username_suggestion_failed();
+		}
+	});
 }
 function save() {
+	if (busy.value) return;
 	const name = username.value.trim();
 	if (!/^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9_]{2,24}$/.test(name)) {
 		error.value = name ? m.username_pattern() : m.username_required();
 		return;
 	}
-	return run(async (signal) => {
-		const body = {
-			username: name !== user.username ? name : undefined,
-			avatarSeed: seed.value !== user.avatarSeed ? seed.value : undefined
-		};
-		await updateCurrentUser({ body, signal, throwOnError: true });
-		emit('saved', m.profile_updated());
-	}, m.profile_update_failed());
+	error.value = '';
+	const body = {
+		username: name !== user.username ? name : undefined,
+		avatarSeed: seed.value !== user.avatarSeed ? seed.value : undefined
+	};
+	saveMutation.mutate(
+		{ body },
+		{
+			onSuccess: () => emit('saved', m.profile_updated()),
+			onError: (err) => {
+				error.value = getApiErrorDetail(err) ?? m.profile_update_failed();
+			}
+		}
+	);
 }
 </script>
+
 <template>
 	<form class="form-stack" novalidate @submit.prevent="save">
 		<div class="flex items-center justify-center gap-3">

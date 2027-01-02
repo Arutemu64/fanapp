@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';
-import { proxyRefs } from 'vue';
 
 import { listVotingNominationsOptions } from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { useQueryView } from '#lib/composables/useQueryView.js';
@@ -11,10 +10,12 @@ import EmptyState from '../components/EmptyState.vue';
 import QueryState from '../components/QueryState.vue';
 import { useVotingStatus } from '../voting/useVotingStatus';
 import VotingStatus from '../voting/VotingStatus.vue';
+
 const { status } = useVotingStatus();
-const query = proxyRefs(useQuery(listVotingNominationsOptions()));
+const query = useQuery(listVotingNominationsOptions());
 const view = useQueryView(query, m.voting_nominations_load_failed(), 'live');
 </script>
+
 <template>
 	<QueryState v-slot="{ data }" :view="view">
 		<div class="space-y-4">

@@ -1,6 +1,7 @@
 import type { App } from 'vue';
 
 import { startAnalytics, type UmamiConfig } from './services/analytics';
+import { readStorage, writeStorage } from './utils/safeStorage';
 
 interface ClientSettings {
 	siteUrl: string;
@@ -28,14 +29,9 @@ export function isChunkLoadError(error: unknown): boolean {
 
 export function canReloadForChunk(now = Date.now()): boolean {
 	if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
-	try {
-		const last = Number(sessionStorage.getItem(reloadStorageKey)) || 0;
-		if (now - last <= reloadCooldownMs) return false;
-		sessionStorage.setItem(reloadStorageKey, String(now));
-		return true;
-	} catch {
-		return false;
-	}
+	const last = Number(readStorage('session', reloadStorageKey)) || 0;
+	if (now - last <= reloadCooldownMs) return false;
+	return writeStorage('session', reloadStorageKey, String(now));
 }
 
 function isServerHttpError(error: unknown): boolean {

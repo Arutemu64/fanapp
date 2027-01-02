@@ -12,8 +12,8 @@ Pages live in [src/pages](../../frontend/src/pages/). Keep a feature's component
 - `RichMessage` renders inline markup from Paraglide. Use [Russian copy](forms.md#6-language--copy) for titles, accessible names and errors.
 - `NotificationBody` renders live and cached notification bodies as [DOMPurify](https://github.com/cure53/DOMPurify#control-our-allow-lists-and-block-lists) fragments. Keep its formatting tags in sync with [NotificationHtml](../../backend/FanFan.Api/Features/Notifications/NotificationHtml.cs). Render titles as plain text.
 - `BarcodeScanner` supports a camera and image files. Load it asynchronously and release the camera on exit. Test image decoding with the production worker offline.
-- `DialogContent`, `AlertDialogModal` and `SwitchRow` wrap Reka UI controls. Use the existing [dialog conventions](modals.md).
-- [useMinuteClock](../../frontend/src/lib/composables/useMinuteClock.ts) runs once per list for relative timestamps so rows share one timer in the festival timezone.
+- `DialogModal`, `DialogContent`, `AlertDialogModal` and `SwitchRow` wrap Reka UI controls. Use the existing [dialog conventions](modals.md).
+- [useMinuteClock](../../frontend/src/lib/composables/useMinuteClock.ts) shares one 60-second timer across active consumers for relative timestamps in the festival timezone and disposes it when the last consumer unmounts.
 
 ### When to split a large component
 

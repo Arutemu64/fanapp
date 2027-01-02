@@ -8,13 +8,12 @@ import { useRoute, useRouter } from 'vue-router';
 import { maps } from '#lib/data/maps.js';
 import { m } from '#lib/paraglide/messages.js';
 import { trackEvent } from '#lib/services/analytics.js';
-import { queryGetter } from '#lib/utils/queryParams.js';
 import { createSearchIndex } from '#lib/utils/search.js';
 
 import EmptyState from '../components/EmptyState.vue';
 import SearchInput from '../components/SearchInput.vue';
 import FloorPlan from '../map/FloorPlan.vue';
-import { buildMapSelectionQuery, type MapSelection, parseMapSelection } from '../map/mapSelection';
+import { type MapSelection, parseMapSelection, toMapSelectionQuery } from '../map/mapSelection';
 
 const route = useRoute();
 const router = useRouter();
@@ -29,7 +28,7 @@ interface Place {
 	point: MapPoint;
 }
 
-const selection = computed(() => parseMapSelection(queryGetter(route.query)));
+const selection = computed(() => parseMapSelection(route.query));
 const floorId = computed(() => selection.value.floorId);
 const selectedId = computed(() => selection.value.placeId);
 
@@ -65,7 +64,7 @@ const resultsSummary = computed(() =>
 );
 
 function select(next: MapSelection) {
-	void router.replace(`/map${buildMapSelectionQuery(next)}`);
+	void router.replace({ query: toMapSelectionQuery(next) });
 }
 
 function setFloor(id: unknown) {

@@ -14,7 +14,6 @@ import { useSearchInput } from '#lib/composables/useSearchInput.js';
 import { m } from '#lib/paraglide/messages.js';
 import { trackEvent } from '#lib/services/analytics.js';
 import { useSessionStore } from '#lib/stores/session.js';
-import { queryGetter } from '#lib/utils/queryParams.js';
 import { blockTitleByEventId, secondsUntilActs } from '#lib/utils/scheduleData.js';
 import { createSearchIndex } from '#lib/utils/search.js';
 
@@ -25,9 +24,9 @@ import CurrentEventBar from '../schedule/CurrentEventBar.vue';
 import EventCard from '../schedule/EventCard.vue';
 import ScheduleBlockSection from '../schedule/ScheduleBlockSection.vue';
 import {
-	buildScheduleFiltersQuery,
 	parseScheduleFilters,
-	type ScheduleFilters
+	type ScheduleFilters,
+	toScheduleFiltersQuery
 } from '../schedule/scheduleFilters';
 import { buildScheduleGroups, filterScheduleGroups } from '../schedule/scheduleGrouping';
 import ScheduleNotificationsDialog from '../schedule/ScheduleNotificationsDialog.vue';
@@ -54,7 +53,7 @@ const secondsAhead = computed(() => secondsUntilActs(schedule.value, changeoverS
 
 const scheduleView = useQueryView(scheduleQuery, m.schedule_load_failed(), 'cached');
 
-const filters = computed(() => parseScheduleFilters(queryGetter(route.query)));
+const filters = computed(() => parseScheduleFilters(route.query));
 const showOnlySubscribed = computed(() => filters.value.onlySubscribed);
 
 function trackFilterChange(next: ScheduleFilters) {
@@ -68,7 +67,7 @@ function trackFilterChange(next: ScheduleFilters) {
 
 function applyFilters(next: ScheduleFilters) {
 	trackFilterChange(next);
-	return router.replace(`/schedule${buildScheduleFiltersQuery(next)}`);
+	return router.replace({ query: toScheduleFiltersQuery(next) });
 }
 
 const {

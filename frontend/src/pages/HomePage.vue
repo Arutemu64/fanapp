@@ -8,6 +8,7 @@ import { useFestival } from '../home/useFestival';
 
 const { now, phase, view, retry } = useFestival();
 </script>
+
 <template>
 	<div class="flex flex-col gap-10">
 		<template v-if="view.kind === 'ready' && phase">

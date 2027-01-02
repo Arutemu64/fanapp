@@ -47,6 +47,7 @@ async function start(provider: SocialProvider) {
 	}
 }
 </script>
+
 <template>
 	<p class="hint text-center">{{ m.login_intro() }} {{ m.login_signup_note() }}</p>
 	<p v-if="failed" role="alert">{{ m.login_previous_logout_failed() }}</p>

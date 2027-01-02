@@ -4,7 +4,6 @@ import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 
 import { checkPushSubscription } from '#lib/api/generated/index.js';
 import { browserPush } from '#lib/services/pushBrowser.js';
-import { anySignal, timeoutSignal } from '#lib/utils/fetchTimeout.js';
 import { getRoleLabel } from '#lib/utils/users.js';
 
 import {
@@ -82,7 +81,7 @@ async function readPush(
 	if (subscription && signedIn && !signal.aborted && reachable) {
 		const { data } = await checkPushSubscription({
 			body: { endpoint: subscription.endpoint },
-			signal: anySignal([signal, timeoutSignal(3500)])
+			signal: AbortSignal.any([signal, AbortSignal.timeout(3500)])
 		});
 		serverRegistered = data?.subscribed ?? null;
 	}

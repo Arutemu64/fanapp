@@ -33,6 +33,7 @@ const { user, reachable } = storeToRefs(useSessionStore());
 const { available, installed, pushRequiresInstall } = useInstall();
 const { state: device } = useAsyncState(() => getDevicePushState(), 'unknown' as const);
 const { schedule, scheduleQuery } = useProgramme();
+const { isRefetchError: scheduleRefetchError, dataUpdatedAt: scheduleCachedAt } = scheduleQuery;
 const { status } = useVotingStatus();
 const stage = computed(() =>
 	phase === 'during' ? getStageSnapshot(schedule.value, config.scheduleChangeoverSeconds) : null
@@ -59,6 +60,7 @@ const steps = computed(() =>
 			})
 );
 </script>
+
 <template>
 	<div
 		class="grid min-w-0 gap-5"
@@ -67,9 +69,9 @@ const steps = computed(() =>
 		<div class="min-w-0 space-y-4">
 			<FestivalHero :config :phase :now :featured="stage?.featured ?? null" />
 			<StaleDataNotice
-				v-if="stage?.featured && (scheduleQuery.isRefetchError || !reachable)"
+				v-if="stage?.featured && (scheduleRefetchError || !reachable)"
 				:message="m.schedule_cached_notice()"
-				:cached-at="scheduleQuery.dataUpdatedAt"
+				:cached-at="scheduleCachedAt"
 			/>
 			<UpNext v-if="stage && (stage.featured?.live || stage.upNext.length)" :stage />
 		</div>

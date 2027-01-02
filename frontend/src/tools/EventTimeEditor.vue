@@ -8,6 +8,7 @@ import { eventTimeZone } from '#lib/services/eventZone.js';
 const { data, isFetching, refetch } = useQuery(getPublicConfigOptions());
 const zone = computed(eventTimeZone);
 </script>
+
 <template>
 	<div v-if="zone && zone === data?.deployment?.timezone" :key="zone" class="space-y-4">
 		<slot :zone="zone" />

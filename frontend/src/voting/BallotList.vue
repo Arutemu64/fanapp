@@ -13,22 +13,26 @@ import EmptyState from '../components/EmptyState.vue';
 import NumberBadge from '../components/NumberBadge.vue';
 import SearchInput from '../components/SearchInput.vue';
 import { useBallot } from './useBallot';
-const props = defineProps<{ nomination: GetVotingNominationResponse; canVote: boolean }>();
+const { nomination, canVote } = defineProps<{
+	nomination: GetVotingNominationResponse;
+	canVote: boolean;
+}>();
 const search = shallowRef('');
-const participants = computed(() => props.nomination.participants);
+const participants = computed(() => nomination.participants);
 const index = computed(() =>
 	createSearchIndex(participants.value, (p) => [p.title, p.votingNumber])
 );
 const filtered = computed(() => index.value.filter(search.value));
 const choice = computed(() => participants.value.find((p) => p.userVote));
 const { pending, pendingId, vote, revoke } = useBallot(
-	() => props.nomination.code,
-	() => props.canVote
+	() => nomination.code,
+	() => canVote
 );
 function count(item: ParticipantFullResponse) {
 	return item.votesCount + (pendingId.value === item.id && !item.userVote ? 1 : 0);
 }
 </script>
+
 <template>
 	<div v-if="choice?.userVote" class="panel flex flex-wrap items-center justify-between gap-3 p-4">
 		<div class="min-w-0 flex-1 wrap-anywhere">

@@ -12,10 +12,10 @@ import { queuedAwardOptions } from '#lib/api/writeQueue.js';
 import { m } from '#lib/paraglide/messages.js';
 
 import { type AwardTarget, isUnverified } from './awardTarget.js';
-const { player, max } = defineProps<{ player: AwardTarget; max: number }>();
-const emit = defineEmits<{ done: [] }>();
 const amount = defineModel<string>('amount', { required: true });
 const message = defineModel<string>('message', { required: true });
+const { player, max } = defineProps<{ player: AwardTarget; max: number }>();
+const emit = defineEmits<{ done: [] }>();
 const rangeId = useId();
 const hintId = useId();
 useFocus(useTemplateRef('title'), { initialValue: true });
@@ -70,6 +70,7 @@ function submit() {
 	);
 }
 </script>
+
 <template>
 	<form class="form-stack panel p-4" @submit.prevent="submit" @input="error = ''">
 		<div class="flex flex-wrap items-center justify-between gap-2">

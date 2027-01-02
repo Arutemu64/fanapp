@@ -1,23 +1,27 @@
 <script setup lang="ts">
-import { useQuery } from '@tanstack/vue-query';
+import { useMutation, useQuery } from '@tanstack/vue-query';
 import { computed, shallowRef } from 'vue';
 
+import type { CurrentUserResponse, SocialProvider } from '#lib/api/generated/index.js';
+
 import { getDeployment } from '#lib/api/deployment.js';
-import { getPublicConfigOptions } from '#lib/api/generated/@tanstack/vue-query.gen.js';
+import { getApiErrorDetail } from '#lib/api/errors.js';
 import {
-	type CurrentUserResponse,
-	type SocialProvider,
-	startAccountLink,
-	unlinkSocialAccount
-} from '#lib/api/generated/index.js';
-import { useAction } from '#lib/composables/useAction.js';
+	getPublicConfigOptions,
+	startAccountLinkMutation,
+	unlinkSocialAccountMutation
+} from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import { m } from '#lib/paraglide/messages.js';
 
 import { SOCIAL_PROVIDER_PRESENTATION as providers } from '../auth/providers';
+
 const { user } = defineProps<{ user: CurrentUserResponse }>();
 const emit = defineEmits<{ saved: [message: string] }>();
 const { data } = useQuery(getPublicConfigOptions());
-const { run, busy, error } = useAction();
+const linkMutation = useMutation(startAccountLinkMutation());
+const unlinkMutation = useMutation(unlinkSocialAccountMutation());
+const busy = computed(() => linkMutation.isPending.value || unlinkMutation.isPending.value);
+const error = shallowRef('');
 const confirming = shallowRef<SocialProvider>();
 const rows = computed(() => {
 	const enabled = getDeployment(data.value)?.socialProviders ?? [];
@@ -29,25 +33,43 @@ const rows = computed(() => {
 	}));
 });
 function connect(provider: SocialProvider) {
-	return run(async (signal) => {
-		const { data: link } = await startAccountLink({
-			path: { provider },
-			signal,
-			throwOnError: true
-		});
-		const target = new URL(link.authorizationUrl);
-		if (target.protocol !== 'https:') throw new Error('Invalid OAuth destination');
-		window.location.assign(target.href);
-	}, m.account_link_failed());
+	if (busy.value) return;
+	error.value = '';
+	linkMutation.mutate(
+		{ path: { provider } },
+		{
+			onSuccess: (link) => {
+				const target = new URL(link.authorizationUrl);
+				if (target.protocol !== 'https:') {
+					error.value = m.account_link_failed();
+					return;
+				}
+				window.location.assign(target.href);
+			},
+			onError: (err) => {
+				error.value = getApiErrorDetail(err) ?? m.account_link_failed();
+			}
+		}
+	);
 }
 function unlink(provider: SocialProvider) {
-	return run(async (signal) => {
-		await unlinkSocialAccount({ path: { provider }, signal, throwOnError: true });
-		confirming.value = undefined;
-		emit('saved', m.social_unlinked_toast({ name: providers[provider].name }));
-	}, m.account_link_failed());
+	if (busy.value) return;
+	error.value = '';
+	unlinkMutation.mutate(
+		{ path: { provider } },
+		{
+			onSuccess: () => {
+				confirming.value = undefined;
+				emit('saved', m.social_unlinked_toast({ name: providers[provider].name }));
+			},
+			onError: (err) => {
+				error.value = getApiErrorDetail(err) ?? m.account_link_failed();
+			}
+		}
+	);
 }
 </script>
+
 <template>
 	<div
 		v-for="{ provider, icon, iconClass, name, identity } in rows"

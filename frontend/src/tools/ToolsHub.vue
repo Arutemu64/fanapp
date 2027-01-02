@@ -16,6 +16,7 @@ const tools = computed(() =>
 	toolsFor(user.value, config.value).filter((tool) => reachable.value || tool.worksOffline)
 );
 </script>
+
 <template>
 	<div v-if="tools.length" class="panel divide-y">
 		<RouterLink

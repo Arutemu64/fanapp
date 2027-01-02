@@ -26,6 +26,7 @@ const rows = computed(() => {
 	});
 });
 </script>
+
 <template>
 	<section aria-labelledby="next-heading" class="panel space-y-3 p-4">
 		<div class="flex flex-wrap items-center justify-between gap-2">

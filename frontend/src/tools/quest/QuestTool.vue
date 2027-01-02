@@ -24,6 +24,7 @@ function done() {
 	returned.value = true;
 }
 </script>
+
 <template>
 	<section v-if="canAwardQuest(user) && config" class="form-stack">
 		<p>{{ m.tool_quest_description() }}</p>

@@ -43,6 +43,7 @@ const { store: theme } = useColorMode({ storageKey: 'fanfan-vue:theme' });
 const { state: device } = useAsyncState(() => getDevicePushState(), 'unknown' as const);
 const showTools = computed(() => toolsFor(user.value, config.value).length > 0);
 </script>
+
 <template>
 	<div class="mx-auto max-w-2xl space-y-4">
 		<button v-if="available" type="button" class="menu-row panel text-primary" @click="apply()">

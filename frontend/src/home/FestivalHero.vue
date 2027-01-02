@@ -16,17 +16,17 @@ import type { FeaturedAct } from './stage';
 import { countdown, festivalTime } from './festivalTime';
 import photo from './main.webp';
 import srcset from './main.webp?w=480;768;960;1440;1920&as=srcset';
-const props = defineProps<{
+const { featured, config, phase, now } = defineProps<{
 	featured: FeaturedAct | null;
 	config: PublicConfigResponse;
 	phase: FestivalPhase;
 	now: number;
 }>();
-const number = computed(() => formatEventNumber(props.featured?.event.number));
+const number = computed(() => formatEventNumber(featured?.event.number));
 const start = computed(() =>
-	festivalTime(props.config.festivalStartsAt, getDeployment(props.config)?.timezone)
+	festivalTime(config.festivalStartsAt, getDeployment(config)?.timezone)
 );
-const units = computed(() => countdown(Date.parse(props.config.festivalStartsAt) - props.now));
+const units = computed(() => countdown(Date.parse(config.festivalStartsAt) - now));
 const mapUrl = 'https://yandex.ru/maps/?text=' + encodeURIComponent(m.home_venue_search());
 </script>
 

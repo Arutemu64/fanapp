@@ -2,8 +2,7 @@
 import { useQueryClient } from '@tanstack/vue-query';
 import { useClipboard, useTimeoutFn } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
-import { DialogRoot } from 'reka-ui';
-import { computed, shallowRef, watch } from 'vue';
+import { computed, onWatcherCleanup, shallowRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 import { resetOffline } from '#lib/api/offline.js';
@@ -11,9 +10,10 @@ import { m } from '#lib/paraglide/messages.js';
 import { useInstall } from '#lib/services/install.js';
 import { useSessionStore } from '#lib/stores/session.js';
 
-import DialogContent from '../components/ui/DialogContent.vue';
+import DialogModal from '../components/ui/DialogModal.vue';
 import { collectDiagnostics } from './collectDiagnostics';
 import { buildSections, type DiagnosticsSnapshot, formatReport } from './diagnostics';
+
 const version = __APP_VERSION__;
 const build = __APP_BUILD__;
 const { installed } = useInstall();
@@ -42,12 +42,12 @@ function tap() {
 		taps = 0;
 	}
 }
-watch(open, async (shown, _, cleanup) => {
+watch(open, async (shown) => {
 	confirming.value = false;
 	snapshot.value = undefined;
 	if (!shown) return;
 	const controller = new AbortController();
-	cleanup(() => controller.abort());
+	onWatcherCleanup(() => controller.abort());
 	const data = await collectDiagnostics({
 		user: user.value ?? null,
 		version,
@@ -75,6 +75,7 @@ async function reset() {
 	await resetOffline(queryClient);
 }
 </script>
+
 <template>
 	<footer class="pt-4 text-center text-xs text-muted-foreground">
 		<p>
@@ -91,40 +92,38 @@ async function reset() {
 			{{ version ? m.footer_version({ version }) : m.diag_no_version() }} {{ build.slice(0, 7) }}
 		</button>
 	</footer>
-	<DialogRoot v-model:open="open">
-		<DialogContent :title="m.diagnostics_title()" :description="m.diagnostics_description()">
-			<div class="form-stack">
-				<p class="hint">{{ m.diagnostics_description() }}</p>
-				<section v-for="section in sections" :key="section.title">
-					<h3 class="font-semibold">{{ section.title }}</h3>
-					<dl class="text-sm">
-						<div
-							v-for="row in section.rows"
-							:key="row.label"
-							class="flex justify-between gap-3 py-1"
-						>
-							<dt class="text-muted-foreground">{{ row.label }}</dt>
-							<dd class="text-right wrap-anywhere">{{ row.value }}</dd>
-						</div>
-					</dl>
-				</section>
-				<button type="button" class="secondary" :disabled="!snapshot" @click="copyReport">
-					{{ m.diagnostics_copy_report() }}
+	<DialogModal
+		v-model:open="open"
+		:title="m.diagnostics_title()"
+		:description="m.diagnostics_description()"
+	>
+		<div class="form-stack">
+			<p class="hint">{{ m.diagnostics_description() }}</p>
+			<section v-for="section in sections" :key="section.title">
+				<h3 class="font-semibold">{{ section.title }}</h3>
+				<dl class="text-sm">
+					<div v-for="row in section.rows" :key="row.label" class="flex justify-between gap-3 py-1">
+						<dt class="text-muted-foreground">{{ row.label }}</dt>
+						<dd class="text-right wrap-anywhere">{{ row.value }}</dd>
+					</div>
+				</dl>
+			</section>
+			<button type="button" class="secondary" :disabled="!snapshot" @click="copyReport">
+				{{ m.diagnostics_copy_report() }}
+			</button>
+			<template v-if="confirming">
+				<h3 class="font-semibold">{{ m.diagnostics_reset_confirm_title() }}</h3>
+				<p>{{ m.diagnostics_reset_confirm_description() }}</p>
+				<button type="button" class="secondary text-destructive" @click="reset">
+					{{ m.common_reset() }}
 				</button>
-				<template v-if="confirming">
-					<h3 class="font-semibold">{{ m.diagnostics_reset_confirm_title() }}</h3>
-					<p>{{ m.diagnostics_reset_confirm_description() }}</p>
-					<button type="button" class="secondary text-destructive" @click="reset">
-						{{ m.common_reset() }}
-					</button>
-					<button type="button" class="quiet" @click="confirming = false">
-						{{ m.common_cancel() }}
-					</button>
-				</template>
-				<button v-else type="button" class="quiet" @click="confirming = true">
-					{{ m.diagnostics_reset_action() }}
+				<button type="button" class="quiet" @click="confirming = false">
+					{{ m.common_cancel() }}
 				</button>
-			</div>
-		</DialogContent>
-	</DialogRoot>
+			</template>
+			<button v-else type="button" class="quiet" @click="confirming = true">
+				{{ m.diagnostics_reset_action() }}
+			</button>
+		</div>
+	</DialogModal>
 </template>

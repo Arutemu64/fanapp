@@ -13,10 +13,10 @@ import {
 import { USER_ROLES } from '#lib/constants/users.js';
 import { m } from '#lib/paraglide/messages.js';
 import { getRoleLabel } from '#lib/utils/users.js';
-const props = defineProps<{ initial: TCloudEventRoleResponse[] }>();
+const { initial } = defineProps<{ initial: TCloudEventRoleResponse[] }>();
 const client = useQueryClient();
 let key = 0;
-const rows = ref(props.initial.map((row) => ({ ...row, key: key++ })));
+const rows = ref(initial.map((row) => ({ ...row, key: key++ })));
 const eventRoles = computed(() =>
 	rows.value.map((row) => ({ eventId: row.eventId.trim(), role: row.role }))
 );
@@ -42,6 +42,7 @@ function save() {
 	}
 }
 </script>
+
 <template>
 	<form class="form-stack" @submit.prevent="save">
 		<p class="hint">{{ m.tcloud_roles_description() }}</p>
