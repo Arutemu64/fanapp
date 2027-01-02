@@ -26,7 +26,7 @@ type SSEEventMap = EventPayloads<{
 }>;
 
 export type SSEEventName = SseEventName;
-export type SSEHandler<K extends SSEEventName> = (data: SSEEventMap[K]) => void;
+export type SSEPayload = SSEEventMap[SseEventName];
 
 export const INVALID_PAYLOAD = Symbol('invalid SSE payload');
 

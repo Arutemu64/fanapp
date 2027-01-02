@@ -1,8 +1,10 @@
 import type { Route } from '@playwright/test';
 
 import { expect, json, loggedInAs, test } from '../fixtures';
+import { publicConfig } from '../mocks/defaults';
 
-const ENTRY_MODULE = /\/_app\/immutable\/entry\/start\.[^/]+\.js$/;
+const ENTRY_MODULE = /\/_app\/immutable\/index-[^/]+\.js$/;
+const SCHEDULE_CHUNK = /\/_app\/immutable\/SchedulePage-[^/]+\.js$/;
 const UNAVAILABLE_ENTRY = { status: 503, headers: { 'cache-control': 'no-store' } };
 const ENTRY_LOAD_ERROR =
 	/Failed to load resource.*503|dynamically imported module|Importing a module script failed/i;
@@ -11,7 +13,7 @@ test.describe('app boot', { tag: ['@smoke', '@critical', '@webkit'] }, () => {
 	test('renders the home shell for a logged-out visitor', async ({ page }) => {
 		await page.goto('/');
 
-		await expect(page.locator('#app-splash')).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'До начала фестиваля' })).toBeVisible();
 		await expect(page).toHaveTitle('ФАН ФАН');
 		const header = page.getByRole('banner');
 		const heading = header.getByRole('heading', { level: 1, name: 'ФАН ФАН' });
@@ -35,7 +37,7 @@ test.describe('app boot', { tag: ['@smoke', '@critical', '@webkit'] }, () => {
 		api.use(loggedInAs());
 		await page.goto('/');
 
-		await expect(page.locator('#app-splash')).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'До начала фестиваля' })).toBeVisible();
 		const ticket = page.getByRole('link', { name: /Привязать билет/ });
 		await expect(ticket).toBeVisible();
 		await expect(ticket).toHaveAttribute('href', '/profile/ticket');
@@ -55,7 +57,7 @@ test.describe('session check recovery', { tag: ['@critical', '@webkit'] }, () =>
 		expect(api.countCalls('GET /notifications')).toBe(0);
 
 		api.use(loggedInAs());
-		await page.getByRole('button', { name: 'Попробовать снова' }).click();
+		await page.getByRole('button', { name: 'Повторить' }).click();
 
 		await expect(page.getByRole('heading', { name: 'Уведомления' })).toBeVisible();
 		await expect(page).toHaveURL('/notifications');
@@ -78,7 +80,7 @@ test.describe('session check recovery', { tag: ['@critical', '@webkit'] }, () =>
 		} finally {
 			await identityRequest.fulfill({ status: 500, json: {} });
 		}
-		await page.getByRole('button', { name: 'Попробовать снова' }).click();
+		await page.getByRole('button', { name: 'Повторить' }).click();
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Карта' })).toBeVisible();
 		await expect(page).toHaveURL('/map?floor=2');
@@ -123,4 +125,68 @@ test.describe('boot recovery', { tag: '@webkit' }, () => {
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Карта' })).toBeVisible();
 	});
+
+	test('navigates directly to the target route when a lazy page chunk fails once', async ({
+		page,
+		consoleErrors
+	}) => {
+		consoleErrors.allow(ENTRY_LOAD_ERROR);
+		await page.goto('/');
+		await expect(page.getByRole('heading', { name: 'До начала фестиваля' })).toBeVisible();
+
+		let failedOnce = false;
+		await page.route(SCHEDULE_CHUNK, (route) => {
+			if (!failedOnce && route.request().resourceType() !== 'fetch') {
+				failedOnce = true;
+				return route.fulfill(UNAVAILABLE_ENTRY);
+			}
+			return route.continue();
+		});
+
+		await page
+			.getByRole('navigation', { name: 'Разделы' })
+			.getByRole('link', { name: 'Программа' })
+			.click();
+
+		await expect(
+			page.getByRole('banner').getByRole('heading', { level: 1, name: 'Программа' })
+		).toBeVisible();
+		await expect(page).toHaveURL('/schedule');
+		expect(failedOnce).toBe(true);
+	});
+});
+
+test('festival day shows the current act, the next three and a later subscription', async ({
+	page,
+	api
+}) => {
+	const entries = Array.from({ length: 6 }, (_, i) => ({
+		id: String(i),
+		type: 'event',
+		title: `Номер ${i}`,
+		number: i + 1,
+		durationSeconds: 120,
+		isSkipped: i === 1,
+		nominationTitle: null,
+		position: i + 1
+	}));
+	api.use(loggedInAs()).use({
+		'GET /config': {
+			json: { ...publicConfig, festivalStartsAt: new Date(Date.now() - 60000).toISOString() }
+		},
+		'GET /schedule': { json: { entries, currentEventId: '0' } },
+		'GET /schedule/subscriptions': {
+			json: { subscriptions: [{ id: 'sub', event: entries[5], leadMinutes: 15 }] }
+		}
+	});
+	await page.goto('/');
+	const stage = page.getByRole('region', { name: 'Сейчас на сцене' });
+	await expect(stage).toContainText('Номер 0');
+	const upcoming = page.getByRole('region', { name: 'Дальше' });
+	await expect(upcoming.getByRole('listitem')).toHaveCount(4);
+	await expect(upcoming).not.toContainText('Номер 1');
+	await expect(upcoming.getByRole('listitem').last()).toContainText('Из твоих подписок');
+	await expect(upcoming.getByRole('listitem').last()).toContainText('Номер 5');
+	await expect(page.getByRole('link', { name: /Подписаться на выступления/ })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: /Привязать билет/ })).toBeVisible();
 });

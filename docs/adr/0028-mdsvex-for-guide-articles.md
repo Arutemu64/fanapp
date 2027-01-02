@@ -1,6 +1,6 @@
 # ADR-0028: mdsvex for guide articles
 
-- **Status:** Accepted
+- **Status:** Accepted in principle. For the Vue implementation see [ADR-0072](0072-vue-client.md).
 - **Date:** 2026-10-15
 - **Deciders:** project maintainers
 

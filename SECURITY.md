@@ -30,7 +30,7 @@ deployment and fixes ship forward — patches are not backported to older tags.
 
 ## Scope
 
-In scope: the source code in this repository — the backend API, the SvelteKit
+In scope: the source code in this repository — the backend API, the Vue
 frontend, the Telegram bot, and the deployment configuration.
 
 **The live festival deployment is not a testing target.** Do not scan it, probe

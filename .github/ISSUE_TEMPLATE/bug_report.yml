@@ -40,7 +40,7 @@ body:
       description: Where does it surface? Pick the closest.
       options:
         - Backend (ASP.NET Core / DB)
-        - Frontend (SvelteKit PWA)
+        - Frontend (Vue PWA)
         - Infra / deployment
         - Not sure
     validations:

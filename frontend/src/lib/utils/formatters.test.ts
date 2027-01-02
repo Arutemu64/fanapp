@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { m } from '#lib/paraglide/messages.js';
+import { setEventTimeZone } from '#lib/services/eventZone.js';
 
-import { setEventTimeZone } from './eventZone.svelte';
 import {
 	eventDayKey,
 	formatDayHeading,

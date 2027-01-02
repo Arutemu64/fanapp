@@ -14,7 +14,6 @@ services:
       NODE_ENV: development
       VITE_API_PROXY_TARGET: "http://app:8080"
       FRONTEND_PORT: "${FRONTEND_PORT:-3000}"
-      SVELTE_DEVTOOLS: "${SVELTE_DEVTOOLS:-0}"
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:${FRONTEND_PORT:-3000}"
     volumes:
@@ -27,8 +26,10 @@ services:
           initial_sync: true
           ignore:
             - node_modules/
-            - .svelte-kit/
-            - build/
+            - dist/
+            - src/lib/paraglide/
+            - test-results/
+            - coverage/
         - action: rebuild
           path: ./frontend/package.json
         - action: rebuild

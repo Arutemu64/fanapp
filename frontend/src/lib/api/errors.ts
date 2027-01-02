@@ -1,5 +1,4 @@
-import { error as kitError } from '@sveltejs/kit';
-import { CancelledError } from '@tanstack/svelte-query';
+import { CancelledError } from '@tanstack/vue-query';
 
 import type {
 	InvalidScheduleFileProblem,
@@ -220,18 +219,17 @@ const RETRY_AFTER_CODES = [
 	'NOTIFICATIONS_CHECK_TOO_FAST'
 ] as const satisfies readonly ApiErrorCode[];
 
-const _GENERIC_FALLBACK_CODES = [
-	'AUTHENTICATION_ERROR',
-	'HTTP_ERROR',
-	'INVALID_PAGE_CURSOR',
-	'INTERNAL_ERROR',
-	'APP_SETTINGS_NOT_FOUND',
-	'NOMINATION_NOT_FOUND',
-	'PARTICIPANT_NOT_FOUND',
-	'PUSH_SUBSCRIPTION_NOT_FOUND',
-	'SCHEDULE_CHANGE_NOT_FOUND',
-	'SUBSCRIPTION_NOT_FOUND'
-] as const satisfies readonly ApiErrorCode[];
+type GenericFallbackCode =
+	| 'AUTHENTICATION_ERROR'
+	| 'HTTP_ERROR'
+	| 'INVALID_PAGE_CURSOR'
+	| 'INTERNAL_ERROR'
+	| 'APP_SETTINGS_NOT_FOUND'
+	| 'NOMINATION_NOT_FOUND'
+	| 'PARTICIPANT_NOT_FOUND'
+	| 'PUSH_SUBSCRIPTION_NOT_FOUND'
+	| 'SCHEDULE_CHANGE_NOT_FOUND'
+	| 'SUBSCRIPTION_NOT_FOUND';
 
 export function isUnexpectedRequestError(error: unknown): boolean {
 	if (
@@ -279,28 +277,10 @@ export function getApiErrorId(error: unknown): string | undefined {
 	return typeof id === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(id) ? id : undefined;
 }
 
-export function throwApiError(apiError: unknown, fallback: string): never {
-	const message = getApiErrorDetail(apiError) ?? fallback;
-	const problem = getApiProblem(apiError);
-	return kitError(
-		problemStatus(apiError instanceof HttpFailure ? apiError : problem),
-		message,
-		problem ? { code: problem.code, errorId: getApiErrorId(problem) } : {}
-	);
-}
-
-function problemStatus(problem: ApiProblem | HttpFailure | null): number {
-	const status = problem?.status;
-	if (typeof status === 'number' && status >= 400 && status <= 599) {
-		return status;
-	}
-	return 500;
-}
-
 type HandledCode =
 	| keyof typeof ERROR_MESSAGES
 	| (typeof RETRY_AFTER_CODES)[number]
-	| (typeof _GENERIC_FALLBACK_CODES)[number]
+	| GenericFallbackCode
 	| 'INVALID_SCHEDULE_FILE'
 	| 'VALIDATION_ERROR';
 type UnhandledCode = Exclude<ApiErrorCode, HandledCode>;

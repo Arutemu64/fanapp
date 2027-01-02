@@ -1,6 +1,6 @@
 # ADR-0055: Use Runed for timers and uuid for client IDs
 
-- **Status:** Accepted
+- **Status:** Accepted for UUIDv7 client IDs. [ADR-0072](0072-vue-client.md) replaces Runed with VueUse.
 - **Date:** 2026-12-13
 - **Deciders:** Project maintainers
 

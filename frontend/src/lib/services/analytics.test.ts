@@ -1,6 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
 
-import { trackEvent, trackPageView, umamiScriptAttributes } from './analytics';
+import {
+	trackEvent,
+	trackPageView,
+	umamiScriptAttributes,
+	watchPopstatePageViews
+} from './analytics';
 
 const config = {
 	scriptUrl: 'https://stats.example.com/script.js',
@@ -57,5 +63,64 @@ describe('trackPageView', () => {
 			website: 'id',
 			url: 'https://app.example.com/schedule'
 		});
+	});
+});
+
+describe('watchPopstatePageViews', () => {
+	it('tracks Back and Forward across paths while skipping push, same-path query pops and redirects', async () => {
+		const track = vi.fn();
+		vi.stubGlobal('umami', { track });
+		vi.stubGlobal('location', new URL('https://app.example.com'));
+
+		let locked = false;
+		const router = createRouter({
+			history: createMemoryHistory(),
+			routes: [
+				{ path: '/', component: {} },
+				{ path: '/map', component: {} },
+				{ path: '/schedule', component: {} },
+				{ path: '/account', meta: { protected: true }, component: {} },
+				{ path: '/login', component: {} }
+			]
+		});
+		router.beforeEach((to) => {
+			if (locked && to.meta.protected) return '/login';
+		});
+
+		const stop = watchPopstatePageViews(router);
+		onTestFinished(stop);
+
+		await router.push('/');
+		await router.push('/map?floor=1');
+		await router.push('/map?floor=2');
+		await router.push('/schedule?mine=1#top');
+		await router.push('/account');
+		expect(track).not.toHaveBeenCalled();
+
+		// Back from /account to /schedule?mine=1#top -> tracks /schedule
+		router.back();
+		await vi.waitFor(() => expect(track).toHaveBeenCalledTimes(1));
+		const [firstPayload] = track.mock.calls[0] as [(defaults: object) => object];
+		expect(firstPayload({})).toEqual({ url: 'https://app.example.com/schedule' });
+
+		// Back from /schedule to /map?floor=2 -> tracks /map
+		router.back();
+		await vi.waitFor(() => expect(track).toHaveBeenCalledTimes(2));
+
+		// Back from /map?floor=2 to /map?floor=1 -> same pathname, skipped
+		router.back();
+		await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/map?floor=1'));
+		expect(track).toHaveBeenCalledTimes(2);
+
+		// Forward twice to /schedule, then Forward to /account while locked -> redirected to /login (push/replace handles it)
+		router.forward();
+		await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/map?floor=2'));
+		router.forward();
+		await vi.waitFor(() => expect(track).toHaveBeenCalledTimes(3));
+
+		locked = true;
+		router.forward();
+		await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/login'));
+		expect(track).toHaveBeenCalledTimes(3);
 	});
 });

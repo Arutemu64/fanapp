@@ -16,7 +16,6 @@ export interface Layout {
 	places: PlaceFor<VenuePlan>[];
 }
 
-// See docs/frontend.md for moves, new booths and shared links.
 const groundPlaces = [
 	{ id: 'main-entrance', number: 1, name: m.map_place_main_entrance, spaces: ['entrance'] },
 	{ id: 'market', number: 2, name: m.map_place_market, spaces: ['main-hall'] },

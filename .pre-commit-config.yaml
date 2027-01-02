@@ -51,7 +51,7 @@ repos:
         entry: bash -c 'cd frontend && pnpm exec prettier --check "${@#frontend/}"' --
         language: system
         files: ^frontend/
-        types_or: [svelte, ts, javascript, css, json]
+        types_or: [vue, ts, javascript, css, json]
 
       - id: root-prettier
         name: root prettier (markdown, yaml)
@@ -60,18 +60,27 @@ repos:
         types_or: [markdown, yaml]
         exclude: ^frontend/
 
-      - id: frontend-eslint
-        name: frontend eslint
-        entry: bash -c 'cd frontend && pnpm exec eslint "${@#frontend/}"' --
+      - id: frontend-oxlint
+        name: frontend oxlint
+        entry: bash -c 'cd frontend && pnpm exec oxlint --deny-warnings "${@#frontend/}"' --
         language: system
         files: ^frontend/
-        types_or: [svelte, ts, javascript]
+        exclude: ^frontend/src/lib/(api/generated|paraglide)/
+        types_or: [vue, ts, javascript]
+
+      - id: frontend-eslint
+        name: frontend eslint
+        entry: bash -c 'cd frontend && pnpm exec eslint --max-warnings=0 "${@#frontend/}"' --
+        language: system
+        files: ^frontend/
+        exclude: ^frontend/src/lib/(api/generated|paraglide)/
+        types_or: [vue, ts, javascript]
 
       - id: frontend-check
-        name: frontend svelte-check
+        name: frontend vue-tsc
         entry: bash -c 'cd frontend && pnpm check'
         language: system
         files: ^frontend/
-        types_or: [svelte, ts]
+        types_or: [vue, ts]
         pass_filenames: false
         stages: [pre-push]

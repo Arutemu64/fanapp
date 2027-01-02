@@ -24,15 +24,16 @@ export interface MockResponse {
 	contentType?: string;
 }
 
-/* eslint-disable @typescript-eslint/no-invalid-void-type -- an async handler that fulfils the route itself resolves to void, which `undefined` rejects */
 type MockHandler =
-	MockResponse | ((route: Route) => MockResponse | void | Promise<MockResponse | void>);
-/* eslint-enable @typescript-eslint/no-invalid-void-type */
+	| MockResponse
+	| ((route: Route) => MockResponse)
+	| ((route: Route) => Promise<MockResponse>)
+	| ((route: Route) => void)
+	| ((route: Route) => Promise<void>);
 
 export type Handlers = Partial<Record<RouteKey, MockHandler>>;
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- callers pass T explicitly to type-check the literal
-export function json<T>(value: T, status = 200): MockResponse {
+export function json<T>(value: T, status = 200): { status: number; json: T } {
 	return { status, json: value };
 }
 

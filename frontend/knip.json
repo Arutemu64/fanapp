@@ -1,9 +1,7 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
-	"ignore": ["src/lib/components/ui/**", "src/lib/api/generated/**"],
+	"ignore": ["src/lib/api/generated/**", "e2e/README.md"],
 	// Read by inlang from project.inlang/settings.json, not imported by any source file.
 	"ignoreDependencies": ["@inlang/plugin-message-format"],
-	// Loaded by path, not imported: the PostToolUse edit hook runs eslint with
-	// eslint.tailwind.config.js, and `just readme-gallery` passes the gallery config.
-	"entry": ["src/env.ts", "eslint.tailwind.config.js", "playwright.gallery.config.ts"]
+	"entry": ["playwright.gallery.config.ts"]
 }

@@ -2,29 +2,11 @@
 
 How the agent setup in this repo works. `AGENTS.md` holds the rules; this file holds the mechanics. Read it when you change the tooling itself.
 
-## Svelte AI tooling
+## Vue skills
 
-Codex loads the Svelte MCP server from [`.codex/config.toml`](../../.codex/config.toml) in a trusted checkout. Renovate updates the Svelte MCP pin in `.mcp.json`, `.codex/config.toml` and `.vscode/mcp.json` together. Run `just check-toolchain` after manual changes. The Svelte skills are shared under `.agents/skills/`. [Svelte AI tooling](https://svelte.dev/docs/ai/overview)
+[Vue.js AI](https://github.com/vuejs-ai/skills) and [VueUse](https://github.com/vueuse/skills) are pinned with the other project skills. Keep their [Vue](../skills/LICENSE-vuejs-ai-skills) and [VueUse](../skills/LICENSE-vueuse-skills) licenses alongside the skill folders.
 
-The Codex server uses the environment's HTTP proxy settings to fetch Svelte documentation. [Node.js proxy settings](https://nodejs.org/learn/http/enterprise-network-configuration)
-
-The `@sveltejs/mcp` 0.1.x CLI accepts only a major for `--svelte-version` (`5`).
-
-## Svelte runtime diagnostics
-
-Use Svelte DevTools to trace reactivity or compare render profiles. Install the locked frontend dependencies with `just frontend-install` and start the frontend with `SVELTE_DEVTOOLS=1 just frontend-dev`. Open the app and reproduce the interaction in a browser. For the standalone panel, open `/.svelte-devtools/` on the same origin and enter the pairing code from the frontend terminal. [Svelte DevTools setup](https://github.com/sveltejs/vite-devtools-svelte#setup)
-
-If the first panel shows an authorization error after pairing, click **Retry**. [Upstream pairing issue](https://github.com/sveltejs/vite-devtools-svelte/issues/262)
-
-For a host dev server, the project Codex config starts `svelte-devtools` with the installed frontend package. Open a new Codex session in the trusted checkout and use `list_dev_servers` to find fanapp. For Docker, start with `SVELTE_DEVTOOLS=1 just dev --build` after installing the dependency. Register the relay inside the frontend container so it can discover the server and read its rotating token. Run this from the checkout root and open a new Codex session there.
-
-```sh
-codex mcp add svelte-devtools-docker -- env LOCAL_UID="$(id -u)" docker compose \
-  -f compose.yaml -f deploy/compose.dev.yaml \
-  exec -T frontend pnpm exec vite-devtools-svelte mcp
-```
-
-Use local demo data. Record the same action with the same data before and after a change, then compare the sessions. Start with render counts and hotspots, inspect individual reactive scopes as needed, and check capture coverage before drawing conclusions. Keep captures in memory unless you need to preserve them. [MCP tool reference](https://sveltejs.github.io/vite-devtools-svelte/mcp/)
+Follow the [Vue decision](../../docs/adr/0072-vue-client.md) for stack choices. The [Pinia example](https://skills.sh/vuejs-ai/skills/vue-pinia-best-practices/security/snyk) exposes a token in store state. Fanapp keeps credentials in HttpOnly cookies. The [VueUse catalog](https://skills.sh/vueuse/skills/vueuse-functions/security/snyk) includes WebMCP registration. Leave agent-callable browser tools out of the app.
 
 ## Vendored skills
 

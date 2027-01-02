@@ -1,4 +1,4 @@
-# Frontend and SvelteKit
+# Frontend and Vue
 
 Use the [task guides](../AGENTS.md#task-guides) to choose skills.
 Keep shared conventions in the guides below and local constraints beside the code.

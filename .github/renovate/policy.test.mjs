@@ -91,3 +91,28 @@ test("daily updates and weekly reviewed lockfile maintenance", () => {
 	assert.deepEqual(base.lockFileMaintenance.schedule, ["* 0-5 * * 1"]);
 	assert.equal(base.lockFileMaintenance.automerge, false);
 });
+
+test("Oxlint updates include the matching ESLint plugin", async () => {
+	const linter = await policy(frontend, "devDependencies", "oxlint", "minor");
+	const plugin = await policy(frontend, "devDependencies", "eslint-plugin-oxlint", "minor");
+	assert.ok(linter.groupName);
+	assert.equal(linter.groupName, plugin.groupName);
+});
+
+test("Vue updates keep paired packages together and majors under review", async () => {
+	for (const [first, second] of [
+		["@tanstack/vue-query", "@tanstack/query-persist-client-core"],
+		["@sentry/vue", "@sentry/vite-plugin"],
+	]) {
+		const runtime = await policy(frontend, "dependencies", first, "patch");
+		const type = second.startsWith("@sentry/") ? "devDependencies" : "dependencies";
+		const peer = await policy(frontend, type, second, "patch");
+		assert.ok(runtime.groupName);
+		assert.equal(runtime.groupName, peer.groupName);
+	}
+	for (const name of ["vue", "vue-router", "pinia", "reka-ui"]) {
+		const major = await policy(frontend, "dependencies", name, "major");
+		assert.equal(major.automerge, false);
+		assert.ok(major.addLabels.includes("major-review"));
+	}
+});

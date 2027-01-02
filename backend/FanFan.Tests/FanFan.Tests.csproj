@@ -11,7 +11,7 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <None
-      Include="../../frontend/static/schedule-template.xlsx"
+      Include="../../frontend/public/schedule-template.xlsx"
       Link="schedule-template.xlsx"
       CopyToOutputDirectory="PreserveNewest"
     />

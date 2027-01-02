@@ -1,6 +1,6 @@
-import type { PublicConfigResponse } from './generated/types.gen.js';
+import type { PublicDeploymentResponse } from './generated/index.js';
 
-// Older IndexedDB entries and APIs during a rolling update lack this field.
-export function getDeployment(config: Partial<PublicConfigResponse> | undefined) {
-	return config?.deployment;
+// Older saved configurations can lack deployment data even though the current API requires it.
+export function getDeployment(config?: { deployment?: PublicDeploymentResponse | null }) {
+	return config?.deployment ?? undefined;
 }

@@ -1,1 +1,0 @@
-export const SCHEDULE_CHANGES_PAGE_SIZE = 20;

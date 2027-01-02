@@ -15,7 +15,7 @@ import { json, problem } from './api';
 const DAY_MS = 86_400_000;
 const now = Date.now();
 
-export const deployment: PublicDeploymentResponse = {
+const deployment: PublicDeploymentResponse = {
 	socialProviders: [],
 	timezone: 'Europe/Moscow',
 	notifications: {

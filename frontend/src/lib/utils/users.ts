@@ -53,9 +53,3 @@ export function buildSocialProfileUrl(provider: string, id: string): string | nu
 			return null;
 	}
 }
-
-const USERNAME_SEAM = /(?<=\p{Ll})(?=\p{Lu})|(?<=_)(?=[^_])/u;
-
-export function splitUsernameWords(username: string): string[] {
-	return username.split(USERNAME_SEAM);
-}

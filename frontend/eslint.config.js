@@ -1,23 +1,17 @@
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import js from '@eslint/js';
-import { loadConfig } from '@sveltejs/load-config';
+import query from '@tanstack/eslint-plugin-query';
 import vitest from '@vitest/eslint-plugin';
 import prettier from 'eslint-config-prettier';
+import oxlint from 'eslint-plugin-oxlint';
 import perfectionist from 'eslint-plugin-perfectionist';
 import playwright from 'eslint-plugin-playwright';
-import svelte from 'eslint-plugin-svelte';
+import vue from 'eslint-plugin-vue';
+import accessibility from 'eslint-plugin-vuejs-accessibility';
 import { defineConfig, includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
 import path from 'node:path';
 import ts from 'typescript-eslint';
-
-import { tailwindConfigs } from './eslint.tailwind.js';
-
-const {
-	typescript: _typescript,
-	version: _version,
-	...svelteConfig
-} = (await loadConfig('./', { traverse: false }))?.config ?? {};
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
@@ -26,24 +20,34 @@ export default defineConfig(
 	{ ignores: ['src/lib/api/generated/', 'src/lib/paraglide/'] },
 	js.configs.recommended,
 	ts.configs.strictTypeChecked,
-	ts.configs.stylisticTypeChecked,
-	svelte.configs.recommended,
-	prettier,
-	svelte.configs.prettier,
+	vue.configs['flat/recommended-error'],
+	accessibility.configs['flat/recommended'],
+	query.configs['flat/recommended'],
 	comments.recommended,
 	{
 		linterOptions: {
 			reportUnusedDisableDirectives: 'error',
 			reportUnusedInlineConfigs: 'error'
+		},
+		plugins: { perfectionist },
+		rules: {
+			'@eslint-community/eslint-comments/require-description': [
+				'error',
+				{ ignore: ['eslint-enable'] }
+			],
+			'perfectionist/sort-imports': ['error', { type: 'natural' }],
+			'perfectionist/sort-named-imports': ['error', { type: 'natural' }],
+			'perfectionist/sort-exports': ['error', { type: 'natural' }],
+			'perfectionist/sort-named-exports': ['error', { type: 'natural' }]
 		}
 	},
 	{
+		files: ['**/*.{ts,mts,cts,vue}'],
 		languageOptions: {
-			globals: { ...globals.browser, ...globals.node },
 			parserOptions: {
 				projectService: true,
 				tsconfigRootDir: import.meta.dirname,
-				extraFileExtensions: ['.svelte']
+				extraFileExtensions: ['.vue']
 			}
 		},
 		rules: {
@@ -52,6 +56,8 @@ export default defineConfig(
 				'error',
 				{ prefer: 'type-imports', fixStyle: 'separate-type-imports' }
 			],
+			'@typescript-eslint/consistent-type-exports': 'error',
+			'@typescript-eslint/no-import-type-side-effects': 'error',
 			'@typescript-eslint/no-unused-vars': [
 				'error',
 				{
@@ -60,15 +66,6 @@ export default defineConfig(
 					caughtErrorsIgnorePattern: '^_',
 					ignoreRestSiblings: true
 				}
-			],
-			'@eslint-community/eslint-comments/require-description': [
-				'error',
-				{ ignore: ['eslint-enable'] }
-			],
-			'@eslint-community/eslint-comments/no-restricted-disable': [
-				'error',
-				'better-tailwindcss/no-restricted-classes',
-				'better-tailwindcss/no-unknown-classes'
 			],
 			'@typescript-eslint/strict-boolean-expressions': [
 				'error',
@@ -81,104 +78,104 @@ export default defineConfig(
 			],
 			'@typescript-eslint/require-array-sort-compare': ['error', { ignoreStringArrays: true }],
 			'@typescript-eslint/prefer-readonly': 'error',
-			eqeqeq: ['error', 'smart'],
 			'@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
-			'no-implicit-coercion': ['error', { allow: ['!!'] }],
-			'no-param-reassign': 'error',
-			complexity: ['error', 10],
-			'max-depth': ['error', 3],
-			'max-params': ['error', 4],
-			'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
-			'no-nested-ternary': 'error',
-			'no-negated-condition': 'error',
-			'no-else-return': ['error', { allowElseIf: false }],
-			'no-lonely-if': 'error',
-			'no-unneeded-ternary': ['error', { defaultAssignment: false }],
-			'no-useless-return': 'error',
-			'no-useless-rename': 'error',
-			'no-useless-computed-key': 'error',
-			'no-useless-concat': 'error',
-			'object-shorthand': 'error',
-			'arrow-body-style': 'error',
-			'prefer-arrow-callback': 'error',
-			'prefer-template': 'error',
-			'prefer-object-has-own': 'error',
-			'logical-assignment-operators': 'error',
-			'default-case-last': 'error',
+			'@typescript-eslint/no-misused-promises': [
+				'error',
+				{ checksVoidReturn: { attributes: false } }
+			],
 			'@typescript-eslint/no-shadow': 'error',
 			// Property signatures are checked contravariantly under strictFunctionTypes; methods are not.
 			'@typescript-eslint/method-signature-style': 'error',
-			'@typescript-eslint/consistent-type-exports': 'error',
-			'@typescript-eslint/no-import-type-side-effects': 'error',
-			'@typescript-eslint/no-useless-empty-export': 'error',
-			'@typescript-eslint/non-nullable-type-assertion-style': 'off',
 			'@typescript-eslint/no-empty-function': ['error', { allow: ['arrowFunctions'] }],
 			'@typescript-eslint/prefer-nullish-coalescing': [
 				'error',
 				{ ignorePrimitives: { string: true, boolean: true } }
 			],
-			'no-console': ['error', { allow: ['warn', 'error'] }],
-			'no-restricted-imports': [
-				'error',
-				{
-					paths: [
-						{
-							name: '@lucide/svelte',
-							message: "Import each icon from '@lucide/svelte/icons/<name>' instead."
-						}
-					]
-				}
-			]
+			eqeqeq: ['error', 'smart'],
+			'no-implicit-coercion': ['error', { allow: ['!!'] }],
+			'no-param-reassign': 'error',
+			'no-console': ['error', { allow: ['warn', 'error'] }]
 		}
 	},
 	{
-		plugins: { perfectionist },
-		rules: {
-			'perfectionist/sort-imports': ['error', { type: 'natural' }],
-			'perfectionist/sort-named-imports': ['error', { type: 'natural' }],
-			'perfectionist/sort-exports': ['error', { type: 'natural' }],
-			'perfectionist/sort-named-exports': ['error', { type: 'natural' }]
-		}
-	},
-	{
-		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
+		files: ['**/*.vue'],
 		languageOptions: {
-			parserOptions: {
-				parser: ts.parser,
-				svelteConfig
-			}
+			parserOptions: { parser: ts.parser }
 		},
 		rules: {
-			'no-useless-assignment': 'off',
+			// Vue's BooleanKey types optional boolean props as boolean, so autofixing deletes reactive prop defaults.
 			'@typescript-eslint/no-useless-default-assignment': 'off',
-			'@typescript-eslint/no-confusing-void-expression': 'off',
-			'svelte/block-lang': ['error', { script: 'ts', style: [null, 'css'] }],
-			'svelte/button-has-type': 'error',
-			'svelte/no-bind-value-on-checkable-inputs': 'error',
-			'svelte/no-conflicting-module-names': 'error',
-			'svelte/no-ignored-unsubscribe': 'error',
-			'svelte/no-nested-style-tag': 'error',
-			'svelte/no-target-blank': ['error', { allowReferrer: true }],
-			'svelte/no-top-level-browser-globals': 'error',
-			'svelte/prefer-derived-over-derived-by': 'error',
-			'svelte/require-store-callbacks-use-set-param': 'error',
-			'svelte/valid-style-parse': 'error',
-			'svelte/no-at-const-tags': 'error',
-			'prefer-const': 'off',
-			'svelte/prefer-const': 'error',
-			'svelte/shorthand-attribute': 'error',
-			'svelte/shorthand-directive': 'error'
+			'vue/block-lang': ['error', { script: { lang: 'ts' } }],
+			'vue/block-order': ['error', { order: ['script', 'template', 'style'] }],
+			'vue/component-api-style': ['error', ['script-setup']],
+			'vue/component-name-in-template-casing': [
+				'error',
+				'PascalCase',
+				{ registeredComponentsOnly: false, ignores: ['pwa-install'] }
+			],
+			'vue/define-emits-declaration': ['error', 'type-literal'],
+			'vue/define-macros-order': [
+				'error',
+				{
+					order: ['defineOptions', 'defineProps', 'defineEmits', 'defineSlots'],
+					defineExposeLast: true
+				}
+			],
+			'vue/define-props-declaration': ['error', 'type-based'],
+			'vue/enforce-style-attribute': ['error', { allow: ['scoped'] }],
+			'vue/html-button-has-type': 'error',
+			'vue/no-empty-component-block': 'error',
+			'vue/no-required-prop-with-default': ['error', { autofix: false }],
+			'vue/no-template-target-blank': 'error',
+			'vue/no-undef-components': ['error', { ignorePatterns: ['RouterLink', 'RouterView'] }],
+			'vue/no-undef-properties': 'error',
+			'vue/no-unused-emit-declarations': 'error',
+			'vue/no-unused-properties': 'error',
+			'vue/no-unused-refs': 'error',
+			'vue/no-use-v-else-with-v-for': 'error',
+			'vue/no-useless-mustaches': 'error',
+			'vue/no-useless-v-bind': 'error',
+			'vue/no-v-text': 'error',
+			'vue/prefer-define-options': 'error',
+			'vue/prefer-separate-static-class': 'error',
+			'vue/prefer-true-attribute-shorthand': 'error',
+			'vue/prefer-use-template-ref': 'error',
+			'vue/require-typed-ref': 'error',
+			'vuejs-accessibility/anchor-has-content': ['error', { accessibleChildren: ['GuideCard'] }],
+			'vuejs-accessibility/label-has-for': ['error', { required: { some: ['nesting', 'id'] } }]
 		}
 	},
 	{
-		files: ['**/*.svelte'],
-		rules: { 'svelte/no-add-event-listener': 'error' }
+		files: ['src/**/*.{ts,vue}'],
+		ignores: ['**/*.test.ts'],
+		languageOptions: { globals: globals.browser },
+		rules: {
+			// Generated mutation helpers return plain options, but UseMutationOptions also allows getters.
+			'@typescript-eslint/no-misused-spread': 'off',
+			complexity: ['error', 10],
+			'max-depth': ['error', 3],
+			'max-params': ['error', 4],
+			'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }]
+		}
+	},
+	{
+		files: ['src/**/*.test.ts'],
+		extends: [vitest.configs.recommended],
+		rules: {
+			'@typescript-eslint/no-empty-function': 'off'
+		}
 	},
 	{
 		files: ['e2e/**/*.ts'],
 		extends: [playwright.configs['flat/recommended']],
+		languageOptions: {
+			globals: { ...globals.node, ...globals.browser }
+		},
 		// page.evaluate callbacks run in the browser and take their outer values as same-named args.
-		rules: { '@typescript-eslint/no-shadow': 'off' }
+		rules: {
+			'@typescript-eslint/no-shadow': 'off',
+			'@typescript-eslint/no-empty-function': 'off'
+		}
 	},
 	{
 		files: ['e2e/gallery/**/*.ts'],
@@ -188,64 +185,18 @@ export default defineConfig(
 		}
 	},
 	{
-		files: ['src/**/*.test.ts'],
-		extends: [vitest.configs.recommended]
-	},
-	{
-		files: ['src/**/*.test.ts', 'e2e/**/*.ts'],
-		rules: {
-			'max-lines-per-function': 'off',
-			'max-params': 'off',
-			'@typescript-eslint/no-empty-function': 'off'
-		}
-	},
-	...tailwindConfigs,
-	{
-		files: ['src/lib/components/ui/button/button.svelte'],
-		rules: {
-			'svelte/no-navigation-without-resolve': 'off'
+		files: ['worker/**/*.ts'],
+		languageOptions: {
+			globals: { ...globals.serviceworker }
 		}
 	},
 	{
-		files: ['src/lib/components/ui/**'],
-		rules: {
-			'@typescript-eslint/no-unnecessary-condition': 'off',
-			'@typescript-eslint/strict-boolean-expressions': 'off',
-			'svelte/no-add-event-listener': 'off',
-			'@typescript-eslint/no-unsafe-argument': 'off',
-			'@typescript-eslint/no-unsafe-assignment': 'off',
-			'@typescript-eslint/no-unsafe-call': 'off',
-			'@typescript-eslint/no-unsafe-member-access': 'off',
-			'@typescript-eslint/no-unsafe-return': 'off',
-			complexity: 'off',
-			'max-depth': 'off',
-			'max-params': 'off',
-			'max-lines-per-function': 'off',
-			'no-nested-ternary': 'off',
-			'no-negated-condition': 'off',
-			'@typescript-eslint/no-shadow': 'off',
-			'@typescript-eslint/array-type': 'off',
-			'@typescript-eslint/consistent-type-definitions': 'off',
-			'@typescript-eslint/no-empty-function': 'off',
-			'@typescript-eslint/prefer-nullish-coalescing': 'off',
-			'@typescript-eslint/prefer-optional-chain': 'off'
+		files: ['**/*.{js,mjs,cjs}'],
+		extends: [ts.configs.disableTypeChecked],
+		languageOptions: {
+			globals: { ...globals.node }
 		}
 	},
-	{
-		files: [
-			'eslint.config.js',
-			'eslint.tailwind.config.js',
-			'eslint.tailwind.js',
-			'openapi-ts.config.ts',
-			'playwright.config.ts',
-			'playwright.gallery.config.ts',
-			'prettier.config.js',
-			'scripts/check-api.mjs'
-		],
-		extends: [ts.configs.disableTypeChecked]
-	},
-	{
-		files: ['vite.config.ts'],
-		rules: { 'max-lines-per-function': 'off' }
-	}
+	...(await oxlint.buildFromConfigFile(path.resolve(import.meta.dirname, '.oxlintrc.json'))),
+	prettier
 );

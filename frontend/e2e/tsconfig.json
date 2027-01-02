@@ -1,9 +1,0 @@
-{
-	"extends": "../tsconfig.json",
-	"compilerOptions": {
-		"types": ["node"],
-		"allowJs": false,
-		"checkJs": false
-	},
-	"include": ["**/*.ts", "../playwright.config.ts", "../playwright.gallery.config.ts"]
-}

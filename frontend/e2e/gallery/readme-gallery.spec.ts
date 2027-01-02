@@ -130,8 +130,8 @@ test('profile', async ({ page, api }) => {
 		})
 	});
 	await page.goto('/profile');
-	await expect(page.getByText('Включены')).toBeVisible();
-	await expect(page.getByText('120 баллов')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Билет Привязан' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Квест 120 баллов' })).toBeVisible();
 	await settle(page);
 	await saveWebp(page, 'profile');
 });

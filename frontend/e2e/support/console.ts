@@ -21,6 +21,13 @@ export function watchConsole(page: Page): { guard: ConsoleGuard; assertClean: ()
 		const text = message.text();
 		const url = message.location().url;
 		if (/Failed to load resource/i.test(text) && url.includes('/api/')) return;
+		// Chromium can start fetching install metadata after a test disconnects the browser.
+		if (
+			text === 'Failed to load resource: net::ERR_INTERNET_DISCONNECTED' &&
+			(url === new URL('/manifest.json', page.url()).href ||
+				url === new URL('/icons/icon-512.png', page.url()).href)
+		)
+			return;
 		collected.push(text);
 	});
 	page.on('pageerror', (error) => collected.push(`pageerror: ${error.message}`));

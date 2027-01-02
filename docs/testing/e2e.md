@@ -7,53 +7,9 @@ Run `just frontend-e2e` from the repository root. See the
 
 ## Mocked browser tests
 
-Use Playwright for routing, guards, service workers, offline behavior and DOM
-interaction. Playwright serves the adapter's production `build/` output so the
-offline navigation test can install and exercise the worker. Other tests block
-the worker to keep browser requests visible to Playwright's mocks. Abort mocked
-API reads to exercise stale notices, online-only states, and queued logout.
-Mocked routes can still fulfil requests under `context.setOffline`.
+Playwright builds the client and serves `dist/` on port 4181. Use [the fixtures](../../frontend/e2e/README.md) to mock requests, exercise the router and check console errors. The production shell tests allow the worker. Other tests block it so mocks see requests. Abort mocked reads to test an unavailable API, since a route mock can respond even when the browser is offline.
 
-Two guards ride along on every spec: an **accessibility** scan
-(`@axe-core/playwright`, WCAG 2.0/2.1/2.2 A/AA, light and dark theme) on key
-screens, and a **console-error / uncaught-exception** guard that fails a test on a
-silent browser error the visible assertions would miss. Specs are tagged
-(`@smoke`, `@critical`, `@a11y`) for lane filtering. See the README for the
-how-to. Full WCAG A/AA is enforced, contrast included — the suite drove the
-muted-text and active-nav token fixes that got it there — and so is contrast axe
-can't decide, which fails until a human checks it.
-
-Each test mocks the backend over
-`**/api/**` (typed off the generated hey-api types, so a drifted mock fails to compile).
-Run `just backend-test` for API integration and OpenAPI compatibility tests.
-For live browser checks, follow the [login and schedule walkthrough](#live-browser-checks).
-
-**Same Chromium everywhere.** Each Playwright version needs its own browser
-builds ([docs](https://playwright.dev/docs/browsers)), so every environment runs
-the build the pinned `@playwright/test` expects. CI uses the version-matched Playwright container image.
-In a fresh local or web environment, install it explicitly with
-`pnpm --dir frontend exec playwright install chromium`, and repeat after a
-Playwright bump. The environment's preinstalled Chromium may not match our pin.
-
-**iOS Safari.** Chromium can't stand in for WebKit, and the app is mobile-first
-with an iPhone-heavy audience, so there is also a `mobile-webkit` (iPhone 14)
-project. WebKit is opt-in outside CI, so the config runs it only where Playwright's
-WebKit build for the pinned version is installed — `just
-frontend-e2e-install-webkit` once (also in a web session), then `just frontend-e2e`
-includes it. CI includes WebKit in its image and always runs it, so a missing browser there fails
-the job instead of silently dropping the project.
-
-**Required in CI.** On frontend PRs, pushes to main, release tags and manual
-runs, `ci.yml` runs Chromium and WebKit in parallel. Each job builds the app,
-uses two workers, retries failures once and uploads its own report. Both jobs
-must pass for `CI success`.
-
-Every frontend PR runs all mobile Chromium tests. Desktop Chromium covers
-the shell, responsive layout, the notification bell and accessibility. Mobile
-WebKit covers selected browser interactions and critical journeys. Pushes to
-main, release tags and manual runs run the full device matrix. See the
-[device selection guide](../../frontend/e2e/README.md#devices) for tags and
-local commands.
+Run the suite in Chromium and WebKit. Include both color schemes, large text, keyboard navigation and a direct link to each protected area you change. Review axe failures and any contrast it cannot establish. Run `just smoke` for the integrated HTTPS build.
 
 ## Live browser checks
 

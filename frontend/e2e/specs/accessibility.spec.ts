@@ -9,10 +9,7 @@ import type {
 import { expect, json, loggedInAs, organizer, test } from '../fixtures';
 
 async function settleHomeCountdown(page: Page): Promise<void> {
-	await page.waitForFunction(() => {
-		const cells = Array.from(document.querySelectorAll('.countdown-cell'));
-		return cells.every((cell) => getComputedStyle(cell).opacity === '1');
-	});
+	await expect(page.getByRole('heading', { name: 'До начала фестиваля' })).toBeVisible();
 }
 
 const COLOR_SCHEMES = ['light', 'dark'] as const;
@@ -41,7 +38,7 @@ test.describe('accessibility (axe)', { tag: '@a11y' }, () => {
 			}) => {
 				api.use(loggedInAs());
 				await page.goto('/');
-				await expect(page.locator('#app-splash')).toHaveCount(0);
+				await expect(page.getByRole('link', { name: /Привязать билет/ })).toBeVisible();
 				await settleHomeCountdown(page);
 
 				await expectAccessible({ contrastCheckedByHand: [HERO] });

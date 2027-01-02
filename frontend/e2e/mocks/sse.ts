@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext } from '@playwright/test';
 
 export async function installSseDouble(context: BrowserContext): Promise<void> {
 	await context.addInitScript(() => {
@@ -53,18 +53,4 @@ export async function installSseDouble(context: BrowserContext): Promise<void> {
 			}
 		});
 	});
-}
-
-interface SseHandle {
-	emit: (type: string, data: unknown) => void;
-}
-
-export async function emitSse(page: Page, type: string, data: unknown = {}): Promise<void> {
-	await page.evaluate(
-		([type, data]) => {
-			const sse = (window as unknown as { __sse: SseHandle }).__sse;
-			sse.emit(type, data);
-		},
-		[type, data] as const
-	);
 }

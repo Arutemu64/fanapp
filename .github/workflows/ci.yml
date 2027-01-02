@@ -51,7 +51,7 @@ jobs:
               - 'global.json'
               - 'justfile'
               - '.editorconfig'
-              - 'frontend/static/schedule-template.xlsx'
+              - 'frontend/public/schedule-template.xlsx'
               - 'shared/**'
               - 'scripts/**'
               - '.github/workflows/ci.yml'
@@ -144,11 +144,11 @@ jobs:
 
       - uses: ./.github/actions/setup-frontend # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/ syntax.
 
-      - name: Lint (prettier, eslint)
+      - name: Lint (Prettier, Oxlint, ESLint)
         if: ${{ !cancelled() }}
         run: pnpm lint
 
-      - name: Type check (svelte-check)
+      - name: Type check (vue-tsc)
         if: ${{ !cancelled() }}
         run: pnpm check
 
@@ -204,10 +204,6 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-frontend # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/ syntax.
-
-      - name: Type check the e2e suite
-        if: matrix.browser == 'chromium'
-        run: pnpm e2e:typecheck
 
       - name: Run E2E tests
         run: pnpm e2e --project='*-${{ matrix.browser }}'

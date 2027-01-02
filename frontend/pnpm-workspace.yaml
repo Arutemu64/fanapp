@@ -1,6 +1,5 @@
 allowBuilds:
-  '@sentry/cli': false
-  esbuild: true
+  vue-demi: true
   sharp: true
 
 minimumReleaseAge: 10080

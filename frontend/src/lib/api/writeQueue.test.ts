@@ -1,4 +1,4 @@
-import { MutationObserver, onlineManager, QueryClient } from '@tanstack/svelte-query';
+import { MutationObserver, onlineManager, QueryClient } from '@tanstack/vue-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CurrentUserResponse } from '#lib/api/generated/index.js';

@@ -1,6 +1,6 @@
 # Design System: FAN FAN
 
-> **Token values are not defined here.** The source of truth for colors, typography, spacing, radii and component defaults is the code: `frontend/src/app.css` (Tailwind theme + semantic tokens) and the vendored shadcn source in `frontend/src/lib/components/ui/`. This document carries the _why_ — the principles, named rules, and do's/don'ts that the code can't express. When a value below is illustrative (e.g. a hex in a rule), the code wins.
+> Use `frontend/src/app.css` for colors, spacing, typography and shared controls. Dialogs and switches live in `frontend/src/components/ui/`.
 
 ## 1. Overview
 
@@ -81,7 +81,7 @@ Card outlines and spacing give white surfaces their edges. Dark surfaces also us
 
 ### Shadow Vocabulary
 
-- **Resting card surface** (`shadow-xs` + a `ring-1 ring-foreground/10` hairline, set once in `card.svelte`): the near-flat default for every `Card`. The hairline ring does the separating — it _is_ the border in the two-layer scheme — and the `shadow-xs` is barely-there. This is the vendored default; don't add a heavier shadow to a resting card.
+- Use a thin border and the card background for resting panels. Reserve shadows for raised surfaces.
 - **Resting list shadow** (`shadow-sm`): a slightly stronger whisper reserved for standalone tappable list items (e.g. notification cards) to lift them off the field. Nothing heavier ships at rest.
 - **Floating overlays** (dropdowns, toasts, dialogs): Larger ambient shadow, owned by the shadcn component, reserved for genuinely floating layers above the page.
 - **Floating bottom nav** (`shadow-lg shadow-black/5`): the pill genuinely floats over scrolling content, so it earns a soft, low-opacity ambient shadow — large radius, near-zero alpha, never a dark drop.
@@ -92,12 +92,12 @@ Card outlines and spacing give white surfaces their edges. Dark surfaces also us
 
 ## 5. Components
 
-shadcn-svelte (vendored as source in `#lib/components/ui/`) is the component substrate; these are the project's tuned defaults and the vocabulary every new screen must match. The semantic `--primary` is wired to the **forest-green brand** in `app.css` (`--color-primary-600` in light, the lighter `-400` in dark), so `bg-primary` / `text-primary` — the default `<Button>`, links, active nav, checked controls, `primary/10` accent tiles — all render on-brand. `--primary-foreground` is white in light / dark in dark so text clears AA on the fill either way.
+Use shared styles in `app.css` and the shadcn-vue patterns in `src/components/ui/`. Use Reka UI for focus management and keyboard interaction.
 
 ### Buttons
 
-- **Shape:** A pill that squares off to a 10px corner while pressed — the [Material 3 Expressive](https://m3.material.io/components/buttons/overview) round button and its press morph. Set once in `button.svelte`; don't add a radius at the call site. Labels stay Onest 14px / 500 (M3 Label Large), with 16px side padding and an 8px icon–label gap (24px past 56px tall); the morph replaces upstream's 1px press nudge.
-- **Sizing:** The base already meets the thumb-first 44px tap target (default/icon 44px, sm 40px, lg 48px; `xs` 24px is a dense desktop-only opt-in), so a plain `<Button>` needs no `min-h-11`. Non-negotiable on a phone-first app — set in `button.svelte`'s `tv()` base, one rung above upstream shadcn.
+- **Shape** Use the shared rounded corners on `.action`, `.secondary` and `.quiet`.
+- **Sizing** Keep touch targets at least 44px tall and icon buttons at least 44px wide.
 - **Primary:** the default `<Button>` (`variant="default"`) — forest-green fill via the semantic `--primary`, full-width in stacked action groups.
 - **Secondary / Ghost / Destructive:** `variant="outline"` (bordered) for the secondary action in a stack; `variant="ghost"` for tertiary ("back"); `variant="destructive"` reserved for destructive confirms.
 - **Tonal (repeated actions):** `variant="tonal"` — a brand-tinted fill for an action that repeats down a list (the per-participant «Голосовать»). A column of solid fills would bury the page's one primary action, and a labelled button beats an icon here: no icon reads as "vote" on its own ([NN/g, Icon Usability](https://www.nngroup.com/articles/icon-usability/)).
@@ -116,12 +116,12 @@ shadcn-svelte (vendored as source in `#lib/components/ui/`) is the component sub
 - **When to use a card:** a card frames one item among several — a list entry with its own actions (event, nomination, participant, schedule change), or one headed section of a page that has several (the organizer voting/settings/user pages). The login and error screens, a lone centred panel on an otherwise empty screen, are the other exception.
 - **When not to:** never wrap a whole single-task page in a card — a form page (feedback, broadcast, ticket generation) or a settings page. The frame groups nothing, and on a phone it spends 32–48px of width on padding. Put the form straight on the page in the `max-w-2xl` column; put settings rows in `MenuGroup` grouped lists with a plain heading above (`SettingsSection`), the same shape as the `/profile` hub. Start from whitespace and add a boundary only where the grouping is otherwise unclear ([NN/g, Common Region](https://www.nngroup.com/articles/common-region/)); prefer a list to a stack of cards for same-shaped items ([NN/g, Cards](https://www.nngroup.com/articles/cards-component/)) — the organizer toolbox, the feedback feed and the broadcast history are each one `MenuGroup` of rows.
 - **No boxes in boxes:** a card or `MenuGroup` holds rows separated by hairline dividers, never further bordered or tinted boxes.
-- **Corner Style:** `rounded-2xl` (18px), set in `card.svelte`, and the same on card-shaped surfaces built by hand (`MenuGroup`, home cards). It sits between Material 3's Large (16dp) and Large Increased (20dp) shapes — rounder than M3's 12dp card default, to sit with the pill buttons. Content inside a card's 16–24px padding is its own surface: it keeps its own radius rather than a concentric one, which at that inset would round to zero.
+- **Corners** Use the same `rounded-2xl` corners as `.panel`.
 - **Background:** `white` / `dark:bg-gray-800` surface.
 - **Border:** `border-gray-200` / `dark:border-gray-700` — the primary separator.
 - **Shadow Strategy:** `shadow-sm` only on standalone tappable list items; otherwise none (see Elevation).
 - **Focus (clickable cards):** a clickable card uses a stretched-link overlay (an `<a href>` whose `::after` covers the card), never a whole-card anchor; the link shows a visible `focus-visible` ring for keyboard users. Non-interactive cards have no focus state.
-- **Defaults live in the component source:** the flat Card surface is set once in `card.svelte` (the vendored shadcn source), not re-specified per card. Deviate up (`shadow-sm`) only where noted above.
+- Edit `.panel` in `app.css` for shared defaults.
 - **Internal Padding:** `p-4` (16px) mobile, `p-6`–`p-8` desktop.
 
 ### Notices (signature)
@@ -136,7 +136,7 @@ shadcn-svelte (vendored as source in `#lib/components/ui/`) is the component sub
 
 ### Icons
 
-- **Set:** Lucide (`@lucide/svelte`), the library the vendored shadcn-svelte components already import, so app icons and component chrome share one stroke weight and corner style. It is chosen for consistency, not character: identity comes from the forest-green colour and Unbounded, and icons stay quiet next to them.
+- **Set** Use `@lucide/vue` for interface icons and Iconify for brand marks.
 - **Use:** an icon earns its place by naming its content (calendar for Программа, map pin for Карта). A labelled button beats a lone icon when no glyph reads unambiguously (see Tonal buttons).
 
 ### Empty & Loading States

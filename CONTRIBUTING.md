@@ -12,11 +12,8 @@ start the full stack in Docker. To install the optional [prek](https://prek.j178
 `just setup-hooks`. Commit hooks lint staged files and check shared tool versions.
 Review and stage any formatting fixes before retrying.
 Push hooks run `just backend-check` for backend changes and `pnpm check` for frontend
-Svelte or TypeScript changes. CI runs the full checks for each affected area.
+Vue or TypeScript changes. CI runs the full checks for each affected area.
 CI scans pushed commits for secrets.
-
-For runtime Svelte inspection in the browser or through MCP, see
-[Svelte DevTools](.agents/context/agent-tooling.md#svelte-runtime-diagnostics).
 
 ### Run app processes on the host
 

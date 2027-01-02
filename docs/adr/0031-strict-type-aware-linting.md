@@ -1,6 +1,6 @@
 # ADR-0031: Strict type-aware linting as a guardrail for generated code
 
-- **Status:** Accepted
+- **Status:** Accepted in principle. For the Vue implementation see [ADR-0072](0072-vue-client.md).
 - **Date:** 2026-10-16
 - **Deciders:** Project maintainers
 

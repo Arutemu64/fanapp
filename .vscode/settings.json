@@ -1,8 +1,8 @@
 {
 	"eslint.workingDirectories": ["./frontend"],
-	"eslint.validate": ["javascript", "typescript", "svelte"],
+	"eslint.validate": ["javascript", "typescript", "vue"],
 
-	"[svelte]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
+	"[vue]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
 	"[typescript]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
 	"[javascript]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
 	"[css]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
@@ -33,7 +33,7 @@
 
 	"files.exclude": {
 		".codegraph": true,
-		"frontend/build": true,
+		"frontend/dist": true,
 		"frontend/.eslintcache": true,
 		"**/.import_linter_cache": true,
 		"**/.pytest_cache": true,
@@ -41,8 +41,7 @@
 		"**/__pycache__": true,
 		"**/.venv": true,
 		"**/.idea": true,
-		"**/.ruff_cache": true,
-		"**/.svelte-kit": true
+		"**/.ruff_cache": true
 	},
 
 	"files.watcherExclude": {
@@ -50,11 +49,10 @@
 		"**/.import_linter_cache/**": true,
 		"**/node_modules/**": true,
 		"**/.venv/**": true,
-		"**/.svelte-kit/**": true,
 		"**/__pycache__/**": true,
 		"**/.ruff_cache/**": true,
 		"**/.pytest_cache/**": true,
-		"**/frontend/build/**": true
+		"**/frontend/dist/**": true
 	},
 
 	"tailwindCSS.lint.suggestCanonicalClasses": "ignore"

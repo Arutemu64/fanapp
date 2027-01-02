@@ -1,16 +1,16 @@
-import type { Path } from '$app/types';
-import type { Component } from 'svelte';
+import type { Component } from 'vue';
 
-import Award from '@lucide/svelte/icons/award';
-import CalendarCog from '@lucide/svelte/icons/calendar-cog';
-import Coins from '@lucide/svelte/icons/coins';
-import Megaphone from '@lucide/svelte/icons/megaphone';
-import MessageSquare from '@lucide/svelte/icons/message-square';
-import RotateCw from '@lucide/svelte/icons/rotate-cw';
-import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
-import Ticket from '@lucide/svelte/icons/ticket';
-import Users from '@lucide/svelte/icons/users';
-import { error } from '@sveltejs/kit';
+import {
+	Award,
+	CalendarCog,
+	Coins,
+	Megaphone,
+	MessageSquare,
+	RotateCw,
+	SlidersHorizontal,
+	Ticket,
+	Users
+} from '@lucide/vue';
 
 import type {
 	CurrentUserResponse,
@@ -19,7 +19,7 @@ import type {
 } from '#lib/api/generated/index.js';
 
 import { m } from '#lib/paraglide/messages.js';
-import { hasPermission } from '#lib/utils/permissions.js';
+import { hasPermission, isStaff } from '#lib/utils/permissions.js';
 
 export type ToolKey =
 	| 'broadcast'
@@ -37,7 +37,6 @@ interface Tool {
 	title: () => string;
 	description: () => string;
 	icon: Component;
-	href: Path;
 	anyOf: Permission[];
 	requiresQuest?: boolean;
 	worksOffline?: boolean;
@@ -52,7 +51,6 @@ const TOOLS: Tool[] = [
 		title: m.tool_settings,
 		description: m.tool_settings_description,
 		icon: SlidersHorizontal,
-		href: 'tools/settings',
 		anyOf: ['settings:manage'],
 		forbidden: m.settings_forbidden
 	},
@@ -61,7 +59,6 @@ const TOOLS: Tool[] = [
 		title: m.nav_voting,
 		description: m.tool_voting_description,
 		icon: Award,
-		href: 'tools/voting',
 		anyOf: ['voting:manage'],
 		forbidden: m.voting_admin_forbidden
 	},
@@ -70,7 +67,6 @@ const TOOLS: Tool[] = [
 		title: m.nav_schedule,
 		description: m.tool_schedule_description,
 		icon: CalendarCog,
-		href: 'tools/schedule',
 		anyOf: ['schedule:setup'],
 		forbidden: m.schedule_tool_forbidden
 	},
@@ -79,7 +75,6 @@ const TOOLS: Tool[] = [
 		title: m.tool_broadcast,
 		description: m.tool_broadcast_description,
 		icon: Megaphone,
-		href: 'tools/broadcast',
 		anyOf: ['notifications:send'],
 		forbidden: m.broadcast_forbidden
 	},
@@ -88,7 +83,6 @@ const TOOLS: Tool[] = [
 		title: m.tool_tickets,
 		description: m.tool_tickets_description,
 		icon: Ticket,
-		href: 'tools/tickets',
 		anyOf: ['tickets:manage', 'sync:run'],
 		forbidden: m.tickets_forbidden
 	},
@@ -97,7 +91,6 @@ const TOOLS: Tool[] = [
 		title: m.tool_sync,
 		description: m.tool_sync_description,
 		icon: RotateCw,
-		href: 'tools/sync',
 		anyOf: ['sync:run'],
 		forbidden: m.sync_forbidden
 	},
@@ -106,7 +99,6 @@ const TOOLS: Tool[] = [
 		title: m.tool_feedback,
 		description: m.tool_feedback_description,
 		icon: MessageSquare,
-		href: 'tools/feedback',
 		anyOf: ['feedback:read'],
 		forbidden: m.tool_feedback_forbidden
 	},
@@ -115,7 +107,6 @@ const TOOLS: Tool[] = [
 		title: m.tool_users,
 		description: m.tool_users_description,
 		icon: Users,
-		href: 'tools/users',
 		anyOf: ['users:read'],
 		forbidden: m.users_forbidden
 	},
@@ -124,7 +115,6 @@ const TOOLS: Tool[] = [
 		title: m.tool_quest,
 		description: m.tool_quest_description,
 		icon: Coins,
-		href: 'tools/quest',
 		anyOf: ['quest:award', 'quest:manage'],
 		requiresQuest: true,
 		worksOffline: true,
@@ -132,35 +122,15 @@ const TOOLS: Tool[] = [
 	}
 ];
 
-function holds(tool: Tool, user: CurrentUserResponse | null, config: ToolConfig): boolean {
-	if (tool.requiresQuest && !config.questEnabled) {
-		return false;
-	}
-	return tool.anyOf.some((permission) => hasPermission(user, permission));
+export function toolsFor(user: CurrentUserResponse | null | undefined, config?: ToolConfig) {
+	if (!isStaff(user)) return [];
+	return TOOLS.filter(
+		(tool) =>
+			(!tool.requiresQuest || config?.questEnabled) &&
+			tool.anyOf.some((permission) => hasPermission(user, permission))
+	);
 }
 
-export function toolsFor(user: CurrentUserResponse | null, config: ToolConfig) {
-	return TOOLS.filter((tool) => holds(tool, user, config)).map((tool) => ({
-		key: tool.key,
-		title: tool.title(),
-		description: tool.description(),
-		icon: tool.icon,
-		href: tool.href,
-		worksOffline: tool.worksOffline === true
-	}));
-}
-
-export const OFFLINE_TOOL_HREFS: Path[] = TOOLS.filter((tool) => tool.worksOffline).map(
-	(tool) => tool.href
-);
-
-export function requireTool(
-	key: ToolKey,
-	user: CurrentUserResponse | null,
-	config: ToolConfig
-): void {
-	const tool = TOOLS.find((candidate) => candidate.key === key);
-	if (!tool || !holds(tool, user, config)) {
-		error(403, tool?.forbidden() ?? m.tools_forbidden());
-	}
+export function toolFor(key: ToolKey | undefined) {
+	return TOOLS.find((tool) => tool.key === key);
 }

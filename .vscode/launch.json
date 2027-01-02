@@ -8,7 +8,7 @@
 			"projectPath": "${workspaceFolder}/backend/FanFan.Api/FanFan.Api.csproj"
 		},
 		{
-			"name": "Frontend: SvelteKit (pnpm dev)",
+			"name": "Frontend: Vue (pnpm dev)",
 			"type": "node-terminal",
 			"request": "launch",
 			"command": "pnpm dev",
@@ -25,7 +25,7 @@
 	"compounds": [
 		{
 			"name": "Dev: Backend + Frontend",
-			"configurations": ["Backend: ASP.NET Core", "Frontend: SvelteKit (pnpm dev)"],
+			"configurations": ["Backend: ASP.NET Core", "Frontend: Vue (pnpm dev)"],
 			"stopAll": true
 		}
 	]

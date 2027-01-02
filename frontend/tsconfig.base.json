@@ -1,0 +1,13 @@
+{
+	"compilerOptions": {
+		"incremental": true,
+		"target": "ES2024",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"strict": true,
+		"noEmit": true,
+		"noUncheckedIndexedAccess": true,
+		"verbatimModuleSyntax": true,
+		"skipLibCheck": true
+	}
+}

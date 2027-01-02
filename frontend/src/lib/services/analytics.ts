@@ -1,8 +1,10 @@
-import type { SocialProvider } from '#lib/api/generated/index.js';
-import type { ThemeMode } from '#lib/services/theme.svelte.js';
+import type { Router } from 'vue-router';
 
-export type OutboundTarget =
-	'email' | 'max' | 'site' | 'telegram' | 'tickets' | 'vk' | 'yandex-maps';
+import { useScriptTag } from '@vueuse/core';
+
+import type { SocialProvider } from '#lib/api/generated/index.js';
+
+type OutboundTarget = 'email' | 'max' | 'site' | 'telegram' | 'tickets' | 'vk' | 'yandex-maps';
 
 // Umami custom events and their data. Names stay within Umami's 50-character limit,
 // and data never carries personal details (https://docs.umami.is/docs/track-events).
@@ -20,7 +22,6 @@ interface AnalyticsEvents {
 	'feedback-send': undefined;
 	'pwa-install-open': undefined;
 	'pwa-install': undefined;
-	'theme-change': { mode: ThemeMode };
 	'map-place-select': { source: 'list' | 'plan' };
 	// Never the search text: free text can carry personal details.
 	'schedule-filter': { kind: 'mine' | 'search' };
@@ -59,10 +60,10 @@ function hostnameOf(url: string): string | null {
 }
 
 // Tracker options: https://docs.umami.is/docs/tracker-configuration
-export function umamiScriptAttributes(config: UmamiConfig): Record<string, string> | null {
+export function umamiScriptAttributes(config: UmamiConfig) {
 	if (!config.scriptUrl || !config.websiteId) return null;
 
-	const attributes: Record<string, string> = {
+	const attributes: Record<string, string> & { src: string } = {
 		src: config.scriptUrl,
 		'data-website-id': config.websiteId,
 		'data-do-not-track': 'true',
@@ -80,12 +81,9 @@ export function startAnalytics(config: UmamiConfig): void {
 	const attributes = umamiScriptAttributes(config);
 	if (!attributes) return;
 
-	const script = document.createElement('script');
-	script.defer = true;
-	for (const [name, value] of Object.entries(attributes)) {
-		script.setAttribute(name, value);
-	}
-	document.head.append(script);
+	const { src, ...attrs } = attributes;
+	const { load } = useScriptTag(src, undefined, { manual: true, defer: true, attrs });
+	void load(false).catch(() => {});
 }
 
 // A no-op until the tracker loads, and forever when analytics is off or blocked.
@@ -99,4 +97,22 @@ export function trackEvent<E extends AnalyticsEvent>(
 // Its own URL is stale then, so pass the new one without the query and hash.
 export function trackPageView(url: URL): void {
 	globalThis.umami?.track((defaults) => ({ ...defaults, url: url.origin + url.pathname }));
+}
+
+export function watchPopstatePageViews(router: Router): () => void {
+	let poppedTo: string | null = null;
+	const stopHistory = router.options.history.listen((to, _from, info) => {
+		if (info.direction.length > 0) poppedTo = router.resolve(to).fullPath;
+	});
+	const stopAfter = router.afterEach((to, from, failure) => {
+		const wasPop = poppedTo === to.fullPath;
+		poppedTo = null;
+		if (!failure && wasPop && to.path !== from.path) {
+			trackPageView(new URL(to.fullPath, location.origin));
+		}
+	});
+	return () => {
+		stopHistory();
+		stopAfter();
+	};
 }
