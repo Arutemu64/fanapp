@@ -48,6 +48,31 @@ test.beforeEach(async ({ page }) => {
 	);
 });
 
+test('keeps two title lines sticky and scrolls longer titles away', async ({ page }) => {
+	const title = 'Лучший групповой косплей по мотивам аниме и манги';
+	await page.route('**/api/voting/nominations/best-cosplay', (route) =>
+		route.fulfill({ json: { ...ballot(false), title } })
+	);
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.goto('/voting/best-cosplay');
+	const header = page.getByRole('banner');
+	const heading = header.getByRole('heading', { level: 1, name: title });
+	await expect(heading).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	const lines = () =>
+		heading.evaluate((el) =>
+			Math.round(
+				el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight)
+			)
+		);
+	await expect.poll(lines).toBeGreaterThan(2);
+	await expect(header).toHaveCSS('position', 'static');
+	await expect(heading).toHaveText(title);
+	await page.setViewportSize({ width: 500, height: 640 });
+	await expect.poll(lines).toBe(2);
+	await expect(header).toHaveCSS('position', 'sticky');
+});
+
 test('opens the ballot, holds a counted vote through refresh and cancels while filtered', async ({
 	page
 }) => {
@@ -74,6 +99,10 @@ test('opens the ballot, holds a counted vote through refresh and cancels while f
 	await expect(link).toBeVisible();
 	await inspect(page, 'voting');
 	await link.click();
+	await expect(
+		page.getByRole('banner').getByRole('heading', { level: 1, name: nomination.title })
+	).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 	const vote = page.getByRole('button', { name: 'Голосовать за Косплей на Аи-тян' });
 	await expect(vote).toBeEnabled();
 	await inspect(page, 'ballot');

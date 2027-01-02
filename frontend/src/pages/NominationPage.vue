@@ -4,6 +4,7 @@ import { useTitle } from '@vueuse/core';
 import { proxyRefs } from 'vue';
 
 import { getVotingNominationOptions } from '#lib/api/generated/@tanstack/vue-query.gen.js';
+import { useHeaderTitle } from '#lib/composables/useHeaderTitle.js';
 import { useQueryView } from '#lib/composables/useQueryView.js';
 import { m } from '#lib/paraglide/messages.js';
 
@@ -17,6 +18,7 @@ const query = proxyRefs(
 	useQuery(() => getVotingNominationOptions({ path: { nominationCode: props.nominationCode } }))
 );
 const view = useQueryView(query, m.voting_nomination_load_failed(), 'live');
+useHeaderTitle(() => (view.value.kind === 'ready' ? view.value.data.title : m.nav_voting()));
 useTitle(() =>
 	m.document_title({
 		title:
@@ -27,7 +29,6 @@ useTitle(() =>
 <template>
 	<QueryState v-slot="{ data }" :view="view">
 		<div class="mx-auto max-w-2xl space-y-4">
-			<h1 class="text-headline wrap-anywhere">{{ data.title }}</h1>
 			<a
 				v-if="data.worksUrl && /^https?:\/\//i.test(data.worksUrl)"
 				class="secondary"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';
-import { usePreferredReducedMotion, useTitle } from '@vueuse/core';
+import { usePreferredReducedMotion } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { computed, nextTick, shallowRef, useTemplateRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -36,8 +36,6 @@ import ScheduleToolbar from '../schedule/ScheduleToolbar.vue';
 import { useProgramme } from '../schedule/useProgramme';
 
 const DEFAULT_CHANGEOVER_SECONDS = 30;
-
-useTitle(m.document_title({ title: m.nav_schedule() }));
 
 const route = useRoute();
 const router = useRouter();

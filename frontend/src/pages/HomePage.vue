@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { useTitle } from '@vueuse/core';
-
 import { m } from '#lib/paraglide/messages.js';
 
 import GuideSections from '../guide/GuideSections.vue';
@@ -8,7 +6,6 @@ import ContactLinks from '../home/ContactLinks.vue';
 import FestivalOverview from '../home/FestivalOverview.vue';
 import { useFestival } from '../home/useFestival';
 
-useTitle(m.app_name());
 const { now, phase, view, retry } = useFestival();
 </script>
 <template>

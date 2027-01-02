@@ -1,10 +1,18 @@
 import { expect, json, loggedInAs, organizer, test } from '../fixtures';
 
 test.describe('header navigation', { tag: '@desktop' }, () => {
-	for (const path of ['/tools', '/feedback']) {
+	for (const [path, title] of [
+		['/tools', 'Инструменты'],
+		['/feedback', 'Обратная связь']
+	] as const) {
 		test(`direct entry to ${path} returns to profile`, async ({ page, api }) => {
 			api.use(organizer());
 			await page.goto(path);
+			await expect(
+				page.getByRole('banner').getByRole('heading', { level: 1, name: title })
+			).toBeVisible();
+			await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+			await expect(page).toHaveTitle(title + ' · ФАН ФАН');
 			await page.getByRole('banner').getByRole('link', { name: 'Назад в профиль' }).click();
 			await expect(page).toHaveURL('/profile');
 		});
@@ -68,11 +76,43 @@ test('navigation and the page remain usable with 200% text', async ({ page }) =>
 	await expect(page.getByRole('main')).toBeFocused();
 });
 
-test('shows the full detail title in the content at 200% text size', async ({ page }) => {
+for (const [path, name] of [
+	['/profile/notifications', 'Настройки уведомлений'],
+	['/schedule/changes', 'Изменения программы'],
+	['/tools/users', 'Пользователи']
+] as const) {
+	test(`keeps the full navbar title on narrow screens at ${path}`, async ({ page, api }) => {
+		api.use({
+			...organizer(),
+			'GET /schedule/changes': json({ scheduleChanges: [], nextCursor: null }),
+			'GET /users': json({ users: [], nextCursor: null })
+		});
+		await page.setViewportSize({ width: 320, height: 568 });
+		await page.goto(path);
+		const header = page.getByRole('banner');
+		const title = header.getByRole('heading', { level: 1, name });
+		await expect(title).toBeVisible();
+		await expect(header).toHaveCSS('position', 'sticky');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+		await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+		await expect(header).toHaveCSS('position', 'static');
+		await expect(title).toBeInViewport({ ratio: 1 });
+		expect(
+			await title.evaluate(
+				(el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight
+			)
+		).toBe(true);
+	});
+}
+
+test('shows the full guide title in the navbar at 200% text size', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 568 });
 	await page.goto('/guide/authors');
 	await page.addStyleTag({ content: 'html { font-size: 200%; }' });
-	const title = page.getByRole('main').getByRole('heading', { level: 1 });
+	const header = page.getByRole('banner');
+	const title = header.getByRole('heading', { level: 1 });
+	await expect(header).toHaveCSS('position', 'static');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 	await expect(title).toHaveText('Аллея авторов и косплееров');
 	expect(
 		await title.evaluate(

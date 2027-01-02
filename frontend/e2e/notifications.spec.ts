@@ -94,7 +94,11 @@ test('an event updates the bell, opening the feed marks loaded messages and pres
 	const note = {
 		id: 'a',
 		title: 'Скоро твоё событие',
-		body: 'До начала 15 минут',
+		body: [
+			'До начала <b>15 минут</b> &amp; ещё немного',
+			'<a href="https://example.org/program" onclick="return false">Программа дня</a>',
+			'<a href="javascript:void(0)">Без ссылки</a><img alt="Картинка" src="/ignored">'
+		].join('\n'),
 		type: 'schedule_change',
 		path: '/schedule?q=42',
 		seenAt: null,
@@ -149,6 +153,16 @@ test('an event updates the bell, opening the feed marks loaded messages and pres
 	await page.getByRole('link', { name: /непрочитанных: 2/ }).click();
 	await expect(page.getByRole('link', { name: note.title })).toBeVisible();
 	await expect.poll(() => marked).toEqual(['a']);
+	const message = page.getByRole('article');
+	await expect(message.getByText('15 минут', { exact: true })).toHaveCSS('font-weight', '700');
+	await expect(message).toContainText('До начала 15 минут & ещё немного');
+	const programme = message.getByRole('link', { name: 'Программа дня' });
+	await expect(programme).toHaveAttribute('href', 'https://example.org/program');
+	await expect(programme).not.toHaveAttribute('onclick');
+	await programme.click({ trial: true });
+	await expect(message.getByText('Без ссылки')).toBeVisible();
+	await expect(message.getByRole('link', { name: 'Без ссылки' })).toHaveCount(0);
+	await expect(message.getByRole('img')).toHaveCount(0);
 	await inspect(page, 'feed');
 	await page.getByRole('button', { name: 'Прочитать все' }).click();
 	await expect.poll(() => count).toBe(0);

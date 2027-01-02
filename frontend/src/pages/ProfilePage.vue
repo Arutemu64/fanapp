@@ -11,7 +11,7 @@ import {
 } from '@lucide/vue';
 import { Download, RotateCw } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';
-import { useAsyncState, useColorMode, useTitle } from '@vueuse/core';
+import { useAsyncState, useColorMode } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { DialogClose, DialogRoot, DialogTrigger } from 'reka-ui';
 import { computed } from 'vue';
@@ -33,7 +33,6 @@ import DialogContent from '../components/ui/DialogContent.vue';
 import ProfileFooter from '../profile/ProfileFooter.vue';
 const { available, apply } = useUpdates();
 const { available: canInstall, install } = useInstall();
-useTitle(m.document_title({ title: m.nav_profile() }));
 const session = useSessionStore();
 const { user } = storeToRefs(session);
 const { signOut } = session;

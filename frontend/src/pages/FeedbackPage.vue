@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useMutation } from '@tanstack/vue-query';
-import { useTitle } from '@vueuse/core';
 import { v7 as uuidv7 } from 'uuid';
 import { shallowRef, useId } from 'vue';
 import { toast } from 'vue-sonner';
@@ -10,7 +9,6 @@ import { handOffWhenQueued } from '#lib/api/useQueuedWrite.js';
 import { queuedFeedbackOptions } from '#lib/api/writeQueue.js';
 import { m } from '#lib/paraglide/messages.js';
 
-useTitle(m.document_title({ title: m.feedback_title() }));
 const MAX_LENGTH = 2000;
 const hintId = useId();
 let feedbackId = uuidv7();
@@ -51,7 +49,6 @@ function submit() {
 </script>
 <template>
 	<form class="form-stack mx-auto max-w-lg" @submit.prevent="submit">
-		<h1 class="text-headline">{{ m.feedback_title() }}</h1>
 		<p>{{ m.feedback_description() }}</p>
 		<label
 			>{{ m.feedback_field_label() }}

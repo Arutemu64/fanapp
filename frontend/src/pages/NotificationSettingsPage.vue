@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useMutation, useQuery } from '@tanstack/vue-query';
-import { useTitle } from '@vueuse/core';
 import { computed } from 'vue';
 import { toast } from 'vue-sonner';
 
@@ -15,7 +14,6 @@ import { m } from '#lib/paraglide/messages.js';
 
 import DevicePushRow from '../notifications/DevicePushRow.vue';
 import MessengerRow from '../notifications/MessengerRow.vue';
-useTitle(m.document_title({ title: m.notifications_settings_title() }));
 const { data: config } = useQuery(getPublicConfigOptions());
 const channels = computed(() => getDeployment(config.value)?.notifications);
 const { blocked, guard } = useOfflineWriteGate();
@@ -32,7 +30,6 @@ const send = guard(() =>
 </script>
 <template>
 	<div class="mx-auto max-w-lg space-y-4">
-		<h1 class="text-headline">{{ m.notifications_settings_title() }}</h1>
 		<p class="hint">{{ m.push_settings_intro() }}</p>
 		<h2 class="text-section">{{ m.push_channels_title() }}</h2>
 		<div class="panel divide-y">

@@ -7,7 +7,8 @@ test.beforeEach(async ({ page }) => guestApi(page));
 
 test('a direct article can switch slugs and go Back without stale copy', async ({ page }) => {
 	await page.goto('/guide/fair');
-	await expect(page.getByRole('heading', { name: 'Ярмарка' })).toBeVisible();
+	const title = page.getByRole('banner').getByRole('heading', { level: 1 });
+	await expect(title).toHaveText('Ярмарка');
 	await expect(page.getByRole('article')).toContainText('Почти 500');
 	const trigger = page.getByRole('button', { name: 'Путеводитель' });
 	await trigger.click();
@@ -16,10 +17,11 @@ test('a direct article can switch slugs and go Back without stale copy', async (
 	await expect(dialog).toBeHidden();
 	await expect(page).toHaveURL('/guide/entry');
 	await expect(page).toHaveTitle('Вход и правила · ФАН ФАН');
+	await expect(title).toHaveText('Вход и правила');
 	await expect(page.getByRole('heading', { name: 'Досмотр на входе' })).toBeVisible();
 	await expect(page.getByRole('article')).not.toContainText('Почти 500');
 	await page.goBack();
-	await expect(page.getByRole('heading', { name: 'Ярмарка' })).toBeVisible();
+	await expect(title).toHaveText('Ярмарка');
 	await expect(page.getByRole('article')).not.toContainText('Досмотр на входе');
 	await page.getByRole('link', { name: 'На главную', exact: true }).click();
 	await expect(page).toHaveURL('/');
@@ -37,7 +39,10 @@ test('the guide dialog closes on Escape and returns keyboard focus', async ({ pa
 
 test('unknown slugs lead to a Russian error page', async ({ page }) => {
 	await page.goto('/guide/no-such-article');
-	await expect(page.getByRole('heading', { name: 'Страница не найдена' })).toBeVisible();
+	await expect(
+		page.getByRole('main').getByRole('heading', { name: 'Страница не найдена' })
+	).toBeVisible();
+	await expect(page.getByRole('banner').getByRole('heading')).toHaveCount(0);
 });
 
 test('the guide fits a narrow screen and has accessible navigation', async ({ page }) => {
