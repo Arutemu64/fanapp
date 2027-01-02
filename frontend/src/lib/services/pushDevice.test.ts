@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@sentry/sveltekit', () => ({
+vi.mock('@sentry/vue', () => ({
 	captureMessage: vi.fn(),
 	captureException: vi.fn(),
 	addBreadcrumb: vi.fn()
@@ -14,7 +14,7 @@ import {
 	PushDevice,
 	pushShowsOverOpenApp,
 	unsubscribeDevicePush
-} from './pushDevice.svelte';
+} from './pushDevice';
 
 function fakeSubscription(complete = true) {
 	return {
@@ -122,11 +122,11 @@ describe('PushDevice.refresh', () => {
 		const backend = fakeBackend();
 		const unsupported = device(fakeBrowser({ isSupported: () => false }), backend);
 		await unsupported.refresh();
-		expect(unsupported.state).toBe('unsupported');
+		expect(unsupported.state.value).toBe('unsupported');
 
 		const blocked = device(fakeBrowser({ permission: () => 'denied' }), backend);
 		await blocked.refresh();
-		expect(blocked.state).toBe('blocked');
+		expect(blocked.state.value).toBe('blocked');
 		expect(backend.isRegistered).not.toHaveBeenCalled();
 	});
 
@@ -137,15 +137,15 @@ describe('PushDevice.refresh', () => {
 			fakeBackend({ isRegistered: vi.fn().mockResolvedValue(false) })
 		);
 		await push.refresh();
-		expect(push.state).toBe('off');
-		expect(push.isBusy).toBe(false);
+		expect(push.state.value).toBe('off');
+		expect(push.isBusy.value).toBe(false);
 	});
 
 	it('settles as unknown when the check throws', async () => {
 		const push = device(fakeBrowser({ getSubscription: () => Promise.reject(new Error('x')) }));
 		await push.refresh();
-		expect(push.state).toBe('unknown');
-		expect(push.isBusy).toBe(false);
+		expect(push.state.value).toBe('unknown');
+		expect(push.isBusy.value).toBe(false);
 	});
 });
 
@@ -154,7 +154,7 @@ describe('PushDevice.toggle (enable)', () => {
 		const backend = fakeBackend();
 		const push = device(fakeBrowser(), backend);
 		expect(await push.toggle()).toBe('enabled');
-		expect(push.state).toBe('on');
+		expect(push.state.value).toBe('on');
 		expect(backend.register).toHaveBeenCalledWith({
 			endpoint: 'https://push.example/1',
 			p256dh: 'p',
@@ -171,7 +171,7 @@ describe('PushDevice.toggle (enable)', () => {
 	it('reports blocked when the permission is already denied', async () => {
 		const push = device(fakeBrowser({ permission: () => 'denied' }));
 		expect(await push.toggle()).toBe('blocked');
-		expect(push.state).toBe('blocked');
+		expect(push.state.value).toBe('blocked');
 	});
 
 	it('marks the device blocked when the user denies the prompt', async () => {
@@ -182,7 +182,7 @@ describe('PushDevice.toggle (enable)', () => {
 			})
 		);
 		expect(await push.toggle()).toBe('not-granted');
-		expect(push.state).toBe('blocked');
+		expect(push.state.value).toBe('blocked');
 	});
 
 	it('rolls back the browser subscription when the backend rejects it', async () => {
@@ -193,8 +193,8 @@ describe('PushDevice.toggle (enable)', () => {
 		);
 		expect(await push.toggle()).toBe('rejected');
 		expect(sub.unsubscribe).toHaveBeenCalled();
-		expect(push.state).not.toBe('on');
-		expect(push.isBusy).toBe(false);
+		expect(push.state.value).not.toBe('on');
+		expect(push.isBusy.value).toBe(false);
 	});
 
 	it('rolls back an incomplete subscription without calling the backend', async () => {
@@ -209,7 +209,7 @@ describe('PushDevice.toggle (enable)', () => {
 	it('reports failed when the browser subscribe throws', async () => {
 		const push = device(fakeBrowser({ subscribe: () => Promise.reject(new Error('no sw')) }));
 		expect(await push.toggle()).toBe('failed');
-		expect(push.isBusy).toBe(false);
+		expect(push.isBusy.value).toBe(false);
 	});
 });
 
@@ -217,7 +217,7 @@ describe('PushDevice.toggle (disable)', () => {
 	async function enabledDevice(backend: PushBackend, sub = fakeSubscription()) {
 		const push = device(fakeBrowser({ getSubscription: vi.fn().mockResolvedValue(sub) }), backend);
 		await push.refresh();
-		expect(push.state).toBe('on');
+		expect(push.state.value).toBe('on');
 		return push;
 	}
 
@@ -228,7 +228,7 @@ describe('PushDevice.toggle (disable)', () => {
 		expect(await push.toggle()).toBe('disabled');
 		expect(backend.unregister).toHaveBeenCalledWith('https://push.example/1');
 		expect(sub.unsubscribe).toHaveBeenCalled();
-		expect(push.state).toBe('off');
+		expect(push.state.value).toBe('off');
 	});
 
 	it('still unsubscribes locally when the server call fails', async () => {

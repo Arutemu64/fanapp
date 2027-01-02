@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="fanapp-client" content="__FANFAN_CLIENT__" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="text-scale" content="scale" />
+		<meta name="color-scheme" content="light dark" />
+		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+		<link rel="manifest" href="/manifest.json" />
+		<link rel="icon" href="/icons/icon-192.png" />
+		<link rel="alternate icon" href="/favicon.ico" />
+		<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="ФАН ФАН" />
+		<title>ФАН ФАН</title>
+		<meta property="og:type" content="website" />
+		<meta property="og:locale" content="ru_RU" />
+		<meta property="og:title" content="ФАН ФАН" />
+		<meta property="og:site_name" content="ФАН ФАН" />
+		<meta property="og:description" content="__SHARE_DESCRIPTION__" />
+		<meta property="og:url" content="__FANFAN_ORIGIN__/" />
+		<meta property="og:image" content="__FANFAN_ORIGIN__/og-image.png" />
+		<meta property="og:image:alt" content="ФАН ФАН" />
+		<meta property="og:image:width" content="512" />
+		<meta property="og:image:height" content="512" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content="ФАН ФАН" />
+		<meta name="twitter:description" content="__SHARE_DESCRIPTION__" />
+		<meta name="twitter:image" content="__FANFAN_ORIGIN__/og-image.png" />
+		<script>
+			// The entry script itself may be unavailable after a deployment.
+			(() => {
+				const appMounted = () => Boolean(document.getElementById('app')?.childElementCount);
+				let reloading = false;
+				function recover() {
+					if (reloading || appMounted()) return;
+					const key = 'fanfan-vue:reload';
+					try {
+						const now = Date.now();
+						if (navigator.onLine && now - Number(sessionStorage.getItem(key)) > 30000) {
+							sessionStorage.setItem(key, String(now));
+							reloading = true;
+							location.reload();
+							return;
+						}
+					} catch {}
+					const show = () => {
+						const recovery = document.getElementById('recovery');
+						recovery.hidden = false;
+						const button = recovery.querySelector('button');
+						button.onclick = () => location.reload();
+						button.focus();
+					};
+					if (document.readyState === 'loading')
+						document.addEventListener('DOMContentLoaded', show, { once: true });
+					else show();
+				}
+				window.addEventListener(
+					'error',
+					(event) => {
+						if (
+							!appMounted() &&
+							event.target instanceof HTMLScriptElement &&
+							event.target.type === 'module'
+						)
+							recover();
+					},
+					true
+				);
+				window.addEventListener('vite:preloadError', (event) => {
+					if (appMounted()) return;
+					event.preventDefault();
+					recover();
+				});
+			})();
+		</script>
+		<style>
+			#recovery:not([hidden]) {
+				position: fixed;
+				inset: 0;
+				z-index: 9999;
+				display: grid;
+				place-content: center;
+				text-align: center;
+				padding: 1rem;
+				background: Canvas;
+				color: CanvasText;
+			}
+			#recovery button {
+				min-height: 44px;
+				margin-top: 1rem;
+				padding: 0.5rem 1rem;
+				border: 1px solid currentColor;
+				border-radius: 2rem;
+				font: inherit;
+				cursor: pointer;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="recovery" hidden role="alert">
+			<p id="startup-error">__STARTUP_FAILED__</p>
+			<button type="button" aria-describedby="startup-error">__STARTUP_RELOAD__</button>
+		</div>
+		<div id="app"></div>
+		<script type="module" src="/src/main.ts"></script>
+	</body>
+</html>

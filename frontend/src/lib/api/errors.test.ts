@@ -1,4 +1,4 @@
-import { CancelledError } from '@tanstack/svelte-query';
+import { CancelledError } from '@tanstack/vue-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { droppedConnectionError } from '#lib/testing/connection.js';
@@ -8,8 +8,7 @@ import {
 	getApiFieldError,
 	gotNoApiAnswer,
 	isConnectionFailure,
-	isUnexpectedRequestError,
-	throwApiError
+	isUnexpectedRequestError
 } from './errors';
 import { fetchRecordingConnectionFailures, HttpFailure } from './transport';
 
@@ -231,57 +230,5 @@ describe('fetchRecordingConnectionFailures', () => {
 		const error = await pending;
 		expect(error).toBeInstanceOf(DOMException);
 		expect(isConnectionFailure(error)).toBe(false);
-	});
-});
-
-describe('throwApiError', () => {
-	function thrown(apiError: unknown): unknown {
-		try {
-			throwApiError(apiError, 'Не удалось загрузить');
-		} catch (error) {
-			return error;
-		}
-		return undefined;
-	}
-
-	it("keeps the problem's status, so a missing record is a 404 page", () => {
-		expect(thrown({ code: 'USER_NOT_FOUND', status: 404 })).toMatchObject({
-			status: 404,
-			body: { code: 'USER_NOT_FOUND' }
-		});
-	});
-
-	it('carries the server log reference to the error screen', () => {
-		expect(thrown({ code: 'INTERNAL_ERROR', status: 500, requestId: 'server-42' })).toMatchObject({
-			status: 500,
-			body: { message: 'Не удалось загрузить', errorId: 'server-42' }
-		});
-	});
-
-	it.each([
-		{ code: 'INTERNAL_ERROR' },
-		{ code: 'INTERNAL_ERROR', requestId: 'bad id' },
-		{ code: 'INTERNAL_ERROR', requestId: 'x'.repeat(129) },
-		{ code: 'TICKET_NOT_FOUND', requestId: 'server-42' }
-	])('omits missing, invalid and unrelated log references', (problem) => {
-		expect(thrown(problem)).toHaveProperty('body.errorId', undefined);
-	});
-
-	it('preserves a non-JSON rejection status without displaying proxy text', () => {
-		expect(thrown(new HttpFailure(413))).toMatchObject({
-			status: 413,
-			body: { message: 'Не удалось загрузить' }
-		});
-	});
-
-	it('is a 500 with the fallback copy when no API answer came back', async () => {
-		expect(thrown(await droppedConnectionError())).toMatchObject({
-			status: 500,
-			body: { message: CONNECTION_FAILED }
-		});
-		expect(thrown(new TypeError('bug'))).toMatchObject({
-			status: 500,
-			body: { message: 'Не удалось загрузить' }
-		});
 	});
 });

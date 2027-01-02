@@ -14,9 +14,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PIN_FILES = (
     "backend/FanFan.Api/FanFan.Api.csproj",
     "shared/openapi/openapi.json",
-    ".mcp.json",
-    ".vscode/mcp.json",
-    ".codex/config.toml",
     "mise.toml",
     ".github/renovate/mise.toml",
     "backend/FanFan.Tests/Infrastructure/PostgresFixture.cs",
@@ -57,10 +54,6 @@ class ToolchainTests(unittest.TestCase):
     def test_gitleaks_hook_must_match_mise(self) -> None:
         self.replace("mise.toml", 'gitleaks = "', 'gitleaks = "9')
         self.assertTrue(any("gitleaks" in error for error in check(self.root)))
-
-    def test_editor_mcp_must_match_project_pin(self) -> None:
-        self.replace(".vscode/mcp.json", "@sveltejs/mcp@", "@sveltejs/mcp@9")
-        self.assertTrue(any(".vscode/mcp.json" in error for error in check(self.root)))
 
     def test_playwright_image_must_match_the_runner(self) -> None:
         package = json.loads((self.root / "frontend/package.json").read_text())

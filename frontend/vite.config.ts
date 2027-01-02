@@ -1,105 +1,98 @@
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
-import { sentrySvelteKit } from '@sentry/sveltekit/vite';
-import adapter from '@sveltejs/adapter-static';
-import { enhancedImages } from '@sveltejs/enhanced-img';
-import { sveltekit } from '@sveltejs/kit/vite';
-import { svelteDevtools } from '@sveltejs/vite-devtools-svelte';
-import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
-import { mdsvex } from 'mdsvex';
-import { fileURLToPath } from 'node:url';
+import vue from '@vitejs/plugin-vue';
 import Icons from 'unplugin-icons/vite';
-import { type ConfigEnv, loadEnv } from 'vite';
+import Markdown from 'unplugin-vue-markdown/vite';
+import { loadEnv } from 'vite';
+import { imagetools } from 'vite-imagetools';
+import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
-const rootDir = fileURLToPath(new URL('..', import.meta.url));
+import messages from './messages/ru.json' with { type: 'json' };
 
-function svelteDevtoolsEnabled({ command, isPreview }: ConfigEnv, setting: string | undefined) {
-	return command === 'serve' && !isPreview && !process.env.VITEST && setting === '1';
-}
-
-export default defineConfig((config) => {
-	const { mode } = config;
-	const env = loadEnv(mode, rootDir, '');
-	const enableSvelteDevtools = svelteDevtoolsEnabled(config, env.SVELTE_DEVTOOLS);
-
-	const sentryUpload = {
+export default defineConfig(({ mode }) => {
+	const env = loadEnv(mode, '..', [
+		'VITE_API_PROXY_TARGET',
+		'APP_VERSION',
+		'APP_BUILD',
+		'SENTRY_',
+		'FRONTEND_PORT'
+	]);
+	const upload = {
 		org: env.SENTRY_ORG,
 		project: env.SENTRY_PROJECT,
-		sentryUrl: env.SENTRY_URL,
+		url: env.SENTRY_URL,
 		authToken: env.SENTRY_AUTH_TOKEN
 	};
-	const canUploadSourceMaps = Object.values(sentryUpload).every(Boolean);
-
+	const canUpload = mode === 'production' && Object.values(upload).every(Boolean);
 	return {
-		envDir: rootDir,
 		define: {
 			__APP_VERSION__: JSON.stringify(env.APP_VERSION ?? ''),
 			__APP_BUILD__: JSON.stringify(env.APP_BUILD ?? '')
 		},
 		plugins: [
-			sentrySvelteKit({
-				...sentryUpload,
-				autoUploadSourceMaps: canUploadSourceMaps,
-				release: {
-					name: env.APP_BUILD || undefined
+			{
+				name: 'shell-copy',
+				transformIndexHtml(html) {
+					return html
+						.replaceAll('__STARTUP_FAILED__', messages.startup_failed)
+						.replaceAll('__STARTUP_RELOAD__', messages.startup_reload)
+						.replaceAll('__SHARE_DESCRIPTION__', messages.share_description);
+				}
+			},
+			VitePWA({
+				strategies: 'injectManifest',
+				srcDir: 'worker',
+				filename: 'service-worker.ts',
+				injectRegister: false,
+				manifest: false,
+				injectManifest: {
+					globPatterns: [
+						'index.html',
+						'manifest.json',
+						'icons/*.{png,svg}',
+						'_app/immutable/**/*.{js,css,woff2,svg,wasm}'
+					],
+					globIgnores: ['**/*-greek-*.woff2', '**/*-vietnamese-*.woff2'],
+					dontCacheBustURLsMatching: /^_app\/immutable\//,
+					manifestTransforms: [
+						(entries) => ({
+							manifest: entries.map((entry) =>
+								entry.url === 'index.html'
+									? {
+											...entry,
+											url: '200.html',
+											revision: `${entry.revision ?? ''}-__FANFAN_SHELL__`
+										}
+									: entry
+							),
+							warnings: []
+						})
+					]
 				}
 			}),
+			vue({ include: [/\.vue$/, /\.md$/] }),
+			Markdown({ exportFrontmatter: true }),
 			tailwindcss(),
+			imagetools(),
+			Icons({ compiler: 'vue3' }),
 			paraglideVitePlugin({
 				project: './project.inlang',
 				outdir: './src/lib/paraglide',
 				strategy: ['baseLocale'],
+				outputStructure: 'message-modules',
 				emitTsDeclarations: true
 			}),
-			enhancedImages(),
-			mdsvex({ extensions: ['.md'] }),
-			enableSvelteDevtools && svelteDevtools(),
-			sveltekit({
-				preprocess: vitePreprocess(),
-				env: { dir: '..' },
-				adapter: adapter({ fallback: '200.html' }),
-				serviceWorker: { register: false }
-			}),
-			Icons({
-				compiler: 'svelte'
-			})
+			canUpload &&
+				sentryVitePlugin({
+					...upload,
+					release: { name: env.APP_BUILD || undefined },
+					sourcemaps: { delete: true }
+				})
 		],
-		optimizeDeps: {
-			include: [
-				'workbox-core',
-				'workbox-expiration',
-				'workbox-precaching',
-				'workbox-routing',
-				'workbox-strategies'
-			]
-		},
-		test: {
-			include: ['src/**/*.test.ts'],
-			environment: 'node',
-			restoreMocks: true,
-			unstubGlobals: true,
-			unstubEnvs: true,
-			fsModuleCache: true,
-			coverage: {
-				provider: 'v8',
-				include: ['src/lib/**/*.ts', 'src/routes/**/*.ts'],
-				exclude: [
-					'**/*.d.ts',
-					'**/*.test.ts',
-					'src/lib/api/generated/**',
-					'src/lib/components/ui/**',
-					'src/lib/paraglide/**',
-					'src/lib/testing/**',
-					'src/routes/**/+*.ts'
-				],
-				reporter: ['text-summary', 'json-summary', 'html']
-			}
-		},
-		resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
+		build: { sourcemap: canUpload ? 'hidden' : false, assetsDir: '_app/immutable' },
 		server: {
-			host: enableSvelteDevtools ? '127.0.0.1' : true,
-			allowedHosts: enableSvelteDevtools ? undefined : true,
 			port: Number(env.FRONTEND_PORT ?? 3000),
 			strictPort: true,
 			proxy: {
@@ -110,6 +103,27 @@ export default defineConfig((config) => {
 					rewrite: (path) => path.replace(/^\/api/, '')
 				}
 			}
+		},
+		preview: {
+			proxy: {}
+		},
+		test: {
+			maxWorkers: 3,
+			coverage: {
+				provider: 'v8',
+				include: ['src/**/*.ts', 'worker/*.ts'],
+				exclude: [
+					'**/*.d.ts',
+					'**/*.test.ts',
+					'src/lib/api/generated/**',
+					'src/lib/paraglide/**',
+					'src/lib/testing/**'
+				],
+				reporter: ['text-summary', 'json-summary', 'html']
+			},
+			include: ['src/**/*.test.ts'],
+			restoreMocks: true,
+			unstubGlobals: true
 		}
 	};
 });

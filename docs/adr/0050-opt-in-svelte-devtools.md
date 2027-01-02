@@ -1,6 +1,6 @@
 # ADR-0050: Use opt-in Svelte DevTools for runtime diagnostics
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0072](0072-vue-client.md).
 - **Date:** 2026-11-27
 
 ## Context
@@ -16,7 +16,7 @@ before and after a change. [Upstream DevTools](https://github.com/sveltejs/vite-
 Pin `@sveltejs/vite-devtools-svelte` as a frontend development dependency. Enable
 its standalone panel and MCP endpoint only when a local Vite dev server starts
 with `SVELTE_DEVTOOLS=1`. Run the MCP relay from the installed package so it uses
-the same version as the instrumentation. [Setup guide](../../.agents/context/agent-tooling.md#svelte-runtime-diagnostics)
+the same version as the instrumentation.
 
 ## Consequences
 

@@ -6,6 +6,8 @@ to choose checks for each change. Agents should read [project instructions](../A
 
 ## Application changes
 
+See [the Vue client decision](adr/0072-vue-client.md) for framework choices.
+
 | Task                                   | Start here                                    | Related guidance                                                                                                                |
 | -------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Add a backend use case                 | [Add a feature](backend.md#add-a-feature)     | [Accounts](backend/accounts.md), [configuration](../backend/CONFIGURATION.md)                                                   |

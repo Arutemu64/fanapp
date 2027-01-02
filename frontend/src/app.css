@@ -1,8 +1,6 @@
 @import '@fontsource-variable/onest/index.css';
 @import '@fontsource-variable/unbounded/index.css';
 @import 'tailwindcss';
-@import 'tw-animate-css';
-@import 'shadcn-svelte/tailwind.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -139,6 +137,10 @@
 		@apply font-sans;
 	}
 
+	button:enabled {
+		cursor: pointer;
+	}
+
 	button,
 	a,
 	label,
@@ -168,6 +170,11 @@
 	}
 	* {
 		@apply border-border outline-ring;
+	}
+	a:focus-visible,
+	button:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
 	}
 	body {
 		@apply bg-background text-foreground;
@@ -274,91 +281,53 @@
 	--sidebar-ring: var(--ring);
 }
 
-@keyframes nav-fade-out {
-	to {
-		opacity: 0;
+html {
+	scroll-padding-top: calc(4rem + env(safe-area-inset-top));
+	scroll-padding-bottom: var(--bottom-nav-clearance);
+}
+@media (width >= 48rem) {
+	html {
+		scroll-padding-bottom: 0;
 	}
 }
 
-@keyframes nav-fade-in {
-	from {
-		opacity: 0;
+@layer components {
+	.panel {
+		@apply rounded-2xl border bg-card;
 	}
-}
-
-@keyframes nav-shift-from-end {
-	from {
-		transform: translateX(2rem);
+	.action,
+	.secondary,
+	.quiet {
+		@apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-center font-medium disabled:opacity-55;
 	}
-}
-
-@keyframes nav-shift-to-start {
-	to {
-		transform: translateX(-2rem);
+	.action {
+		@apply bg-primary text-primary-foreground hover:bg-primary/90;
 	}
-}
-
-@keyframes nav-shift-from-start {
-	from {
-		transform: translateX(-2rem);
+	.secondary {
+		@apply border border-input bg-background hover:bg-accent;
 	}
-}
-
-@keyframes nav-shift-to-end {
-	to {
-		transform: translateX(2rem);
+	.quiet {
+		@apply text-primary hover:bg-accent;
 	}
-}
-
-::view-transition-group(*) {
-	animation-duration: 250ms;
-	animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
-}
-
-html[data-nav-transition]::view-transition-old(root) {
-	animation: 80ms cubic-bezier(0.4, 0, 1, 1) both nav-fade-out;
-}
-
-html[data-nav-transition]::view-transition-new(root) {
-	animation: 170ms cubic-bezier(0, 0, 0.2, 1) 80ms both nav-fade-in;
-}
-
-html[data-nav-transition='forward']::view-transition-old(root) {
-	animation:
-		80ms cubic-bezier(0.4, 0, 1, 1) both nav-fade-out,
-		250ms cubic-bezier(0.2, 0, 0, 1) both nav-shift-to-start;
-}
-
-html[data-nav-transition='forward']::view-transition-new(root) {
-	animation:
-		170ms cubic-bezier(0, 0, 0.2, 1) 80ms both nav-fade-in,
-		250ms cubic-bezier(0.2, 0, 0, 1) both nav-shift-from-end;
-}
-
-html[data-nav-transition='back']::view-transition-old(root) {
-	animation:
-		80ms cubic-bezier(0.4, 0, 1, 1) both nav-fade-out,
-		250ms cubic-bezier(0.2, 0, 0, 1) both nav-shift-to-end;
-}
-
-html[data-nav-transition='back']::view-transition-new(root) {
-	animation:
-		170ms cubic-bezier(0, 0, 0.2, 1) 80ms both nav-fade-in,
-		250ms cubic-bezier(0.2, 0, 0, 1) both nav-shift-from-start;
-}
-
-::view-transition-old(bottom-nav) {
-	display: none;
-}
-
-::view-transition-new(bottom-nav) {
-	animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	::view-transition-group(*),
-	::view-transition-old(*),
-	::view-transition-new(*) {
-		animation: none !important;
+	.field {
+		@apply block min-h-12 w-full rounded-xl border border-input bg-background px-3 text-base;
+	}
+	.form-stack {
+		@apply flex flex-col gap-4;
+	}
+	.form-stack label {
+		@apply grid gap-1.5 font-medium;
+	}
+	.form-stack [role='alert'] {
+		@apply text-sm text-destructive;
+	}
+	.hint {
+		@apply text-sm font-normal text-muted-foreground;
+	}
+	.menu-row {
+		@apply flex min-h-14 w-full items-center gap-3 p-4 text-left;
+	}
+	.menu-row > svg {
+		@apply size-5 shrink-0 text-muted-foreground;
 	}
 }

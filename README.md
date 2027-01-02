@@ -89,7 +89,7 @@ the API and frontend outside Docker. The contributor guide also covers
 ## Repository layout
 
 - [`backend/`](backend/) contains the ASP.NET Core API, EF Core migrations and Wolverine background jobs.
-- [`frontend/`](frontend/) contains the SvelteKit app with TanStack Query, shadcn-svelte, and Tailwind CSS.
+- [`frontend/`](frontend/) contains the Vue app with Vue Router, Pinia, TanStack Query, Reka UI and Tailwind CSS.
 - [`shared/`](shared/) contains the OpenAPI contract. See [API integration](docs/api.md) for how to regenerate the client after changing the API.
 
 ## Documentation
@@ -129,7 +129,7 @@ stack for security testing.
 > **This project is built with AI.** It started as a
 > [Telegram bot](https://github.com/Arutemu64/fanfan-bot), written entirely by hand
 > in Python, and later grew into a full-stack PWA. I don't write frontend, so the
-> Svelte 5 / SvelteKit side is largely AI-generated; the backend is now written with
+> Vue client is largely AI-generated; the backend is now written with
 > heavy AI assistance too, as are most of the docs. The architecture, data model and
 > requirements are mine, and I review everything before it lands.
 

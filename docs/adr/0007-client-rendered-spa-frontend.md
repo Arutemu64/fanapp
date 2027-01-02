@@ -1,6 +1,6 @@
 # ADR-0007: Client-rendered SvelteKit SPA frontend
 
-- **Status:** Accepted for client rendering. [ADR-0071](0071-bundled-spa.md) replaces hosting and configuration.
+- **Status:** Accepted in principle. For the Vue implementation see [ADR-0072](0072-vue-client.md).
 - **Date:** 2026-07-09
 - **Deciders:** Project maintainers
 

@@ -7,7 +7,7 @@ unskipped performances. A block heading can be a move destination.
 
 ## Import a programme
 
-- Grant `schedule:setup` to import the [template](../../frontend/static/schedule-template.xlsx)
+- Grant `schedule:setup` to import the [template](../../frontend/public/schedule-template.xlsx)
   and edit timings. Upload an `.xlsx` file of at most 5 MiB. ExcelDataReader reads
   shared and inline strings and stored cell values from the first sheet.
   Use numeric cells for `number` and `duration_seconds`. Date and time formats

@@ -75,12 +75,10 @@ rejected records to history. Keep file paths stable.
 
 ### Frontend
 
+- [0072 · Vue client and offline shell](0072-vue-client.md)
 - [0007 · Client rendering](0007-client-rendered-spa-frontend.md)
-- [0020 · Workbox precache manifest](0020-workbox-precache-list-from-app-manifest.md)
 - [0027 · Localized copy](0027-paraglide-js-for-user-facing-copy.md)
-- [0030 · Tailwind checks](0030-tailwind-class-linting.md)
 - [0031 · Type-aware linting](0031-strict-type-aware-linting.md)
-- [0050 · Opt-in Svelte diagnostics](0050-opt-in-svelte-devtools.md)
 - [0055 · Timers and UUIDs](0055-runed-and-uuid.md)
 
 ### Deployment, testing and maintenance
@@ -96,15 +94,14 @@ rejected records to history. Keep file paths stable.
 - [0001 · Keep a decision log](0001-record-architecture-decisions.md)
 - [0068 · Which decisions to record](0068-significant-decisions.md)
 
-## Open proposals
-
-None.
-
 ## Historical decisions
 
 These records explain earlier implementations. Follow the status links for
 their replacements.
 
+- [0030 · Tailwind checks](0030-tailwind-class-linting.md)
+- [0050 · Opt-in Svelte diagnostics](0050-opt-in-svelte-devtools.md)
+- [0020 · Workbox precache manifest](0020-workbox-precache-list-from-app-manifest.md)
 - [0002 · Hexagonal layers](0002-hexagonal-ddd-layering.md)
 - [0003 · Gateway ports](0003-persistence-gateways-over-repositories.md)
 - [0004 · Outbox relay](0004-transactional-outbox-for-domain-events.md)

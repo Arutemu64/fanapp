@@ -4,21 +4,23 @@ import {
 	type Mutation,
 	type MutationFunction,
 	type QueryClient
-} from '@tanstack/svelte-query';
+} from '@tanstack/vue-query';
 
 import { getApiErrorCode, gotNoApiAnswer } from '#lib/api/errors.js';
 import {
-	awardQuestPointsMutation,
 	listQuestAwardsQueryKey,
-	listSubscriptionsQueryKey,
-	submitFeedbackMutation
-} from '#lib/api/generated/@tanstack/svelte-query.gen.js';
+	listSubscriptionsQueryKey
+} from '#lib/api/generated/@tanstack/vue-query.gen.js';
 import {
+	awardQuestPoints,
+	type AwardQuestPointsData,
 	createSubscription,
 	type CreateSubscriptionData,
 	deleteSubscription,
 	type DeleteSubscriptionData,
-	type Options
+	type Options,
+	submitFeedback,
+	type SubmitFeedbackData
 } from '#lib/api/generated/index.js';
 import { trackEvent } from '#lib/services/analytics.js';
 import { currentUserOptions, isLogoutPending } from '#lib/services/identity.js';
@@ -30,18 +32,18 @@ export const QUEUED_WRITES = {
 	feedback: ['submitFeedback']
 } as const;
 
-export type QueuedWriteKind = keyof typeof QUEUED_WRITES;
+type QueuedWriteKind = keyof typeof QUEUED_WRITES;
 
 const KIND_BY_KEY = new Map<string, QueuedWriteKind>(
 	Object.entries(QUEUED_WRITES).map(([kind, [key]]) => [key, kind as QueuedWriteKind])
 );
 
-export function queuedWriteKind(mutation: Mutation): QueuedWriteKind | null {
+function queuedWriteKind(mutation: Mutation): QueuedWriteKind | null {
 	const [key] = mutation.options.mutationKey ?? [];
 	return typeof key === 'string' ? (KIND_BY_KEY.get(key) ?? null) : null;
 }
 
-function owner(client: QueryClient) {
+function owner(client: Pick<QueryClient, 'getQueryData'>) {
 	return client.getQueryData(currentUserOptions().queryKey)?.id;
 }
 
@@ -105,14 +107,20 @@ export function queuedUnsubscribeOptions(eventId: string) {
 
 export function queuedAwardOptions() {
 	return {
-		mutationFn: guarded(awardQuestPointsMutation().mutationFn),
+		mutationFn: guarded(
+			async (variables: Options<AwardQuestPointsData>) =>
+				(await awardQuestPoints({ ...variables, throwOnError: true })).data
+		),
 		mutationKey: QUEUED_WRITES.award
 	};
 }
 
 export function queuedFeedbackOptions() {
 	return {
-		mutationFn: guarded(submitFeedbackMutation().mutationFn),
+		mutationFn: guarded(
+			async (variables: Options<SubmitFeedbackData>) =>
+				(await submitFeedback({ ...variables, throwOnError: true })).data
+		),
 		mutationKey: QUEUED_WRITES.feedback
 	};
 }

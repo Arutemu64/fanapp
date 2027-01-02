@@ -1,4 +1,3 @@
-import { isBackendUnreachableStatus } from '#lib/services/reachability.js';
 import { anySignal, timeoutSignal } from '#lib/utils/fetchTimeout.js';
 
 const connectionFailures = new WeakSet<object>();
@@ -70,6 +69,6 @@ export class HttpFailure extends Error {
 export function gotNoApiAnswer(error: unknown): boolean {
 	return (
 		isConnectionFailure(error) ||
-		(error instanceof HttpFailure && isBackendUnreachableStatus(error.status))
+		(error instanceof HttpFailure && [502, 503, 504].includes(error.status))
 	);
 }

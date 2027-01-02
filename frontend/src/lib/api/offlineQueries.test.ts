@@ -1,4 +1,4 @@
-import { InfiniteQueryObserver, QueryClient } from '@tanstack/svelte-query';
+import { InfiniteQueryObserver, QueryClient } from '@tanstack/vue-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { currentUserOptions } from '#lib/services/identity.js';
@@ -6,7 +6,6 @@ import { currentUserOptions } from '#lib/services/identity.js';
 import { notificationsFeedOptions, warmOfflineCache } from './offlineQueries';
 
 vi.mock('#lib/constants/api.js', () => ({ API_BASE_URL: 'https://api.test' }));
-vi.mock('#lib/services/reachability.js', () => ({ isReachable: () => true }));
 
 function stubApi(feedGate: Promise<unknown> = Promise.resolve()) {
 	const fetchMock = vi.fn<typeof fetch>(async (input) => {
@@ -57,7 +56,10 @@ describe('warmOfflineCache', () => {
 	});
 
 	it('never shortens the list under a reader who opens the feed mid-warm', async () => {
-		const { promise: feedGate, resolve: answerFeed } = Promise.withResolvers<undefined>();
+		let answerFeed!: (value: undefined) => void;
+		const feedGate = new Promise<undefined>((resolve) => {
+			answerFeed = resolve;
+		});
 		const fetchMock = stubApi(feedGate);
 		const queryClient = clientWithDeepFeed();
 

@@ -28,13 +28,8 @@ class PinSite:
 POSTGRES_SOURCE = PinSite(
     "postgres", "compose.yaml", r"(?m)^\s+image: postgres:([^\s]+)"
 )
-MCP_PATTERN = r'@sveltejs/mcp@([^"]+)"'
-MCP_SOURCE = PinSite("@sveltejs/mcp", ".mcp.json", MCP_PATTERN)
 
 SITES = (
-    MCP_SOURCE,
-    PinSite("@sveltejs/mcp", ".codex/config.toml", MCP_PATTERN),
-    PinSite("@sveltejs/mcp", ".vscode/mcp.json", MCP_PATTERN),
     PinSite(
         "node",
         "Dockerfile",
@@ -109,7 +104,7 @@ def normalize(tool: str, value: str) -> str:
 
 
 def source_versions(root: Path) -> dict[str, str]:
-    versions = {"@sveltejs/mcp": read_matches(root, MCP_SOURCE)[0]}
+    versions: dict[str, str] = {}
     for tool in ("node", "pnpm", "hadolint", "gitleaks"):
         versions[tool] = normalize(tool, read_version(root, "mise.toml", "tools", tool))
     versions["playwright"] = normalize(

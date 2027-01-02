@@ -1,6 +1,6 @@
 # ADR-0030: Lint Tailwind classes against the design system
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0072](0072-vue-client.md).
 - **Date:** 2026-10-16
 - **Deciders:** Project maintainers
 

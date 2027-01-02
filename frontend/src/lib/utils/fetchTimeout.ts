@@ -23,5 +23,3 @@ export function anySignal(signals: AbortSignal[]): AbortSignal {
 	}
 	return controller.signal;
 }
-
-export const FIRST_PAINT_TIMEOUT_MS = 3500;

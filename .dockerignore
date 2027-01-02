@@ -5,8 +5,7 @@
 !backend/FanFan.Api/
 !frontend/
 frontend/node_modules
-frontend/.svelte-kit
-frontend/build
+frontend/dist
 frontend/coverage
 frontend/.eslintcache
 frontend/playwright-report

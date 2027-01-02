@@ -1,9 +1,9 @@
 # VS Code reads this file from the workspace root, even for frontend sources.
 # Keep generated and static paths aligned with frontend/.prettierignore.
 frontend/pnpm-lock.yaml
-frontend/static/
-frontend/.svelte-kit/
-frontend/build/
+frontend/public/
+frontend/coverage/
+frontend/dist/
 frontend/playwright-report/
 frontend/test-results/
 frontend/blob-report/

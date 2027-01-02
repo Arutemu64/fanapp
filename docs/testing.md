@@ -50,5 +50,5 @@ finding fingerprint.
 ## Test guides
 
 - [Backend](testing/backend.md) covers the test runner, fixtures and HTTP tests.
-- [Frontend](testing/frontend.md) covers Vitest, rune modules and coverage.
+- [Frontend](testing/frontend.md) covers Vitest, composables, stores and coverage.
 - [Frontend E2E](testing/e2e.md) covers browser journeys, accessibility and offline tests.

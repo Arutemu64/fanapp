@@ -1,6 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
-
-import { eventFormatter } from './eventZone.svelte.js';
+import { eventFormatter } from '#lib/services/eventZone.js';
 
 const SECONDS_IN_MINUTE = 60;
 const SECONDS_IN_HOUR = 60 * SECONDS_IN_MINUTE;
@@ -180,11 +179,11 @@ const eventDayKeyFormatter = eventFormatter('en-CA', {
 	day: '2-digit'
 });
 
-export function formatSyncedAt(timestamp: number): string {
+export function formatSyncedAt(timestamp: number, nowMs: number = Date.now()): string {
 	const target = new Date(timestamp);
 	const time = eventTimeFormatter().format(target);
 
-	const now = new Date();
+	const now = new Date(nowMs);
 	const yesterday = previousDayKey(eventDayKey(now));
 	const targetDay = eventDayKeyFormatter().format(target);
 

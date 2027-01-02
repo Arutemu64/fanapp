@@ -1,6 +1,6 @@
 # ADR-0020: Workbox precache list from `$app/manifest`, without vite-pwa
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0072](0072-vue-client.md).
 - **Date:** 2026-10-08
 - **Deciders:** Project maintainers
 

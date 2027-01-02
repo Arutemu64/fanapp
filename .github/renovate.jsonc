@@ -57,23 +57,25 @@
         "@eslint-community/eslint-plugin-eslint-comments",
         "@eslint/js",
         "@playwright/test",
+        "@tanstack/eslint-plugin-query",
         "@types/node",
         "@vitest/coverage-v8",
         "@vitest/eslint-plugin",
         "eslint",
         "eslint-config-prettier",
-        "eslint-plugin-better-tailwindcss",
+        "eslint-plugin-oxlint",
         "eslint-plugin-perfectionist",
         "eslint-plugin-playwright",
-        "eslint-plugin-svelte",
+        "eslint-plugin-vue",
+        "eslint-plugin-vuejs-accessibility",
         "globals",
         "knip",
+        "oxlint",
         "prettier",
-        "prettier-plugin-svelte",
         "prettier-plugin-tailwindcss",
-        "svelte-check",
         "typescript-eslint",
-        "vitest"
+        "vitest",
+        "vue-tsc"
       ],
       "minimumReleaseAge": "14 days",
       "automerge": true
@@ -105,6 +107,18 @@
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true,
       "minimumReleaseAge": "14 days"
+    },
+    {
+      "groupName": "TanStack Vue Query and persistence",
+      "matchPackageNames": ["@tanstack/vue-query", "@tanstack/query-persist-client-core"]
+    },
+    {
+      "groupName": "Sentry Vue and Vite",
+      "matchPackageNames": ["@sentry/vue", "@sentry/vite-plugin"]
+    },
+    {
+      "groupName": "Oxlint",
+      "matchPackageNames": ["oxlint", "eslint-plugin-oxlint"]
     },
     {
       "description": "The V8 coverage provider requires the exact same version of Vitest.",
@@ -190,12 +204,12 @@
         "dotnet",
         "mcr.microsoft.com/dotnet/sdk",
         "mcr.microsoft.com/dotnet/aspnet",
-        "svelte",
-        "@sveltejs/kit",
+        "vue",
+        "vue-router",
         "vite",
         "tailwindcss",
-        "bits-ui",
-        "shadcn-svelte",
+        "reka-ui",
+        "pinia",
         "postgres",
         "prodrigestivill/postgres-backup-local",
         "node",
@@ -213,17 +227,6 @@
     }
   ],
   "customManagers": [
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^\\.mcp\\.json$/",
-        "/^\\.codex/config\\.toml$/",
-        "/^\\.vscode/mcp\\.json$/"
-      ],
-      "matchStrings": ["@sveltejs/mcp@(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
-      "depNameTemplate": "@sveltejs/mcp",
-      "datasourceTemplate": "npm"
-    },
     {
       "description": "Track the Testcontainers PostgreSQL image.",
       "customType": "regex",

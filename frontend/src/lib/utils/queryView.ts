@@ -2,7 +2,7 @@ import { getApiErrorDetail, getApiErrorId, isConnectionFailure } from '#lib/api/
 
 export type QueryPolicy = 'cached' | 'live';
 
-export interface ReadyView<T> {
+interface ReadyView<T> {
 	kind: 'ready';
 	data: T;
 	stale: boolean;

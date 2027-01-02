@@ -41,14 +41,6 @@ class RenovateExtractionTests(unittest.TestCase):
         self.assertEqual(match["currentValue"], "18.6-alpine")
         self.assertIsNone(match["currentDigest"])
 
-    def test_svelte_mcp_pins_are_extractable(self) -> None:
-        pattern = patterns_for("@sveltejs/mcp")[0]
-        for path in (".mcp.json", ".vscode/mcp.json", ".codex/config.toml"):
-            with self.subTest(path=path):
-                self.assertEqual(
-                    len(pattern.findall((REPO_ROOT / path).read_text())), 1
-                )
-
 
 if __name__ == "__main__":
     unittest.main()

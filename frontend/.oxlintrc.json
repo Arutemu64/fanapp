@@ -1,0 +1,32 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["eslint", "typescript", "unicorn", "oxc", "vue", "vitest"],
+	"options": {
+		"respectEslintDisableDirectives": false,
+		"reportUnusedDisableDirectives": "error"
+	},
+	"categories": {
+		"correctness": "error"
+	},
+	"ignorePatterns": [
+		"dist/**",
+		"coverage/**",
+		"test-results/**",
+		"playwright-report/**",
+		"blob-report/**",
+		"src/lib/paraglide/**",
+		"src/lib/api/generated/**"
+	],
+	"rules": {
+		"eslint/no-unused-vars": [
+			"error",
+			{
+				"argsIgnorePattern": "^_",
+				"varsIgnorePattern": "^_",
+				"caughtErrorsIgnorePattern": "^_",
+				"ignoreRestSiblings": true
+			}
+		],
+		"vitest/require-mock-type-parameters": "off"
+	}
+}

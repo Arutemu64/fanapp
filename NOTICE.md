@@ -11,10 +11,10 @@ does not cover redistribution under the MIT License.
 
 Replace the following assets when [adapting the app for another event](docs/deployment.md#reusing-this-for-another-event).
 
-- `frontend/static/icons/`
-- `frontend/static/favicon.ico` and `frontend/static/og-image.png`
-- `frontend/src/lib/data/maps.ts` (floor plans traced from the festival's maps)
-- `frontend/src/routes/(app)/components/home/main.webp`
+- `frontend/public/icons/`
+- `frontend/public/favicon.ico` and `frontend/public/og-image.png`
+- `frontend/src/lib/data/maps.ts` and `frontend/src/lib/data/maps/` (floor plans traced from the festival's maps)
+- `frontend/src/home/main.webp`
 - `docs/assets/readme-header.webp`
 - `docs/assets/readme-gallery/`
 

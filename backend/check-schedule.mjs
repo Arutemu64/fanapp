@@ -6,7 +6,7 @@ const require = createRequire(new URL('../frontend/package.json', import.meta.ur
 const { chromium, expect } = require('@playwright/test');
 const [, , site, executablePath] = process.argv;
 assert.ok(['localhost', '127.0.0.1'].includes(new URL(site).hostname));
-const template = fileURLToPath(new URL('../frontend/static/schedule-template.xlsx', import.meta.url));
+const template = fileURLToPath(new URL('../frontend/public/schedule-template.xlsx', import.meta.url));
 const browser = await chromium.launch({ executablePath });
 const options = { baseURL: site, serviceWorkers: 'block' };
 

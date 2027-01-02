@@ -4,8 +4,8 @@ Companion web app for the "FAN FAN" Russian anime convention. Users are teens an
 
 ## Never
 
-- Never ship user-facing English. All copy is Russian and lives in `frontend/messages/ru.json` ([language and copy](docs/frontend/forms.md#6-language--copy)). Code comments and docstrings are English.
-- Never keep user-scoped state in a frontend module singleton unless `Session` resets it on every identity change. Modules outlive login and logout, so the next person on a shared phone would see the last account's data.
+- Never ship user-facing English. Keep Russian UI copy in `frontend/messages/ru.json` ([language and copy](docs/frontend/forms.md#6-language--copy)). Code comments and docstrings are English.
+- Never keep user-scoped state in a frontend module singleton unless `useSessionStore` resets it on every identity change. Modules outlive login and logout, so the next person on a shared phone would see the last account's data.
 - Never change an env var without updating `.env.example` in the same change. The backend ignores unknown keys, so drift fails silently.
 - Review EF migrations against populated databases. Backfill new required fields before tightening constraints.
 - Change the API project version only for an agreed release.
@@ -15,11 +15,11 @@ Companion web app for the "FAN FAN" Russian anime convention. Users are teens an
 Find the task in the [documentation index](docs/README.md). Read the relevant section and load the listed skills for the work at hand. Fanapp's rules take precedence. Skill workflows inherit the active task's permissions for delegation, edits, commits, and PR actions.
 
 - For **backend work**, read [backend instructions](backend/AGENTS.md) and [backend guide](docs/backend.md). For schema changes use `fanfan-migrations`. Use `dotnet-webapi` for routes and `optimizing-ef-core-queries` for data access.
-- For **Svelte files**, load `svelte-code-writer` and `svelte-core-bestpractices` for `.svelte` and `.svelte.ts`. Run `svelte-autofixer` on each edited file. [Frontend guide](docs/frontend.md)
-- For **UI work**, use `shadcn-svelte` for components, `ui-ux-pro-max` for design and layout, and `mobile-native` for mobile interactions. Review UI with `antislop`, `antislop-ui`, and `antislop-human`. [Frontend guide](docs/frontend.md) · [Design direction](.agents/context/DESIGN.md)
+- For **Vue work**, follow the [frontend guide](docs/frontend.md). Load `vue-best-practices` and `vueuse-functions`. Use `vue-router-best-practices` for navigation and `vue-testing-best-practices` for Vue tests.
+- For **UI work**, use shadcn-vue and Reka UI in `frontend/`. Use `ui-ux-pro-max` for design and layout, and `mobile-native` for mobile interactions. Review UI with `antislop`, `antislop-ui`, and `antislop-human`. [Frontend guide](docs/frontend.md) · [Design direction](.agents/context/DESIGN.md)
 - For **Russian copy**, use `ux-copy` and `fanfan-russian-copy`. [Editorial policy](.agents/redpolitika.md) · [Product](.agents/context/PRODUCT.md)
 - For **API contracts and DTOs**, use `api-and-interface-design`. [Fanapp API conventions](docs/api.md)
-- For **Svelte Query, cache persistence, service workers, and push**, follow the project guides. [Query and mutation patterns](docs/api.md) · [Offline guide](docs/offline.md)
+- For **TanStack Query, cache persistence, service workers, and push**, follow the project guides. [Query and mutation patterns](docs/api.md) · [Offline guide](docs/offline.md)
 - For **tests**, use `test-authoring` for C#, `vitest` for frontend unit tests, and `playwright-best-practices` for E2E. Locate UI elements by role and Russian name. [Testing guide](docs/testing.md)
 - For **test audits**, use `test-audit` with Fanapp's validation guidance. [Test audits](.agents/context/agent-tooling.md#test-audits)
 - For **auth, user input, and webhooks**, use `security-and-hardening`. [Backend guide](docs/backend.md)
@@ -51,7 +51,7 @@ Use the [verification matrix](docs/testing.md#verification-matrix) for required 
 
 ## Code navigation
 
-Backend features live in `backend/FanFan.Api/Features/`. Start at `Program.cs`. SvelteKit routes and libraries are in `frontend/src/`. Agent guidance lives in `.agents/`.
+Backend features live in `backend/FanFan.Api/Features/`. Start at `Program.cs`. Vue routes and pages are in `frontend/src/router/` and `frontend/src/pages/`. Agent guidance lives in `.agents/`.
 
 Use `codegraph_explore` first in indexed checkouts with CodeGraph available. Run `codegraph sync` after edits there. [Agent tooling guide](.agents/context/agent-tooling.md#codegraph)
 

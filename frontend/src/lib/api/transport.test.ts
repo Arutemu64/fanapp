@@ -1,10 +1,7 @@
-import { QueryClient } from '@tanstack/svelte-query';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { isReachable, markReachable } from '#lib/services/reachability.js';
+import { describe, expect, it, vi } from 'vitest';
 
 import { client } from './generated/client.gen';
-import { watchApiResponses } from './index';
+import './index';
 import { gotNoApiAnswer, HttpFailure } from './transport';
 
 function request(response: Response) {
@@ -16,18 +13,6 @@ function request(response: Response) {
 }
 
 describe('SDK HTTP failures', () => {
-	let stopWatching: () => void;
-
-	beforeEach(() => {
-		stopWatching = watchApiResponses(new QueryClient(), vi.fn());
-	});
-
-	afterEach(() => {
-		stopWatching();
-		vi.unstubAllGlobals();
-		markReachable(true);
-	});
-
 	it.each([403, 413, 429, 500])(
 		'keeps a permanent HTTP %i rejection out of offline retries',
 		async (status) => {
@@ -35,7 +20,6 @@ describe('SDK HTTP failures', () => {
 			expect(error).toBeInstanceOf(HttpFailure);
 			expect(error).toMatchObject({ status });
 			expect(gotNoApiAnswer(error)).toBe(false);
-			expect(isReachable()).toBe(true);
 		}
 	);
 
@@ -56,7 +40,6 @@ describe('SDK HTTP failures', () => {
 			expect(error).toBeInstanceOf(HttpFailure);
 			expect(error).toMatchObject({ status: 413 });
 			expect(gotNoApiAnswer(error)).toBe(false);
-			expect(isReachable()).toBe(true);
 			expect(fetch).toHaveBeenCalledOnce();
 		}
 	);
@@ -66,11 +49,9 @@ describe('SDK HTTP failures', () => {
 			new Response(status === 502 ? '<html>Bad gateway</html>' : null, { status })
 		);
 		expect(gotNoApiAnswer(error)).toBe(true);
-		expect(isReachable()).toBe(false);
 	});
 
 	it('keeps the API reachable when email delivery fails', async () => {
-		markReachable(false);
 		const problem = {
 			code: 'EMAIL_DELIVERY_FAILED',
 			status: 502,
@@ -85,6 +66,27 @@ describe('SDK HTTP failures', () => {
 		);
 		expect(error).toEqual(problem);
 		expect(gotNoApiAnswer(error)).toBe(false);
-		expect(isReachable()).toBe(true);
 	});
 });
+it.each(['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'] as const)(
+	'sends the browser header only for writes (%s)',
+	async (method) => {
+		const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response());
+		vi.stubGlobal('fetch', fetch);
+		await client.request({
+			baseUrl: 'https://api.test',
+			url: '/config',
+			method,
+			headers: { 'X-User-Header': 'kept' }
+		});
+		const call = fetch.mock.calls[0];
+		if (!call) throw new Error('Expected fetch call');
+		const [input, init] = call;
+		const sent = new Request(input, init);
+		expect(sent.credentials).toBe('include');
+		expect(sent.headers.get('X-User-Header')).toBe('kept');
+		expect(sent.headers.get('X-FanFan-Client')).toBe(
+			['GET', 'HEAD', 'OPTIONS'].includes(method) ? null : 'web'
+		);
+	}
+);

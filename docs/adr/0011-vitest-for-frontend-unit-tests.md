@@ -1,6 +1,6 @@
 # ADR-0011: Vitest for frontend unit tests
 
-- **Status:** Accepted
+- **Status:** Accepted in principle. For the Vue implementation see [ADR-0072](0072-vue-client.md).
 - **Date:** 2026-07-26
 - **Deciders:** Project maintainers
 

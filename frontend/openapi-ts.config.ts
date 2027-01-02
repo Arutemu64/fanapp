@@ -10,6 +10,6 @@ export default defineConfig({
 		{ name: '@hey-api/client-fetch', runtimeConfigPath: '#lib/api/clientConfig.js' },
 		'@hey-api/typescript',
 		'@hey-api/sdk',
-		'@tanstack/svelte-query'
+		'@tanstack/vue-query'
 	]
 });

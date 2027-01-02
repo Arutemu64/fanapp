@@ -34,4 +34,4 @@ Clean and friendly. Approachable, trustworthy, easy. Three words: **clear, livel
 
 ## Accessibility & Inclusion
 
-Target **WCAG AA**. Body text ≥4.5:1, large text ≥3:1 against its background; brand fills (600+ shades) already darkened so white text on a fill clears AA. Full `prefers-reduced-motion` support (CSS + JS-driven Svelte transitions both honor it — already in place). Visible keyboard focus states on every interactive element. Don't rely on color alone to convey state (pair with icon/text). Dark mode supported.
+Target **WCAG AA**. Body text ≥4.5:1, large text ≥3:1 against its background; brand fills (600+ shades) already darkened so white text on a fill clears AA. Full `prefers-reduced-motion` support. Visible keyboard focus states on every interactive element. Don't rely on color alone to convey state (pair with icon/text). Dark mode supported.

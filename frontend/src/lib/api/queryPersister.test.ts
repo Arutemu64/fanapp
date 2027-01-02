@@ -1,14 +1,8 @@
-import type { FetchStatus } from '@tanstack/svelte-query';
-import type { PersistedClient } from '@tanstack/svelte-query-persist-client';
+import type { PersistedClient } from '@tanstack/query-persist-client-core';
+import type { FetchStatus } from '@tanstack/vue-query';
 
-import * as Sentry from '@sentry/sveltekit';
-import { dehydrate, hashKey, hydrate, QueryClient } from '@tanstack/svelte-query';
+import * as Sentry from '@sentry/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import {
-	getCurrentUserQueryKey,
-	getScheduleQueryKey
-} from '#lib/api/generated/@tanstack/svelte-query.gen.js';
 
 import { createIdbPersister, QUERY_CACHE_KEY } from './queryPersister';
 
@@ -23,11 +17,12 @@ const { store, set } = vi.hoisted(() => {
 	};
 });
 vi.mock('idb-keyval', () => ({
+	createStore: () => undefined,
 	set,
 	get: (key: string) => Promise.resolve(structuredClone(store.get(key))),
 	del: (key: string) => Promise.resolve(store.delete(key))
 }));
-vi.mock('@sentry/sveltekit', () => ({ captureException: vi.fn() }));
+vi.mock('@sentry/vue', () => ({ captureException: vi.fn() }));
 
 function client(
 	timestamp: number,
@@ -74,56 +69,6 @@ describe('createIdbPersister', () => {
 		vi.useRealTimers();
 		vi.clearAllMocks();
 		store.clear();
-	});
-
-	it('hydrates legacy same-origin identity and schedule with the queued write intact', async () => {
-		vi.stubGlobal('location', new URL('https://venue.test/'));
-		const source = new QueryClient();
-		const baseUrl = 'https://venue.test/api';
-		source.setQueryData(getCurrentUserQueryKey({ baseUrl }), { id: 'one' });
-		source.setQueryData(getScheduleQueryKey({ baseUrl }), { events: [] });
-		const saved = client(1);
-		saved.clientState = dehydrate(source);
-		saved.clientState.mutations.push({
-			mutationKey: ['submitFeedback'],
-			state: {
-				context: undefined,
-				data: undefined,
-				error: null,
-				failureCount: 0,
-				failureReason: null,
-				isPaused: true,
-				status: 'pending',
-				variables: { body: { text: 'test' } },
-				submittedAt: 1
-			}
-		});
-		store.set(QUERY_CACHE_KEY, saved);
-		const restored = await createIdbPersister().restoreClient();
-		const target = new QueryClient();
-		if (!restored) throw new Error('Missing restored cache');
-		hydrate(target, restored.clientState);
-		expect(target.getQueryData(getCurrentUserQueryKey())).toEqual({ id: 'one' });
-		expect(target.getQueryData(getScheduleQueryKey())).toEqual({ events: [] });
-		expect(target.getMutationCache().getAll()[0]?.state).toEqual(
-			saved.clientState.mutations[0]?.state
-		);
-	});
-
-	it.each([
-		'https://other.test/api',
-		'https://venue.test/other',
-		'https://venue.test/api?tenant=b',
-		'malformed'
-	])('keeps %s isolated', async (baseUrl) => {
-		vi.stubGlobal('location', new URL('https://venue.test/'));
-		const saved = client(1);
-		const [query] = saved.clientState.queries;
-		if (!query) throw new Error('Missing fixture');
-		query.queryKey = getCurrentUserQueryKey({ baseUrl });
-		query.queryHash = hashKey(query.queryKey);
-		store.set(QUERY_CACHE_KEY, saved);
-		expect(await createIdbPersister().restoreClient()).toEqual(saved);
 	});
 
 	it('does not undo a removal when a delayed save fires', async () => {
@@ -189,11 +134,12 @@ describe('createIdbPersister', () => {
 		const persister = createIdbPersister();
 
 		await persister.persistClient(client(1));
+		vi.advanceTimersByTime(750);
 		await persister.persistClient(client(2));
 		expect(set).not.toHaveBeenCalled();
 
-		vi.advanceTimersByTime(1000);
-		expect(set).toHaveBeenCalledExactlyOnceWith(QUERY_CACHE_KEY, client(2));
+		vi.advanceTimersByTime(250);
+		expect(set).toHaveBeenCalledExactlyOnceWith(QUERY_CACHE_KEY, client(2), undefined);
 	});
 
 	it('writes again for a save after the last write', async () => {
@@ -205,7 +151,7 @@ describe('createIdbPersister', () => {
 		vi.advanceTimersByTime(1000);
 
 		expect(set).toHaveBeenCalledTimes(2);
-		expect(set).toHaveBeenLastCalledWith(QUERY_CACHE_KEY, client(2));
+		expect(set).toHaveBeenLastCalledWith(QUERY_CACHE_KEY, client(2), undefined);
 	});
 
 	it('skips a save that would write what is already on disk', async () => {

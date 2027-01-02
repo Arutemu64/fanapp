@@ -14,7 +14,7 @@ COPY frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 
 FROM base AS dependencies
 
-# prepare needs the message catalog and SvelteKit configuration.
+# prepare needs the message catalog.
 COPY frontend/ .
 
 RUN --mount=type=cache,target=/pnpm/store \
@@ -25,7 +25,7 @@ ENV NODE_ENV=development
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "pnpm exec svelte-kit sync && pnpm dev --host 0.0.0.0"]
+CMD ["pnpm", "dev", "--host", "0.0.0.0"]
 
 FROM dependencies AS client
 
@@ -40,7 +40,7 @@ ARG APP_VERSION
 ARG APP_BUILD
 
 RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
-	pnpm exec svelte-kit sync && pnpm build && mv build/200.html build/service-worker.js ./
+	pnpm build && mv dist/200.html dist/service-worker.js ./ && rm dist/index.html
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:2a660309f71c98a08ed4f643fa97af262918c1ceb692121c05b08ad9b5e36e01 AS build
 WORKDIR /src
@@ -60,5 +60,5 @@ USER $APP_UID
 ENTRYPOINT ["dotnet", "FanFan.Api.dll"]
 
 FROM backend AS prod
-COPY --from=client /app/build/ /app/wwwroot/
+COPY --from=client /app/dist/ /app/wwwroot/
 COPY --from=client /app/200.html /app/service-worker.js /app/
