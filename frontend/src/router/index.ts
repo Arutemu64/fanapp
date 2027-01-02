@@ -120,7 +120,7 @@ export function createAppRouter(
 		scrollBehavior: (to, from, saved) => {
 			if (saved) return saved;
 			if (to.path === from.path) return false;
-			return { top: 0 };
+			return { top: to.meta.tabScrollTop ?? 0 };
 		}
 	});
 	router.beforeEach(async (to) => {

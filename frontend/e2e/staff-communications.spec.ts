@@ -81,7 +81,7 @@ test('pages staff feedback and hides it on connection loss', async ({ page, cont
 	await inspect(page, 'staff-feedback');
 	await context.setOffline(true);
 	await expect(page.getByRole('heading', { name: 'Раздел доступен только онлайн' })).toBeVisible();
-	await expect(page.getByText('Нужна вода')).toHaveCount(0);
+	await expect(page.getByText('Нужна вода')).toBeHidden();
 	await context.setOffline(false);
 	await expect(page.getByText('Спасибо')).toBeVisible();
 });

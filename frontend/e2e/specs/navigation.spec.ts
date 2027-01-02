@@ -126,6 +126,25 @@ test(
 	}
 );
 
+test('switching tabs restores scroll and reselecting the tab returns to the top', async ({
+	page
+}) => {
+	await page.goto('/schedule');
+	await expect(page.getByRole('searchbox', { name: 'Поиск по программе' })).toBeVisible();
+	const nav = page.getByRole('navigation', { name: 'Разделы' });
+	const schedule = nav.getByRole('link', { name: 'Программа' });
+	await page.addStyleTag({ content: 'html { overflow-anchor: none } main { min-height: 200vh }' });
+	const scrollTop = () => page.evaluate(() => window.scrollY);
+	await page.evaluate(() => window.scrollTo(0, 400));
+	await expect.poll(scrollTop).toBe(400);
+	await nav.getByRole('link', { name: 'Карта' }).click();
+	await expect.poll(scrollTop).toBe(0);
+	await schedule.click();
+	await expect.poll(scrollTop).toBe(400);
+	await schedule.click();
+	await expect.poll(scrollTop).toBe(0);
+});
+
 test('keeps schedule search usable offline and refreshes on reconnect', async ({
 	page,
 	context,

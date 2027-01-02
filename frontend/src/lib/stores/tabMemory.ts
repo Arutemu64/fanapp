@@ -1,6 +1,10 @@
 import { defineStore } from 'pinia';
 import { computed, onScopeDispose, shallowReactive, shallowRef, watch } from 'vue';
-import { type RouteLocationNormalizedLoaded, useRouter } from 'vue-router';
+import {
+	type RouteLocationNormalized,
+	type RouteLocationNormalizedLoaded,
+	useRouter
+} from 'vue-router';
 
 import { m } from '#lib/paraglide/messages.js';
 
@@ -15,6 +19,7 @@ export const useTabMemoryStore = defineStore('tabMemory', () => {
 	const router = useRouter();
 	const session = useSessionStore();
 	const lastSearches = shallowReactive<Record<string, string>>({});
+	const scrollPositions = new Map<string, number>();
 	// Each history entry keeps its original bell destination, even after Back and Forward.
 	const origins = new Map<number, string>();
 	const history = router.options.history;
@@ -28,6 +33,7 @@ export const useTabMemoryStore = defineStore('tabMemory', () => {
 
 	function $reset() {
 		for (const key of Object.keys(lastSearches)) Reflect.deleteProperty(lastSearches, key);
+		scrollPositions.clear();
 		origins.clear();
 		notificationOrigin.value = null;
 	}
@@ -41,17 +47,24 @@ export const useTabMemoryStore = defineStore('tabMemory', () => {
 		else origins.delete(position);
 		return from;
 	}
+	function rememberTab(to: RouteLocationNormalized, from: RouteLocationNormalized) {
+		if (from.meta.tab === from.path && from.path !== to.path) {
+			scrollPositions.set(from.path, globalThis.scrollY);
+		}
+		if (to.meta.tab === to.path) {
+			if (lastSearches[to.path] === to.fullPath) {
+				to.meta.tabScrollTop = scrollPositions.get(to.path) ?? 0;
+			}
+			lastSearches[to.path] = to.fullPath;
+		}
+	}
 	const stop = router.afterEach((to, from, failure) => {
 		const restore = traversing;
 		traversing = false;
 		if (failure) return;
-		if (to.meta.tab === to.path) lastSearches[to.path] = to.fullPath;
+		rememberTab(to, from);
 		if (to.path !== '/notifications') return;
-		const fromBell =
-			from.matched.length > 0 &&
-			from.path !== '/login' &&
-			from.path !== '/notifications' &&
-			Boolean(session.user);
+		const fromBell = session.user && isBellOrigin(from);
 		notificationOrigin.value = rememberOrigin(fromBell ? from.fullPath : null, restore);
 	});
 	onScopeDispose(stop);
@@ -65,6 +78,10 @@ export const useTabMemoryStore = defineStore('tabMemory', () => {
 	);
 	return { lastSearches, notificationOrigin, tabHref, headerBack, $reset };
 });
+
+function isBellOrigin(from: RouteLocationNormalized) {
+	return from.matched.length > 0 && from.path !== '/login' && from.path !== '/notifications';
+}
 
 function backLink(
 	{ path, meta }: RouteLocationNormalizedLoaded,

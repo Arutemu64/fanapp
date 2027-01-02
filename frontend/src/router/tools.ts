@@ -4,6 +4,7 @@ import type { ToolKey } from '#lib/data/tools.js';
 
 declare module 'vue-router' {
 	interface RouteMeta {
+		tabScrollTop?: number;
 		tab?: '/' | '/schedule' | '/map' | '/voting' | '/profile';
 		protected?: boolean;
 		tool?: ToolKey;

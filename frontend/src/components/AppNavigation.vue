@@ -25,6 +25,18 @@ const navItems = computed(() =>
 		showUpdate: available.value && item.to === '/profile'
 	}))
 );
+function reselect(event: MouseEvent, path: string) {
+	if (
+		route.path !== path ||
+		event.button !== 0 ||
+		event.metaKey ||
+		event.ctrlKey ||
+		event.shiftKey ||
+		event.altKey
+	)
+		return;
+	window.scrollTo({ top: 0 });
+}
 const dock = useTemplateRef('dock');
 const { height } = useElementSize(dock, undefined, { box: 'border-box' });
 const navHeight = useCssVar('--bottom-nav-height');
@@ -55,6 +67,7 @@ watchEffect(() => {
 						? 'bg-primary/12 px-1 font-semibold text-primary-800 dark:bg-primary/20 dark:text-primary-300'
 						: 'font-medium text-muted-foreground hover:bg-accent'
 				"
+				@click="reselect($event, item.to)"
 			>
 				<span class="relative"
 					><component :is="item.icon" aria-hidden="true" /><span
