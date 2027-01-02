@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query';
-import { useTitle } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import { computed, proxyRefs } from 'vue';
@@ -15,7 +14,6 @@ import QueryState from '../components/QueryState.vue';
 import StaleDataNotice from '../components/StaleDataNotice.vue';
 import QuestBadge from '../quest/QuestBadge.vue';
 import QuestHistory from '../quest/QuestHistory.vue';
-useTitle(m.document_title({ title: m.quest_title() }));
 const { user } = storeToRefs(useSessionStore());
 const query = proxyRefs(useQuery({ ...getQuestOptions(), refetchInterval: 30_000 }));
 const view = useQueryView(query, m.quest_load_failed(), 'cached');
@@ -32,7 +30,6 @@ const entries = computed(() => {
 </script>
 <template>
 	<div class="mx-auto max-w-lg space-y-4">
-		<h1 class="text-headline">{{ m.quest_title() }}</h1>
 		<TabsRoot default-value="badge" class="space-y-4">
 			<TabsList :aria-label="m.quest_tabs_label()" class="grid grid-cols-3 rounded-xl bg-muted p-1">
 				<TabsTrigger

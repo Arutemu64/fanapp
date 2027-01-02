@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useInfiniteQuery } from '@tanstack/vue-query';
-import { useTitle } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { computed, proxyRefs, useTemplateRef } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -20,8 +19,6 @@ import QueryState from '../components/QueryState.vue';
 import ScheduleChangeCard from '../schedule/ScheduleChangeCard.vue';
 
 const SCHEDULE_CHANGES_PAGE_SIZE = 20;
-
-useTitle(m.document_title({ title: m.schedule_changes_title() }));
 
 const { user } = storeToRefs(useSessionStore());
 const authorized = computed(() => canManageSchedule(user.value));
@@ -49,7 +46,7 @@ const listEl = useTemplateRef('list');
 		class="mx-auto max-w-md rounded-2xl border bg-card p-6 text-center"
 		role="alert"
 	>
-		<h1 class="text-section">{{ m.error_title_forbidden() }}</h1>
+		<h2 class="text-section">{{ m.error_title_forbidden() }}</h2>
 		<p class="mt-2 text-muted-foreground">{{ m.schedule_changes_forbidden() }}</p>
 		<RouterLink
 			to="/"
@@ -60,8 +57,6 @@ const listEl = useTemplateRef('list');
 	</div>
 
 	<div v-else class="mx-auto max-w-3xl space-y-4">
-		<h1 class="text-headline">{{ m.schedule_changes_title() }}</h1>
-
 		<QueryState :view="changesView">
 			<EmptyState v-if="changes.length === 0" :message="m.schedule_changes_empty()" />
 			<template v-else>

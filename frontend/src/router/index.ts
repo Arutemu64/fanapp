@@ -7,6 +7,7 @@ import {
 } from 'vue-router';
 
 import { toolFor, type ToolKey } from '#lib/data/tools.js';
+import { m } from '#lib/paraglide/messages.js';
 import { canReloadForChunk, isChunkLoadError } from '#lib/runtime.js';
 import { loginTarget, type useSessionStore } from '#lib/stores/session.js';
 
@@ -19,86 +20,100 @@ const routes: RouteRecordRaw[] = [
 	{
 		path: '/voting',
 		name: 'voting',
-		meta: { tab: '/voting' },
+		meta: { headerTitle: m.nav_voting, tab: '/voting' },
 		component: () => import('../pages/VotingPage.vue')
 	},
 	{
 		path: '/voting/:nominationCode',
 		name: 'nomination',
 		props: true,
-		meta: { tab: '/voting' },
+		meta: { headerTitle: 'dynamic', tab: '/voting' },
 		component: () => import('../pages/NominationPage.vue')
 	},
 	{
 		path: '/profile/notifications',
 		name: 'notification-settings',
-		meta: { protected: true, tab: '/profile' },
+		meta: { headerTitle: m.notifications_settings_title, protected: true, tab: '/profile' },
 		component: () => import('../pages/NotificationSettingsPage.vue')
 	},
 	{
 		path: '/notifications',
 		name: 'notifications',
-		meta: { protected: true },
+		meta: { headerTitle: m.notifications_title, protected: true },
 		component: () => import('../pages/NotificationsPage.vue')
 	},
 	{
 		path: '/feedback',
 		name: 'feedback',
-		meta: { protected: true, tab: '/profile' },
+		meta: { headerTitle: m.feedback_title, protected: true, tab: '/profile' },
 		component: () => import('../pages/FeedbackPage.vue')
 	},
 	{
 		path: '/profile/quest',
 		name: 'quest',
-		meta: { protected: true, tab: '/profile' },
+		meta: { headerTitle: m.quest_title, protected: true, tab: '/profile' },
 		component: () => import('../pages/QuestPage.vue')
 	},
 	{
 		path: '/profile/ticket',
 		name: 'ticket',
-		meta: { protected: true, tab: '/profile' },
+		meta: { headerTitle: m.ticket_title, protected: true, tab: '/profile' },
 		component: () => import('../pages/TicketPage.vue')
 	},
-	{ path: '/login', name: 'login', component: () => import('../pages/LoginPage.vue') },
+	{
+		path: '/login',
+		name: 'login',
+		meta: { titlePlacement: 'content' },
+		component: () => import('../pages/LoginPage.vue')
+	},
 	{
 		path: '/map',
 		name: 'map',
-		meta: { tab: '/map' },
+		meta: { headerTitle: m.nav_map, tab: '/map' },
 		component: () => import('../pages/MapPage.vue')
 	},
 	{
 		path: '/schedule',
 		name: 'schedule',
-		meta: { tab: '/schedule' },
+		meta: { headerTitle: m.nav_schedule, tab: '/schedule' },
 		component: () => import('../pages/SchedulePage.vue')
 	},
 	{
 		path: '/schedule/changes',
 		name: 'schedule-changes',
-		meta: { protected: true, tab: '/schedule' },
+		meta: { headerTitle: m.schedule_changes_title, protected: true, tab: '/schedule' },
 		component: () => import('../pages/ScheduleChangesPage.vue')
 	},
 	{
 		path: '/profile',
 		name: 'profile',
-		meta: { tab: '/profile' },
+		meta: { headerTitle: m.nav_profile, tab: '/profile' },
 		component: () => import('../pages/ProfilePage.vue')
 	},
 	{
 		path: '/profile/account',
 		name: 'account',
-		meta: { protected: true, tab: '/profile' },
+		meta: { headerTitle: m.account_title, protected: true, tab: '/profile' },
 		component: () => import('../pages/AccountPage.vue')
 	},
-	{ path: '/', name: 'home', meta: { tab: '/' }, component: () => import('../pages/HomePage.vue') },
+	{
+		path: '/',
+		name: 'home',
+		meta: { headerTitle: m.app_name, tab: '/' },
+		component: () => import('../pages/HomePage.vue')
+	},
 	{
 		path: '/guide/:slug',
 		name: 'guide',
 		props: true,
-		meta: { tab: '/' },
+		meta: { headerTitle: 'dynamic', tab: '/' },
 		component: () => import('../pages/GuidePage.vue')
 	},
-	{ path: '/:pathMatch(.*)*', component: () => import('../pages/MissingPage.vue') }
+	{
+		path: '/:pathMatch(.*)*',
+		meta: { titlePlacement: 'content' },
+		component: () => import('../pages/MissingPage.vue')
+	}
 ];
 
 function onlineTool(key: ToolKey | undefined) {

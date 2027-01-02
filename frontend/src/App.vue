@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ArrowLeft, RotateCcwClock } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';
-import { useColorMode, useEventListener, useWindowScroll } from '@vueuse/core';
+import { useColorMode, useEventListener, useResizeObserver, useWindowScroll } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
-import { computed, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { Toaster } from 'vue-sonner';
 
 import { getDeployment } from '#lib/api/deployment.js';
 import { validateFestivalDates } from '#lib/api/festivalDates.js';
 import { getPublicConfigOptions } from '#lib/api/generated/@tanstack/vue-query.gen.js';
+import { provideHeaderTitle } from '#lib/composables/useHeaderTitle.js';
+import { toolFor } from '#lib/data/tools.js';
 import { m } from '#lib/paraglide/messages.js';
 import { useEvents } from '#lib/services/events.js';
 import { setEventTimeZone } from '#lib/services/eventZone.js';
@@ -75,21 +77,23 @@ watch(
 	() => main.value?.focus({ preventScroll: true }),
 	{ flush: 'post' }
 );
-const tabTitle = computed(() => {
-	switch (route.name) {
-		case 'home':
-			return m.app_name();
-		case 'schedule':
-			return m.nav_schedule();
-		case 'map':
-			return m.nav_map();
-		case 'voting':
-			return m.nav_voting();
-		case 'profile':
-			return m.nav_profile();
-		default:
-			return null;
-	}
+const pageTitle = provideHeaderTitle();
+const headerTitle = computed(() => {
+	const { headerTitle: source, tool } = route.meta;
+	if (source === 'dynamic') return pageTitle.value?.();
+	return source?.() ?? toolFor(tool)?.title();
+});
+const heading = useTemplateRef<HTMLElement>('heading');
+const tallTitle = shallowRef(false);
+useResizeObserver(heading, ([entry]) => {
+	if (!entry) return;
+	const lineHeight = Number.parseFloat(getComputedStyle(entry.target).lineHeight);
+	tallTitle.value = Math.round(entry.contentRect.height / lineHeight) > 2;
+});
+watchEffect(() => {
+	if (route.meta.headerTitle === 'dynamic') return;
+	const title = headerTitle.value;
+	if (title) document.title = route.name === 'home' ? title : m.document_title({ title });
 });
 </script>
 
@@ -101,38 +105,39 @@ const tabTitle = computed(() => {
 	>
 	<div class="flex min-h-dvh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
 		<AppNavigation v-if="route.matched.length && route.name !== 'login'" />
-		<div class="mx-auto w-full max-w-5xl min-w-0 md:px-6 lg:px-8">
+		<div class="@container mx-auto w-full max-w-5xl min-w-0 md:px-6 lg:px-8">
 			<header
 				v-if="route.matched.length && route.name !== 'login'"
-				class="sticky top-0 z-(--z-chrome) flex items-center justify-between gap-2 bg-background/80 px-4 py-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] backdrop-blur-md md:border-b md:px-0 reduced-transparency:bg-background"
-				:class="{ 'border-transparent': !y }"
+				class="top-0 z-(--z-chrome) flex min-h-16 flex-wrap items-center gap-x-2 bg-background/80 px-4 py-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] backdrop-blur-md md:border-b md:px-0 reduced-transparency:bg-background"
+				:class="{ 'border-transparent': !y, '@min-[18rem]:sticky': !headerTitle || !tallTitle }"
 			>
-				<div class="flex min-h-11 min-w-0 flex-1 items-center gap-1">
-					<h1
-						v-if="tabTitle"
-						class="text-headline wrap-anywhere text-primary-600 dark:text-primary-200"
-						:class="{ 'flex items-center gap-2': route.name === 'home' }"
-					>
-						<img
-							v-if="route.name === 'home'"
-							src="/icons/wordmark.svg"
-							alt=""
-							width="32"
-							height="32"
-							class="size-8 shrink-0 object-cover object-left"
-						/>
-						{{ tabTitle }}
-					</h1>
-					<RouterLink
-						v-else-if="back"
-						:to="back.to"
-						:aria-label="back.label"
-						class="-ml-2 grid size-11 place-items-center rounded-full hover:bg-accent"
-						><ArrowLeft class="size-5" aria-hidden="true"
-					/></RouterLink>
-				</div>
-
-				<div class="flex items-center gap-1">
+				<RouterLink
+					v-if="back"
+					:to="back.to"
+					:aria-label="back.label"
+					class="-ml-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-accent"
+					><ArrowLeft class="size-5" aria-hidden="true"
+				/></RouterLink>
+				<h1
+					v-if="headerTitle"
+					ref="heading"
+					class="min-w-0 flex-1 wrap-anywhere text-primary-600 @max-[18rem]:order-last @max-[18rem]:basis-full dark:text-primary-200"
+					:class="[
+						back ? 'text-section md:text-headline' : 'text-headline',
+						{ 'flex items-center gap-2': route.name === 'home' }
+					]"
+				>
+					<img
+						v-if="route.name === 'home'"
+						src="/icons/wordmark.svg"
+						alt=""
+						width="32"
+						height="32"
+						class="size-8 shrink-0 object-cover object-left"
+					/>
+					{{ headerTitle }}
+				</h1>
+				<div class="ml-auto flex shrink-0 items-center gap-1">
 					<RouterLink
 						v-if="route.name === 'schedule' && canManageSchedule(user)"
 						to="/schedule/changes"

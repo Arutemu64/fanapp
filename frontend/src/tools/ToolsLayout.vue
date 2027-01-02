@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query';
-import { useTitle } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
@@ -20,11 +19,7 @@ const { data: config, isFetching } = useQuery({
 	refetchOnMount: 'always'
 });
 const tool = computed(() => toolFor(route.meta.tool));
-const title = computed(() =>
-	route.name === 'staff-user' ? m.user_title() : (tool.value?.title() ?? m.tools_title())
-);
 const blocked = computed(() => !!tool.value && !tool.value.worksOffline && !reachable.value);
-useTitle(() => m.document_title({ title: title.value }));
 const allowed = computed(
 	() =>
 		isStaff(user.value) && (!tool.value || toolsFor(user.value, config.value).includes(tool.value))
@@ -32,7 +27,6 @@ const allowed = computed(
 </script>
 <template>
 	<div class="mx-auto max-w-2xl space-y-4 wrap-anywhere">
-		<h1 class="text-headline">{{ title }}</h1>
 		<p v-if="tool?.requiresQuest && !config && isFetching" role="status">
 			{{ m.common_loading() }}
 		</p>

@@ -2,8 +2,12 @@ import type { RouteRecordRaw } from 'vue-router';
 
 import type { ToolKey } from '#lib/data/tools.js';
 
+import { m } from '#lib/paraglide/messages.js';
+
 declare module 'vue-router' {
 	interface RouteMeta {
+		headerTitle?: 'dynamic' | (() => string);
+		titlePlacement?: 'content';
 		tabScrollTop?: number;
 		tab?: '/' | '/schedule' | '/map' | '/voting' | '/profile';
 		protected?: boolean;
@@ -16,7 +20,12 @@ export const toolsRoute: RouteRecordRaw = {
 	meta: { protected: true, tab: '/profile' },
 	component: () => import('../tools/ToolsLayout.vue'),
 	children: [
-		{ path: '', name: 'tools', component: () => import('../tools/ToolsHub.vue') },
+		{
+			path: '',
+			name: 'tools',
+			meta: { headerTitle: m.tools_title },
+			component: () => import('../tools/ToolsHub.vue')
+		},
 		{
 			path: 'quest',
 			meta: { tool: 'quest' },
@@ -30,7 +39,7 @@ export const toolsRoute: RouteRecordRaw = {
 		{
 			path: 'users/:id',
 			name: 'staff-user',
-			meta: { tool: 'users' },
+			meta: { headerTitle: m.user_title, tool: 'users' },
 			props: true,
 			component: () => import('../tools/users/UserDetails.vue')
 		},

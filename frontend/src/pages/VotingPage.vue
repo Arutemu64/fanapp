@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';
-import { useTitle } from '@vueuse/core';
 import { proxyRefs } from 'vue';
 
 import { listVotingNominationsOptions } from '#lib/api/generated/@tanstack/vue-query.gen.js';
@@ -12,7 +11,6 @@ import EmptyState from '../components/EmptyState.vue';
 import QueryState from '../components/QueryState.vue';
 import { useVotingStatus } from '../voting/useVotingStatus';
 import VotingStatus from '../voting/VotingStatus.vue';
-useTitle(m.document_title({ title: m.nav_voting() }));
 const { status } = useVotingStatus();
 const query = proxyRefs(useQuery(listVotingNominationsOptions()));
 const view = useQueryView(query, m.voting_nominations_load_failed(), 'live');

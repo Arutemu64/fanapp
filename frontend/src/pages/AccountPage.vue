@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { LockKeyhole, Mail } from '@lucide/vue';
-import { useTitle } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { DialogRoot } from 'reka-ui';
 import { computed, shallowRef, watch } from 'vue';
@@ -17,7 +16,6 @@ import ChangeEmail from '../profile/ChangeEmail.vue';
 import ChangePassword from '../profile/ChangePassword.vue';
 import EditProfile from '../profile/EditProfile.vue';
 import SocialConnections from '../profile/SocialConnections.vue';
-useTitle(m.document_title({ title: m.account_title() }));
 const session = useSessionStore();
 const { user, reachable } = storeToRefs(session);
 const { refresh, signOut } = session;
@@ -46,7 +44,6 @@ useOAuthError('oauthLinkError', {
 </script>
 <template>
 	<div v-if="user" class="mx-auto max-w-2xl space-y-4">
-		<h1 class="text-headline">{{ m.account_title() }}</h1>
 		<div class="flex flex-wrap items-center gap-3">
 			<img :src="getAvatarDataUri(user.avatarSeed)" alt="" class="size-16 rounded-full bg-muted" />
 			<div class="min-w-24 flex-1 wrap-anywhere">

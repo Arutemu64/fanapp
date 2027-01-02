@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { CircleCheck, ScanLine } from '@lucide/vue';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
-import { useTitle } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { DialogRoot } from 'reka-ui';
 import { defineAsyncComponent, shallowRef, useId } from 'vue';
@@ -20,7 +19,6 @@ import { useSessionStore } from '#lib/stores/session.js';
 import DialogContent from '../components/ui/DialogContent.vue';
 import TicketNumberIllustration from '../profile/TicketNumberIllustration.vue';
 const BarcodeScanner = defineAsyncComponent(() => import('../components/BarcodeScanner.vue'));
-useTitle(m.document_title({ title: m.ticket_title() }));
 const session = useSessionStore();
 const { user } = storeToRefs(session);
 const { refresh } = session;
@@ -69,7 +67,6 @@ function scanned(text: string) {
 </script>
 <template>
 	<div class="mx-auto max-w-md space-y-4">
-		<h1 class="text-headline">{{ m.ticket_title() }}</h1>
 		<p>{{ m.ticket_link_description() }}</p>
 		<div v-if="user?.ticket" class="panel space-y-2 p-4">
 			<strong class="flex items-center gap-2 text-success"

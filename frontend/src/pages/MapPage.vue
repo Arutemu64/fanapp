@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { SearchX } from '@lucide/vue';
-import { usePreferredReducedMotion, useTitle } from '@vueuse/core';
+import { usePreferredReducedMotion } from '@vueuse/core';
 import { RadioGroupItem, RadioGroupRoot } from 'reka-ui';
 import { computed, shallowRef, useTemplateRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -15,8 +15,6 @@ import EmptyState from '../components/EmptyState.vue';
 import SearchInput from '../components/SearchInput.vue';
 import FloorPlan from '../map/FloorPlan.vue';
 import { buildMapSelectionQuery, type MapSelection, parseMapSelection } from '../map/mapSelection';
-
-useTitle(m.document_title({ title: m.nav_map() }));
 
 const route = useRoute();
 const router = useRouter();

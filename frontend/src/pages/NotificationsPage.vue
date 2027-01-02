@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useInfiniteQuery } from '@tanstack/vue-query';
-import { useTitle } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { computed, proxyRefs, useTemplateRef } from 'vue';
 
@@ -17,7 +16,6 @@ import LoadMoreButton from '../components/LoadMoreButton.vue';
 import QueryState from '../components/QueryState.vue';
 import { groupByDay } from '../notifications/groupByDay';
 import { useReadTracking } from '../notifications/useReadTracking';
-useTitle(m.document_title({ title: m.notifications_title() }));
 const { reachable } = storeToRefs(useSessionStore());
 const query = proxyRefs(useInfiniteQuery(notificationsFeedOptions()));
 const view = useQueryView(query, m.notifications_load_failed(), 'cached');
@@ -42,7 +40,6 @@ const list = useTemplateRef('list');
 </script>
 <template>
 	<div class="mx-auto max-w-2xl space-y-4">
-		<h1 class="text-headline">{{ m.notifications_title() }}</h1>
 		<QueryState :view="view">
 			<template #offline
 				><EmptyState

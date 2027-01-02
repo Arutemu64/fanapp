@@ -4,6 +4,8 @@ import { createMemoryHistory } from 'vue-router';
 import type { CurrentUserResponse } from '#lib/api/generated/index.js';
 import type { useSessionStore } from '#lib/stores/session.js';
 
+import { toolFor } from '#lib/data/tools.js';
+
 import { createAppRouter } from './index';
 
 afterEach(() => {
@@ -26,6 +28,29 @@ function stubSession(user: CurrentUserResponse | null, reachable = true): Sessio
 }
 
 describe('createAppRouter', () => {
+	it('gives every page exactly one title owner', () => {
+		const router = createAppRouter(Promise.resolve(stubSession(null)), createMemoryHistory());
+
+		const errors: string[] = [];
+		for (const { path, meta, children, redirect } of router.getRoutes()) {
+			if (redirect !== undefined || children.some((child) => child.path === '')) continue;
+
+			const toolTitle = toolFor(meta.tool)?.title().trim();
+			if (meta.tool && !toolTitle) errors.push(`${path} has no title for tool ${meta.tool}`);
+
+			const navbarTitle =
+				typeof meta.headerTitle === 'function'
+					? meta.headerTitle()
+					: (meta.headerTitle ?? toolTitle);
+			if (meta.titlePlacement === 'content') {
+				if (navbarTitle !== undefined) errors.push(`${path} declares two title owners`);
+			} else if (!navbarTitle?.trim()) {
+				errors.push(`${path} needs a navbar title or titlePlacement: 'content'`);
+			}
+		}
+		expect(errors).toEqual([]);
+	});
+
 	it('redirects guests from protected routes to login with the full return path', async () => {
 		const router = createAppRouter(Promise.resolve(stubSession(null)), createMemoryHistory());
 
