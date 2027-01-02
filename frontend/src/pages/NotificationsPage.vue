@@ -15,6 +15,7 @@ import EmptyState from '../components/EmptyState.vue';
 import LoadMoreButton from '../components/LoadMoreButton.vue';
 import QueryState from '../components/QueryState.vue';
 import { groupByDay } from '../notifications/groupByDay';
+import NotificationBody from '../notifications/NotificationBody.vue';
 import { useReadTracking } from '../notifications/useReadTracking';
 const { reachable } = storeToRefs(useSessionStore());
 const query = proxyRefs(useInfiniteQuery(notificationsFeedOptions()));
@@ -88,7 +89,7 @@ const list = useTemplateRef('list');
 								>
 								<template v-else>{{ item.title }}</template>
 							</h3>
-							<p class="whitespace-pre-line">{{ item.body }}</p>
+							<NotificationBody :body="item.body" />
 							<time class="hint" :datetime="item.createdAt">{{
 								formatRelativeTime(item.createdAt, now)
 							}}</time>
